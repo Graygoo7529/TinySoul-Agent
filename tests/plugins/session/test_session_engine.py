@@ -70,6 +70,9 @@ def test_background_is_clean_and_inspect_expands_turn_actions(tmp_path: Path) ->
 
     background = session.background_snapshot(DAY)
     assert background.items[0].content["total_turns"] == 1
+    rendered_turn = background.items[1].render()
+    assert "\n\n" in rendered_turn
+    assert "\\n\\n" not in rendered_turn
     item = background.items[1].content
     assert item["ref"] == "session:turn/2026-07-25/1009"
     assert item["status"] == "answered"

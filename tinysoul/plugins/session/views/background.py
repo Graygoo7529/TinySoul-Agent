@@ -367,7 +367,7 @@ def render_background(content: JsonObject) -> str:
         body = content.get(key)
         if body:
             lines.append(f"{key}: {_action_fields(body)}")
-    return "\\n\\n".join(lines)
+    return "\n\n".join(lines)
 
 
 def _is_inspect(value: JsonObject) -> bool:
