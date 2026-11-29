@@ -3,11 +3,13 @@ import asyncio
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
+import httpx
 import pytest
 from tests.support.project import create_test_project
-from tinysoul.agent import Agent, UserTurnRequest
+from tinysoul.agent import Agent, HomeService, UserTurnRequest
 from tinysoul.agent.composition.builder import standard_agent
 from tinysoul.agent.config import AgentSettings
+from tinysoul.gateway.endpoint.http import create_endpoint_app
 from tinysoul.infra.config import ConfigEnvironment, ConfigError
 from tinysoul.infra.time import CalendarDay
 from tinysoul.infra.json import JsonObject
@@ -36,6 +38,84 @@ from tests.agent.support import (
 )
 
 pytestmark = pytest.mark.integration
+
+
+async def test_daily_trigger_overviews_follow_each_open_profile(tmp_path):
+    clock = _Clock()
+    request = ReflectionRequest(scope=ReflectionScope.DAILY, trigger=ReflectionTrigger.SCHEDULED)
+    opened: asyncio.Queue[tuple[str, asyncio.Event]] = asyncio.Queue()
+
+    class ObservedLLM(_LLM):
+        last_request = ""
+
+        async def run(self, call: TaskCall) -> TaskResult:
+            active = agent.commands.active_turn
+            if active and isinstance(active.request, ReflectionRequest) and active.request_id != self.last_request:
+                self.last_request = active.request_id
+                resume = asyncio.Event()
+                opened.put_nowait((active.request_id, resume))
+                await resume.wait()
+            return await super().run(call)
+
+    llm = ObservedLLM()
+    llm.release.set()
+    endpoints = []
+    agent = await _create(tmp_path, llm, clock=clock, endpoints=endpoints, capacity=2)
+    endpoint = endpoints[0]
+    await agent.start()
+    try:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=create_endpoint_app(endpoint, endpoint.settings)),
+            base_url="http://test", headers={"Authorization": f"Bearer {'x' * 32}"},
+        ) as client:
+            layouts = {}
+            for scenario in ("home_reflection", "memory_reflection"):
+                response = await client.get("/v2/config/context", params={"scenario": scenario})
+                response.raise_for_status()
+                layouts[scenario] = response.json()
+            # Yesterday's Session and a real Home change make both daily tasks runnable.
+            user = await agent.submit_turn(UserTurnRequest("Remember this discussion"))
+            assert (await user.wait()).status is TurnOutcomeStatus.ANSWERED
+            await agent.services.get(HomeService).write_top("home:top/agent/review", "Use short replies.")
+            clock.value = datetime(2026, 9, 16, 12, tzinfo=ZoneInfo("Asia/Shanghai"))
+            llm.results.extend(_LLM().results)  # Home conclusion
+            for action in (
+                ToolCallRecord("select", "select_action_domains", {"domains": ["memory"]}, ToolKind.CONTROL),
+                ToolCallRecord("write", "memory.write_daily", {"markdown": "Reviewed yesterday."}, ToolKind.ACTION),
+            ):
+                llm.results.append(TaskResult.success(
+                    raw_response=RawResponse("", "fake", "fake", tool_calls=(action,)),
+                    answer=None, tool_calls=(action,),
+                ))
+            llm.results.extend(_LLM().results)
+            home, memory = await agent.commands.request_reflection(request)
+            for handle, scenario in ((home, "home_reflection"), (memory, "memory_reflection")):
+                request_id, resume = await asyncio.wait_for(opened.get(), 5)
+                try:
+                    assert request_id == handle.request_id
+                    route = f"/v2/requests/{request_id}/context"
+                    if handle is home:
+                        queued = await client.get(f"/v2/requests/{memory.request_id}/context")
+                        assert queued.status_code == 404 and queued.json()["error"]["code"] == "turn.resource_not_found"
+                    response = await client.get(route)
+                    response.raise_for_status()
+                    view, layout = response.json(), layouts[scenario]
+                    assert view["scenario"] == scenario and view["turn_id"] == handle.turn_id
+                    assert view["generation_id"] == layout["generation_id"]
+                    assert view["window"]["reference_window_tokens"] == layout["window"]["reference_window_tokens"]
+                    for row, declaration in zip(view["segments"], layout["segments"], strict=True):
+                        assert all(row[k] == v for k, v in declaration.items() if k != "budget")
+                        assert row["budget"]["config"] == declaration["budget"]["config"]
+                finally:
+                    resume.set()
+                result = await asyncio.wait_for(handle.wait(), 10)
+                assert isinstance(result.outcome, ReflectionOutcome)
+                assert result.outcome.status is ReflectionStatus.COMPLETED, result.outcome
+                closed = await client.get(route)
+                assert closed.status_code == 409 and closed.json()["error"]["code"] == "context.unavailable"
+            assert home.turn_id != memory.turn_id
+    finally:
+        await agent.shutdown()
 
 
 @pytest.mark.parametrize("source", ("current", "archive", "daily_only"))
@@ -148,7 +228,7 @@ async def test_memory_reflection_revises_daily_from_fixed_target_sources(
                 budgets = {str(row["id"]): row["budget"] for row in rows if isinstance(row, dict)}
                 archive_budget = budgets["workspace_archive"]
                 assert archive_budget == budgets["workspace"] and isinstance(archive_budget, dict)
-                assert archive_budget["config_path"] == "workspace.max_context_tokens"
+                assert archive_budget["config"] == {"max_tokens": "workspace.max_context_tokens"}
                 assert "session" in budgets and "trace" in budgets
                 if source != "archive":
                     with pytest.raises(ContextInspectRequestError) as unbound:
@@ -387,7 +467,8 @@ async def test_home_reflection_waits_and_retains_full_turn_without_user_session(
         rows = ctx.installed_overview()["segments"]
         assert isinstance(rows, list)
         assert any(isinstance(row, dict) and row["id"] == "home" and isinstance(row["budget"], dict)
-                   and row["budget"]["config_path"] == "home.context.mode" for row in rows)
+                   and isinstance(row["budget"]["config"], dict)
+                   and row["budget"]["config"]["mode"] == "home.context.mode" for row in rows)
         assert any(
             "Only review the requested communication preference." in str(call)
             for call in llm.calls

@@ -77,7 +77,7 @@ def _session(tmp_path: Path, *, max_background_tokens: int = 24000) -> SessionEn
         SessionSettings(
             root=tmp_path / "runtime" / "session",
             context=SegmentBudgetSpec.fixed(
-                max_background_tokens, 0.65, "session.context.mode"
+                max_background_tokens, 0.65
             ),
         )
     )

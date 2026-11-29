@@ -37,12 +37,15 @@ from tinysoul.kernel.context import (
 from tinysoul.kernel.context.background import heap_segment_registration
 from tinysoul.kernel.context.builtin.trace import SealedTurnTrace, TraceKind
 from tinysoul.kernel.context.builtin.working import Milestone, WorkingPatch
+from tinysoul.kernel.context.config import ContextSettings
 from tinysoul.kernel.context.providers import BackgroundEntryProvider
 from tinysoul.kernel.context.segments import (
+    ReadOnlySegmentRegistration,
     SegmentCapability,
     SegmentDescriptor,
     SegmentShape,
     SegmentSlot,
+    TurnInfo,
 )
 from tinysoul.kernel.context.signals import build_working_patch_signal
 from tinysoul.llm.protocol.adapter_types import AdapterKind, ApiMode
@@ -63,6 +66,45 @@ from tinysoul.runtime import (
     Signal,
     SignalBus,
 )
+
+
+@pytest.mark.parametrize(("configured", "model", "expected"), [
+    (None, None, 131072), (12000, None, 12000), (None, 8000, 8000),
+    (12000, 8000, 8000), (6000, 8000, 6000),
+])
+def test_idle_layout_uses_window_sources_without_opening_segments(configured, model, expected):
+    class Unopened:
+        async def open(self, info: TurnInfo):
+            raise AssertionError("Layout must not open a provider")
+
+    settings = ContextSettings(max_window_tokens=configured)
+    context = ContextEngineBuilder.from_settings(settings, model).with_segment(
+        ReadOnlySegmentRegistration(
+            SegmentDescriptor("probe", "test", SegmentSlot.BACKGROUND, 17), Unopened()
+        )
+    ).build()
+    layout = context.layout()
+    assert not context.turn_active and layout == context.layout()
+    assert layout["window"] == {
+        "reference_window_tokens": expected, "config_limit_tokens": configured,
+        "model_limit_tokens": model, "trigger_ratio": settings.compression_trigger_ratio,
+        "target_ratio": settings.compression_target_ratio,
+        "trigger_tokens": int(expected * settings.compression_trigger_ratio),
+        "reserved_overhead_tokens": settings.reserved_overhead_tokens,
+    }
+    rows = layout["segments"]
+    assert isinstance(rows, list)
+    probe = next(row for row in rows if isinstance(row, dict) and row["id"] == "probe")
+    assert set(probe) == {"id", "owner", "slot", "shape", "order", "capabilities", "budget"}
+    assert isinstance(probe["budget"], dict)
+    assert probe["budget"]["config"] is None and probe["budget"]["target_ratio"] is None
+    assert "effective_max_tokens" not in probe["budget"] and "target_tokens" not in probe["budget"]
+
+
+@pytest.mark.parametrize("model", [True, 0, -1])
+def test_reject_invalid_preferred_model_window(model):
+    with pytest.raises(ContextContractError):
+        ContextEngineBuilder.from_settings(ContextSettings(), model)
 
 
 @dataclass

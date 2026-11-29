@@ -745,7 +745,7 @@ def _session(
         SessionSettings(
             root=tmp_path / "runtime" / "session",
             context=SegmentBudgetSpec.fixed(
-                max_background_tokens, 0.65, "session.context.mode"
+                max_background_tokens, 0.65
             ),
             max_inspect_chars=max_inspect_chars,
         )

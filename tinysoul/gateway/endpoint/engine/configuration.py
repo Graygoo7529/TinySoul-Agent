@@ -164,6 +164,16 @@ class EndpointConfigurationEngine:
                 message="Unknown Action scenario.",
             ) from exc
 
+    async def context(self, *, scenario: str = "user") -> JsonObject:
+        try:
+            return await self._context.services.context_layout(scenario=scenario)
+        except AgentContractError as exc:
+            raise EndpointRequestError(
+                status_code=422,
+                code="config.invalid_scenario",
+                message="Unknown Context scenario.",
+            ) from exc
+
     async def patch(self, mutations: tuple[ConfigOperation, ...]) -> JsonObject:
         try:
             return await self._context.config_controller().patch(mutations)

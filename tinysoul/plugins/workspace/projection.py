@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tinysoul.kernel.context.budget import SegmentBudgetSpec
+from tinysoul.kernel.context.budget import SegmentBudgetConfig, SegmentBudgetSpec
 from .config import DEFAULT_MAX_CONTEXT_TOKENS
 
 from collections import defaultdict
@@ -48,6 +48,7 @@ if TYPE_CHECKING:
 
 
 SIGNAL_WORKSPACE_SYNC = "context.workspace.sync"
+WORKSPACE_BUDGET_CONFIG = SegmentBudgetConfig(max_tokens="workspace.max_context_tokens")
 
 
 @dataclass(frozen=True)
@@ -186,7 +187,7 @@ def workspace_segment_registration(
             SegmentSlot.WORKING,
             20,
             budget=SegmentBudgetSpec.fixed(
-                workspace.settings.max_context_tokens, 1, "workspace.max_context_tokens"
+                workspace.settings.max_context_tokens, 1, WORKSPACE_BUDGET_CONFIG
             ),
         ),
         provider=WorkspaceSegmentProvider(workspace),
@@ -290,7 +291,7 @@ def archived_workspace_segment_registration(
             ("workspace_archive:",),
             SegmentShape.STATE,
             frozenset({SegmentCapability.INSPECT}),
-            SegmentBudgetSpec.fixed(max_tokens, 1, "workspace.max_context_tokens"),
+            SegmentBudgetSpec.fixed(max_tokens, 1, WORKSPACE_BUDGET_CONFIG),
         ),
         ArchivedWorkspaceSegmentProvider(source),
     )

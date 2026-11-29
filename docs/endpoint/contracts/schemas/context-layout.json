@@ -1,0 +1,287 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ContextLayoutBudgetResponse": {
+      "additionalProperties": true,
+      "properties": {
+        "mode": {
+          "enum": [
+            "fixed",
+            "pool_share",
+            "exempt_unbounded"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "pool_share": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Pool Share"
+        },
+        "target_ratio": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Target Ratio"
+        },
+        "global_reclaim": {
+          "title": "Global Reclaim",
+          "type": "boolean"
+        },
+        "config": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SegmentBudgetConfigResponse"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "max_tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Max Tokens"
+        },
+        "min_tokens": {
+          "title": "Min Tokens",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "mode",
+        "pool_share",
+        "target_ratio",
+        "global_reclaim",
+        "config",
+        "max_tokens",
+        "min_tokens"
+      ],
+      "title": "ContextLayoutBudgetResponse",
+      "type": "object"
+    },
+    "ContextLayoutSegmentResponse": {
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "owner": {
+          "title": "Owner",
+          "type": "string"
+        },
+        "slot": {
+          "title": "Slot",
+          "type": "string"
+        },
+        "shape": {
+          "title": "Shape",
+          "type": "string"
+        },
+        "order": {
+          "title": "Order",
+          "type": "integer"
+        },
+        "capabilities": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Capabilities",
+          "type": "array"
+        },
+        "budget": {
+          "$ref": "#/$defs/ContextLayoutBudgetResponse"
+        }
+      },
+      "required": [
+        "id",
+        "owner",
+        "slot",
+        "shape",
+        "order",
+        "budget"
+      ],
+      "title": "ContextLayoutSegmentResponse",
+      "type": "object"
+    },
+    "ContextLayoutWindowResponse": {
+      "additionalProperties": true,
+      "properties": {
+        "reference_window_tokens": {
+          "title": "Reference Window Tokens",
+          "type": "integer"
+        },
+        "trigger_ratio": {
+          "title": "Trigger Ratio",
+          "type": "number"
+        },
+        "target_ratio": {
+          "title": "Target Ratio",
+          "type": "number"
+        },
+        "trigger_tokens": {
+          "title": "Trigger Tokens",
+          "type": "integer"
+        },
+        "reserved_overhead_tokens": {
+          "title": "Reserved Overhead Tokens",
+          "type": "integer"
+        },
+        "config_limit_tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Config Limit Tokens"
+        },
+        "model_limit_tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Model Limit Tokens"
+        }
+      },
+      "required": [
+        "reference_window_tokens",
+        "trigger_ratio",
+        "target_ratio",
+        "trigger_tokens",
+        "reserved_overhead_tokens",
+        "config_limit_tokens",
+        "model_limit_tokens"
+      ],
+      "title": "ContextLayoutWindowResponse",
+      "type": "object"
+    },
+    "ContextScenario": {
+      "enum": [
+        "user",
+        "home_reflection",
+        "memory_reflection"
+      ],
+      "type": "string"
+    },
+    "SegmentBudgetConfigResponse": {
+      "additionalProperties": true,
+      "properties": {
+        "mode": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mode"
+        },
+        "pool_share": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pool Share"
+        },
+        "min_tokens": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min Tokens"
+        },
+        "max_tokens": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Tokens"
+        },
+        "target_ratio": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Ratio"
+        }
+      },
+      "title": "SegmentBudgetConfigResponse",
+      "type": "object"
+    }
+  },
+  "additionalProperties": true,
+  "properties": {
+    "generation_id": {
+      "title": "Generation Id",
+      "type": "string"
+    },
+    "scenario": {
+      "$ref": "#/$defs/ContextScenario"
+    },
+    "window": {
+      "$ref": "#/$defs/ContextLayoutWindowResponse"
+    },
+    "segments": {
+      "items": {
+        "$ref": "#/$defs/ContextLayoutSegmentResponse"
+      },
+      "title": "Segments",
+      "type": "array"
+    }
+  },
+  "required": [
+    "generation_id",
+    "scenario",
+    "window",
+    "segments"
+  ],
+  "title": "ContextLayoutResponse",
+  "type": "object"
+}

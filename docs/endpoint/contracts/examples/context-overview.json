@@ -9,22 +9,29 @@
     "elastic_pool_tokens": 9418,
     "used_message_tokens": 1197
   },
-  "generation_id": "generation_e74c377b7a7542408601c9eaa2472010",
-  "captured_at": "2026-11-29T05:05:02.103479+00:00",
+  "generation_id": "generation_9c99df4808144d6d8228fd3e75625b48",
+  "scenario": "user",
+  "captured_at": "2026-11-29T11:21:39.745294+00:00",
   "turn_id": "2026-11-29/1",
   "measurement": "estimated_tokens",
   "day": "2026-11-29",
   "segments": [
     {
+      "id": "identity",
+      "owner": "context",
+      "slot": "background",
+      "shape": "state",
+      "order": 10,
+      "capabilities": [],
       "tokens": 25,
       "budget": {
         "mode": "exempt_unbounded",
-        "effective_max_tokens": null,
-        "target_tokens": null,
         "pool_share": null,
         "target_ratio": null,
         "global_reclaim": false,
-        "config_path": null
+        "config": null,
+        "effective_max_tokens": null,
+        "target_tokens": null
       },
       "compaction": {
         "compressed": false,
@@ -32,12 +39,6 @@
         "baseline_tokens": null,
         "dynamic_tokens": null
       },
-      "id": "identity",
-      "owner": "context",
-      "slot": "background",
-      "shape": "state",
-      "order": 10,
-      "capabilities": [],
       "root_refs": [],
       "chars": 17,
       "image_bytes": 0,
@@ -46,22 +47,6 @@
       "protected_refs": []
     },
     {
-      "tokens": 86,
-      "budget": {
-        "mode": "pool_share",
-        "effective_max_tokens": 4096,
-        "target_tokens": 2662,
-        "pool_share": 0.25,
-        "target_ratio": 0.65,
-        "global_reclaim": true,
-        "config_path": "session.context.mode"
-      },
-      "compaction": {
-        "compressed": false,
-        "summary": "",
-        "baseline_tokens": 0,
-        "dynamic_tokens": 86
-      },
       "id": "session",
       "owner": "session",
       "slot": "background",
@@ -73,6 +58,28 @@
         "reclaim",
         "search"
       ],
+      "tokens": 86,
+      "budget": {
+        "mode": "pool_share",
+        "pool_share": 0.25,
+        "target_ratio": 0.65,
+        "global_reclaim": true,
+        "config": {
+          "mode": "session.context.mode",
+          "pool_share": "session.context.pool_share",
+          "min_tokens": "session.context.min_tokens",
+          "max_tokens": "session.context.max_tokens",
+          "target_ratio": "session.context.target_ratio"
+        },
+        "effective_max_tokens": 4096,
+        "target_tokens": 2662
+      },
+      "compaction": {
+        "compressed": false,
+        "summary": "",
+        "baseline_tokens": 0,
+        "dynamic_tokens": 86
+      },
       "root_refs": [
         "session:map"
       ],
@@ -83,15 +90,21 @@
       "protected_refs": []
     },
     {
+      "id": "inputs",
+      "owner": "context",
+      "slot": "background",
+      "shape": "state",
+      "order": 30,
+      "capabilities": [],
       "tokens": 34,
       "budget": {
         "mode": "exempt_unbounded",
-        "effective_max_tokens": null,
-        "target_tokens": null,
         "pool_share": null,
         "target_ratio": null,
         "global_reclaim": false,
-        "config_path": null
+        "config": null,
+        "effective_max_tokens": null,
+        "target_tokens": null
       },
       "compaction": {
         "compressed": false,
@@ -99,12 +112,6 @@
         "baseline_tokens": null,
         "dynamic_tokens": null
       },
-      "id": "inputs",
-      "owner": "context",
-      "slot": "background",
-      "shape": "state",
-      "order": 30,
-      "capabilities": [],
       "root_refs": [],
       "chars": 46,
       "image_bytes": 0,
@@ -113,15 +120,21 @@
       "protected_refs": []
     },
     {
+      "id": "journal",
+      "owner": "context",
+      "slot": "background",
+      "shape": "state",
+      "order": 39,
+      "capabilities": [],
       "tokens": 0,
       "budget": {
         "mode": "exempt_unbounded",
-        "effective_max_tokens": null,
-        "target_tokens": null,
         "pool_share": null,
         "target_ratio": null,
         "global_reclaim": false,
-        "config_path": null
+        "config": null,
+        "effective_max_tokens": null,
+        "target_tokens": null
       },
       "compaction": {
         "compressed": false,
@@ -129,12 +142,6 @@
         "baseline_tokens": null,
         "dynamic_tokens": null
       },
-      "id": "journal",
-      "owner": "context",
-      "slot": "background",
-      "shape": "state",
-      "order": 39,
-      "capabilities": [],
       "root_refs": [],
       "chars": 0,
       "image_bytes": 0,
@@ -143,22 +150,6 @@
       "protected_refs": []
     },
     {
-      "tokens": 39,
-      "budget": {
-        "mode": "pool_share",
-        "effective_max_tokens": 4096,
-        "target_tokens": 2662,
-        "pool_share": 0.15,
-        "target_ratio": 0.65,
-        "global_reclaim": true,
-        "config_path": "home.context.mode"
-      },
-      "compaction": {
-        "compressed": false,
-        "summary": "",
-        "baseline_tokens": 39,
-        "dynamic_tokens": 0
-      },
       "id": "home",
       "owner": "home",
       "slot": "background",
@@ -168,6 +159,28 @@
         "reclaim",
         "select"
       ],
+      "tokens": 39,
+      "budget": {
+        "mode": "pool_share",
+        "pool_share": 0.15,
+        "target_ratio": 0.65,
+        "global_reclaim": true,
+        "config": {
+          "mode": "home.context.mode",
+          "pool_share": "home.context.pool_share",
+          "min_tokens": "home.context.min_tokens",
+          "max_tokens": "home.context.max_tokens",
+          "target_ratio": "home.context.target_ratio"
+        },
+        "effective_max_tokens": 4096,
+        "target_tokens": 2662
+      },
+      "compaction": {
+        "compressed": false,
+        "summary": "",
+        "baseline_tokens": 39,
+        "dynamic_tokens": 0
+      },
       "root_refs": [],
       "chars": 66,
       "image_bytes": 0,
@@ -184,15 +197,21 @@
       ]
     },
     {
+      "id": "memory",
+      "owner": "memory",
+      "slot": "background",
+      "shape": "state",
+      "order": 50,
+      "capabilities": [],
       "tokens": 97,
       "budget": {
         "mode": "exempt_unbounded",
-        "effective_max_tokens": null,
-        "target_tokens": null,
         "pool_share": null,
         "target_ratio": null,
         "global_reclaim": false,
-        "config_path": null
+        "config": null,
+        "effective_max_tokens": null,
+        "target_tokens": null
       },
       "compaction": {
         "compressed": false,
@@ -200,12 +219,6 @@
         "baseline_tokens": null,
         "dynamic_tokens": null
       },
-      "id": "memory",
-      "owner": "memory",
-      "slot": "background",
-      "shape": "state",
-      "order": 50,
-      "capabilities": [],
       "root_refs": [],
       "chars": 194,
       "image_bytes": 0,
@@ -218,22 +231,6 @@
       ]
     },
     {
-      "tokens": 699,
-      "budget": {
-        "mode": "pool_share",
-        "effective_max_tokens": 8192,
-        "target_tokens": 4915,
-        "pool_share": 0.6,
-        "target_ratio": 0.6,
-        "global_reclaim": true,
-        "config_path": "context.trace.mode"
-      },
-      "compaction": {
-        "compressed": false,
-        "summary": "",
-        "baseline_tokens": 0,
-        "dynamic_tokens": 699
-      },
       "id": "trace",
       "owner": "context",
       "slot": "trace",
@@ -245,6 +242,28 @@
         "reclaim",
         "search"
       ],
+      "tokens": 699,
+      "budget": {
+        "mode": "pool_share",
+        "pool_share": 0.6,
+        "target_ratio": 0.6,
+        "global_reclaim": true,
+        "config": {
+          "mode": "context.trace.mode",
+          "pool_share": "context.trace.pool_share",
+          "min_tokens": "context.trace.min_tokens",
+          "max_tokens": "context.trace.max_tokens",
+          "target_ratio": "context.trace.target_ratio"
+        },
+        "effective_max_tokens": 8192,
+        "target_tokens": 4915
+      },
+      "compaction": {
+        "compressed": false,
+        "summary": "",
+        "baseline_tokens": 0,
+        "dynamic_tokens": 699
+      },
       "root_refs": [
         "turn:trace/2026-11-29/1"
       ],
@@ -255,15 +274,24 @@
       "protected_refs": []
     },
     {
+      "id": "plan",
+      "owner": "context",
+      "slot": "working",
+      "shape": "state",
+      "order": 10,
+      "capabilities": [],
       "tokens": 35,
       "budget": {
         "mode": "fixed",
-        "effective_max_tokens": 2048,
-        "target_tokens": 1433,
         "pool_share": null,
         "target_ratio": 0.7,
         "global_reclaim": false,
-        "config_path": "context.plan_max_tokens"
+        "config": {
+          "max_tokens": "context.plan_max_tokens",
+          "target_ratio": "context.plan_target_ratio"
+        },
+        "effective_max_tokens": 2048,
+        "target_tokens": 1433
       },
       "compaction": {
         "compressed": false,
@@ -271,12 +299,6 @@
         "baseline_tokens": null,
         "dynamic_tokens": null
       },
-      "id": "plan",
-      "owner": "context",
-      "slot": "working",
-      "shape": "state",
-      "order": 10,
-      "capabilities": [],
       "root_refs": [],
       "chars": 28,
       "image_bytes": 0,
@@ -285,15 +307,23 @@
       "protected_refs": []
     },
     {
+      "id": "workspace",
+      "owner": "workspace",
+      "slot": "working",
+      "shape": "state",
+      "order": 20,
+      "capabilities": [],
       "tokens": 72,
       "budget": {
         "mode": "fixed",
-        "effective_max_tokens": 3000,
-        "target_tokens": 3000,
         "pool_share": null,
         "target_ratio": 1.0,
         "global_reclaim": false,
-        "config_path": "workspace.max_context_tokens"
+        "config": {
+          "max_tokens": "workspace.max_context_tokens"
+        },
+        "effective_max_tokens": 3000,
+        "target_tokens": 3000
       },
       "compaction": {
         "compressed": true,
@@ -301,12 +331,6 @@
         "baseline_tokens": null,
         "dynamic_tokens": null
       },
-      "id": "workspace",
-      "owner": "workspace",
-      "slot": "working",
-      "shape": "state",
-      "order": 20,
-      "capabilities": [],
       "root_refs": [],
       "chars": 179,
       "image_bytes": 0,
@@ -315,15 +339,24 @@
       "protected_refs": []
     },
     {
+      "id": "jobs",
+      "owner": "jobs",
+      "slot": "working",
+      "shape": "state",
+      "order": 30,
+      "capabilities": [],
       "tokens": 110,
       "budget": {
         "mode": "fixed",
-        "effective_max_tokens": 1536,
-        "target_tokens": 998,
         "pool_share": null,
         "target_ratio": 0.65,
         "global_reclaim": false,
-        "config_path": "jobs.max_context_tokens"
+        "config": {
+          "max_tokens": "jobs.max_context_tokens",
+          "target_ratio": "jobs.context_target_ratio"
+        },
+        "effective_max_tokens": 1536,
+        "target_tokens": 998
       },
       "compaction": {
         "compressed": false,
@@ -331,12 +364,6 @@
         "baseline_tokens": null,
         "dynamic_tokens": null
       },
-      "id": "jobs",
-      "owner": "jobs",
-      "slot": "working",
-      "shape": "state",
-      "order": 30,
-      "capabilities": [],
       "root_refs": [],
       "chars": 234,
       "image_bytes": 0,
@@ -345,15 +372,24 @@
       "protected_refs": []
     },
     {
+      "id": "connections",
+      "owner": "subagent",
+      "slot": "working",
+      "shape": "state",
+      "order": 40,
+      "capabilities": [],
       "tokens": 0,
       "budget": {
         "mode": "fixed",
-        "effective_max_tokens": 1024,
-        "target_tokens": 716,
         "pool_share": null,
         "target_ratio": 0.7,
         "global_reclaim": false,
-        "config_path": "capabilities.subagent.max_connections_tokens"
+        "config": {
+          "max_tokens": "capabilities.subagent.max_connections_tokens",
+          "target_ratio": "capabilities.subagent.connections_target_ratio"
+        },
+        "effective_max_tokens": 1024,
+        "target_tokens": 716
       },
       "compaction": {
         "compressed": false,
@@ -361,12 +397,6 @@
         "baseline_tokens": null,
         "dynamic_tokens": null
       },
-      "id": "connections",
-      "owner": "subagent",
-      "slot": "working",
-      "shape": "state",
-      "order": 40,
-      "capabilities": [],
       "root_refs": [],
       "chars": 0,
       "image_bytes": 0,

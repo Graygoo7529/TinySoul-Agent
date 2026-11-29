@@ -44,19 +44,17 @@
       "title": "CompactionResponse",
       "type": "object"
     },
+    "ContextScenario": {
+      "enum": [
+        "user",
+        "home_reflection",
+        "memory_reflection"
+      ],
+      "type": "string"
+    },
     "ContextSegmentResponse": {
       "additionalProperties": true,
       "properties": {
-        "tokens": {
-          "title": "Tokens",
-          "type": "integer"
-        },
-        "budget": {
-          "$ref": "#/$defs/SegmentBudgetResponse"
-        },
-        "compaction": {
-          "$ref": "#/$defs/CompactionResponse"
-        },
         "id": {
           "title": "Id",
           "type": "string"
@@ -83,6 +81,16 @@
           },
           "title": "Capabilities",
           "type": "array"
+        },
+        "tokens": {
+          "title": "Tokens",
+          "type": "integer"
+        },
+        "budget": {
+          "$ref": "#/$defs/SegmentBudgetResponse"
+        },
+        "compaction": {
+          "$ref": "#/$defs/CompactionResponse"
         },
         "root_refs": {
           "items": {
@@ -124,14 +132,14 @@
         }
       },
       "required": [
-        "tokens",
-        "budget",
-        "compaction",
         "id",
         "owner",
         "slot",
         "shape",
-        "order"
+        "order",
+        "tokens",
+        "budget",
+        "compaction"
       ],
       "title": "ContextSegmentResponse",
       "type": "object"
@@ -235,34 +243,84 @@
       "title": "ResourceLocatorResponse",
       "type": "object"
     },
+    "SegmentBudgetConfigResponse": {
+      "additionalProperties": true,
+      "properties": {
+        "mode": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mode"
+        },
+        "pool_share": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pool Share"
+        },
+        "min_tokens": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min Tokens"
+        },
+        "max_tokens": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Tokens"
+        },
+        "target_ratio": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Ratio"
+        }
+      },
+      "title": "SegmentBudgetConfigResponse",
+      "type": "object"
+    },
     "SegmentBudgetResponse": {
       "additionalProperties": true,
       "properties": {
         "mode": {
+          "enum": [
+            "fixed",
+            "pool_share",
+            "exempt_unbounded"
+          ],
           "title": "Mode",
           "type": "string"
-        },
-        "effective_max_tokens": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Effective Max Tokens"
-        },
-        "target_tokens": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ],
-          "title": "Target Tokens"
         },
         "pool_share": {
           "anyOf": [
@@ -290,26 +348,47 @@
           "title": "Global Reclaim",
           "type": "boolean"
         },
-        "config_path": {
+        "config": {
           "anyOf": [
             {
-              "type": "string"
+              "$ref": "#/$defs/SegmentBudgetConfigResponse"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "effective_max_tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
             },
             {
               "type": "null"
             }
           ],
-          "title": "Config Path"
+          "title": "Effective Max Tokens"
+        },
+        "target_tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Target Tokens"
         }
       },
       "required": [
         "mode",
-        "effective_max_tokens",
-        "target_tokens",
         "pool_share",
         "target_ratio",
         "global_reclaim",
-        "config_path"
+        "config",
+        "effective_max_tokens",
+        "target_tokens"
       ],
       "title": "SegmentBudgetResponse",
       "type": "object"
@@ -323,6 +402,9 @@
     "generation_id": {
       "title": "Generation Id",
       "type": "string"
+    },
+    "scenario": {
+      "$ref": "#/$defs/ContextScenario"
     },
     "captured_at": {
       "title": "Captured At",
@@ -366,6 +448,7 @@
   "required": [
     "window",
     "generation_id",
+    "scenario",
     "captured_at",
     "turn_id",
     "measurement"

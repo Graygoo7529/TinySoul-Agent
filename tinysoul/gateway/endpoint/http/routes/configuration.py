@@ -27,6 +27,7 @@ from ..schemas import (
     ConfigPatchRequest,
     ConfigResponse,
     ConfigSetMutationRequest,
+    ContextLayoutResponse,
     ModelCapabilityLookupRequest,
     ModelCapabilityLookupResponse,
     NetworkStatusResponse,
@@ -86,6 +87,14 @@ def register_configuration_routes(app: FastAPI, engine: EndpointEngine) -> None:
     )
     async def action_catalog(scenario: str = "user") -> JsonObject:
         return await engine.configuration.actions(scenario=scenario)
+
+    @app.get(
+        "/v2/config/context",
+        response_model=ContextLayoutResponse,
+        response_model_exclude_unset=True,
+    )
+    async def context_layout(scenario: str = "user") -> JsonObject:
+        return await engine.configuration.context(scenario=scenario)
 
     @app.patch(
         "/v2/config",

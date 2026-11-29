@@ -1,6 +1,7 @@
 """Refresh a Working State projection only through a captured Context batch."""
 
 from tinysoul.kernel.context.budget import SegmentBudgetSpec
+from ..config import CONNECTIONS_BUDGET_CONFIG
 
 
 from dataclasses import dataclass
@@ -102,7 +103,7 @@ def connections_registration(
             budget=SegmentBudgetSpec.fixed(
                 engine.settings.max_connections_tokens,
                 engine.settings.connections_target_ratio,
-                "capabilities.subagent.max_connections_tokens",
+                CONNECTIONS_BUDGET_CONFIG,
             ),
         ),
         provider=ConnectionsProvider(engine),

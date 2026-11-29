@@ -44,6 +44,7 @@ CONTRACT_MODELS: dict[str, type[BaseModel]] = {
     "runtime-status": responses.RuntimeStatusResponse,
     "command-receipt": responses.CommandReceiptResponse,
     "context-overview": responses.ContextOverviewResponse,
+    "context-layout": responses.ContextLayoutResponse,
     "context-messages": responses.ContextMessagesResponse,
     "resource-locator": responses.ResourceLocatorResponse,
     "resource-resolve": responses.ResourceResolveResponse,
@@ -65,6 +66,7 @@ CONTRACT_MODELS: dict[str, type[BaseModel]] = {
 EXAMPLE_SCHEMAS = {
     "runtime-status": "runtime-status",
     "context-overview": "context-overview",
+    "config-context": "context-layout",
     "context-trace-page": "page",
     "context-messages": "context-messages",
     "home-effective": "page",
@@ -280,6 +282,33 @@ async def collect_contract_responses(root: Path) -> dict[str, JsonObject]:
             )
             assert applied["state"] == "active" and applied["pending_reload"] is False
             samples["config-apply"] = applied
+            layout = await get("/v2/config/context")
+            samples["config-context"] = layout
+            fields = cast(list[JsonObject], (await get("/v2/config/catalog"))["fields"])
+            paths = {str(field["path"]) for field in fields}
+            for scenario in ("user", "home_reflection", "memory_reflection"):
+                declared = await get("/v2/config/context", scenario=scenario)
+                assert declared["scenario"] == scenario
+                if scenario == "user":
+                    assert declared == layout
+                budgets = {
+                    str(row["id"]): cast(JsonObject, row["budget"])
+                    for row in cast(list[JsonObject], declared["segments"])
+                }
+                assert ("workspace_archive" in budgets) == (scenario == "memory_reflection")
+                assert budgets["workspace"]["config"] == {"max_tokens": "workspace.max_context_tokens"}
+                assert budgets["jobs"]["config"] == {
+                    "max_tokens": "jobs.max_context_tokens", "target_ratio": "jobs.context_target_ratio"
+                }
+                for budget in budgets.values():
+                    assert "config_path" not in budget
+                    links = budget["config"]
+                    if budget["mode"] == "exempt_unbounded":
+                        assert links is None and budget["target_ratio"] is None
+                    else:
+                        assert isinstance(links, dict) and all(path in paths for path in links.values())
+            unknown = await client.get("/v2/config/context", params={"scenario": "unknown"})
+            assert unknown.status_code == 422 and unknown.json()["error"]["code"] == "config.invalid_scenario"
             for view in ("saved", "active"):
                 _validate("configuration", await get("/v2/config", view=view))
             samples["preset"] = await post(
@@ -408,8 +437,18 @@ async def collect_contract_responses(root: Path) -> dict[str, JsonObject]:
                 "/v2/requests/contract-turn/context"
             )
             overview = samples["context-overview"]
+            assert overview["scenario"] == layout["scenario"] == "user"
+            assert overview["generation_id"] == layout["generation_id"]
             rows = cast(list[JsonObject], overview["segments"])
+            for actual, declared in zip(rows, cast(list[JsonObject], layout["segments"]), strict=True):
+                assert {k: actual[k] for k in declared if k != "budget"} == {
+                    k: v for k, v in declared.items() if k != "budget"
+                }
+                budget = cast(JsonObject, actual["budget"])
+                assert "config_path" not in budget
+                assert budget["config"] == cast(JsonObject, declared["budget"])["config"]
             window = cast(JsonObject, overview["window"])
+            assert window["reference_window_tokens"] == cast(JsonObject, layout["window"])["reference_window_tokens"]
             assert window["used_message_tokens"] == sum(cast(int, row["tokens"]) for row in rows)
             memory_view = next(row for row in rows if row["id"] == "memory")
             assert memory_view["shape"] == "state" and memory_view["available_refs"] == []

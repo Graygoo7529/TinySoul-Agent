@@ -22,6 +22,7 @@ from tinysoul.kernel.context.errors import ContextContractError
 from tinysoul.kernel.identity import TurnIdentity, TurnIdentityError
 from tinysoul.kernel.jobs import JobSnapshot
 from tinysoul.kernel.jobs.failures import JobError, JobRequestError
+from tinysoul.kernel.loop.assembly import TurnProfile
 from tinysoul.kernel.loop.turn import TurnOutcome
 from tinysoul.kernel.registration import ServiceLifetime, ServiceRegistry
 from tinysoul.plugins.capabilities.expand.engine import ExpandEngine
@@ -213,20 +214,25 @@ class AgentRuntimeServices:
             raise AgentTurnUnavailableError("Request has no executing Turn")
         return handle.turn_id
 
-    def _context_for(self, generation: AgentGeneration, turn_id: str) -> ContextEngine:
+    def _profile_for(self, generation: AgentGeneration, turn_id: str) -> TurnProfile:
         for profile in generation.profiles:
             if profile.context.active_turn_id == turn_id:
-                return profile.context
+                return profile
         raise AgentServiceUnavailableError(module="context", kind="context.unavailable")
+
+    def _context_for(self, generation: AgentGeneration, turn_id: str) -> ContextEngine:
+        return self._profile_for(generation, turn_id).context
 
     async def context_overview(self, request_id: str) -> JsonObject:
         self._require_open()
         turn_id = self._request_turn_id(request_id)
         async with self._handle.read() as generation:
+            profile = self._profile_for(generation, turn_id)
             return {
                 "generation_id": self._handle.generation_id,
+                "scenario": profile.kind.value,
                 "captured_at": datetime.now(timezone.utc).isoformat(),
-                **self._context_for(generation, turn_id).installed_overview(),
+                **profile.context.installed_overview(),
             }
 
     async def context_segment(
@@ -584,14 +590,28 @@ class AgentRuntimeServices:
                 module="jobs", kind=exc.kind.value
             ) from exc
 
+    def _scenario_profile(self, generation: AgentGeneration, scenario: str) -> TurnProfile:
+        for profile in generation.profiles:
+            if profile.kind.value == scenario:
+                return profile
+        raise AgentContractError("Unknown scenario")
+
+    async def context_layout(self, *, scenario: str = "user") -> JsonObject:
+        self._require_open()
+        async with self._handle.read() as generation:
+            self._require_open()
+            profile = self._scenario_profile(generation, scenario)
+            return {
+                "generation_id": self._handle.generation_id,
+                "scenario": profile.kind.value,
+                **profile.context.layout(),
+            }
+
     async def action_catalog(self, *, scenario: str = "user") -> JsonObject:
         self._require_open()
         async with self._handle.read() as generation:
             self._require_open()
-            for profile in generation.profiles:
-                if profile.kind.value == scenario:
-                    return profile.action.catalog_json()
-            raise AgentContractError("Unknown Action scenario")
+            return self._scenario_profile(generation, scenario).action.catalog_json()
 
     async def job_detail(self, request_id: str, job_id: str) -> JsonObject:
         self._require_open()

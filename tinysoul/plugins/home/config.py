@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from tinysoul.kernel.context.budget import (
     BudgetMode,
+    SegmentBudgetConfig,
     SegmentBudgetSpec,
     parse_segment_budget,
 )
@@ -22,7 +23,7 @@ DEFAULT_MAX_SKILL_CATALOG_TOKENS = 2048
 
 
 DEFAULT_CONTEXT_BUDGET = SegmentBudgetSpec(
-    BudgetMode.POOL_SHARE, 16384, 0.15, 4096, 0.65, True, "home.context.mode"
+    BudgetMode.POOL_SHARE, 16384, 0.15, 4096, 0.65, True, SegmentBudgetConfig.full("home.context")
 )
 
 

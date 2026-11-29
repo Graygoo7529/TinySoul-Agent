@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from copy import deepcopy
 from dataclasses import dataclass, replace
 from ..budget import SegmentBudgetSpec
@@ -79,8 +79,17 @@ TRACE = SegmentDescriptor(
 )
 PLAN = SegmentDescriptor("plan", "context", SegmentSlot.WORKING, 10)
 JOURNAL = SegmentDescriptor("journal", "context", SegmentSlot.BACKGROUND, 39)
-CORE_DESCRIPTORS = (IDENTITY, INPUTS, TRACE, PLAN, JOURNAL)
-CORE_SEGMENT_IDS = frozenset(item.id for item in CORE_DESCRIPTORS)
+
+
+def core_descriptors(
+    *, trace_budget: SegmentBudgetSpec, plan_budget: SegmentBudgetSpec
+) -> dict[str, SegmentDescriptor]:
+    descriptors = (
+        IDENTITY, INPUTS, JOURNAL,
+        replace(TRACE, budget=trace_budget),
+        replace(PLAN, budget=plan_budget),
+    )
+    return {item.id: item for item in descriptors}
 
 
 @dataclass(frozen=True)
@@ -428,32 +437,31 @@ def core_registrations(
     inputs: InputsSegment,
     plan: PlanSegment,
     trace: TraceSegment,
-    trace_budget: SegmentBudgetSpec,
-    plan_budget: SegmentBudgetSpec,
+    descriptors: Mapping[str, SegmentDescriptor],
 ) -> tuple[RegisteredSegment, ...]:
     return (
         ReadOnlySegmentRegistration(
-            IDENTITY, CoreSegmentProvider(FixedTextSegment(identity, True))
+            descriptors[IDENTITY.id], CoreSegmentProvider(FixedTextSegment(identity, True))
         ),
         ReadOnlySegmentRegistration(
-            JOURNAL, CoreSegmentProvider(FixedTextSegment(journal))
+            descriptors[JOURNAL.id], CoreSegmentProvider(FixedTextSegment(journal))
         ),
         SegmentRegistration(
-            INPUTS,
+            descriptors[INPUTS.id],
             CoreSegmentProvider(inputs),
             SIGNAL_INPUT_APPEND,
             InputAppend,
             parse_input_append_signal,
         ),
         SegmentRegistration(
-            replace(PLAN, budget=plan_budget),
+            descriptors[PLAN.id],
             CoreSegmentProvider(plan),
             SIGNAL_WORKING_PATCH,
             WorkingPatch,
             _working_update,
         ),
         SegmentRegistration(
-            replace(TRACE, budget=trace_budget),
+            descriptors[TRACE.id],
             CoreSegmentProvider(trace),
             SIGNAL_TRACE_APPEND,
             TraceAppend,

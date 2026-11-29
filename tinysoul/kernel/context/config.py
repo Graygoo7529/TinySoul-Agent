@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from tinysoul.kernel.context.budget import (
     BudgetMode,
+    SegmentBudgetConfig,
     SegmentBudgetSpec,
     parse_segment_budget,
 )
@@ -17,7 +18,10 @@ from tinysoul.infra.continuation import MIN_CONTINUATION_PAGE_CHARS
 
 
 DEFAULT_TRACE_BUDGET = SegmentBudgetSpec(
-    BudgetMode.POOL_SHARE, 49152, 0.6, 8192, 0.6, True, "context.trace.mode"
+    BudgetMode.POOL_SHARE, 49152, 0.6, 8192, 0.6, True, SegmentBudgetConfig.full("context.trace")
+)
+PLAN_BUDGET_CONFIG = SegmentBudgetConfig(
+    max_tokens="context.plan_max_tokens", target_ratio="context.plan_target_ratio"
 )
 
 
@@ -91,7 +95,7 @@ class ContextSettings:
                 "Reserve must be nonnegative", key="context.reserved_overhead_tokens"
             )
         SegmentBudgetSpec.fixed(
-            self.plan_max_tokens, self.plan_target_ratio, "context.plan_max_tokens"
+            self.plan_max_tokens, self.plan_target_ratio, PLAN_BUDGET_CONFIG
         )
         _require_positive(self.trace_chunk_tokens, "trace_chunk_tokens")
         if self.trace_branch_factor < 2:

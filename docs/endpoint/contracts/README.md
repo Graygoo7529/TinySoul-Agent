@@ -33,6 +33,7 @@ OpenAPI field definitions. Owner content remains JSON-safe dynamic data.
 | Search result | `search-page.json` | `search-evidence` |
 | Job detail/output | `job.json`, `job-output.json` | `job-detail`, `job-output` |
 | Configuration and presets | `configuration.json`, `config-mutation.json`, `preset.json` | `config-views`, `config-apply`, `preset` |
+| Activated Context layout (no Turn required) | `context-layout.json` | `config-context` |
 | Project presentation | `presentation-config.json`, `presentation-assets.json` | `presentation-config`, `presentation-assets` |
 | Navigation and runtime | `context-overview.json`, `resource-resolve.json`, `runtime-status.json` | `context-overview`, `memory-fragment`, `runtime-status` |
 

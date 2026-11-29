@@ -69,9 +69,16 @@ Provider/endpoint 等嵌套对象编辑保留其它字段；专用 provider 仍�
 
 - `GET /v2/config?view=saved|active`：默认 saved；active 来自最后成功发布的配置快照，saved 读取当前配置文件。两者都包含 activity、sources、effective fields、Runtime generation/activation、LLM Provider 凭据就绪状态和 process shell projection。pending_reload 比较保存值与活动值。
 - `GET /v2/config/catalog`：Infra 维护的 surfaces、field groups、collections、field/document descriptors、choices 和 references。
+- `GET /v2/config/context?scenario=user`：当前已激活情景的静态语境布局，空闲时可读。情景为 `user`（默认）、`home_reflection`、`memory_reflection`；未知情景返回 `422 config.invalid_scenario`，Endpoint 未绑定或不可用返回 `409 service.unavailable`。
 - `GET /v2/config/actions?scenario=user`：当前 Runtime Generation 指定情景的 domain/action 定义、visibility、selection、granted/supported/available、runtime policy、tool schema、execution、model_uses、retrieval、source binding。scenario 支持 user、home_reflection、memory_reflection，默认 user；未知情景返回 422 config.invalid_scenario。
 
 Action catalog 是配置页面的运行时投影，不是聊天 Action API；它由当前 Generation 的 ActionEngine 生成，Endpoint 不缓存。
+
+Context 布局返回 `generation_id`、`scenario`、`window` 与按实际装配顺序排列的 `segments`。窗口取 `config_limit_tokens`（已激活配置上限）和 `model_limit_tokens`（Phase1/2 首选模型窗口的较小值）中非空来源的最小值；未设置的来源为 `null`，两者均缺时参考值为 131072。另给出 `reference_window_tokens`、`trigger_ratio`、`target_ratio`、`trigger_tokens` 与 `reserved_overhead_tokens`。这不是某次调用命中的模型窗口。
+
+每段给出 `id/owner/slot/shape/order/capabilities` 和预算声明（模式、上下限、权重、目标比例、是否参与全局回收）。`budget.config` 将可编辑属性映射到 `/v2/config/catalog` 的 `fields[].path`，而非当前模式的生效字段列表。豁免段的 `config` 和 `target_ratio` 为显式 `null`；不可编辑的映射子键不出现。例如 Workspace 只返回 `max_tokens` 的路径。样例见 [config-context.json](contracts/examples/config-context.json)。
+
+PATCH 保存后布局不变，成功 apply/reload 后才换代，激活失败仍返回上次成功的布局。布局不计算草稿或候选模型，不含本轮弹性池、实占、引用或折叠。客户端应按 `(generation_id, scenario)` 与活动 Overview 配对；不能把旧代模型窗口当成草稿更换任务链后的精确预览。
 
 `GET /v2/config/catalog` 的 collection 条目中，`create_source` 是可选字符串；未声明时省略该字段。Provider、任务链等保留固定创建来源；`llm.models` 不声明默认文件，由前端根据 family 与当前 saved + draft 来源选择目标。`allow_create` 独立表达是否允许创建，不能以缺少固定来源判断集合不可创建。新文件使用 `create_source` 操作，已加载空文件直接使用 `set`；同批向一个新文件添加多个模型只声明一次创建。PATCH 操作始终携带明确的 source_id。
 

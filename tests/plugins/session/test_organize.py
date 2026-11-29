@@ -73,7 +73,7 @@ def _session(tmp_path: Path, *, budget: int = 24000, page: int = 8000) -> Sessio
     result = SessionEngine(
         SessionSettings(
             root=tmp_path / "session",
-            context=SegmentBudgetSpec.fixed(budget, 0.65, "session.context.mode"),
+            context=SegmentBudgetSpec.fixed(budget, 0.65),
             max_inspect_chars=page,
         )
     )

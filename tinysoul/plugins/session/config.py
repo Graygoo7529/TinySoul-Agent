@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from tinysoul.kernel.context.budget import (
     BudgetMode,
+    SegmentBudgetConfig,
     SegmentBudgetSpec,
     parse_segment_budget,
 )
@@ -18,7 +19,7 @@ from tinysoul.infra.continuation import MIN_CONTINUATION_PAGE_CHARS
 
 
 DEFAULT_CONTEXT_BUDGET = SegmentBudgetSpec(
-    BudgetMode.POOL_SHARE, 24576, 0.25, 4096, 0.65, True, "session.context.mode"
+    BudgetMode.POOL_SHARE, 24576, 0.25, 4096, 0.65, True, SegmentBudgetConfig.full("session.context")
 )
 
 

@@ -9,6 +9,7 @@ from tests.support.project import create_test_project
 from tinysoul.agent.composition.assembly import AgentRuntime
 from tinysoul.agent.composition.builder import standard_agent
 from tinysoul.agent.config import AgentSettings
+from tinysoul.agent.lifecycle.day import AgentDayCoordinator
 from tinysoul.gateway.endpoint import EndpointSettings
 from tinysoul.gateway.endpoint.host import mount_endpoint
 from tinysoul.gateway.endpoint.http import create_endpoint_app
@@ -30,6 +31,57 @@ from tests.agent.composition.support import (
 )
 
 pytestmark = pytest.mark.integration
+
+
+async def test_context_layout_tracks_publication_not_saved_or_failed_candidates(
+    tmp_path: Path, endpoint_runtimes: list[AgentRuntime], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    root = tmp_path / "project"
+    create_test_project(root)
+    runtime = await (
+        standard_agent(root).with_config_environment(ConfigEnvironment.from_project_root(root, env={}))
+        .with_llm_runner(FakeLLM(())).build().build_runtime()
+    )
+    endpoint_runtimes.append(runtime)
+    endpoint = mount_endpoint(runtime, EndpointSettings(token="x" * 32))
+    await runtime.activate()
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=create_endpoint_app(endpoint, endpoint.settings)),
+        base_url="http://test", headers={"Authorization": f"Bearer {'x' * 32}"},
+    ) as client:
+        async def layout():
+            response = await client.get("/v2/config/context")
+            assert response.status_code == 200, response.text
+            return response.json()
+
+        def change(key, value):
+            return {"source_id": "project:configs/session.toml", "op": "set",
+                    "path": f"session.context.{key}", "value": value}
+
+        before = await layout()
+        saved = await client.patch("/v2/config", json={
+            "operations": [change("mode", "fixed"), change("max_tokens", 3073)]
+        })
+        assert saved.status_code == 200 and saved.json()["state"] == "saved"
+        assert await layout() == before
+        activated = await client.post("/v2/config/reload")
+        assert activated.status_code == 200, activated.text
+        active = await layout()
+        assert active["generation_id"] == activated.json()["generation_id"] != before["generation_id"]
+        budget = next(row["budget"] for row in active["segments"] if row["id"] == "session")
+        assert budget["mode"] == "fixed" and budget["max_tokens"] == 3073
+        assert budget["pool_share"] is None and budget["min_tokens"] == 0
+        assert budget["config"] == {k: f"session.context.{k}" for k in
+                                    ("mode", "max_tokens", "min_tokens", "pool_share", "target_ratio")}
+
+        # Fail after a valid candidate is built, before publication (not PATCH validation).
+        async def fail_preflight(self, *, scope):
+            raise RuntimeException(reason=RUNTIME_STARTUP_FAILED, message="candidate preflight failed")
+
+        monkeypatch.setattr(AgentDayCoordinator, "preflight", fail_preflight)
+        failed = await client.post("/v2/config/apply", json={"operations": [change("max_tokens", 4097)]})
+        assert failed.status_code == 500 and failed.json()["error"]["code"] == "config.activation_failed"
+        assert await layout() == active
 
 
 async def test_agent_builder_mounts_endpoint_as_service_and_model_output_source(

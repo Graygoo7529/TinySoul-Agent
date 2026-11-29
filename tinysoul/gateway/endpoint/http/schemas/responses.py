@@ -87,14 +87,33 @@ class ResourceResolveResponse(ContractResponse):
     resolved_from: str | None = None
 
 
-class SegmentBudgetResponse(ContractResponse):
-    mode: str
-    effective_max_tokens: int | None
-    target_tokens: int | None
+type ContextScenario = Literal["user", "home_reflection", "memory_reflection"]
+
+
+class SegmentBudgetConfigResponse(ContractResponse):
+    mode: str | None = None
+    pool_share: str | None = None
+    min_tokens: str | None = None
+    max_tokens: str | None = None
+    target_ratio: str | None = None
+
+
+class _BudgetResponse(ContractResponse):
+    mode: Literal["fixed", "pool_share", "exempt_unbounded"]
     pool_share: float | None
     target_ratio: float | None
     global_reclaim: bool
-    config_path: str | None
+    config: SegmentBudgetConfigResponse | None
+
+
+class SegmentBudgetResponse(_BudgetResponse):
+    effective_max_tokens: int | None
+    target_tokens: int | None
+
+
+class ContextLayoutBudgetResponse(_BudgetResponse):
+    max_tokens: int | None
+    min_tokens: int
 
 
 class CompactionResponse(ContractResponse):
@@ -104,27 +123,49 @@ class CompactionResponse(ContractResponse):
     dynamic_tokens: int | None
 
 
-class ContextWindowResponse(ContractResponse):
+class _WindowResponse(ContractResponse):
     reference_window_tokens: int
     trigger_ratio: float
     target_ratio: float
     trigger_tokens: int
     reserved_overhead_tokens: int
+
+
+class ContextLayoutWindowResponse(_WindowResponse):
+    config_limit_tokens: int | None
+    model_limit_tokens: int | None
+
+
+class ContextWindowResponse(_WindowResponse):
     fixed_baseline_tokens: int
     elastic_pool_tokens: int
     used_message_tokens: int
 
 
-class ContextSegmentResponse(ContractResponse):
-    tokens: int
-    budget: SegmentBudgetResponse
-    compaction: CompactionResponse
+class _SegmentDeclarationResponse(ContractResponse):
     id: str
     owner: str
     slot: str
     shape: str
     order: int
     capabilities: list[str] = Field(default_factory=list)
+
+
+class ContextLayoutSegmentResponse(_SegmentDeclarationResponse):
+    budget: ContextLayoutBudgetResponse
+
+
+class ContextLayoutResponse(ContractResponse):
+    generation_id: str
+    scenario: ContextScenario
+    window: ContextLayoutWindowResponse
+    segments: list[ContextLayoutSegmentResponse]
+
+
+class ContextSegmentResponse(_SegmentDeclarationResponse):
+    tokens: int
+    budget: SegmentBudgetResponse
+    compaction: CompactionResponse
     root_refs: list[str] = Field(default_factory=list)
     chars: int = 0
     image_bytes: int = 0
@@ -136,6 +177,7 @@ class ContextSegmentResponse(ContractResponse):
 class ContextOverviewResponse(ContractResponse):
     window: ContextWindowResponse
     generation_id: str
+    scenario: ContextScenario
     captured_at: str
     turn_id: str
     measurement: str

@@ -122,6 +122,15 @@ def test_endpoint_settings_reject_invalid_websocket_heartbeat(
         EndpointSettings(token=TOKEN, websocket_heartbeat_seconds=value)
 
 
+def test_unbound_endpoint_has_no_context_layout(tmp_path: Path) -> None:
+    engine, _, _ = _engine(tmp_path)
+    engine.unbind()
+    client = TestClient(create_endpoint_app(engine, engine.settings))
+    response = client.get("/v2/config/context", headers=_auth())
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "service.unavailable"
+
+
 def test_endpoint_auth_input_and_status(tmp_path: Path) -> None:
     engine, gateway, _events = _engine(tmp_path)
     client = TestClient(create_endpoint_app(engine, engine.settings))
@@ -154,6 +163,7 @@ def test_endpoint_auth_input_and_status(tmp_path: Path) -> None:
     openapi = client.get("/openapi.json", headers=_auth()).json()
     assert "/v2/events" in openapi["paths"]
     assert "/v2/config/actions" in openapi["paths"]
+    assert "/v2/config/context" in openapi["paths"]
     assert "/v2/actions/catalog" not in openapi["paths"]
     assert "/v2/config/validate" not in openapi["paths"]
     assert "/v2/config/sections/{section_id}" not in openapi["paths"]
@@ -1432,6 +1442,9 @@ class _EndpointServices:
 
     async def action_catalog(self, *, scenario: str = "user") -> JsonObject:
         return {"domains": [], "actions": []}
+
+    async def context_layout(self, *, scenario: str = "user") -> JsonObject:
+        raise AgentSDKError("Test service has no Context assembly")
 
     async def reflection_status(
         self, *, before: CalendarDay | None = None

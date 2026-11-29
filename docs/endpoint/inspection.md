@@ -41,11 +41,13 @@ Reply 的 title 在各读取入口中保留核心问题及回答线索；部分�
 
 ## Turn、Context 与 Session
 
+活动 Overview 的 `scenario` 来自该正式 Turn 此刻已打开的 profile，而不是从请求类型推断。与 `/v2/config/context` 按 `(generation_id, scenario)` 配对后，才可对照声明和实占。`segments[].budget.config` 在两侧相同：豁免段为 `null`，其余只含 owner 真正可编辑的属性及目录路径。Daily 定时触发产出的 Home 和 Memory 有各自的请求和 Turn，分别查询其 Overview。
+
 | GET 路径 | 参数 | 响应来源与内容 |
 | --- | --- | --- |
 | /days | before?, limit? | items[{day,active}]、next_before；活动及归档日 |
 | /requests/{request_id}/interactions | continuation?, limit?, max_chars? | turn_id/generation_id/day/state、items、pending_items；完成后 result |
-| /requests/{request_id}/context | 无 | turn_id/generation_id/day/captured_at、measurement、window、segments、resolved_references |
+| /requests/{request_id}/context | 无 | turn_id/generation_id/scenario/day/captured_at、measurement、window、segments、resolved_references |
 | /requests/{request_id}/context/segments/{segment_id} | continuation?, max_chars? | turn_id/segment_id、messages[{message_index,message}]；可选 next_continuation/content_fragment |
 | /requests/{request_id}/context/background | continuation?, max_chars? | 当前 Turn 已安装 Home/Memory 等 Heap 的正文快照；只读、不读取 owner 当前文件 |
 | /requests/{request_id}/context/inspect | ref、query?、continuation? | 既有 DisclosurePage |

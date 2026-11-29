@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from .budget import SegmentBudgetSpec
-from .config import DEFAULT_TRACE_BUDGET
+from .config import DEFAULT_TRACE_BUDGET, PLAN_BUDGET_CONFIG
 
 from dataclasses import dataclass, field, replace
 from datetime import date
@@ -54,11 +54,10 @@ from .background import (
     check_background_patches,
 )
 from .builtin.core import (
-    CORE_DESCRIPTORS,
-    CORE_SEGMENT_IDS,
     InputsSegment,
     PlanSegment,
     TraceSegment,
+    core_descriptors,
     core_registrations,
 )
 from .builtin.trace import (
@@ -231,7 +230,8 @@ class ContextEngine:
     def __init__(
         self,
         *,
-        reference_window: int,
+        config_window_limit: int | None,
+        model_window_limit: int | None,
         reserve: int,
         trace_budget: SegmentBudgetSpec,
         plan_budget: SegmentBudgetSpec,
@@ -245,8 +245,16 @@ class ContextEngine:
         compression_target_ratio: float,
         observations: ObservationEmitter | None = None,
     ) -> None:
-        self._window, self._reserve = reference_window, reserve
-        self._trace_budget, self._plan_budget = trace_budget, plan_budget
+        self._config_window_limit = config_window_limit
+        self._model_window_limit = model_window_limit
+        self._window = min(
+            (n for n in (config_window_limit, model_window_limit) if n is not None),
+            default=131072,
+        )
+        self._reserve = reserve
+        self._core_descriptors = core_descriptors(
+            trace_budget=trace_budget, plan_budget=plan_budget
+        )
         self._composer = composer
         self._system_text = system_text
         self._segment_registry = SegmentRegistry()
@@ -334,14 +342,15 @@ class ContextEngine:
             )
         candidate = self._segment_registry
         for registration in registrations:
-            if registration.descriptor.id in CORE_SEGMENT_IDS | {"task_prompt"}:
+            segment_id = registration.descriptor.id
+            if segment_id in self._core_descriptors or segment_id == "task_prompt":
                 raise ContextContractError(
                     "Segment id conflicts with a core projection"
                 )
             for prefix in registration.descriptor.ref_prefixes:
                 if any(
                     prefix.startswith(reserved) or reserved.startswith(prefix)
-                    for descriptor in CORE_DESCRIPTORS
+                    for descriptor in self._core_descriptors.values()
                     for reserved in descriptor.ref_prefixes
                 ):
                     raise ContextContractError(
@@ -424,8 +433,7 @@ class ContextEngine:
                     inputs=self._inputs_segment,
                     plan=self._plan_segment,
                     trace=self._trace_segment,
-                    trace_budget=self._trace_budget,
-                    plan_budget=self._plan_budget,
+                    descriptors=self._core_descriptors,
                 ),
                 *self._segment_registry.registrations,
             )
@@ -599,7 +607,7 @@ class ContextEngine:
 
         problems = self._working.check_patch_sequence(
             tuple(patch for _, _, _, patch in working_candidates),
-            self._plan_budget.max_tokens,
+            self._core_descriptors["plan"].budget.max_tokens,
         )
         for (sequence, signal, call_id, _patch), problem in zip(
             working_candidates, problems
@@ -724,7 +732,7 @@ class ContextEngine:
     def compact_cycle(self) -> None:
         if self._segments is not None:
             self._segments.compact(
-                int(self._window * self._compression_trigger_ratio), self._reserve
+                self._trigger_tokens, self._reserve
             )
 
     def reclaim_pressure(
@@ -735,7 +743,7 @@ class ContextEngine:
 
         background_report = (
             self._segments.compact(
-                int(self._window * self._compression_trigger_ratio),
+                self._trigger_tokens,
                 self._reserve,
                 gap=required_tokens,
                 participating=participating,
@@ -946,12 +954,44 @@ class ContextEngine:
     def active_turn_id(self) -> str:
         return self._turn_id if self._segments is not None else ""
 
+    @property
+    def _trigger_tokens(self) -> int:
+        return int(self._window * self._compression_trigger_ratio)
+
+    def _window_declaration(self) -> JsonObject:
+        return {
+            "reference_window_tokens": self._window,
+            "trigger_ratio": self._compression_trigger_ratio,
+            "target_ratio": self._compression_target_ratio,
+            "trigger_tokens": self._trigger_tokens,
+            "reserved_overhead_tokens": self._reserve,
+        }
+
+    def layout(self) -> JsonObject:
+        """Describe this assembly without opening or rendering its Turn providers."""
+        descriptors = sorted(
+            (
+                *self._core_descriptors.values(),
+                *(r.descriptor for r in self._segment_registry.registrations),
+            ),
+            key=lambda item: item.sort_key,
+        )
+        return {
+            "window": {
+                **self._window_declaration(),
+                "config_limit_tokens": self._config_window_limit,
+                "model_limit_tokens": self._model_window_limit,
+            },
+            "segments": [
+                {**d.declaration_json(), "budget": d.budget.to_json()} for d in descriptors
+            ],
+        }
+
     def installed_overview(self) -> JsonObject:
         self._require_turn()
         if self._segments is None:
             raise ContextContractError("Context segments are unavailable")
-        trigger = int(self._window * self._compression_trigger_ratio)
-        base, pool, sizes = self._segments.budgets(trigger, self._reserve)
+        base, pool, sizes = self._segments.budgets(self._trigger_tokens, self._reserve)
         summaries = self._segments.summaries()
         projections = self._segments.render()
         selections = self._segments.selections()
@@ -962,14 +1002,7 @@ class ContextEngine:
             selection = selections.get(descriptor.id)
             values.append(
                 {
-                    "id": descriptor.id,
-                    "owner": descriptor.owner,
-                    "slot": descriptor.slot.value,
-                    "shape": descriptor.shape.value,
-                    "order": descriptor.order,
-                    "capabilities": sorted(
-                        item.value for item in descriptor.capabilities
-                    ),
+                    **descriptor.declaration_json(),
                     "root_refs": list(
                         self._segments.navigation_refs().get(descriptor.id, ())
                     ),
@@ -993,11 +1026,7 @@ class ContextEngine:
                 "resolved_references": self._segments.resolved_references(),
                 "measurement": "estimated_tokens",
                 "window": {
-                    "reference_window_tokens": self._window,
-                    "trigger_ratio": self._compression_trigger_ratio,
-                    "target_ratio": self._compression_target_ratio,
-                    "trigger_tokens": trigger,
-                    "reserved_overhead_tokens": self._reserve,
+                    **self._window_declaration(),
                     "fixed_baseline_tokens": base,
                     "elastic_pool_tokens": pool,
                     "used_message_tokens": sum(usage.total for usage in sizes.values()),
@@ -1104,7 +1133,7 @@ class ContextEngine:
                 for key, value in (
                     self._segments.seal() if self._segments is not None else {}
                 ).items()
-                if key not in CORE_SEGMENT_IDS
+                if key not in self._core_descriptors
             },
         )
         self._turn_id = ""
@@ -1181,9 +1210,11 @@ class ContextEngineBuilder:
         self._max_image_bytes: int | None = None
         self._trace_budget = DEFAULT_TRACE_BUDGET
         self._plan_budget = SegmentBudgetSpec.fixed(
-            2048, 0.70, "context.plan_max_tokens"
+            2048, 0.70, PLAN_BUDGET_CONFIG
         )
-        self._window, self._reserve = 131072, 16384
+        self._config_window_limit: int | None = None
+        self._model_window_limit: int | None = None
+        self._reserve = 16384
         self._trace_chunk_tokens = 3072
         self._trace_branch_factor = 4
         self._trace_min_hot_entries = 2
@@ -1196,10 +1227,10 @@ class ContextEngineBuilder:
     def with_budgets(
         self, settings: ContextSettings, preferred: int | None
     ) -> ContextEngineBuilder:
-        windows = [
-            size for size in (settings.max_window_tokens, preferred) if size is not None
-        ]
-        self._window = min(windows, default=131072)
+        if preferred is not None and (type(preferred) is not int or preferred <= 0):
+            raise ContextContractError("Preferred model window must be a positive integer")
+        self._config_window_limit = settings.max_window_tokens
+        self._model_window_limit = preferred
         self._reserve, self._trace_budget = (
             settings.reserved_overhead_tokens,
             settings.trace,
@@ -1207,7 +1238,7 @@ class ContextEngineBuilder:
         self._plan_budget = SegmentBudgetSpec.fixed(
             settings.plan_max_tokens,
             settings.plan_target_ratio,
-            "context.plan_max_tokens",
+            PLAN_BUDGET_CONFIG,
         )
         return self
 
@@ -1300,7 +1331,8 @@ class ContextEngineBuilder:
                 "Context compression target ratio must be below the trigger ratio"
             )
         return ContextEngine(
-            reference_window=self._window,
+            config_window_limit=self._config_window_limit,
+            model_window_limit=self._model_window_limit,
             reserve=self._reserve,
             trace_budget=self._trace_budget,
             plan_budget=self._plan_budget,

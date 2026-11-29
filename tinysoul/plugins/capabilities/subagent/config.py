@@ -1,6 +1,6 @@
 """Configured ACP targets and finite connection / delegation bounds."""
 
-from tinysoul.kernel.context.budget import SegmentBudgetSpec
+from tinysoul.kernel.context.budget import SegmentBudgetConfig, SegmentBudgetSpec
 
 
 from collections.abc import Mapping
@@ -19,6 +19,12 @@ from tinysoul.infra.network import (
     NetworkPolicy,
     parse_network,
     reject_proxy_environment,
+)
+
+
+CONNECTIONS_BUDGET_CONFIG = SegmentBudgetConfig(
+    max_tokens="capabilities.subagent.max_connections_tokens",
+    target_ratio="capabilities.subagent.connections_target_ratio",
 )
 
 
@@ -76,7 +82,7 @@ class SubagentSettings:
         SegmentBudgetSpec.fixed(
             self.max_connections_tokens,
             self.connections_target_ratio,
-            "capabilities.subagent.max_connections_tokens",
+            CONNECTIONS_BUDGET_CONFIG,
         )
         for name in (
             "max_connections",

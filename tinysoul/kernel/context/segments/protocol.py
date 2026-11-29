@@ -89,6 +89,16 @@ class SegmentDescriptor:
     def sort_key(self) -> tuple[int, int, str]:
         return tuple(SegmentSlot).index(self.slot), self.order, self.id
 
+    def declaration_json(self) -> JsonObject:
+        return {
+            "id": self.id,
+            "owner": self.owner,
+            "slot": self.slot.value,
+            "shape": self.shape.value,
+            "order": self.order,
+            "capabilities": [item.value for item in sorted(self.capabilities)],
+        }
+
 
 @dataclass(frozen=True)
 class TurnInfo:

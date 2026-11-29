@@ -1,6 +1,8 @@
 from datetime import date
+import pytest
 
-from tinysoul.kernel.context.budget import BudgetMode, SegmentBudgetSpec
+from tinysoul.infra.config import ConfigError
+from tinysoul.kernel.context.budget import BudgetMode, SegmentBudgetConfig, SegmentBudgetSpec
 from tinysoul.kernel.context.config import ContextSettings, parse_context_settings
 from tinysoul.kernel.context.engine import ContextEngineBuilder
 from tinysoul.kernel.context.segments.protocol import (
@@ -11,6 +13,40 @@ from tinysoul.kernel.context.segments.protocol import (
 from tinysoul.kernel.context.segments.registration import ReadOnlySegmentRegistration
 from tinysoul.kernel.context.builtin.core import CoreSegmentProvider, FixedTextSegment
 from tinysoul.llm.protocol.tokens import estimate_messages_tokens
+from tinysoul.kernel.jobs.config import parse_job_settings
+from tinysoul.plugins.home.config import parse_agent_home_settings
+from tinysoul.plugins.session.config import parse_session_settings
+
+
+@pytest.mark.parametrize("paths", [{}, {"mode": ""}, {"mode": " budget.mode"}])
+def test_budget_mapping_requires_real_paths(paths):
+    with pytest.raises(ConfigError):
+        SegmentBudgetConfig(**paths)
+
+
+@pytest.mark.parametrize("value", ["half", 1.2])
+def test_ratio_errors_identify_the_owner_field(value):
+    with pytest.raises(ConfigError) as trace:
+        parse_context_settings({"trace": {"target_ratio": value}})
+    assert trace.value.key == "context.trace.target_ratio"
+    with pytest.raises(ConfigError) as jobs:
+        parse_job_settings({"context_target_ratio": value})
+    assert jobs.value.key == "jobs.context_target_ratio"
+
+
+def test_switching_mode_does_not_remove_editable_fields(tmp_path):
+    fixed = {"mode": "fixed", "max_tokens": 2048}
+    specs = {
+        "context.trace": parse_context_settings({"trace": fixed}).trace,
+        "session.context": parse_session_settings({"context": fixed}, project_root=tmp_path).context,
+        "home.context": parse_agent_home_settings({"context": fixed}, project_root=tmp_path).context,
+    }
+    for prefix, spec in specs.items():
+        assert spec.mode is BudgetMode.FIXED and spec.pool_share is None and spec.min_tokens == 0
+        assert spec.to_json()["config"] == spec.resolve(0, 0).to_json()["config"] == {
+            key: f"{prefix}.{key}"
+            for key in ("mode", "pool_share", "min_tokens", "max_tokens", "target_ratio")
+        }
 
 
 def test_pool_bounds_and_fixed_mode():
@@ -33,7 +69,7 @@ async def test_installed_size_not_fixed_cap_is_charged_against_reference_window(
             "fixture",
             SegmentSlot.BACKGROUND,
             22,
-            budget=SegmentBudgetSpec.fixed(8000, 1, "fixture.limit"),
+            budget=SegmentBudgetSpec.fixed(8000, 1),
         )
         context = (
             ContextEngineBuilder.from_settings(

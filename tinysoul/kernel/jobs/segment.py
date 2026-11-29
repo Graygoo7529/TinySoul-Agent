@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from tinysoul.kernel.context.budget import SegmentBudgetSpec
-from .config import JobSettings
+from .config import JOBS_BUDGET_CONFIG, JobSettings
 
 from dataclasses import dataclass
 from tinysoul.infra.json import JsonObject
@@ -159,7 +159,7 @@ def jobs_segment_registration(
             budget=SegmentBudgetSpec.fixed(
                 settings.max_context_tokens,
                 settings.context_target_ratio,
-                "jobs.max_context_tokens",
+                JOBS_BUDGET_CONFIG,
             ),
         ),
         provider=JobsProvider(),

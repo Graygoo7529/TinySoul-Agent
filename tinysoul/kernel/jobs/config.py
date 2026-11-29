@@ -1,6 +1,6 @@
 """Capacity belongs to the shared Job owner, independently of its backends."""
 
-from tinysoul.kernel.context.budget import SegmentBudgetSpec
+from tinysoul.kernel.context.budget import SegmentBudgetConfig, SegmentBudgetSpec
 
 
 from collections.abc import Mapping
@@ -8,6 +8,9 @@ from dataclasses import dataclass
 
 from tinysoul.infra.config import ConfigError, reject_unknown_keys
 
+JOBS_BUDGET_CONFIG = SegmentBudgetConfig(
+    max_tokens="jobs.max_context_tokens", target_ratio="jobs.context_target_ratio"
+)
 
 @dataclass(frozen=True)
 class JobSettings:
@@ -20,7 +23,7 @@ class JobSettings:
         SegmentBudgetSpec.fixed(
             self.max_context_tokens,
             self.context_target_ratio,
-            "jobs.max_context_tokens",
+            JOBS_BUDGET_CONFIG,
         )
         for name in ("retained_capacity", "per_turn_live_capacity"):
             value = getattr(self, name)
@@ -54,10 +57,12 @@ def parse_job_settings(tree: Mapping[str, object]) -> JobSettings:
         tree.get("max_context_tokens", 1536),
         tree.get("context_target_ratio", 0.65),
     )
-    if (
-        type(maximum) is not int
-        or not isinstance(ratio, (int, float))
-        or isinstance(ratio, bool)
-    ):
-        raise ConfigError("Invalid Job projection budget", key="jobs")
+    if type(maximum) is not int:
+        raise ConfigError(
+            "Expected integer max_context_tokens", key=JOBS_BUDGET_CONFIG.error_key("max_tokens")
+        )
+    if not isinstance(ratio, (int, float)) or isinstance(ratio, bool):
+        raise ConfigError(
+            "Expected numeric context_target_ratio", key=JOBS_BUDGET_CONFIG.error_key("target_ratio")
+        )
     return JobSettings(retained, live, maximum, ratio)
