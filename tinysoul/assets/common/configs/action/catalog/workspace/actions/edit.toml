@@ -2,7 +2,7 @@ name = "workspace.edit"
 domain = "workspace"
 
 [tool]
-description = "Apply ordered exact replacements. Every old_text must occur exactly once; commit all edits together."
+description = "Apply ordered unique anchors, using whole-line trailing whitespace fallback if no exact match exists. Every old_text must occur exactly once; commit all edits together."
 
 [tool.schema]
 type = "object"
@@ -34,6 +34,11 @@ description = "Exact non-empty text occurring once in the current file."
 type = "string"
 description = "Exact replacement text; an empty string removes old_text."
 
+[tool.schema.properties.edits.items.properties.position]
+type = "string"
+enum = ["replace", "before", "after"]
+description = "Replace (default), or insert beside the unique anchor. Line-boundary insertion separates lines automatically."
+
 [semantic]
 use_when = [
     "Apply precise text replacements to an existing file",
@@ -41,7 +46,7 @@ use_when = [
     "Preserve most of the file while changing specific parts"
 ]
 avoid_when = [
-    "Creating a new file; use workspace.write",
+    "Creating a new file; use workspace.create",
     "Old_text doesn't occur exactly once in the file",
     "Need to generate new content; consider workspace.compose"
 ]
@@ -49,7 +54,7 @@ effects = ["modifying"]
 examples = [
     "Replace 'old_function_name' with 'new_function_name' in workspace:src/main.py",
     "Apply multiple edits atomically to workspace:config.yaml",
-    "Insert before a unique heading by replacing that short heading with new text followed by the same heading"
+    "Insert before a unique heading with position=before"
 ]
 
 [runtime]

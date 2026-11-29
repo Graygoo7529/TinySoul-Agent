@@ -15,7 +15,6 @@ from tinysoul.kernel.context.background import (
     heap_segment_registration,
 )
 from tinysoul.kernel.context.segments import (
-    SegmentCapability,
     SegmentDescriptor,
     SegmentRegistration,
     SegmentShape,
@@ -198,8 +197,7 @@ MEMORY_SEGMENT = SegmentDescriptor(
     "memory",
     SegmentSlot.BACKGROUND,
     50,
-    shape=SegmentShape.HEAP,
-    capabilities=frozenset({SegmentCapability.SELECT, SegmentCapability.RECLAIM}),
+    shape=SegmentShape.STATE,
 )
 MEMORY_CONTEXT_UPDATE = "context.memory.update"
 

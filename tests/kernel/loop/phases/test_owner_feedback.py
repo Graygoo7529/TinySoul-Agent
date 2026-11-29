@@ -4,7 +4,7 @@ from datetime import date
 from pathlib import Path
 from tinysoul.kernel.context import ContextEngineBuilder
 from tinysoul.kernel.context.builtin.trace import TraceKind
-from tinysoul.llm.protocol.messages import JsonPart
+from tinysoul.llm.protocol.messages import JsonPart, TextPart
 from tinysoul.llm.protocol.tools import ToolCallRecord, ToolKind
 from tinysoul.kernel.loop import Phase1Unit, Phase3Unit
 from tinysoul.plugins.memory import DailyMemoryDocument, MemoryEngine, MemorySettings
@@ -13,7 +13,6 @@ from tinysoul.plugins.workspace import WorkspaceEngineBuilder, WorkspaceSettings
 from tests.kernel.loop.phases.support import (
     FakeLLM,
     _action_engine,
-    _json_result,
     _tool_result,
 )
 
@@ -116,16 +115,7 @@ async def test_real_workspace_inspection_actions_preserve_trace_lifecycle(
     turn_id = context.begin_turn("inspect workspace", turn_id="2026-10-06/561")
     await context.open_segments(CalendarDate(2026, 7, 12))
     bus = SignalBus()
-    llm = FakeLLM(
-        (
-            _json_result(
-                {
-                    "answer": "Alpha and beta are present.",
-                    "source_ids": ["source_1", "source_2"],
-                }
-            ),
-        )
-    )
+    llm = FakeLLM(())
     action = _action_engine(
         workspace=workspace,
         workspace_context=context,
@@ -136,11 +126,9 @@ async def test_real_workspace_inspection_actions_preserve_trace_lifecycle(
         (
             ToolCallRecord(
                 id="read_1",
-                name="workspace.read",
+                name="workspace.inspect",
                 arguments={
                     "ref": "workspace:a.md",
-                    "start_line": 1,
-                    "end_line": 1,
                 },
                 kind=ToolKind.ACTION,
             ),
@@ -153,15 +141,6 @@ async def test_real_workspace_inspection_actions_preserve_trace_lifecycle(
                         "scope": {"kind": "workspace"},
                         "query": "needle",
                     },
-                },
-                kind=ToolKind.ACTION,
-            ),
-            ToolCallRecord(
-                id="analyze_1",
-                name="workspace.analyze",
-                arguments={
-                    "intent": "Compare the selected files.",
-                    "references": ["workspace:a.md", "workspace:b.md"],
                 },
                 kind=ToolKind.ACTION,
             ),
@@ -185,35 +164,28 @@ async def test_real_workspace_inspection_actions_preserve_trace_lifecycle(
     assert [result.status.value for result in outcome.results] == [
         "success",
         "success",
-        "success",
     ]
-    assert len(llm.calls) == 1
+    assert not llm.calls
     entries = context.seal_trace().entries
     entries = tuple(entry for entry in entries if entry.kind is TraceKind.ACTION_RESULT)
-    assert len(entries) == 3
-    for entry in entries[:2]:
+    assert len(entries) == 2
+    for entry in entries:
         assert entry.visible_overlay is not None
-        assert isinstance(entry.visible_overlay.parts[0], JsonPart)
-        assert isinstance(entry.message.parts[0], JsonPart)
-        assert "alpha needle" in str(entry.visible_overlay.parts[0].value)
-        assert "evidence" not in str(entry.message.parts[0].value)
-    assert entries[2].visible_overlay is None
-    assert isinstance(entries[2].message.parts[0], JsonPart)
-    analyze_payload = entries[2].message.parts[0].value["payload"]
-    assert isinstance(analyze_payload, dict)
-    assert analyze_payload["answer"] == ("Alpha and beta are present.")
-    assert context.compress(required_chars=0).folded_overlay_count == 0
+        assert "alpha needle" in str(entry.visible_overlay.parts)
+    assert isinstance(entries[0].message.parts[0], TextPart)
+    assert "workspace:a.md" in entries[0].message.parts[0].text
+    assert isinstance(entries[1].message.parts[0], JsonPart)
+    assert context.compress(required_tokens=0).folded_overlay_count == 0
     from tinysoul.llm.protocol.messages import MessageStack
 
     context.mark_model_consumed(
         MessageStack(tuple(entry.visible_message for entry in entries))
     )
-    assert context.compress(required_chars=0).folded_overlay_count == 2
+    assert context.compress(required_tokens=0).folded_overlay_count == 2
     assert all(entry.visible_overlay is None for entry in context.seal_trace().entries)
 
     summary = context.end_turn()
     assert all(entry.visible_overlay is None for entry in summary.trace.entries)
-    assert "Alpha and beta are present." in str(summary.trace)
 
 
 async def test_phase1_applies_working_reconciliation_before_returning() -> None:

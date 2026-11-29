@@ -127,12 +127,6 @@ class WorkspacePlugin:
         ModelUseDescriptor(
             "workspace.compose.generate", "workspace.compose", ModelOperation.GENERATE
         ),
-        ModelUseDescriptor(
-            "workspace.describe.generate", "workspace.describe", ModelOperation.GENERATE
-        ),
-        ModelUseDescriptor(
-            "workspace.analyze.generate", "workspace.analyze", ModelOperation.GENERATE
-        ),
     )
     provides = (WorkspaceEngine, WorkspaceService, WorkspaceExecutionService)
     requires = (RuntimeWatcher, ReferenceResolver, ModelServices)
@@ -271,7 +265,11 @@ def declare_workspace(
         segments=(
             workspace_segment_registration(owner),
             *(
-                (archived_workspace_segment_registration(archive_source),)
+                (
+                    archived_workspace_segment_registration(
+                        archive_source, owner.settings.max_context_tokens
+                    ),
+                )
                 if archive_source is not None
                 else ()
             ),

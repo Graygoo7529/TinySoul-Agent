@@ -195,11 +195,11 @@ async def test_kimi_k3_adapter_replays_reasoning_with_tool_calls_and_results() -
     )
     tool_call = ToolCallRecord(
         id="provider_call_1",
-        name="workspace.list",
+        name="workspace.inspect",
         arguments={"path": "workspace:doc.md"},
     )
     tool = ToolSpec(
-        name="workspace.list",
+        name="workspace.inspect",
         description="Scan the workspace",
         parameters={"type": "object"},
         kind=ToolKind.ACTION,
@@ -220,7 +220,7 @@ async def test_kimi_k3_adapter_replays_reasoning_with_tool_calls_and_results() -
                     ),
                     ToolResultMessage.from_json(
                         call_id="provider_call_1",
-                        tool_name="workspace.list",
+                        tool_name="workspace.inspect",
                         value={"ok": True},
                     ),
                 ),
@@ -246,7 +246,7 @@ async def test_kimi_k3_adapter_replays_reasoning_with_tool_calls_and_results() -
                     "id": "provider_call_1",
                     "type": "function",
                     "function": {
-                        "name": "workspace_list",
+                        "name": "workspace_inspect",
                         "arguments": '{"path":"workspace:doc.md"}',
                     },
                 }
@@ -256,14 +256,14 @@ async def test_kimi_k3_adapter_replays_reasoning_with_tool_calls_and_results() -
             "role": "tool",
             "tool_call_id": "provider_call_1",
             "content": '```json\n{"ok":true}\n```',
-            "name": "workspace_list",
+            "name": "workspace_inspect",
         },
     ]
     assert client.calls[0]["tools"] == [
         {
             "type": "function",
             "function": {
-                "name": "workspace_list",
+                "name": "workspace_inspect",
                 "description": "Scan the workspace",
                 "parameters": {"type": "object"},
             },

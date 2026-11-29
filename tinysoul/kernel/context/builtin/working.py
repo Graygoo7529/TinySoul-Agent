@@ -8,6 +8,7 @@ from enum import StrEnum
 from tinysoul.prompts.kernel import context as prompt_text
 from tinysoul.infra.json import JsonObject
 from tinysoul.llm.protocol.messages import Message, UserMessage
+from tinysoul.llm.protocol.tokens import estimate_message_tokens
 
 from ..errors import ContextInvariantError
 
@@ -95,7 +96,7 @@ class WorkingContext:
         )
 
     def check_patch_sequence(
-        self, patches: tuple[WorkingPatch, ...]
+        self, patches: tuple[WorkingPatch, ...], max_tokens: int | None = None
     ) -> tuple[str, ...]:
         """Validate patches against a projected working state."""
 
@@ -110,6 +111,18 @@ class WorkingContext:
                 milestones=next_milestones,
                 todos=next_todos,
             )
+            if not problem and max_tokens is not None:
+                active = tuple(
+                    t
+                    for t in next_todos.values()
+                    if t.status in (TodoStatus.PENDING, TodoStatus.IN_PROGRESS)
+                )
+                candidate = self._payload(tuple(next_milestones.values()), active)
+                if (
+                    estimate_message_tokens(UserMessage.from_json(candidate))
+                    > max_tokens
+                ):
+                    problem = prompt_text.PLAN_LIMIT
             problems.append(problem)
             if not problem:
                 milestones = next_milestones
@@ -125,19 +138,29 @@ class WorkingContext:
         for key in patch.remove_milestones:
             del self._milestones[key]
         for todo in patch.set_todos:
+            if (
+                todo.status in (TodoStatus.DONE, TodoStatus.CANCELLED)
+                and self._todos.get(todo.key) != todo
+            ):
+                self._todos.pop(todo.key, None)
             self._todos[todo.key] = todo
         for key in patch.remove_todos:
             del self._todos[key]
 
     def to_json(self) -> JsonObject:
+        return self._payload(self.milestones(), self.todos())
+
+    @staticmethod
+    def _payload(
+        milestones: tuple[Milestone, ...], todos: tuple[TodoItem, ...]
+    ) -> JsonObject:
         return {
             "milestones": [
-                {"key": item.key, "content": item.content}
-                for item in self._milestones.values()
+                {"key": item.key, "content": item.content} for item in milestones
             ],
             "todos": [
                 {"key": item.key, "content": item.content, "status": item.status.value}
-                for item in self._todos.values()
+                for item in todos
             ],
         }
 
@@ -183,6 +206,11 @@ def _apply_patch_to_projection(
     for milestone in patch.set_milestones:
         milestones[milestone.key] = milestone
     for todo in patch.set_todos:
+        if (
+            todo.status in (TodoStatus.DONE, TodoStatus.CANCELLED)
+            and todos.get(todo.key) != todo
+        ):
+            todos.pop(todo.key, None)
         todos[todo.key] = todo
     return ""
 

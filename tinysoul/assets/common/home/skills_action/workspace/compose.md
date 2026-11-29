@@ -1,3 +1,3 @@
 # Compose a Workspace artifact
 
-Follow the instruction to produce a coherent artifact using the supplied references and any existing target. Preserve relevant content and conventions when revising a file, and use reference excerpts according to their visible coverage.
+Use the supplied references according to their visible coverage. For a whole-file target return the complete artifact. For a heading or line fragment return only the requested replacement or insertion. The surrounding context is read-only and is joined by the owner, not part of the output.

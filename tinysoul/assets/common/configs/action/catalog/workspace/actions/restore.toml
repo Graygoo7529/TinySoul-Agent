@@ -6,12 +6,16 @@ description = "Restore one logically deleted resource from recoverable Workspace
 
 [tool.schema]
 type = "object"
-required = ["trash_ref"]
+description = "Supply exactly one selector: trash_ref or the original ref."
 additionalProperties = false
 
 [tool.schema.properties.trash_ref]
 type = "string"
 description = "A trash:workspace reference returned by workspace.delete."
+
+[tool.schema.properties.ref]
+type = "string"
+description = "Original workspace path: restore its most recently deleted item today. Supply ref or trash_ref, not both."
 
 [semantic]
 use_when = [
@@ -21,7 +25,6 @@ use_when = [
 ]
 avoid_when = [
     "Active resource already exists at the target path",
-    "Don't have the trash_ref; use workspace.trash_list first",
     "Resource was permanently deleted (not in Trash)"
 ]
 effects = ["modifying"]

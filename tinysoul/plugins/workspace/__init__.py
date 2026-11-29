@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from .actions import register_workspace_actions
 from .config import (
-    WorkspaceAnalysisSettings,
+    WorkspaceComposeSettings,
     WorkspaceSearchSettings,
     WorkspaceSettings,
     parse_workspace_settings,
@@ -20,18 +20,12 @@ from .errors import (
     WorkspaceReconciliationError,
 )
 from .inspection.models import (
-    WorkspaceAnalysisBudgetFailure,
-    WorkspaceAnalysisBudgetReason,
-    WorkspaceAnalysisInput,
-    WorkspaceAnalysisPreparation,
-    WorkspaceAnalysisReference,
     WorkspaceBundleResult,
     WorkspaceBundleWrite,
     WorkspaceByteRead,
     WorkspaceDocumentRead,
     WorkspaceImageRead,
     WorkspacePromptInput,
-    WorkspaceTextRangeResult,
     WorkspaceTextRead,
     WorkspaceTextSlice,
 )
@@ -45,9 +39,8 @@ from .storage.manifest import (
     WorkspaceManifest,
     WorkspaceResourceKind,
     WorkspaceResourceRecord,
-    WorkspaceTag,
 )
-from .storage.mutations import WorkspaceTextEdit
+from .storage.mutations import WorkspaceEditPosition, WorkspaceTextEdit
 from .storage.reconcile import (
     WorkspaceDiscoverySkip,
     WorkspaceDiscoverySkipKind,
@@ -57,15 +50,10 @@ from .storage.reconcile import (
 from .storage.trash import WorkspaceTrashItem
 
 __all__ = [
-    "WorkspaceTag",
     "WorkspaceTextEdit",
+    "WorkspaceEditPosition",
     "WorkspaceContractError",
-    "WorkspaceAnalysisSettings",
-    "WorkspaceAnalysisBudgetFailure",
-    "WorkspaceAnalysisBudgetReason",
-    "WorkspaceAnalysisInput",
-    "WorkspaceAnalysisPreparation",
-    "WorkspaceAnalysisReference",
+    "WorkspaceComposeSettings",
     "WorkspaceArchiveView",
     "WorkspaceBundleResult",
     "WorkspaceBundleWrite",
@@ -93,7 +81,6 @@ __all__ = [
     "WorkspaceTextRead",
     "WorkspaceTextPosition",
     "WorkspaceTextRangeRead",
-    "WorkspaceTextRangeResult",
     "WorkspaceTextSlice",
     "WorkspaceTurnPreparationHandler",
     "workspace_refresh_signal",

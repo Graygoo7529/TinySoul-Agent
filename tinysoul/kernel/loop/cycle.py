@@ -135,6 +135,10 @@ class CycleRunner:
                 stopped=boundary.stopped,
             )
 
+        try:
+            self._context.compact_cycle()
+        except ContextError as exc:
+            raise self._context_bridge.from_context_error(exc) from exc
         phase1_scope = cycle_scope.push(RunLevel.PHASE, CyclePhase.PHASE1.value)
         self._emit_phase(phase1_scope, CyclePhase.PHASE1, started=True)
         phase1 = await self._run_phase(

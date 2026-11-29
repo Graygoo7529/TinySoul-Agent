@@ -290,14 +290,14 @@ def test_trace_compaction_keeps_canonical_entries_and_exposes_heap_head() -> Non
     trace = TurnTraceHeap(turn_id="2026-10-06/286", min_hot_entries=2)
     for index in range(6):
         trace.append_phase_note(f"note {index}")
-    report = trace.compact(required_chars=1)
+    report = trace.compact(required_tokens=1)
     assert report.changed is True
     assert report.compacted_count == 4
     assert len(trace.entries()) == 6
     assert len(trace.hot_entries()) == 2
     assert trace.render_messages()[0].label == "trace_heap_head"
 
-    again = trace.compact(required_chars=1)
+    again = trace.compact(required_tokens=1)
     assert again.changed is False
     assert again.compacted_count == 0
 
@@ -306,7 +306,7 @@ def test_trace_compaction_builds_inspectable_leaf_nodes() -> None:
     trace = TurnTraceHeap(turn_id="2026-10-06/1005", min_hot_entries=1)
     for index in range(4):
         trace.append_phase_note(f"note {index}")
-    report = trace.compact(required_chars=1)
+    report = trace.compact(required_tokens=1)
     assert report.compacted_count == 3
     model_header = trace.render_messages()[0].parts[0]
     assert isinstance(model_header, TextPart)
@@ -336,7 +336,7 @@ def test_trace_owner_resolves_head_compact_and_fact_identities() -> None:
         entry.entry_id
     )
     assert trace.resolve_reference(trace.input_ref(0)) == trace.input_ref(0)
-    trace.compact(required_chars=1)
+    trace.compact(required_tokens=1)
     nodes = trace.inspect(trace.head_ref())["nodes"]
     assert isinstance(nodes, list) and nodes
     node = nodes[0]
@@ -350,7 +350,7 @@ def test_trace_leaf_keeps_immutable_interaction_order() -> None:
     trace = TurnTraceHeap(turn_id="2026-10-06/1004", min_hot_entries=0)
     for index in range(4):
         trace.append_phase_note(f"note {index}" + "x" * 30)
-    trace.compact(required_chars=1)
+    trace.compact(required_tokens=1)
     head = trace.inspect(trace.head_ref())
     nodes = head["nodes"]
     assert isinstance(nodes, list)
@@ -370,7 +370,7 @@ def test_trace_compaction_does_not_split_cycle_at_hot_boundary() -> None:
         trace.append_phase_note(f"cycle one {index}", cycle_id="cycle_1")
     trace.append_phase_note("cycle two", cycle_id="cycle_2")
 
-    report = trace.compact(required_chars=1)
+    report = trace.compact(required_tokens=1)
 
     assert report.changed is False
     assert report.compacted_count == 0
@@ -396,9 +396,9 @@ def test_trace_inspect_overlay_folds_back_to_origin_pointer() -> None:
     )
 
     assert trace.render_messages()[0] == full
-    assert trace.compact(required_chars=0).folded_overlay_count == 0
+    assert trace.compact(required_tokens=0).folded_overlay_count == 0
     trace.mark_consumed(trace.render_messages())
-    report = trace.compact(required_chars=0)
+    report = trace.compact(required_tokens=0)
     assert report.folded_overlay_count == 1
     assert trace.render_messages()[0] == compact
     assert trace.entries()[0].origin_refs == ("session:turn/2026-10-06/1000",)

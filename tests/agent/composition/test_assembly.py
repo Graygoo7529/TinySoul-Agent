@@ -56,13 +56,18 @@ async def test_context_window_limit_reaches_the_shared_llm_runner(
     )
     try:
         assert consumer.runner is not None
-        result = await consumer.runner.invoke(TaskCall(
-            profile="llm-action",
-            messages=MessageStack.of(UserMessage.from_text("x" * 100)),
-            settings=CallSettings(max_output_tokens=10),
-            context_overflow_policy=ModelContextOverflowPolicy.RETURN_FAILURE,
-        ))
-        assert result.failure is not None and result.failure.reason.value == "input_capacity"
+        result = await consumer.runner.invoke(
+            TaskCall(
+                profile="llm-action",
+                messages=MessageStack.of(UserMessage.from_text("文" * 100)),
+                settings=CallSettings(max_output_tokens=10),
+                context_overflow_policy=ModelContextOverflowPolicy.RETURN_FAILURE,
+            )
+        )
+        assert (
+            result.failure is not None
+            and result.failure.reason.value == "input_capacity"
+        )
         assert provider.calls == []
     finally:
         await app.close()

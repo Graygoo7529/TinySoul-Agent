@@ -73,7 +73,7 @@ core.answer 的正文可以使用已知 ref 作为 Markdown 链接。Core 复用
 
 完整 Workspace 搜索范围是范围选择器，不是空资源引用；`{"kind":"workspace"}` 表达全范围，文件/目录范围使用 `{"kind":"file","ref":"workspace:docs/plan.md"}` 或 `{"kind":"directory","ref":"workspace:docs"}`。普通模型不通过旧日 Workspace 字符串取得跨日读取能力。
 
-`workspace.inspect` 无内部模型调用，按引用及可选片段返回真实正文。小文本完整返回，大文本按 continuation 和 max_chars 续页；目录给出直接子项的名称、说明与引用，非文本只返回类型和元数据并说明需要对应读取或转换能力。`workspace.read` 保留其原有行范围接口。Working 只显示资源说明和引用，Inspect 正文通过实际 ActionResult 进入 Trace。
+`workspace.inspect` 无内部模型调用，按引用及可选片段返回真实正文。小文本完整返回，大文本按 continuation 和 max_chars 续页；目录给出直接子项的名称、说明与引用，非文本只返回类型和元数据并说明需要对应读取或转换能力。`workspace:` 是只读根目录入口；写动作需要实体路径。Working 只显示资源说明和引用，Inspect 正文通过实际 ActionResult 进入 Trace。
 
 该读取结果采用有界折叠：实际返回的正文页先进入一次取得响应的主循环 Phase1/Phase2 的 LLM 请求，随后才可按容量移除正文展示层，保留资源说明、精确引用、请求/实际范围与执行状态。解除保护不立即触发折叠，也不表示模型已经理解或完成使用。Session 在 completion 时直接保存这一读取事实，与活动 Trace 是否曾折叠无关。回忆 Action 能理解当时读了什么；需要内容时再次 Inspect 当前资源。行范围或标题可能随文件更新而改变，不承诺恢复旧页，也不建立资源版本库。
 

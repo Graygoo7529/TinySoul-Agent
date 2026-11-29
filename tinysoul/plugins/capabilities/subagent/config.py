@@ -1,5 +1,8 @@
 """Configured ACP targets and finite connection / delegation bounds."""
 
+from tinysoul.kernel.context.budget import SegmentBudgetSpec
+
+
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from math import isfinite
@@ -65,9 +68,16 @@ class SubagentSettings:
     max_output_chars: int = 1048576
     max_collect_chars: int = 12288
     max_brief_chars: int = 24576
+    max_connections_tokens: int = 1024
+    connections_target_ratio: float = 0.7
     network: NetworkPolicy = field(default_factory=NetworkPolicy)
 
     def __post_init__(self) -> None:
+        SegmentBudgetSpec.fixed(
+            self.max_connections_tokens,
+            self.connections_target_ratio,
+            "capabilities.subagent.max_connections_tokens",
+        )
         for name in (
             "max_connections",
             "max_output_chars",
@@ -99,12 +109,14 @@ class SubagentSettings:
 
 def parse_subagent_settings(tree: Mapping[str, object]) -> SubagentSettings:
     limits = (
+        "max_connections_tokens",
         "max_connections",
         "max_output_chars",
         "max_collect_chars",
         "max_brief_chars",
     )
     timeouts = (
+        "connections_target_ratio",
         "connect_timeout_seconds",
         "max_runtime_seconds",
         "stop_timeout_seconds",

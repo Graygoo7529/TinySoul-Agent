@@ -8,7 +8,6 @@ from tinysoul.infra.json import JsonObject
 from tinysoul.plugins.workspace import (
     WorkspaceBundleWrite,
     WorkspaceResourceRecord,
-    WorkspaceTag,
     WorkspaceTextEdit,
 )
 from tinysoul.plugins.workspace.errors import (
@@ -106,15 +105,14 @@ class EndpointWorkspaceEngine:
 
     async def restore(
         self,
-        *,
-        trash_ref: str,
+        selector: str,
     ) -> JsonObject:
         try:
             async with self._context.services.registry.get(
                 WorkspaceService
             ).operation() as workspace:
                 record = await workspace.restore_resource(
-                    trash_ref,
+                    selector,
                 )
                 manifest = await workspace.load_manifest()
                 return {"record": record.to_json(), "manifest": manifest.to_json()}
@@ -129,17 +127,9 @@ class EndpointWorkspaceEngine:
             lambda workspace: workspace.move(source_ref, target_ref)
         )
 
-    async def tag(self, ref: str, tags: tuple[WorkspaceTag, ...]) -> JsonObject:
-        return await self._resource_change(lambda workspace: workspace.tag(ref, tags))
-
     async def edit(self, ref: str, edits: tuple[WorkspaceTextEdit, ...]) -> JsonObject:
         return await self._resource_change(
             lambda workspace: workspace.edit_text(ref, edits)
-        )
-
-    async def insert(self, ref: str, text: str, *, after_line: int) -> JsonObject:
-        return await self._resource_change(
-            lambda workspace: workspace.insert_text(ref, text, after_line=after_line)
         )
 
     async def append(self, ref: str, text: str) -> JsonObject:

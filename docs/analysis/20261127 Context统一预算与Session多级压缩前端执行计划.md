@@ -1,10 +1,10 @@
 # Context 统一预算与 Session 多级压缩前端执行计划
 
 - 日期：2026-11-27
-- 状态：`ready`（方案准备就绪；须等待 Context/Session 后端的 Endpoint 契约、样例与配置目录交接，尚未实施）
+- 状态：`ready`（后端已交接 Endpoint、样例及配置目录；本计划尚未实施）
 - 核对基线：`712abf02`
 - 上游依赖：
-  - [Context 统一预算与 Session 多级压缩后端执行计划](20261127%20Context统一预算与Session多级压缩后端执行计划.md)
+  - [Context 统一预算与 Session 多级压缩后端执行计划](done/20261127-done-Context统一预算与Session多级压缩后端执行计划.md)；[真实 Overview 样例](../endpoint/contracts/examples/context-overview.json)
   - `reference/design/delta-context.png`（视觉与信息层级参考）
 - 依据：
   - [AGENTS.md](../../AGENTS.md)（前端仅修改 `visualization/` 目录，消费 Endpoint 结构化协议与配置目录）

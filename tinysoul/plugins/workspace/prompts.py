@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
+from urllib.parse import unquote
+from tinysoul.kernel.retrieval.disclosure import fragment_range
 from tinysoul.prompts.plugins import workspace as prompt_text
-from tinysoul.kernel.context import PromptBlock, TaskPrompt
+from tinysoul.kernel.context import PromptBlock
 from tinysoul.llm.protocol.messages import ImagePart, TextPart, UserMessage
 
 from .inspection.models import (
-    WorkspaceAnalysisInput,
-    WorkspacePromptInput,
     WorkspaceTextSlice,
 )
 from .services import WorkspaceService
@@ -21,62 +21,6 @@ from .errors import (
 )
 from .refs import WORKSPACE_REF_PREFIX
 from .storage.manifest import WorkspaceResourceKind
-
-
-class WorkspaceAnalysisPromptBuilder:
-    """Build one grounded read-only Workspace analysis task."""
-
-    def build(
-        self,
-        *,
-        intent: str,
-        analysis_input: WorkspaceAnalysisInput,
-        max_answer_chars: int,
-    ) -> TaskPrompt:
-        reference_blocks = tuple(
-            PromptBlock.from_text(
-                f"task_prompt:input:workspace:analysis:{reference.source_id}",
-                "\n".join(
-                    (
-                        prompt_text.WORKSPACE_ANALYSIS_REFERENCE,
-                        f"source_id: {reference.source_id}",
-                        f"ref: {reference.ref}",
-                        f"size: {reference.size} bytes",
-                        f"range: lines:1-{reference.end_line}",
-                        "complete: true",
-                        "",
-                        reference.text,
-                    )
-                ),
-            )
-            for reference in analysis_input.references
-        )
-        source_ids = ", ".join(
-            reference.source_id for reference in analysis_input.references
-        )
-        return TaskPrompt(
-            guide_blocks=(
-                PromptBlock.from_text(
-                    "task_prompt:guide:workspace:analyze",
-                    prompt_text.ANALYSIS_GUIDE,
-                ),
-            ),
-            input_blocks=(
-                PromptBlock.from_text(
-                    "task_prompt:input:workspace:analysis:intent",
-                    prompt_text.analysis_intent(intent=intent),
-                ),
-                *reference_blocks,
-            ),
-            output_blocks=(
-                PromptBlock.from_text(
-                    "task_prompt:output:workspace:analysis",
-                    prompt_text.analysis_expected_output(
-                        max_answer_chars=max_answer_chars, source_ids=source_ids
-                    ),
-                ),
-            ),
-        )
 
 
 class WorkspacePromptReferenceResolver:
@@ -97,14 +41,6 @@ class WorkspacePromptReferenceResolver:
     async def resolve_reference(self, ref: str) -> tuple[PromptBlock, ...]:
         """Resolve a workspace ref as read-only prompt input."""
 
-        return await self._resolve(ref, role="reference")
-
-    async def resolve_target(self, ref: str) -> tuple[PromptBlock, ...]:
-        """Resolve a workspace ref as the target of a workspace action."""
-
-        return await self._resolve(ref, role="target")
-
-    async def _resolve(self, ref: str, *, role: str) -> tuple[PromptBlock, ...]:
         if not isinstance(ref, str) or not ref:
             raise WorkspacePromptReferenceError(
                 prompt_text.REFERENCE_REF_REQUIRED,
@@ -117,22 +53,40 @@ class WorkspacePromptReferenceResolver:
                 payload={"ref": ref},
             )
         try:
-            record = await self._workspace.stat(ref)
+            resource, marker, fragment = ref.partition("#")
+            record = await self._workspace.stat(resource)
             if record.kind is WorkspaceResourceKind.TEXT:
-                prompt_input = await self._workspace.prepare_task_input((ref,))
-                return prompt_blocks_from_workspace_input(prompt_input, role=role)
+                limit = self._workspace.compose_settings.max_reference_chars
+                if marker:
+                    read = await self._workspace.read_text(resource, max_chars=limit)
+                    if not fragment or read.truncated:
+                        raise WorkspacePromptReferenceError(
+                            prompt_text.REFERENCE_FRAGMENT_LIMIT,
+                            reason="reference_fragment_invalid",
+                        )
+                    first, last = fragment_range(read.text, unquote(fragment))
+                    value = "".join(
+                        read.text.splitlines(keepends=True)[first - 1 : last]
+                    )
+                    return (
+                        _block_from_slice(
+                            WorkspaceTextSlice(
+                                ref, f"lines:{first}-{last}", value, False, read.size
+                            )
+                        ),
+                    )
+                prompt_input = await self._workspace.prepare_task_input(
+                    (ref,), max_chars_per_resource=limit
+                )
+                return tuple(_block_from_slice(item) for item in prompt_input.slices)
+            if marker:
+                raise WorkspaceContractError("Only text has fragments")
             if record.kind is WorkspaceResourceKind.IMAGE:
                 image = await self._workspace.read_image(ref)
-                label_role = "target" if role == "target" else "reference"
-                heading = (
-                    prompt_text.WORKSPACE_TARGET
-                    if label_role == "target"
-                    else prompt_text.WORKSPACE_REFERENCE
-                )
-                label = f"task_prompt:input:workspace:{label_role}:{image.ref}:image"
+                label = f"task_prompt:input:workspace:reference:{image.ref}:image"
                 metadata = "\n".join(
                     (
-                        heading,
+                        prompt_text.WORKSPACE_REFERENCE,
                         f"ref: {image.ref}",
                         f"media_type: {image.media_type}",
                         f"size: {image.size} bytes",
@@ -193,35 +147,10 @@ class WorkspacePromptReferenceResolver:
             ).from_workspace_error(exc) from exc
 
 
-def prompt_blocks_from_workspace_input(
-    prompt_input: WorkspacePromptInput,
-    *,
-    role: str = "reference",
-) -> tuple[PromptBlock, ...]:
-    """Convert prepared workspace prompt input into prompt blocks."""
-
-    return tuple(
-        _block_from_slice(text_slice, role=role) for text_slice in prompt_input.slices
-    )
-
-
-def _block_from_slice(text_slice: WorkspaceTextSlice, *, role: str) -> PromptBlock:
-    label_role = "target" if role == "target" else "reference"
-    return PromptBlock.from_text(
-        f"task_prompt:input:workspace:{label_role}:{text_slice.ref}:{text_slice.range_label}",
-        _render_slice(text_slice, role=label_role),
-    )
-
-
-def _render_slice(text_slice: WorkspaceTextSlice, *, role: str) -> str:
+def _block_from_slice(text_slice: WorkspaceTextSlice) -> PromptBlock:
     truncated = "true" if text_slice.truncated else "false"
-    heading = (
-        prompt_text.WORKSPACE_TARGET
-        if role == "target"
-        else prompt_text.WORKSPACE_REFERENCE
-    )
     lines = [
-        heading,
+        prompt_text.WORKSPACE_REFERENCE,
         f"ref: {text_slice.ref}",
         f"range: {text_slice.range_label}",
         f"size: {text_slice.size} bytes",
@@ -229,4 +158,7 @@ def _render_slice(text_slice: WorkspaceTextSlice, *, role: str) -> str:
         "",
         text_slice.text,
     ]
-    return "\n".join(lines)
+    return PromptBlock.from_text(
+        f"task_prompt:input:workspace:reference:{text_slice.ref}:{text_slice.range_label}",
+        "\n".join(lines),
+    )

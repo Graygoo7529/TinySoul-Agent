@@ -91,7 +91,7 @@ async def test_only_a_responded_request_releases_inspect_overlay(response: str) 
         assert failure.value.reason == LLM_CONTEXT_CAPACITY_EXCEEDED
     else:
         await phase.run(scope=scope, cycle_id="cycle_1")
-    assert context.compress(required_chars=100000).folded_overlay_count == (
+    assert context.compress(required_tokens=100000).folded_overlay_count == (
         1 if response == "responded" else 0
     )
     await context.close_segments()

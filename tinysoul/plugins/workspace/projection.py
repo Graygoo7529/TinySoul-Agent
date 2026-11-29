@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from tinysoul.kernel.context.budget import SegmentBudgetSpec
+from .config import DEFAULT_MAX_CONTEXT_TOKENS
+
+from collections import defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol
@@ -9,6 +13,7 @@ from typing import TYPE_CHECKING, Protocol
 from tinysoul.infra.concurrency import JoinedOperations
 from tinysoul.infra.continuation import ContinuationError, OpaqueContinuationCodec
 from tinysoul.infra.json import JsonObject, JsonValue, to_json_object
+from tinysoul.infra.tokens import estimate_text_tokens
 from tinysoul.kernel.context.errors import (
     ContextInspectFailureReason,
     ContextInspectRequestError,
@@ -37,7 +42,11 @@ from .engine import WorkspaceArchiveView, WorkspaceEngine
 from .errors import WorkspaceContractError, WorkspaceError
 from .failures import WorkspaceFailureKind
 from .runtime_bridge import RuntimeWorkspaceBridge
-from .storage.manifest import WorkspaceManifest
+from .storage.manifest import (
+    WorkspaceManifest,
+    WorkspaceResourceKind,
+    WorkspaceResourceRecord,
+)
 
 if TYPE_CHECKING:
     from tinysoul.kernel.loop.lifecycle.preparation import TurnPreparationRequest
@@ -70,6 +79,7 @@ class WorkspaceSnapshot:
     """A complete current Workspace manifest projection."""
 
     resources: tuple[WorkspaceResource, ...] = field(default_factory=tuple)
+    directory_text: str = ""
 
     def __post_init__(self) -> None:
         resources = tuple(self.resources)
@@ -119,7 +129,10 @@ class WorkspaceSegment:
         try:
             manifest = await operations.run(self._workspace.snapshot)
             operations.check_cancelled()
-            return workspace_snapshot(manifest)
+            settings = self._workspace.settings
+            return workspace_snapshot(
+                manifest, settings.max_context_tokens, settings.default_expand_depth
+            )
         except WorkspaceError as exc:
             raise RuntimeWorkspaceBridge().from_workspace_error(exc) from exc
 
@@ -134,12 +147,9 @@ class WorkspaceSegment:
     def render(self) -> tuple[Message, ...]:
         return (
             UserMessage.from_text(
-                prompt_text.workspace_directory(
-                    tuple(
-                        (item.ref, item.summary)
-                        for item in (self._snapshot.resources if self._snapshot else ())
-                    )
-                ),
+                self._snapshot.directory_text
+                if self._snapshot
+                else prompt_text.EMPTY_DIRECTORY,
                 label="workspace",
             ),
         )
@@ -166,7 +176,15 @@ def workspace_segment_registration(
     workspace: WorkspaceEngine,
 ) -> SegmentRegistration[WorkspaceRefresh, WorkspaceSnapshot | None]:
     return SegmentRegistration(
-        descriptor=SegmentDescriptor("workspace", "workspace", SegmentSlot.WORKING, 20),
+        descriptor=SegmentDescriptor(
+            "workspace",
+            "workspace",
+            SegmentSlot.WORKING,
+            20,
+            budget=SegmentBudgetSpec.fixed(
+                workspace.settings.max_context_tokens, 1, "workspace.max_context_tokens"
+            ),
+        ),
         provider=WorkspaceSegmentProvider(workspace),
         signal_name=SIGNAL_WORKSPACE_SYNC,
         update_type=WorkspaceRefresh,
@@ -179,11 +197,21 @@ class ArchivedWorkspaceSegment:
 
     def __init__(self, view: WorkspaceArchiveView | None) -> None:
         self._view = view
+        self._directory = (
+            directory_text(
+                view.manifest,
+                view.max_context_tokens,
+                view.default_expand_depth,
+                root=f"workspace_archive:{view.day}",
+            )
+            if view
+            else ""
+        )
 
     def render(self) -> tuple[Message, ...]:
         if self._view is None:
             return ()
-        return (UserMessage.from_json(self._page(0), label="workspace_archive"),)
+        return (UserMessage.from_text(self._directory, label="workspace_archive"),)
 
     def seal(self) -> JsonObject:
         return {"source_day": self._view.day if self._view is not None else None}
@@ -192,29 +220,6 @@ class ArchivedWorkspaceSegment:
         if self._view is None:
             return ()
         return (f"workspace_archive:{self._view.day}",)
-
-    def _page(self, offset: int) -> JsonObject:
-        if self._view is None:
-            return {"resources": []}
-        resources = self._view.manifest.resources
-        selected = resources[offset : offset + 32]
-        return {
-            "ref": f"workspace_archive:{self._view.day}",
-            "source_day": self._view.day,
-            "read_only": True,
-            "resources": [
-                {
-                    "ref": f"workspace_archive:{self._view.day}/{item.relative_path}",
-                    "summary": item.context_summary[:500],
-                }
-                for item in selected
-            ],
-            "continuation": (
-                str(offset + len(selected))
-                if offset + len(selected) < len(resources)
-                else None
-            ),
-        }
 
     async def inspect(
         self, ref: str, *, query: str | None = None, continuation: str | None = None
@@ -231,7 +236,17 @@ class ArchivedWorkspaceSegment:
                 prompt_text.NO_ARCHIVED_WORKSPACE_IS_BOUND,
             )
         root = f"workspace_archive:{view.day}"
-        if ref == root:
+        directory = next(
+            (
+                item
+                for item in view.manifest.resources
+                if item.kind is WorkspaceResourceKind.DIRECTORY
+                and f"{root}/{item.relative_path}" == ref
+            ),
+            None,
+        )
+        if ref == root or directory is not None:
+            parent = directory.relative_path if directory else ""
             page = DisclosurePage(
                 ref,
                 "archive_directory",
@@ -239,9 +254,10 @@ class ArchivedWorkspaceSegment:
                     DisclosureHint(
                         f"{root}/{item.relative_path}",
                         item.relative_path,
-                        item.context_summary,
+                        item.summary,
                     )
                     for item in view.manifest.resources
+                    if item.relative_path.rpartition("/")[0] == parent
                 ),
             )
             return self._render_page(page, continuation)
@@ -316,6 +332,7 @@ class ArchivedWorkspaceSegmentProvider:
 
 def archived_workspace_segment_registration(
     source: Callable[[], WorkspaceArchiveView | None],
+    max_tokens: int = DEFAULT_MAX_CONTEXT_TOKENS,
 ) -> ReadOnlySegmentRegistration:
     return ReadOnlySegmentRegistration(
         SegmentDescriptor(
@@ -326,6 +343,7 @@ def archived_workspace_segment_registration(
             ("workspace_archive:",),
             SegmentShape.STATE,
             frozenset({SegmentCapability.INSPECT}),
+            SegmentBudgetSpec.fixed(max_tokens, 1, "workspace.max_context_tokens"),
         ),
         ArchivedWorkspaceSegmentProvider(source),
     )
@@ -345,14 +363,112 @@ class WorkspaceRuntimeBridge(Protocol):
     ) -> RuntimeException: ...
 
 
-def workspace_snapshot(manifest: WorkspaceManifest) -> WorkspaceSnapshot:
+def directory_text(
+    manifest: WorkspaceManifest,
+    max_tokens: int,
+    depth: int,
+    *,
+    root: str = "workspace:",
+) -> str:
+    """Prepare once from a single index. No file reads or persistent expansion state."""
+    children: dict[str, list[WorkspaceResourceRecord]] = defaultdict(list)
+    latest: dict[str, int] = {}
+    subtree_files: dict[str, int] = defaultdict(int)
+    for item in sorted(
+        manifest.resources, key=lambda r: r.relative_path.count("/"), reverse=True
+    ):
+        name = item.relative_path
+        parent = name.rpartition("/")[0]
+        children[parent].append(item)
+        latest[name] = max(item.mtime_ns, latest.get(name, 0))
+        latest[parent] = max(latest[name], latest.get(parent, 0))
+        subtree_files[parent] += (
+            subtree_files[name] if item.kind is WorkspaceResourceKind.DIRECTORY else 1
+        )
+
+    def low(path: str) -> bool:
+        return path in {"jobs", "mcp", "connections"} or path.endswith(".assets")
+
+    expanded: set[str] = set()
+
+    def line(item: WorkspaceResourceRecord) -> str:
+        path = item.relative_path
+        ref = item.ref if root == "workspace:" else f"{root}/{path}"
+        info = item.summary
+        if item.kind is WorkspaceResourceKind.DIRECTORY:
+            items = children.get(path, ())
+            dirs = sum(child.kind is WorkspaceResourceKind.DIRECTORY for child in items)
+            info = prompt_text.directory_counts(
+                dirs,
+                len(items) - dirs,
+                subtree_files[path],
+                bool(items) and path not in expanded,
+            )
+        return f"{'  ' * path.count('/')}- {ref} ({info})"
+
+    header = prompt_text.directory_header(root)
+    roots = sorted(children[""], key=lambda r: (low(r.relative_path), r.ref))
+    if not roots:
+        return header + "\n" + prompt_text.EMPTY_DIRECTORY
+
+    # Round line costs up independently: fitting lines never exceed the complete-text cap.
+    def cost(row: str) -> int:
+        return estimate_text_tokens("\n" + row)
+
+    remaining = max_tokens - estimate_text_tokens(header)
+    omitted = 0
+    if sum(cost(line(r)) for r in roots) > remaining:
+        selected: set[str] = set()
+        remaining -= cost(prompt_text.root_folded(root, len(roots)))
+        for item in sorted(roots, key=lambda r: (-latest[r.relative_path], r.ref)):
+            size = cost(line(item))
+            if size <= remaining:
+                selected.add(item.ref)
+                remaining -= size
+        omitted = len(roots) - len(selected)
+        roots = [r for r in roots if r.ref in selected]
+    else:
+        remaining -= sum(cost(line(r)) for r in roots)
+    level = roots
+    for _ in range(1, depth):
+        following = []
+        for item in sorted(level, key=lambda r: (-latest[r.relative_path], r.ref)):
+            path = item.relative_path
+            if low(path) or not children.get(path):
+                continue
+            size = sum(cost(line(child)) for child in children[path])
+            if size <= remaining:
+                remaining -= size
+                expanded.add(path)
+                following.extend(children[path])
+        if not following:
+            break
+        level = following
+    rows = [header]
+    todo = list(reversed(roots))
+    while todo:
+        item = todo.pop()
+        rows.append(line(item))
+        if item.relative_path in expanded:
+            todo.extend(
+                sorted(children[item.relative_path], key=lambda r: r.ref, reverse=True)
+            )
+    if omitted:
+        rows.append(prompt_text.root_folded(root, omitted))
+    return "\n".join(rows)
+
+
+def workspace_snapshot(
+    manifest: WorkspaceManifest, max_tokens: int, depth: int
+) -> WorkspaceSnapshot:
     """Project a committed Workspace manifest into Context's read model."""
 
     return WorkspaceSnapshot(
         resources=tuple(
-            WorkspaceResource(ref=record.ref, summary=record.context_summary)
+            WorkspaceResource(ref=record.ref, summary=record.summary)
             for record in manifest.resources
         ),
+        directory_text=directory_text(manifest, max_tokens, depth),
     )
 
 

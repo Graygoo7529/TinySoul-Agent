@@ -23,8 +23,6 @@ def action_tasks(
             "core.reason",
             "core.answer",
             "workspace.compose",
-            "workspace.describe",
-            "workspace.analyze",
         )
     ) + (
         ModelUseDescriptor(

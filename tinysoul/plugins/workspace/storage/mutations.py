@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
+from enum import StrEnum
 import os
 from pathlib import Path
 from threading import RLock
@@ -17,26 +18,83 @@ from .manifest import (
     WorkspaceManifestStore,
     WorkspaceResourceRecord,
     WorkspaceResourceKind,
-    WorkspaceTag,
 )
 from .reconcile import WorkspaceReconciler
 from .trash import WorkspaceTrashItem, WorkspaceTrashStore
+
+
+class WorkspaceEditPosition(StrEnum):
+    REPLACE = "replace"
+    BEFORE = "before"
+    AFTER = "after"
+
+    @classmethod
+    def parse(cls, value: object) -> WorkspaceEditPosition:
+        try:
+            return cls(value)
+        except (TypeError, ValueError) as exc:
+            raise WorkspaceContractError("Invalid Workspace edit position") from exc
 
 
 @dataclass(frozen=True)
 class WorkspaceTextEdit:
     old_text: str
     new_text: str
+    position: WorkspaceEditPosition = WorkspaceEditPosition.REPLACE
 
     def __post_init__(self) -> None:
         if (
             not isinstance(self.old_text, str)
             or not self.old_text
             or not isinstance(self.new_text, str)
+            or not isinstance(self.position, WorkspaceEditPosition)
+            or (self.position != WorkspaceEditPosition.REPLACE and not self.new_text)
         ):
             raise WorkspaceContractError(
                 "Workspace edit requires non-empty old_text and text new_text"
             )
+
+    def apply(self, text: str, number: int) -> str:
+        anchor = self.old_text.replace("\r\n", "\n")
+        new = self.new_text.replace("\r\n", "\n")
+        matches: list[tuple[int, int]] = []
+        offset = text.find(anchor)
+        while offset != -1:
+            matches.append((offset, offset + len(anchor)))
+            offset = text.find(anchor, offset + 1)
+        if not matches:
+            # Compare complete LF lines, retaining original offsets and whitespace.
+            lines = text.split("\n")
+            starts = [0]
+            for line in lines:
+                starts.append(starts[-1] + len(line) + 1)
+            wanted = [s.rstrip(" \t") for s in anchor.removesuffix("\n").split("\n")]
+            normalized = [s.rstrip(" \t") for s in lines]
+            for i, line in enumerate(normalized):
+                if line == wanted[0] and normalized[i : i + len(wanted)] == wanted:
+                    end = starts[i + len(wanted)] - int(not anchor.endswith("\n"))
+                    if end <= len(text):
+                        matches.append((starts[i], end))
+        if len(matches) != 1:
+            lines = tuple(text.count("\n", 0, start) + 1 for start, _ in matches[:5])
+            raise WorkspaceContractError(
+                "Workspace edit requires a unique anchor",
+                feedback=prompt_text.anchor_problem(number, len(matches), lines),
+            )
+        start, end = matches[0]
+        if self.position is WorkspaceEditPosition.BEFORE:
+            end = start
+            if (start == 0 or text[start - 1] == "\n") and not new.endswith("\n"):
+                new += "\n"
+        elif self.position is WorkspaceEditPosition.AFTER:
+            start = end
+            if (
+                (end == len(text) or text[end] == "\n")
+                and not text[:end].endswith("\n")
+                and not new.startswith("\n")
+            ):
+                new = "\n" + new
+        return text[:start] + new + text[end:]
 
 
 class WorkspaceMutations:
@@ -141,36 +199,6 @@ class WorkspaceMutations:
             original = self._editable_text(ref)
             return self.write_text(ref, original + text, overwrite=True)
 
-    def insert_text(
-        self, ref: str, text: str, *, after_line: int
-    ) -> WorkspaceResourceRecord:
-        self._validate_text(text)
-        if type(after_line) is not int or after_line < 0:
-            raise WorkspaceContractError(
-                "Workspace insert position must be a non-negative integer",
-                feedback=prompt_text.INSERT_LINE_REQUIRED,
-            )
-        with self._lock:
-            original = self._editable_text(ref)
-            # Match read_text_range's normalized LF line boundaries, including
-            # an unterminated last line but not an extra empty line after EOF.
-            line_ends = [
-                index + 1 for index, char in enumerate(original) if char == "\n"
-            ]
-            if original and not original.endswith("\n"):
-                line_ends.append(len(original))
-            if after_line > len(line_ends):
-                raise WorkspaceContractError(
-                    "Workspace insert position exceeds the current file",
-                    feedback=prompt_text.insert_line_out_of_range(
-                        after_line=after_line, line_count=len(line_ends)
-                    ),
-                )
-            offset = line_ends[after_line - 1] if after_line else 0
-            return self.write_text(
-                ref, original[:offset] + text + original[offset:], overwrite=True
-            )
-
     def edit_text(
         self, ref: str, edits: Sequence[WorkspaceTextEdit]
     ) -> WorkspaceResourceRecord:
@@ -180,13 +208,8 @@ class WorkspaceMutations:
         with self._lock:
             updated = self._editable_text(ref)
             # Every replacement is validated before the single file commit.
-            for item in items:
-                first = updated.find(item.old_text)
-                if first < 0 or updated.find(item.old_text, first + 1) >= 0:
-                    raise WorkspaceContractError(
-                        "Workspace edit old_text must match exactly once"
-                    )
-                updated = updated.replace(item.old_text, item.new_text, 1)
+            for number, item in enumerate(items, 1):
+                updated = item.apply(updated, number)
             return self.write_text(ref, updated, overwrite=True)
 
     def mkdir(self, ref: str) -> WorkspaceResourceRecord:
@@ -218,45 +241,16 @@ class WorkspaceMutations:
                 raise WorkspaceContractError(
                     "Workspace move source or target is invalid"
                 )
-            current = self._store.load()
-            root = self._settings.root.resolve()
-            source_relative = source.relative_to(root).as_posix()
-            target_relative = target.relative_to(root).as_posix()
-            ref = "workspace:" + source_relative
-            target_ref = "workspace:" + target_relative
-            changed_metadata = tuple(
-                replace(
-                    record,
-                    ref=target_ref + record.ref[len(ref) :],
-                    relative_path=target_relative
-                    + record.relative_path[len(source_relative) :],
-                )
-                for record in current.resources
-                if record.ref == ref or record.ref.startswith(ref + "/")
-            )
-            manifest = self._relocate(
-                source, target, current, changed_metadata, (ref, target_ref)
-            )
+            manifest = self._relocate(source, target, (ref, target_ref))
             return next(
                 record for record in manifest.resources if record.ref == target_ref
             )
 
-    def tag(self, ref: str, tags: tuple[WorkspaceTag, ...]) -> WorkspaceResourceRecord:
-        return self._metadata(ref, tags=tags)
-
-    def set_description(self, ref: str, description: str) -> WorkspaceResourceRecord:
-        if not isinstance(description, str) or len(description) > 2000:
-            raise WorkspaceContractError("Workspace description exceeds its bound")
-        return self._metadata(ref, description=description.strip())
-
     def trash_resource(self, ref: str) -> WorkspaceTrashItem:
         with self._lock:
             current = self._store.load()
-            previous = next(
-                (record for record in current.resources if record.ref == ref), None
-            )
             path = self._discovery.path_for(ref)
-            original = self._discovery.inspect_record(path, previous)
+            original = self._discovery.inspect_record(path)
             children = tuple(
                 record
                 for record in current.resources
@@ -268,7 +262,27 @@ class WorkspaceMutations:
 
     def restore_resource(self, ref: str) -> WorkspaceResourceRecord:
         with self._lock:
-            item = self._trash.load(ref)
+            if ref.startswith("workspace:"):
+                from ..refs import WorkspaceRef
+
+                path_ref = str(WorkspaceRef.parse(ref))
+                day = self._store.load().day
+                item = max(
+                    (
+                        item
+                        for item in self._trash.list()
+                        if item.day == day and item.original.ref == path_ref
+                    ),
+                    key=lambda item: (item.trashed_at, item.trash_id),
+                    default=None,
+                )
+                if item is None:
+                    raise WorkspaceContractError(
+                        "No matching trashed resource",
+                        feedback=prompt_text.no_restore_match(path_ref),
+                    )
+            else:
+                item = self._trash.load(ref)
             current = self._store.load()
             if item.day != current.day:
                 raise WorkspaceContractError("Workspace Trash belongs to another day")
@@ -278,8 +292,6 @@ class WorkspaceMutations:
             manifest = self._relocate(
                 self._trash.content_path(item),
                 target,
-                current,
-                (item.original, *item.descendants),
                 (item.original.ref,),
             )
             return next(
@@ -292,58 +304,14 @@ class WorkspaceMutations:
         self,
         source: Path,
         target: Path,
-        current: WorkspaceManifest,
-        metadata: tuple[WorkspaceResourceRecord, ...],
         committed: tuple[str, ...],
     ) -> WorkspaceManifest:
-        # Persist destination metadata before moving content. The ordinary disk
-        # scan then retains whichever location exists, even after a fresh open.
-        records = {record.ref: record for record in current.resources}
-        records.update((record.ref, record) for record in metadata)
-        self._store.save(
-            replace(
-                current,
-                resources=tuple(sorted(records.values(), key=lambda item: item.ref)),
-            )
-        )
         try:
             target.parent.mkdir(parents=True, exist_ok=True)
             os.replace(source, target)
         except OSError as exc:
             raise WorkspaceIOError("Workspace resource cannot be moved") from exc
         return self._index_after(committed)
-
-    def _metadata(
-        self,
-        ref: str,
-        *,
-        description: str | None = None,
-        tags: tuple[WorkspaceTag, ...] | None = None,
-    ) -> WorkspaceResourceRecord:
-        with self._lock:
-            current = self._store.load()
-            previous = next(
-                (record for record in current.resources if record.ref == ref), None
-            )
-            record = self._discovery.inspect_record(
-                self._discovery.path_for(ref), previous
-            )
-            record = replace(
-                record,
-                description=record.description if description is None else description,
-                tags=record.tags if tags is None else tags,
-            )
-            resources = tuple(
-                sorted(
-                    (
-                        *[item for item in current.resources if item.ref != ref],
-                        record,
-                    ),
-                    key=lambda item: item.ref,
-                )
-            )
-            self._store.save(replace(current, resources=resources))
-            return record
 
     def _editable_text(self, ref: str) -> str:
         path = self._discovery.path_for(ref)

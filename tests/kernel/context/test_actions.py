@@ -16,7 +16,7 @@ async def test_context_inspect_continuation_is_visible_only() -> None:
     context = (
         ContextEngineBuilder(system_text="test")
         .with_trace_heap(
-            chunk_chars=12000,
+            chunk_tokens=12000,
             branch_factor=4,
             min_hot_entries=0,
         )

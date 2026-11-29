@@ -164,7 +164,7 @@ class CorePlugin:
             return PluginProfileExtension(
                 self.id,
                 actions=register,
-                segments=(jobs_segment_registration(),),
+                segments=(jobs_segment_registration(settings),),
                 preparation=(queries,),
                 turn_resources=(PluginTurnResource(queries),),
             )

@@ -57,24 +57,25 @@ async def test_formal_operations_external_refresh_and_disabled_watch_share_owner
     service = WorkspaceService(owner)
     try:
         await service.write_text("workspace:a.md", "one")
-        await service.set_description("workspace:a.md", "manual description")
+        await service.append_text("workspace:a.md", "!")
         assert len(events) == 2 and all(
             item.topic == WORKSPACE_CHANGED for item in events
         )
         await watcher.changed()
         assert len(events) == 2  # Native echo of an owner write has no new fact.
-        inserted = await service.insert_text("workspace:a.md", "\ntwo", after_line=1)
+        inserted = await service.append_text("workspace:a.md", "\ntwo")
         assert inserted == owner.stat("workspace:a.md")
-        assert owner.read_text(inserted.ref).text == "one\ntwo"
-        assert inserted.description == "manual description"
-        assert events[-1].payload["operation"] == "insert"
+        assert owner.read_text(inserted.ref).text == "one!\ntwo"
+        assert events[-1].payload["operation"] == "append"
         assert events[-1].payload["refs"] == [inserted.ref]
-        await service.insert_text(inserted.ref, "", after_line=0)
-        assert len(events) == 4  # A committed write remains observable without new content.
+        await service.append_text(inserted.ref, "")
+        assert (
+            len(events) == 4
+        )  # A committed write remains observable without new content.
         (tmp_path / "a.md").write_text("externally expanded", encoding="utf-8")
         await watcher.changed()
         assert events[-1].source == WORKSPACE_WATCH
-        assert owner.stat("workspace:a.md").description == "manual description"
+        assert owner.stat("workspace:a.md").size == len("externally expanded")
         (tmp_path / "a.md").unlink()
         await watcher.changed()
         assert not owner.snapshot().resources

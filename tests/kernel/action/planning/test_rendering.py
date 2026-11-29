@@ -35,7 +35,7 @@ def test_result_renderer_creates_success_tool_result_message() -> None:
         call_id="call_1",
         invoke_id="invoke_1",
         batch_id="batch_1",
-        action_name="workspace.list",
+        action_name="workspace.inspect",
         sequence=1,
         domain="workspace",
         payload={"ok": True},
@@ -46,11 +46,11 @@ def test_result_renderer_creates_success_tool_result_message() -> None:
 
     assert message is rendered.canonical_message
     assert message.call_id == "call_1"
-    assert message.tool_name == "workspace.list"
+    assert message.tool_name == "workspace.inspect"
     assert message.status is ToolResultStatus.OK
     assert isinstance(message.parts[0], JsonPart)
     assert message.parts[0].value == {
-        "action": "workspace.list",
+        "action": "workspace.inspect",
         "status": "success",
         "stage": "execute",
         "payload": {"ok": True},
@@ -60,7 +60,7 @@ def test_result_renderer_creates_success_tool_result_message() -> None:
 def test_result_renderer_creates_error_tool_result_message() -> None:
     result = ActionResult.failed(
         call_id="call_1",
-        action_name="workspace.list",
+        action_name="workspace.inspect",
         stage=ActionResultStage.NORMALIZE,
         sequence=1,
         failure=_failure(),
@@ -78,7 +78,7 @@ def test_result_renderer_keeps_hook_diagnostics_out_of_model_feedback() -> None:
     failure = replace(_failure(), constraint={"maximum": 17, "actual": 23})
     result = ActionResult.failed(
         call_id="call_hook",
-        action_name="workspace.list",
+        action_name="workspace.inspect",
         stage=ActionResultStage.HOOK,
         sequence=1,
         failure=failure,
@@ -120,7 +120,7 @@ def test_canonical_result_parser_rejects_unknown_fields() -> None:
     with pytest.raises(ActionInvariantError, match="unknown fields"):
         ActionResultEnvelope.from_json(
             {
-                "action": "workspace.list",
+                "action": "workspace.inspect",
                 "status": "success",
                 "stage": "execute",
                 "unknown_field": "invalid",
@@ -134,7 +134,7 @@ def test_action_result_rejects_failure_inside_business_payload() -> None:
             call_id="call_reserved",
             invoke_id="invoke_reserved",
             batch_id="batch_reserved",
-            action_name="workspace.list",
+            action_name="workspace.inspect",
             sequence=1,
             payload={"failure": {"reason": "duplicate"}},
         )
@@ -143,7 +143,7 @@ def test_action_result_rejects_failure_inside_business_payload() -> None:
 def test_action_result_envelope_rejects_failure_inside_business_payload() -> None:
     with pytest.raises(ActionInvariantError, match="payload cannot contain failure"):
         ActionResultEnvelope(
-            action_name="workspace.list",
+            action_name="workspace.inspect",
             status=ActionResultStatus.SUCCESS,
             stage=ActionResultStage.EXECUTE,
             payload={"failure": {"reason": "duplicate"}},

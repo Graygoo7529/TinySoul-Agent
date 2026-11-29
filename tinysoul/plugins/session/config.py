@@ -2,6 +2,13 @@
 
 from __future__ import annotations
 
+from tinysoul.kernel.context.budget import (
+    BudgetMode,
+    SegmentBudgetSpec,
+    parse_segment_budget,
+)
+from tinysoul.infra.config.validation import config_table
+
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -10,10 +17,15 @@ from tinysoul.infra.config import ConfigError, reject_unknown_keys
 from tinysoul.infra.continuation import MIN_CONTINUATION_PAGE_CHARS
 
 
+DEFAULT_CONTEXT_BUDGET = SegmentBudgetSpec(
+    BudgetMode.POOL_SHARE, 24576, 0.25, 4096, 0.65, True, "session.context.mode"
+)
+
+
 @dataclass(frozen=True)
 class SessionSettings:
     root: Path
-    max_background_chars: int = 24576
+    context: SegmentBudgetSpec = DEFAULT_CONTEXT_BUDGET
     max_inspect_chars: int = 8192
 
     def __post_init__(self) -> None:
@@ -24,26 +36,10 @@ class SessionSettings:
                 value=self.root,
                 expected="path",
             )
-        for name in {
-            "max_background_chars",
-            "max_inspect_chars",
-        }:
-            value = getattr(self, name)
-            if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
-                raise ConfigError(
-                    "Session size setting must be positive",
-                    key=f"session.{name}",
-                    value=value,
-                    expected="positive int",
-                )
-        if self.max_background_chars < 512:
-            raise ConfigError(
-                "Session max_background_chars must leave room for a recovery head",
-                key="session.max_background_chars",
-                value=self.max_background_chars,
-                expected="int >= 512",
-            )
-        if self.max_inspect_chars < MIN_CONTINUATION_PAGE_CHARS:
+        if (
+            type(self.max_inspect_chars) is not int
+            or self.max_inspect_chars < MIN_CONTINUATION_PAGE_CHARS
+        ):
             raise ConfigError(
                 "Session max_inspect_chars must leave room for response metadata",
                 key="session.max_inspect_chars",
@@ -61,14 +57,18 @@ def parse_session_settings(
         tree,
         {
             "root",
-            "max_background_chars",
+            "context",
             "max_inspect_chars",
         },
         key="session",
     )
     return SessionSettings(
         root=_path(tree, "root", project_root / "runtime" / "session", project_root),
-        max_background_chars=_int(tree, "max_background_chars", 24576),
+        context=parse_segment_budget(
+            config_table(tree.get("context", {}), key="session.context"),
+            DEFAULT_CONTEXT_BUDGET,
+            key="session.context",
+        ),
         max_inspect_chars=_int(tree, "max_inspect_chars", 8192),
     )
 

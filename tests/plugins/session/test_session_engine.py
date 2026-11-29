@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from tinysoul.kernel.context.budget import SegmentBudgetSpec
+
 from pathlib import Path
 
 import pytest
@@ -158,7 +160,7 @@ def test_paginated_turn_retains_readable_children_and_action_leaves(
             working={"milestones": [{"state": "done", "text": "report created"}]},
             actions=tuple(
                 SyntheticAction(
-                    "workspace.read",
+                    "workspace.inspect",
                     request={"part": index},
                     result={"read": True},
                     references=("workspace:report.md",),
@@ -212,7 +214,7 @@ def test_paginated_turn_retains_readable_children_and_action_leaves(
 def test_map_preserves_all_facts_when_background_is_bounded(
     tmp_path: Path,
 ) -> None:
-    session = _session(tmp_path, max_background_chars=512)
+    session = _session(tmp_path, max_background_tokens=512)
     for index in range(3):
         session.record_turn(
             completion(f"2026-07-25/{index + 1}", ask=f"question {index}"),
@@ -237,9 +239,7 @@ def test_map_preserves_all_facts_when_background_is_bounded(
     head = background.items[0].content
     assert head["ref"] == "session:map"
     assert head["total_turns"] == 3 and head["history"] == "session:history"
-    from tinysoul.infra.json import dumps_json
-
-    assert sum(len(dumps_json(item.content)) for item in background.items) <= 512
+    assert background.tokens() <= 512
 
 
 def test_reconcile_adopts_an_uncommitted_turn_record(tmp_path: Path) -> None:
@@ -383,12 +383,12 @@ def test_session_map_relates_occurrences_and_shared_resources(tmp_path: Path) ->
             "2026-07-25/1002",
             actions=(
                 SyntheticAction(
-                    "workspace.read",
+                    "workspace.inspect",
                     result={"read": True},
                     references=("workspace:report.md",),
                 ),
                 SyntheticAction(
-                    "workspace.read",
+                    "workspace.inspect",
                     result={"read": True},
                     references=("workspace:report.md",),
                 ),
@@ -439,7 +439,7 @@ def test_map_rebuilds_replies_and_preserves_historical_resource_binding(
             SyntheticAction("core.ask", result={"question": "Which file?"}),
             SyntheticAction("core.reason", request={"intent": "Compare inputs"}),
             SyntheticAction(
-                "workspace.read",
+                "workspace.inspect",
                 result={"read": True},
                 references=("workspace:report.md",),
             ),
@@ -571,10 +571,10 @@ async def test_session_reclaim_is_governed_by_its_own_watermark(tmp_path: Path) 
     from tinysoul.kernel.context.segments import TurnInfo
     from tinysoul.plugins.session.projection import SessionSegmentProvider
 
-    session = _session(tmp_path, max_background_chars=4000)
+    session = _session(tmp_path, max_background_tokens=4000)
     provider = SessionSegmentProvider(SessionService(session))
     minimal = await provider.open(TurnInfo("empty", DAY.value))
-    assert minimal.reclaim(100000).reclaimed_chars == 0
+    assert minimal.compress_to(0).reclaimed_tokens == 0
     for index in range(8):
         session.record_turn(
             completion(f"2026-07-25/{index + 1}", ask="question " * 120),
@@ -585,8 +585,8 @@ async def test_session_reclaim_is_governed_by_its_own_watermark(tmp_path: Path) 
         )
     view = await provider.open(TurnInfo("next", DAY.value))
     before = view.seal()
-    assert view.reclaim(100000).reclaimed_chars > 0
-    assert view.reclaim(100000).reclaimed_chars == 0
+    assert view.compress_to(0).reclaimed_tokens > 0
+    assert view.compress_to(0).reclaimed_tokens == 0
     assert view.seal() == before
     assert "question" in str(
         (await view.inspect("session:turn/2026-07-25/1#input/0")).to_json()
@@ -634,9 +634,7 @@ def test_inspect_history_compacts_whole_reading_facts_and_preserves_intent(
         exhausted=False,
     )
     original = session.background_snapshot(DAY)
-    budget = sum(len(item.render()) for item in original.items) - 1
-    compact = original.fit(budget)
-    turn = next(item for item in compact.items if item.item_id.endswith("/1010"))
+    turn = next(item for item in original.items if item.item_id.endswith("/1010"))
     interactions = _json_object_list(turn.content["interactions"])
     action = interactions[-1]
     reduced = _json_object(action["result"])
@@ -648,7 +646,9 @@ def test_inspect_history_compacts_whole_reading_facts_and_preserves_intent(
     )
     assert ref in turn.render() and "Audit documentation" in turn.render()
     assert "old-token" not in turn.render()
-    assert sum(len(item.render()) for item in compact.items) <= budget
+    budget = original.tokens() - 1
+    compact = original.fit(budget)
+    assert compact.tokens() <= budget
     saved = session.inspect("session:turn/2026-07-25/1010#action/0").items[0].unit.data
     assert saved["result"] == canonical
 
@@ -656,13 +656,15 @@ def test_inspect_history_compacts_whole_reading_facts_and_preserves_intent(
 def _session(
     tmp_path: Path,
     *,
-    max_background_chars: int = 24000,
+    max_background_tokens: int = 24000,
     max_inspect_chars: int = 8000,
 ) -> SessionEngine:
     session = SessionEngine(
         SessionSettings(
             root=tmp_path / "runtime" / "session",
-            max_background_chars=max_background_chars,
+            context=SegmentBudgetSpec.fixed(
+                max_background_tokens, 0.65, "session.context.mode"
+            ),
             max_inspect_chars=max_inspect_chars,
         )
     )

@@ -1,5 +1,8 @@
 """Session ownership, source identity and the shared disclosure contract."""
 
+from tinysoul.kernel.context.budget import SegmentBudgetSpec
+
+
 from dataclasses import replace
 from pathlib import Path
 
@@ -70,7 +73,7 @@ def _session(tmp_path: Path, *, budget: int = 24000, page: int = 8000) -> Sessio
     result = SessionEngine(
         SessionSettings(
             root=tmp_path / "session",
-            max_background_chars=budget,
+            context=SegmentBudgetSpec.fixed(budget, 0.65, "session.context.mode"),
             max_inspect_chars=page,
         )
     )
@@ -99,14 +102,17 @@ def _facts() -> ContextTurnFacts:
 def _node(
     ref: str = "local:topic", *, source: str = PRIOR, body: str = "An interpretation"
 ) -> SemanticNode:
-    return SemanticNode(ref, AnnotationKind.THREAD, "Topic", body, (source,))
+    member = (
+        source if "#" not in source and source.startswith("session:turn/") else PRIOR
+    )
+    return SemanticNode(ref, AnnotationKind.THREAD, "Topic", body, (source,), (member,))
 
 
 def _edge(
     ref: str,
     source: str,
     target: str,
-    relation: SemanticRelation = SemanticRelation.COVERS,
+    relation: SemanticRelation = SemanticRelation.SUPPORTS,
 ) -> SemanticEdge:
     return SemanticEdge(
         ref, source, target, relation, "A source-backed relationship", (PRIOR,)
@@ -118,6 +124,51 @@ def _items(page: JsonObject) -> list[JsonObject]:
     assert isinstance(values, list)
     assert all(isinstance(item, dict) for item in values)
     return [item for item in values if isinstance(item, dict)]
+
+
+def test_optional_edge_evidence_does_not_inherit_node_sources(tmp_path):
+    session = _session(tmp_path)
+    _record(session)
+    edge = {
+        "ref": "local:edge",
+        "source": "local:left",
+        "target": "local:right",
+        "relation": "revises",
+    }
+    result = session.organize(
+        OrganizeChange(
+            (PRIOR,),
+            nodes=(_node("local:left"), _node("local:right")),
+            edges=(SemanticEdge.parse(edge),),
+        ),
+        _facts(),
+    )
+    assert result.failure is None
+    graph = session.annotation_snapshot()
+    assert graph.to_json()["version"] == 2 and graph.edges[0].source_refs == ()
+    assert graph.edges[0].body == ""
+    assert graph.edges[0].ref in session.background_snapshot(DAY).items[0].render()
+    assert (
+        session.background_snapshot(DAY).items[0].render().count(graph.edges[0].ref)
+        == 1
+    )
+    fact_edge = SemanticEdge.parse(
+        {**edge, "source": PRIOR, "target": graph.nodes[0].ref, "source_refs": []}
+    )
+    assert (
+        session.organize(OrganizeChange((PRIOR,), edges=(fact_edge,)), _facts()).failure
+        is None
+    )
+    before = session.annotation_snapshot()
+    for bad in (
+        replace(fact_edge, target="session:node/2026-09-21/999"),
+        replace(fact_edge, source_refs=("session:turn/2026-09-21/999",)),
+    ):
+        assert (
+            session.organize(OrganizeChange((PRIOR,), edges=(bad,)), _facts()).failure
+            is not None
+        )
+        assert session.annotation_snapshot() == before
 
 
 async def test_context_search_uses_session_originals_and_interpretations_after_folding(
@@ -134,7 +185,7 @@ async def test_context_search_uses_session_originals_and_interpretations_after_f
     context.register_segment(session_segment_registration(SessionService(session)))
     context.begin_turn("search previous facts", turn_id="2026-09-21/135")
     await context.open_segments(DAY.value)
-    context.compress(required_chars=100000)
+    context.compress(required_tokens=100000)
     for query, expected in (
         ("specific-source-evidence", f"{PRIOR}#input/0"),
         ("special-interpretation", dict(result.created)["local:topic"]),
@@ -170,8 +221,6 @@ def test_atomic_annotations_preserve_facts_and_stable_refs(tmp_path: Path) -> No
             (PRIOR,),
             nodes=(_node(), _node("local:branch")),
             edges=(
-                _edge("local:member", "local:topic", PRIOR),
-                _edge("local:shared", "local:branch", PRIOR),
                 _edge(
                     "local:fork",
                     "local:branch",
@@ -184,7 +233,7 @@ def test_atomic_annotations_preserve_facts_and_stable_refs(tmp_path: Path) -> No
     )
     assert result.failure is None
     refs = dict(result.created)
-    assert len(result.changed_refs) == 5
+    assert len(result.changed_refs) == 3
     assert (session.inspect(PRIOR)).to_json() == history
     assert [
         item["ref"]
@@ -427,7 +476,7 @@ def test_annotation_query_uses_turn_scope_and_leaf_scope(tmp_path: Path) -> None
                     result={"stdout": "action-result-marker"},
                 ),
                 SyntheticAction(
-                    "workspace.read",
+                    "workspace.inspect",
                     status=ActionResultStatus.FAILED,
                     failure_reason="source_unavailable",
                 ),
@@ -500,7 +549,7 @@ async def test_active_action_evidence_matches_completed_inspect_and_query(
         "2026-09-21/1000",
         actions=(
             SyntheticAction(
-                "workspace.read",
+                "workspace.inspect",
                 request={"ref": "workspace:request.md"},
                 result={"read": True} if success else {},
                 status=status,
@@ -935,7 +984,9 @@ async def test_multiple_complete_dialogues_share_background_and_inspection(
     await context.close_segments()
     _record(session, "2026-09-21/1002", text="long input " * 4000)
     bounded = session.background_snapshot(DAY)
-    assert sum(len(item.render()) for item in bounded.items) <= bounded.max_chars
+    bounded = bounded.fit(2500)
+    assert bounded.budget_tokens is not None
+    assert bounded.tokens() <= bounded.budget_tokens
     giant = next(
         item for item in bounded.items if item.item_id.endswith("2026-09-21/1002")
     )
@@ -954,7 +1005,7 @@ def test_pagination_depends_on_read_content_and_query_scope(tmp_path: Path) -> N
         OrganizeChange(
             (PRIOR,),
             nodes=(
-                _node(body="target " * 250),
+                _node(body="target " * 160),
                 _node("local:other", body="unrelated interpretation"),
             ),
             edges=(
@@ -1012,7 +1063,7 @@ async def test_map_and_interactions_share_budget_and_reclaim_stays_folded_after_
                 _node(
                     f"local:n_{index}",
                     source=prior,
-                    body=f"topic {index} " + "detail " * 300,
+                    body=f"topic {index} " + "detail " * 120,
                 )
                 for index in range(12)
             ),
@@ -1026,9 +1077,9 @@ async def test_map_and_interactions_share_budget_and_reclaim_stays_folded_after_
     segment = await provider.open(TurnInfo("2026-09-21/1000", DAY.value))
     original = segment.render()
     snapshot = session.background_snapshot(DAY)
-    assert sum(len(item.render()) for item in snapshot.items) <= 5000
+    assert snapshot.tokens() <= 5000
     assert len([item for item in snapshot.items if "interactions" in item.content]) >= 2
-    assert segment.reclaim(10000).reclaimed_chars > 0
+    assert segment.compress_to(200).reclaimed_tokens > 0
     folded = segment.render()
     assert len(str(folded)) < len(str(original))
     segment.install(await segment.prepare((SessionRefresh(),)))

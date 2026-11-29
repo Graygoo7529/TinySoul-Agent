@@ -54,7 +54,7 @@ Search 以 query、backlinks、directory 三种候选来源和 select、rerank�
 
 Search 的真实内容快照、命中依据、模型判断和页面摘录各有单一职责：依据引用实际内容范围，模型输入与页面复用投影但分别表达覆盖。LLM 同次指认可为空的已给出片段，决策模型只承诺实际 Score，Embedding 保留真实贡献单元；不编造通用理由。refs 精确读取并保序，Home top 不隐式扩成全部深层资源；result 复用完整快照与来源覆盖，重新建立本请求评估。资格与显式排除先于正文读取，属性比较由 owner 的有限声明统一生成与解释。
 
-Session 的地图和交互正文共用一个背景预算，只在自身高水位响应回收。先保留完整多轮交互，超限才明确摘录/折叠；问题、完整选项和关联回复不能被拆成孤立选择。最低投影保留事实与解释目录，同一轮刷新沿用已缩减预算。
+Session 的地图和交互正文共用 token 预算。新 Cycle 前按段高低水位整理，真实候选模型拒绝时只对可缩段协同回收，固定基线按渲染实占扣池。先保留对话主干、结论和关键引用，超限才明确摘录/折叠；问题、完整选项和关联回复不能被拆成孤立选择。最低投影保留事实与解释目录，同一轮刷新沿用已缩减预算。
 
 ### 资源与持久化
 
@@ -69,13 +69,13 @@ Session 的地图和交互正文共用一个背景预算，只在自身高水位
 
 标题、摘要或实际命中摘录与引用一起呈现、一起折叠。Inspect 是各 owner 共用的读取抽象，不建立万能工具门面。`result_handle` 是搜索结果集合的临时句柄，continuation 是续页令牌，二者不冒充持久内容引用。Session 资源出现位置的 `ref` 与所指资源的 `target_ref` 分开。
 
-Workspace 是当日可操作资源空间。磁盘是内容事实，manifest 是索引、说明和标签；pinned/tmp/important 标签不改变日生命周期。短 owner 操作串行、单文件原子提交；不维护内容 CAS、来源 read-set 或提交前复验。execution 直接操作真实当天 Workspace，取消不回滚已写文件，外部共写可能覆盖内容。Trash 由显式操作维护，不因 Context 压力删除文件。
+Workspace 是当日可操作资源空间。磁盘是内容事实，manifest 持有活动日与派生资源索引；Working 只展示有界目录树，根 `workspace:` 可只读分页浏览。短 owner 操作串行、单文件原子提交；不维护内容 CAS、来源 read-set 或提交前复验。execution 直接操作真实当天 Workspace，取消不回滚已写文件，外部共写可能覆盖内容。Trash 由显式操作维护，不因 Context 压力删除文件。
 
 Home 持有身份规约、用户偏好、通用 Skill 和行动指导。actual Home 是已接受基线；普通 Turn 的修改写入跨日 runtime overlay，形成 effective Home，只有 Home Reflection 的受约束 review 服务能接受回 actual Home。审核来源 token 保护真正的 review 语义，与 Workspace 不使用 CAS 不冲突。
 
 Memory 持有活动 Memory.md、五类持久 Markdown、引用编解码、catalog、backlinks 与可重建 embedding cache。普通 Turn 在 memory 域通过 memorize 原子 patch 活动记忆、search 发现候选、inspect 读取已知文档内容和 direct refs；search 的 backlink 模式查询真实入边，inspect 不包含 backlinks。只有 Memory Reflection 的写服务可提交持久文档。每次 write_daily/write 原子替换单个完整文档，引用目标须先存在，不建立多文档 draft/commit/journal。已有 daily 可重组和补充，无严格冻结语义；既有持久引用不 hard delete，迁移说明与 redirect 由 Memory 校验。
 
-Session 持有当日已完成 User Turn 的不可变事实，以及单独的有来源语义注释。事实的 contains/precedes/replies_to/references 确定性派生；解释的 thread/note、成员和推导关系只由 User Turn 内 `core.session.organize` 原子修改。语义图允许共享与回路，森林只是导航投影，不另存树。修订/撤回保留稳定身份，不改写事实；合流创建新解释入口，保留旧分支。当前已接受输入或已结算 Action 可作补充证据，不能提前成为历史成员。Session 不承担通用日志、前端审计或跨日语义图职责。
+Session 持有当日已完成 User Turn 的不可变事实，以及单独的有来源语义注释。事实的 contains/precedes/replies_to/references 确定性派生；解释节点保留事实来源，thread 直接声明已完成 Turn 成员；解释边可附直接证据但不强制重复端点来源。节点与关系只由 User Turn 内 `core.session.organize` 原子修改。语义图允许共享与回路，森林只是导航投影，不另存树。修订/撤回保留稳定身份，不改写事实；合流创建新解释入口，保留旧分支。当前已接受输入或已结算 Action 可作补充证据，不能提前成为历史成员。Session 不承担通用日志、前端审计或跨日语义图职责。
 
 主要目录：
 

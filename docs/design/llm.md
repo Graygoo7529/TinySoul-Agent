@@ -138,13 +138,13 @@ JSON Schema 不属于当前核心回答格式。严格 schema 支持涉及供应
 
 ## 模型上下文窗口
 
-每个已配置模型必须声明正整数 `context_window_tokens`。LLM 在每次候选模型调用前，以完整 MessageStack、可见工具 schema、选择约束、reasoning/tool replay、图片、请求结构开销和有效 `max_output_tokens` 预留估算窗口占用。当前 provider-neutral estimator 使用序列化 UTF-8 字节作为确定性的保守 token 上界；供应商明确返回 context-limit 错误时，适配层以 `ProviderErrorKind.CONTEXT_LIMIT` 进入同一容量失败路径，作为本地估算的权威兜底。三类主循环 Task 的默认生成额度为 32768 tokens；它与文件写入字符上限分别由 LLM 与资源 owner 管理。
+每个已配置模型必须声明正整数 `context_window_tokens`。LLM 在每次候选模型调用前，以完整 MessageStack、可见工具 schema、选择约束、reasoning/tool replay、图片、请求结构开销和有效 `max_output_tokens` 预留估算窗口占用。当前 provider-neutral estimator 按约 3.5 个 ASCII 字符或 1 个非 ASCII 字符估算一个 token，再计 JSON 结构、消息包装、工具及图片；这是确定性估算而非 tokenizer 或硬上界；供应商明确返回 context-limit 错误时，适配层以 `ProviderErrorKind.CONTEXT_LIMIT` 进入同一容量失败路径，作为本地估算的权威兜底。三类主循环 Task 的默认生成额度为 32768 tokens；它与文件写入字符上限分别由 LLM 与资源 owner 管理。
 
 `max_output_tokens` 始终是本次 provider 生成的 token 上限，同时参与上下文窗口输出预留；它不是 ActionResult、TurnTrace 或 Session 的字符预算。具体调用方可以显式覆盖 task profile 的该值，例如完整文档或脚本生成使用动作级 generation budget。生成成功后的业务工件大小、ActionResult 投影和 Context trace 生命周期分别由拥有该工件的 action/capability、Action Catalog 和 Context 负责，不能共用一个 `max_output_tokens` 假装表达三种边界。
 
 Context 配置的可选正整数 `max_window_tokens` 是统一运行窗口上限。Agent 显式传给共享 LLM runner，由 ModelContextPolicy 对每次候选模型计算 `effective_window_tokens = min(模型标称窗口, 全局上限)`；未设置时使用模型标称窗口。User、Reflection 和 Action 内部共用 runner 的 LLM Task 遵循同一策略；Embedding/决策模型不属于这个预算。
 
-Context 配置的 `compression_trigger_ratio` 是硬运行水位。占用严格超过 `effective_window_tokens * compression_trigger_ratio` 时不调用 provider；占用恰好等于水位仍允许调用。容量 payload 保留有效窗口、message/non-message/output 分项、消息字符投影和 provider 是否实际拒绝请求，供 Runtime 压力恢复按同一个有效窗口及 `compression_target_ratio` 计算字符回收量。切换候选模型时重新计算窗口；供应商 context-limit 进入同一路径。模型能力查询仍返回标称窗口，不伪装成当前运行预算。
+Context 配置的 `compression_trigger_ratio` 是硬运行水位。占用严格超过 `effective_window_tokens * compression_trigger_ratio` 时不调用 provider；占用恰好等于水位仍允许调用。容量 payload 保留有效窗口、message/non-message/output 分项、参与段身份和 provider 是否实际拒绝请求，供 Runtime 压力恢复按同一个有效窗口及 `compression_target_ratio` 计算消息 token 缺口。切换候选模型时重新计算窗口；供应商 context-limit 进入同一路径。模型能力查询仍返回标称窗口，不伪装成当前运行预算。
 
 ## 推理输出
 

@@ -12,7 +12,8 @@ from tinysoul.infra.json import JsonValue
 from tinysoul.kernel.loop.pressure import (
     PressureRecoveryResult,
     PressureRecoveryStatus,
-    required_chars,
+    participating_segments,
+    required_tokens,
 )
 from tinysoul.kernel.loop.trap_handlers import (
     BudgetSuspendTrapHandler,
@@ -47,25 +48,27 @@ class ReflectionContextPressureRecovery:
         scope: RunScope,
     ) -> PressureRecoveryResult:
         del scope
-        required = required_chars(
+        required = required_tokens(
             payload,
             target_ratio=self._context.compression_target_ratio,
         )
         try:
-            report = self._context.reclaim_pressure(required_chars=required)
+            report = self._context.reclaim_pressure(
+                required_tokens=required, participating=participating_segments(payload)
+            )
         except ContextError:
             return PressureRecoveryResult(
                 status=PressureRecoveryStatus.FAILED,
-                reclaimed_chars=0,
+                reclaimed_tokens=0,
                 error="Context pressure recovery failed.",
             )
         return PressureRecoveryResult(
             status=(
                 PressureRecoveryStatus.RECOVERED
-                if report.reclaimed_chars > 0
+                if report.reclaimed_tokens > 0
                 else PressureRecoveryStatus.NO_PROGRESS
             ),
-            reclaimed_chars=report.reclaimed_chars,
+            reclaimed_tokens=report.reclaimed_tokens,
             evicted_background_refs=report.evicted_background_refs,
         )
 

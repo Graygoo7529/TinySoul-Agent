@@ -201,3 +201,19 @@ group = "execution.adapters"
 title = "cmd output encoding"
 description = "Child output text encoding; platform uses Windows OEM or UTF-8 on other systems."
 value_kind = "string"
+
+[[field]]
+path = "jobs.max_context_tokens"
+surface = "jobs"
+group = "jobs.capacity"
+title = "Max Context Tokens"
+description = "Maximum estimated tokens for job snapshots."
+value_kind = "integer"
+
+[[field]]
+path = "jobs.context_target_ratio"
+surface = "jobs"
+group = "jobs.capacity"
+title = "Context Target Ratio"
+description = "Target occupancy after folding finished jobs."
+value_kind = "number"

@@ -166,7 +166,9 @@ async def test_adapter_preserves_non_native_tool_history(
         id="call_inspect", name="core.context.inspect", arguments={"ref": "target-ref"}
     )
     pending = ToolCallRecord(
-        id="call_pending", name="workspace.list", arguments={"query": "pending-query"}
+        id="call_pending",
+        name="workspace.inspect",
+        arguments={"query": "pending-query"},
     )
     history: list[Message] = []
     if exchange != "orphan":
@@ -431,28 +433,28 @@ async def test_chat_adapters_replay_multiple_complete_tool_turns(
     )
     first_call = ToolCallRecord(
         id="call_first",
-        name="workspace.list",
+        name="workspace.search",
         arguments={"query": "one"},
     )
     second_call = ToolCallRecord(
         id="call_second",
-        name="workspace.read",
+        name="workspace.inspect",
         arguments={"link": "workspace:one.md"},
     )
     third_call = ToolCallRecord(
         id="call_third",
-        name="workspace.list",
+        name="workspace.search",
         arguments={"query": "two"},
     )
     tools = (
         ToolSpec(
-            name="workspace.list",
+            name="workspace.search",
             description="Scan",
             parameters={"type": "object"},
             kind=ToolKind.ACTION,
         ),
         ToolSpec(
-            name="workspace.read",
+            name="workspace.inspect",
             description="Read",
             parameters={"type": "object"},
             kind=ToolKind.ACTION,
@@ -512,10 +514,12 @@ async def test_chat_adapters_replay_multiple_complete_tool_turns(
     ]
     assert [
         _mapping_payload(item["function"])["name"] for item in first_tool_calls
-    ] == ["workspace_list", "workspace_read"]
+    ] == ["workspace_search", "workspace_inspect"]
     assert messages[2]["tool_call_id"] == "call_first"
     assert messages[3]["tool_call_id"] == "call_second"
-    assert _mapping_payload(third_tool_calls[0]["function"])["name"] == "workspace_list"
+    assert (
+        _mapping_payload(third_tool_calls[0]["function"])["name"] == "workspace_search"
+    )
     assert messages[7]["tool_call_id"] == "call_third"
 
 
@@ -541,7 +545,7 @@ async def test_chat_adapters_project_disabled_tool_history(
         provider=_provider(provider_id),
         completions=client,
     )
-    call = ToolCallRecord(id="call_disabled", name="workspace.list", arguments={})
+    call = ToolCallRecord(id="call_disabled", name="workspace.inspect", arguments={})
 
     (
         await adapter.invoke(

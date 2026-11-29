@@ -16,6 +16,7 @@ from tinysoul.llm.protocol.messages import Message
 from ..disclosure import DisclosureSearchEntry
 from ..errors import ContextContractError, ContextInvariantError
 from ..providers import SegmentSelectionView
+from ..budget import SegmentBudgetSpec
 
 
 class SegmentSlot(StrEnum):
@@ -48,6 +49,7 @@ class SegmentDescriptor:
     ref_prefixes: tuple[str, ...] = ()
     shape: SegmentShape = SegmentShape.STATE
     capabilities: frozenset[SegmentCapability] = frozenset()
+    budget: SegmentBudgetSpec = SegmentBudgetSpec()
 
     def __post_init__(self) -> None:
         if (
@@ -166,17 +168,17 @@ class SelectableSegment(Protocol):
 
 @dataclass(frozen=True)
 class SegmentReclaim:
-    reclaimed_chars: int = 0
+    reclaimed_tokens: int = 0
     evicted_refs: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if (
-            isinstance(self.reclaimed_chars, bool)
-            or not isinstance(self.reclaimed_chars, int)
-            or self.reclaimed_chars < 0
+            isinstance(self.reclaimed_tokens, bool)
+            or not isinstance(self.reclaimed_tokens, int)
+            or self.reclaimed_tokens < 0
         ):
             raise ContextInvariantError(
-                "Segment reclamation must report non-negative characters"
+                "Segment reclamation must report non-negative estimated tokens"
             )
         refs = tuple(self.evicted_refs)
         if any(not isinstance(ref, str) or not ref for ref in refs):
@@ -185,5 +187,7 @@ class SegmentReclaim:
 
 
 @runtime_checkable
-class ReclaimableSegment(Protocol):
-    def reclaim(self, required_chars: int) -> SegmentReclaim: ...
+class CompressibleSegment(Protocol):
+    def countable_tokens(self) -> int: ...
+    def compress_to(self, target_tokens: int) -> SegmentReclaim: ...
+    def compaction_summary(self) -> str: ...

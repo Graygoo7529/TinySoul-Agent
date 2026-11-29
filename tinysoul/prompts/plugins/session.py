@@ -107,7 +107,6 @@ RETRACTED_NODES_CANNOT_RETAIN_ACTIVE_RELATIONS = (
 INVALID_RELATION_ENDPOINTS = "Relations must connect semantic nodes or history facts"
 
 # Local model feedback. Used by plugins/session/annotations/models.py:__post_init__.
-COVERS_LINKS_A_THREAD_TO_A_HISTORY_FACT = "covers connects a thread to a history fact"
 
 # Local model feedback. Used by plugins/session/annotations/models.py:identity.
 UNKNOWN_ANNOTATION_USE_LOCAL_KEY_TO_CREATE_IT = (
@@ -129,3 +128,23 @@ THERE_ARE_NO_COMPLETED_TURNS_TO_ORGANIZE_YET = (
 UNAVAILABLE_EVIDENCE_REFERENCE = (
     "Reference must identify an available history fact or accepted current evidence"
 )
+INVALID_TURN_MEMBERS = (
+    "Topic membership requires complete prior Turn references from this day."
+)
+TOPICS_NOTES = "Topics & Notes"
+RELATIONS = "Relations"
+
+
+# Session Background map and folded Turn cards.
+def digest(inputs: str, conclusion: str, replies: int) -> str:
+    return f"Input: {inputs}\nConclusion: {conclusion}" + (
+        f"\n{replies} question replies" if replies else ""
+    )
+
+
+def unclassified_count(count: str) -> str:
+    return f"Unclassified turns: {count}"
+
+
+def members(refs: tuple[str, ...]) -> str:
+    return "Member turns: " + ", ".join(refs)

@@ -11,7 +11,7 @@ from .builtin.trace import TraceCompactionReport, TurnTraceHeap
 @dataclass(frozen=True)
 class ContextPressureReport:
     changed: bool
-    reclaimed_chars: int
+    reclaimed_tokens: int
     evicted_background_refs: tuple[str, ...] = ()
 
 
@@ -21,13 +21,13 @@ class ContextCompressor:
     def __init__(
         self,
         *,
-        chunk_chars: int,
+        chunk_tokens: int,
         branch_factor: int,
         min_hot_entries: int,
     ) -> None:
-        if chunk_chars <= 0:
+        if chunk_tokens <= 0:
             raise ContextInvariantError(
-                "ContextCompressor.chunk_chars must be positive"
+                "ContextCompressor.chunk_tokens must be positive"
             )
         if branch_factor < 2:
             raise ContextInvariantError(
@@ -37,14 +37,14 @@ class ContextCompressor:
             raise ContextInvariantError(
                 "ContextCompressor.min_hot_entries cannot be negative"
             )
-        self._chunk_chars = chunk_chars
+        self._chunk_tokens = chunk_tokens
         self._branch_factor = branch_factor
         self._min_hot_entries = min_hot_entries
 
     def new_trace(self, turn_id: str) -> TurnTraceHeap:
         return TurnTraceHeap(
             turn_id=turn_id,
-            chunk_chars=self._chunk_chars,
+            chunk_tokens=self._chunk_tokens,
             branch_factor=self._branch_factor,
             min_hot_entries=self._min_hot_entries,
         )
@@ -53,6 +53,6 @@ class ContextCompressor:
         self,
         trace: TurnTraceHeap,
         *,
-        required_chars: int,
+        required_tokens: int,
     ) -> TraceCompactionReport:
-        return trace.compact(required_chars=required_chars)
+        return trace.compact(required_tokens=required_tokens)

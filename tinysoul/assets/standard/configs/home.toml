@@ -3,9 +3,16 @@ root = "home"
 runtime_root = "runtime/home"
 max_read_chars = 8192
 max_write_chars = 32768
-max_skill_catalog_chars = 8192
+max_skill_catalog_tokens = 2048
 
 [home.search]
 scan_limit = 1000
 max_resource_chars = 131072
 max_embedding_cache_chars = 16777216
+
+[home.context]
+mode = "pool_share"
+pool_share = 0.15
+min_tokens = 4096
+max_tokens = 16384
+target_ratio = 0.65

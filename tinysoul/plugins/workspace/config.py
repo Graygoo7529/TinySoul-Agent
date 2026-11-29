@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from tinysoul.infra.continuation import MIN_CONTINUATION_PAGE_CHARS
 from tinysoul.infra.config import ConfigError, reject_unknown_keys
 
 DEFAULT_IGNORE_DIRS = (
@@ -17,18 +18,18 @@ DEFAULT_IGNORE_DIRS = (
     ".test-tmp",
     ".tinysoul",
     "__pycache__",
+    ".venv",
+    "node_modules",
 )
-DEFAULT_MAX_FILES = 100
-DEFAULT_MAX_READ_CHARS = 8192
-DEFAULT_MAX_WRITE_CHARS = 32768
+DEFAULT_MAX_FILES = 5000
+DEFAULT_MAX_INSPECT_CHARS = 8192
+DEFAULT_MAX_WRITE_CHARS = 65536
 DEFAULT_MAX_IMAGE_BYTES = 5 * 1024 * 1024
 DEFAULT_SEARCH_MAX_QUERY_CHARS = 256
 DEFAULT_SEARCH_MAX_SCAN_CHARS = 1048576
-DEFAULT_ANALYSIS_MAX_INTENT_CHARS = 2048
-DEFAULT_ANALYSIS_MAX_REFERENCE_REFS = 8
-DEFAULT_ANALYSIS_MAX_SOURCE_CHARS = 64 * 1024
-DEFAULT_ANALYSIS_MAX_CHARS_PER_REFERENCE = 32 * 1024
-DEFAULT_ANALYSIS_MAX_ANSWER_CHARS = 8 * 1024
+DEFAULT_MAX_CONTEXT_TOKENS = 3000
+DEFAULT_EXPAND_DEPTH = 3
+DEFAULT_MAX_CREATE_CHARS = 12288
 
 
 @dataclass(frozen=True)
@@ -44,31 +45,18 @@ class WorkspaceSearchSettings:
 
 
 @dataclass(frozen=True)
-class WorkspaceAnalysisSettings:
-    """Bounded Workspace reference analysis settings."""
-
-    max_intent_chars: int = DEFAULT_ANALYSIS_MAX_INTENT_CHARS
-    max_reference_refs: int = DEFAULT_ANALYSIS_MAX_REFERENCE_REFS
-    max_source_chars: int = DEFAULT_ANALYSIS_MAX_SOURCE_CHARS
-    max_chars_per_reference: int = DEFAULT_ANALYSIS_MAX_CHARS_PER_REFERENCE
-    max_answer_chars: int = DEFAULT_ANALYSIS_MAX_ANSWER_CHARS
+class WorkspaceComposeSettings:
+    max_instruction_chars: int = 4096
+    max_reference_refs: int = 8
+    max_reference_chars: int = 32768
 
     def __post_init__(self) -> None:
-        for name in (
-            "max_intent_chars",
+        for key in (
+            "max_instruction_chars",
             "max_reference_refs",
-            "max_source_chars",
-            "max_chars_per_reference",
-            "max_answer_chars",
+            "max_reference_chars",
         ):
-            _require_positive(getattr(self, name), key=f"workspace.analysis.{name}")
-        if self.max_chars_per_reference > self.max_source_chars:
-            raise ConfigError(
-                "Workspace analysis per-reference budget cannot exceed source budget",
-                key="workspace.analysis.max_chars_per_reference",
-                value=self.max_chars_per_reference,
-                expected="int <= max_source_chars",
-            )
+            _require_positive(getattr(self, key), key=f"workspace.compose.{key}")
 
 
 @dataclass(frozen=True)
@@ -91,16 +79,17 @@ class WorkspaceSettings:
     root: Path
     manifest_path: Path = Path()
     trash_root: Path = Path()
+    max_context_tokens: int = DEFAULT_MAX_CONTEXT_TOKENS
+    default_expand_depth: int = DEFAULT_EXPAND_DEPTH
+    max_create_chars: int = DEFAULT_MAX_CREATE_CHARS
     max_files: int = DEFAULT_MAX_FILES
-    max_read_chars: int = DEFAULT_MAX_READ_CHARS
+    max_inspect_chars: int = DEFAULT_MAX_INSPECT_CHARS
     max_write_chars: int = DEFAULT_MAX_WRITE_CHARS
     max_image_bytes: int = DEFAULT_MAX_IMAGE_BYTES
     ignore_dirs: tuple[str, ...] = DEFAULT_IGNORE_DIRS
     watch: WorkspaceWatchSettings = field(default_factory=WorkspaceWatchSettings)
     search: WorkspaceSearchSettings = field(default_factory=WorkspaceSearchSettings)
-    analysis: WorkspaceAnalysisSettings = field(
-        default_factory=WorkspaceAnalysisSettings
-    )
+    compose: WorkspaceComposeSettings = field(default_factory=WorkspaceComposeSettings)
 
     def __post_init__(self) -> None:
         if not isinstance(self.root, Path):
@@ -153,49 +142,30 @@ class WorkspaceSettings:
                 value=str(self.manifest_path),
                 expected="path under workspace.root",
             )
-        if (
-            isinstance(self.max_files, bool)
-            or not isinstance(self.max_files, int)
-            or self.max_files <= 0
+        for key in (
+            "max_files",
+            "max_inspect_chars",
+            "max_write_chars",
+            "max_create_chars",
+            "max_context_tokens",
+            "default_expand_depth",
+            "max_image_bytes",
         ):
+            _require_positive(getattr(self, key), key=f"workspace.{key}")
+        if self.max_create_chars > self.max_write_chars:
             raise ConfigError(
-                "Workspace max_files must be positive",
-                key="workspace.max_files",
-                value=self.max_files,
-                expected="positive int",
+                "Create limit exceeds write limit", key="workspace.max_create_chars"
             )
-        if (
-            isinstance(self.max_read_chars, bool)
-            or not isinstance(self.max_read_chars, int)
-            or self.max_read_chars <= 0
-        ):
+        if self.max_inspect_chars < MIN_CONTINUATION_PAGE_CHARS:
             raise ConfigError(
-                "Workspace max_read_chars must be positive",
-                key="workspace.max_read_chars",
-                value=self.max_read_chars,
-                expected="positive int",
+                "Inspect limit cannot hold a page",
+                key="workspace.max_inspect_chars",
+                expected=f">= {MIN_CONTINUATION_PAGE_CHARS}",
             )
-        if (
-            isinstance(self.max_write_chars, bool)
-            or not isinstance(self.max_write_chars, int)
-            or self.max_write_chars <= 0
-        ):
+        if self.max_context_tokens < 128:
             raise ConfigError(
-                "Workspace max_write_chars must be positive",
-                key="workspace.max_write_chars",
-                value=self.max_write_chars,
-                expected="positive int",
-            )
-        if (
-            isinstance(self.max_image_bytes, bool)
-            or not isinstance(self.max_image_bytes, int)
-            or self.max_image_bytes <= 0
-        ):
-            raise ConfigError(
-                "Workspace max_image_bytes must be positive",
-                key="workspace.max_image_bytes",
-                value=self.max_image_bytes,
-                expected="positive int",
+                "Workspace projection requires at least 128 tokens",
+                key="workspace.max_context_tokens",
             )
         if not isinstance(self.ignore_dirs, tuple):
             raise ConfigError(
@@ -223,12 +193,12 @@ class WorkspaceSettings:
                 value=type(self.search).__name__,
                 expected="WorkspaceSearchSettings",
             )
-        if not isinstance(self.analysis, WorkspaceAnalysisSettings):
+        if not isinstance(self.compose, WorkspaceComposeSettings):
             raise ConfigError(
-                "Workspace analysis settings are invalid",
-                key="workspace.analysis",
-                value=type(self.analysis).__name__,
-                expected="WorkspaceAnalysisSettings",
+                "Workspace compose settings are invalid",
+                key="workspace.compose",
+                value=type(self.compose).__name__,
+                expected="WorkspaceComposeSettings",
             )
 
 
@@ -242,12 +212,15 @@ def parse_workspace_settings(
         {
             "root",
             "max_files",
-            "max_read_chars",
+            "max_context_tokens",
+            "default_expand_depth",
+            "max_create_chars",
+            "max_inspect_chars",
             "max_write_chars",
             "max_image_bytes",
             "ignore_dirs",
             "search",
-            "analysis",
+            "compose",
             "watch",
         },
         key="workspace",
@@ -260,11 +233,20 @@ def parse_workspace_settings(
     )
     return WorkspaceSettings(
         root=root,
+        max_context_tokens=_optional_int(
+            tree, "max_context_tokens", default=DEFAULT_MAX_CONTEXT_TOKENS
+        ),
+        default_expand_depth=_optional_int(
+            tree, "default_expand_depth", default=DEFAULT_EXPAND_DEPTH
+        ),
+        max_create_chars=_optional_int(
+            tree, "max_create_chars", default=DEFAULT_MAX_CREATE_CHARS
+        ),
         max_files=_optional_int(tree, "max_files", default=DEFAULT_MAX_FILES),
-        max_read_chars=_optional_int(
+        max_inspect_chars=_optional_int(
             tree,
-            "max_read_chars",
-            default=DEFAULT_MAX_READ_CHARS,
+            "max_inspect_chars",
+            default=DEFAULT_MAX_INSPECT_CHARS,
         ),
         max_write_chars=_optional_int(
             tree,
@@ -282,7 +264,7 @@ def parse_workspace_settings(
             default=DEFAULT_IGNORE_DIRS,
         ),
         search=_parse_search(_optional_table(tree, "search", key="workspace")),
-        analysis=_parse_analysis(_optional_table(tree, "analysis", key="workspace")),
+        compose=_parse_compose(_optional_table(tree, "compose", key="workspace")),
         watch=_parse_watch(_optional_table(tree, "watch", key="workspace")),
     )
 
@@ -320,50 +302,17 @@ def _parse_search(tree: Mapping[str, object]) -> WorkspaceSearchSettings:
     )
 
 
-def _parse_analysis(tree: Mapping[str, object]) -> WorkspaceAnalysisSettings:
-    reject_unknown_keys(
-        tree,
-        {
-            "max_intent_chars",
-            "max_reference_refs",
-            "max_source_chars",
-            "max_chars_per_reference",
-            "max_answer_chars",
-        },
-        key="workspace.analysis",
-    )
-    defaults = WorkspaceAnalysisSettings()
-    return WorkspaceAnalysisSettings(
-        max_intent_chars=_optional_int(
-            tree,
-            "max_intent_chars",
-            default=defaults.max_intent_chars,
-            key="workspace.analysis",
-        ),
-        max_reference_refs=_optional_int(
-            tree,
-            "max_reference_refs",
-            default=defaults.max_reference_refs,
-            key="workspace.analysis",
-        ),
-        max_source_chars=_optional_int(
-            tree,
-            "max_source_chars",
-            default=defaults.max_source_chars,
-            key="workspace.analysis",
-        ),
-        max_chars_per_reference=_optional_int(
-            tree,
-            "max_chars_per_reference",
-            default=defaults.max_chars_per_reference,
-            key="workspace.analysis",
-        ),
-        max_answer_chars=_optional_int(
-            tree,
-            "max_answer_chars",
-            default=defaults.max_answer_chars,
-            key="workspace.analysis",
-        ),
+def _parse_compose(tree: Mapping[str, object]) -> WorkspaceComposeSettings:
+    names = ("max_instruction_chars", "max_reference_refs", "max_reference_chars")
+    reject_unknown_keys(tree, names, key="workspace.compose")
+    defaults = WorkspaceComposeSettings()
+    return WorkspaceComposeSettings(
+        **{
+            name: _optional_int(
+                tree, name, default=getattr(defaults, name), key="workspace.compose"
+            )
+            for name in names
+        }
     )
 
 

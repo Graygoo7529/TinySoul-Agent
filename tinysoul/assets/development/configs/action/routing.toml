@@ -14,16 +14,6 @@ implementation = "llm_task"
 target = { task_profile = "llm-action" }
 
 [[action.models.bindings]]
-consumer = "workspace.describe.generate"
-implementation = "llm_task"
-target = { task_profile = "llm-action" }
-
-[[action.models.bindings]]
-consumer = "workspace.analyze.generate"
-implementation = "llm_task"
-target = { task_profile = "llm-action" }
-
-[[action.models.bindings]]
 consumer = "home.search.select"
 implementation = "llm_task"
 target = { task_profile = "llm-action" }

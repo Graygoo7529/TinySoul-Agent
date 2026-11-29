@@ -21,12 +21,35 @@ _BUDGETS = (
     "loop.user.max_cycles",
     "reflection.home.max_cycles",
     "reflection.memory.max_cycles",
-    "session.max_background_chars",
+    "workspace.max_context_tokens",
+    "home.max_skill_catalog_tokens",
+    "context.trace.mode",
+    "context.trace.pool_share",
+    "context.trace.min_tokens",
+    "context.trace.max_tokens",
+    "context.trace.target_ratio",
+    "session.context.mode",
+    "session.context.pool_share",
+    "session.context.min_tokens",
+    "session.context.max_tokens",
+    "session.context.target_ratio",
+    "home.context.mode",
+    "home.context.pool_share",
+    "home.context.min_tokens",
+    "home.context.max_tokens",
+    "home.context.target_ratio",
+    "context.reserved_overhead_tokens",
+    "context.plan_max_tokens",
+    "context.plan_target_ratio",
+    "jobs.max_context_tokens",
+    "jobs.context_target_ratio",
+    "capabilities.subagent.max_connections_tokens",
+    "capabilities.subagent.connections_target_ratio",
     "context.max_window_tokens",
     "context.max_image_bytes",
     "context.compression_trigger_ratio",
     "context.compression_target_ratio",
-    "context.trace_chunk_chars",
+    "context.trace.chunk_tokens",
     "context.trace_branch_factor",
     "context.trace_min_hot_entries",
     "context.max_trace_inspect_chars",
@@ -165,7 +188,9 @@ class PresetDefinition:
     ) -> PresetDefinition:
         sections = {
             key: to_json_object(environment.section_tree(key))
-            for key in ("llm", "action", "loop", "reflection", "session", "context")
+            for key in {
+                path.partition(".")[0] for path in (*_GROUPS, *_ROUTING, *_BUDGETS)
+            }
         }
         values: JsonObject = {}
         for path in (*_GROUPS, *_ROUTING, *(_BUDGETS if include_budgets else ())):
@@ -222,9 +247,9 @@ class PresetDefinition:
 
     def changes(self, environment: ConfigEnvironment) -> tuple[PresetChange, ...]:
         """Compare only the declared tasks, bindings and fields, without writing."""
-        sections = {
+        sections: dict[str, JsonObject] = {
             key: to_json_object(environment.section_tree(key))
-            for key in ("llm", "action", "loop", "reflection", "session", "context")
+            for key in {path.partition(".")[0] for path in self.values}
         }
         result: list[PresetChange] = []
         tasks = _object(sections["llm"].get("tasks"), "llm.tasks")

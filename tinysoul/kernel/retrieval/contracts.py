@@ -226,7 +226,7 @@ class ResourceScope:
             if self.kind is ResourceScopeKind.WORKSPACE
             else isinstance(self.ref, str)
             and self.ref.startswith("workspace:")
-            and self.ref != "workspace:"
+            and (self.ref != "workspace:" or self.kind is ResourceScopeKind.DIRECTORY)
         )
         if not valid:
             raise SearchFailure(

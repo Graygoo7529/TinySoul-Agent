@@ -87,7 +87,38 @@ class ResourceResolveResponse(ContractResponse):
     resolved_from: str | None = None
 
 
+class SegmentBudgetResponse(ContractResponse):
+    mode: str
+    effective_max_tokens: int | None
+    target_tokens: int | None
+    pool_share: float | None
+    target_ratio: float | None
+    global_reclaim: bool
+    config_path: str | None
+
+
+class CompactionResponse(ContractResponse):
+    compressed: bool
+    summary: str
+    baseline_tokens: int | None
+    dynamic_tokens: int | None
+
+
+class ContextWindowResponse(ContractResponse):
+    reference_window_tokens: int
+    trigger_ratio: float
+    target_ratio: float
+    trigger_tokens: int
+    reserved_overhead_tokens: int
+    fixed_baseline_tokens: int
+    elastic_pool_tokens: int
+    used_message_tokens: int
+
+
 class ContextSegmentResponse(ContractResponse):
+    tokens: int
+    budget: SegmentBudgetResponse
+    compaction: CompactionResponse
     id: str
     owner: str
     slot: str
@@ -103,6 +134,7 @@ class ContextSegmentResponse(ContractResponse):
 
 
 class ContextOverviewResponse(ContractResponse):
+    window: ContextWindowResponse
     generation_id: str
     captured_at: str
     turn_id: str

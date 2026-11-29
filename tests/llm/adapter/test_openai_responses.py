@@ -398,7 +398,7 @@ async def test_openai_responses_adapter_maps_dotted_tool_names_round_trip() -> N
                 SimpleNamespace(
                     type="function_call",
                     call_id="provider_call_1",
-                    name="workspace_list",
+                    name="workspace_inspect",
                     arguments="{}",
                 )
             ],
@@ -410,7 +410,7 @@ async def test_openai_responses_adapter_maps_dotted_tool_names_round_trip() -> N
         responses=client,
     )
     tool = ToolSpec(
-        name="workspace.list",
+        name="workspace.inspect",
         description="Scan the workspace",
         parameters={"type": "object"},
         kind=ToolKind.ACTION,
@@ -429,12 +429,12 @@ async def test_openai_responses_adapter_maps_dotted_tool_names_round_trip() -> N
     assert client.calls[0]["tools"] == [
         {
             "type": "function",
-            "name": "workspace_list",
+            "name": "workspace_inspect",
             "description": "Scan the workspace",
             "parameters": {"type": "object"},
         }
     ]
-    assert response.tool_calls[0].name == "workspace.list"
+    assert response.tool_calls[0].name == "workspace.inspect"
 
 
 async def test_openai_responses_adapter_preserves_pending_call_as_context() -> None:

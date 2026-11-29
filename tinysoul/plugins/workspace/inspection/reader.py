@@ -27,17 +27,11 @@ from ..errors import (
 from ..storage.manifest import WorkspaceResourceKind, WorkspaceResourceRecord
 from .classification import image_data_matches
 from .models import (
-    WorkspaceAnalysisBudgetFailure,
-    WorkspaceAnalysisBudgetReason,
-    WorkspaceAnalysisInput,
-    WorkspaceAnalysisPreparation,
-    WorkspaceAnalysisReference,
     WorkspaceBlobRead,
     WorkspaceByteRead,
     WorkspaceDocumentRead,
     WorkspaceImageRead,
     WorkspacePromptInput,
-    WorkspaceTextRangeResult,
     WorkspaceTextRead,
     WorkspaceTextSlice,
 )
@@ -92,7 +86,7 @@ class WorkspaceReader:
         )
 
     def read_text(self, ref: str, *, max_chars: int | None = None) -> WorkspaceTextRead:
-        limit = self._settings.max_read_chars if max_chars is None else max_chars
+        limit = self._settings.max_inspect_chars if max_chars is None else max_chars
         _positive(limit)
         record = self._stat(ref)
         if record.kind is not WorkspaceResourceKind.TEXT:
@@ -216,56 +210,12 @@ class WorkspaceReader:
             read.ref, read.data, read.media_type, Path(ref).suffix.lower(), read.size
         )
 
-    def read_text_range(
-        self,
-        ref: str,
-        *,
-        start_line: int,
-        end_line: int,
-        cursor: int = 0,
-        max_chars: int | None = None,
-    ) -> WorkspaceTextRangeResult:
-        _positive(start_line)
-        _positive(end_line)
-        limit = self._settings.max_read_chars if max_chars is None else max_chars
-        _positive(limit)
-        if (
-            end_line < start_line
-            or isinstance(cursor, bool)
-            or not isinstance(cursor, int)
-            or cursor < 0
-        ):
-            raise WorkspaceContractError("Workspace text range is invalid")
-        record = self._stat(ref)
-        if record.kind is not WorkspaceResourceKind.TEXT:
-            raise WorkspaceContractError("Workspace resource is not readable text")
-        limit = min(limit, self._settings.max_read_chars)
-        try:
-            page = read_text_range(
-                self._path_for(ref),
-                start_line=start_line,
-                end_line=end_line,
-                cursor=cursor,
-                max_chars=limit,
-            )
-        except UnicodeError as exc:
-            raise WorkspaceContractError(
-                "Workspace resource is not UTF-8 text"
-            ) from exc
-        except OSError as exc:
-            raise WorkspaceIOError("Workspace text range cannot be read") from exc
-        if not page.cursor_valid:
-            raise WorkspaceContractError("Workspace cursor exceeds its requested range")
-        return WorkspaceTextRangeResult(
-            record.ref, record.size, start_line, end_line, limit, page
-        )
-
     def prepare_task_input(
         self, refs: Sequence[str], *, max_chars_per_resource: int | None = None
     ) -> WorkspacePromptInput:
         self._validate_refs(refs)
         limit = (
-            self._settings.max_read_chars
+            self._settings.max_inspect_chars
             if max_chars_per_resource is None
             else max_chars_per_resource
         )
@@ -278,59 +228,6 @@ class WorkspaceReader:
                 )
                 for read in reads
             )
-        )
-
-    def prepare_analysis_references(
-        self, refs: Sequence[str]
-    ) -> WorkspaceAnalysisPreparation:
-        self._validate_refs(refs)
-        settings = self._settings.analysis
-        if len(refs) > settings.max_reference_refs:
-            return WorkspaceAnalysisPreparation(
-                failure=WorkspaceAnalysisBudgetFailure(
-                    WorkspaceAnalysisBudgetReason.REFERENCE_COUNT,
-                    settings.max_reference_refs,
-                    len(refs),
-                )
-            )
-        references: list[WorkspaceAnalysisReference] = []
-        inspected: list[WorkspaceResourceRecord] = []
-        total = 0
-        for index, ref in enumerate(refs, 1):
-            inspected.append(self._stat(ref))
-            read = self.read_text(ref, max_chars=settings.max_chars_per_reference)
-            if read.truncated:
-                return WorkspaceAnalysisPreparation(
-                    failure=WorkspaceAnalysisBudgetFailure(
-                        WorkspaceAnalysisBudgetReason.REFERENCE_CHARS,
-                        settings.max_chars_per_reference,
-                        settings.max_chars_per_reference + 1,
-                        ref,
-                        tuple(inspected),
-                    )
-                )
-            total += len(read.text)
-            if total > settings.max_source_chars:
-                return WorkspaceAnalysisPreparation(
-                    failure=WorkspaceAnalysisBudgetFailure(
-                        WorkspaceAnalysisBudgetReason.SOURCE_CHARS,
-                        settings.max_source_chars,
-                        total,
-                        ref,
-                        tuple(inspected),
-                    )
-                )
-            references.append(
-                WorkspaceAnalysisReference(
-                    f"source_{index}",
-                    ref,
-                    read.text,
-                    read.size,
-                    max(1, len(read.text.splitlines())),
-                )
-            )
-        return WorkspaceAnalysisPreparation(
-            input=WorkspaceAnalysisInput(tuple(references), total)
         )
 
     @staticmethod

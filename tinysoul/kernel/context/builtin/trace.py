@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tinysoul.llm.protocol.tokens import estimate_message_tokens
+
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from time import time
@@ -157,7 +159,7 @@ class TraceHeapNode:
     cycle_ids: tuple[str, ...] = field(default_factory=tuple)
     trace_kinds: tuple[str, ...] = field(default_factory=tuple)
     action_names: tuple[str, ...] = field(default_factory=tuple)
-    char_count: int = 0
+    token_count: int = 0
     clue: str = ""
 
     def __post_init__(self) -> None:
@@ -169,8 +171,8 @@ class TraceHeapNode:
             )
         if self.level < 0:
             raise ContextInvariantError("TraceHeapNode.level cannot be negative")
-        if self.char_count < 0:
-            raise ContextInvariantError("TraceHeapNode.char_count cannot be negative")
+        if self.token_count < 0:
+            raise ContextInvariantError("TraceHeapNode.token_count cannot be negative")
         if self.kind is TraceHeapNodeKind.LEAF:
             if not self.entry_ids or self.child_ids:
                 raise ContextInvariantError(
@@ -205,7 +207,7 @@ class TraceCompactionReport:
     changed: bool
     compacted_count: int
     folded_overlay_count: int
-    reclaimed_chars: int
+    reclaimed_tokens: int
     remaining_hot_count: int
     node_refs: tuple[str, ...] = field(default_factory=tuple)
 
@@ -276,14 +278,14 @@ class TurnTraceHeap:
         self,
         *,
         turn_id: str,
-        chunk_chars: int = 12288,
+        chunk_tokens: int = 12288,
         branch_factor: int = 4,
         min_hot_entries: int = 2,
     ) -> None:
         if not turn_id:
             raise ContextContractError("TurnTraceHeap.turn_id must be non-empty")
-        if chunk_chars <= 0:
-            raise ContextContractError("TurnTraceHeap.chunk_chars must be positive")
+        if chunk_tokens <= 0:
+            raise ContextContractError("TurnTraceHeap.chunk_tokens must be positive")
         if branch_factor < 2:
             raise ContextContractError("TurnTraceHeap.branch_factor must be at least 2")
         if min_hot_entries < 0:
@@ -291,7 +293,7 @@ class TurnTraceHeap:
                 "TurnTraceHeap.min_hot_entries cannot be negative"
             )
         self._turn_id = turn_id
-        self._chunk_chars = chunk_chars
+        self._chunk_tokens = chunk_tokens
         self._branch_factor = branch_factor
         self._min_hot_entries = min_hot_entries
         self._entries: list[TraceEntry] = []
@@ -538,28 +540,28 @@ class TurnTraceHeap:
             admission_sequence=admission_sequence,
         )
 
-    def compact(self, *, required_chars: int) -> TraceCompactionReport:
-        if required_chars < 0:
-            raise ContextContractError("required_chars cannot be negative")
-        before_chars = self.visible_char_count()
+    def compact(self, *, required_tokens: int) -> TraceCompactionReport:
+        if required_tokens < 0:
+            raise ContextContractError("required_tokens cannot be negative")
+        before_tokens = self.visible_token_count()
         folded = self.fold_overlays()
-        reclaimed = before_chars - self.visible_char_count()
+        reclaimed = before_tokens - self.visible_token_count()
         compacted: list[TraceEntry] = []
         available = max(0, len(self._hot_entry_ids) - self._min_hot_entries)
-        if reclaimed < required_chars and available:
+        if reclaimed < required_tokens and available:
             compacted = self._take_compaction_entries(
-                required_chars=max(0, required_chars - reclaimed),
+                required_tokens=max(0, required_tokens - reclaimed),
                 limit=available,
             )
             self._append_leaf_nodes(compacted)
             self._coalesce_roots()
-            reclaimed = before_chars - self.visible_char_count()
+            reclaimed = before_tokens - self.visible_token_count()
         refs = tuple(_node_ref(self._turn_id, node_id) for node_id in self._root_ids)
         return TraceCompactionReport(
             changed=bool(folded or compacted),
             compacted_count=len(compacted),
             folded_overlay_count=folded,
-            reclaimed_chars=max(0, reclaimed),
+            reclaimed_tokens=max(0, reclaimed),
             remaining_hot_count=len(self._hot_entry_ids),
             node_refs=refs,
         )
@@ -656,8 +658,10 @@ class TurnTraceHeap:
         messages.extend(entry.visible_message for entry in self.hot_entries())
         return tuple(messages)
 
-    def visible_char_count(self) -> int:
-        return sum(_message_chars(message) for message in self.render_messages())
+    def visible_token_count(self) -> int:
+        return sum(
+            estimate_message_tokens(message) for message in self.render_messages()
+        )
 
     def seal(self) -> SealedTurnTrace:
         for key, item in tuple(self._actions.items()):
@@ -707,13 +711,13 @@ class TurnTraceHeap:
     def _take_compaction_entries(
         self,
         *,
-        required_chars: int,
+        required_tokens: int,
         limit: int,
     ) -> list[TraceEntry]:
         by_id = {entry.entry_id: entry for entry in self._entries}
         selected_ids: list[str] = []
-        selected_chars = 0
-        target_chars = max(required_chars, self._chunk_chars)
+        selected_tokens = 0
+        target_tokens = max(required_tokens, self._chunk_tokens)
         index = 0
         while index < len(self._hot_entry_ids):
             cycle_id = by_id[self._hot_entry_ids[index]].cycle_id
@@ -734,8 +738,10 @@ class TurnTraceHeap:
                 break
             index = group_end
             selected_ids.extend(group)
-            selected_chars += sum(_message_chars(by_id[item].message) for item in group)
-            if selected_chars >= target_chars:
+            selected_tokens += sum(
+                estimate_message_tokens(by_id[item].message) for item in group
+            )
+            if selected_tokens >= target_tokens:
                 break
         selected = [by_id[entry_id] for entry_id in selected_ids]
         self._hot_entry_ids = self._hot_entry_ids[len(selected_ids) :]
@@ -743,15 +749,15 @@ class TurnTraceHeap:
 
     def _append_leaf_nodes(self, entries: list[TraceEntry]) -> None:
         current: list[TraceEntry] = []
-        current_chars = 0
+        current_tokens = 0
         for entry in entries:
-            size = _message_chars(entry.message)
-            if current and current_chars + size > self._chunk_chars:
+            size = estimate_message_tokens(entry.message)
+            if current and current_tokens + size > self._chunk_tokens:
                 self._append_leaf(current)
                 current = []
-                current_chars = 0
+                current_tokens = 0
             current.append(entry)
-            current_chars += size
+            current_tokens += size
         if current:
             self._append_leaf(current)
 
@@ -766,7 +772,9 @@ class TurnTraceHeap:
             ),
             trace_kinds=tuple(sorted({entry.kind.value for entry in entries})),
             action_names=tuple(sorted(_action_names(entries))),
-            char_count=sum(_message_chars(entry.message) for entry in entries),
+            token_count=sum(
+                estimate_message_tokens(entry.message) for entry in entries
+            ),
             clue="; ".join(_entry_clue(entry) for entry in entries)[:360],
         )
         self._nodes[node.node_id] = node
@@ -792,7 +800,7 @@ class TurnTraceHeap:
                 action_names=tuple(
                     sorted({name for child in children for name in child.action_names})
                 ),
-                char_count=sum(child.char_count for child in children),
+                token_count=sum(child.token_count for child in children),
                 clue="; ".join(child.clue for child in children)[:360],
             )
             self._nodes[node.node_id] = node
@@ -997,25 +1005,3 @@ def _action_names(entries: list[TraceEntry]) -> set[str]:
         elif isinstance(message, ToolResultMessage):
             names.add(message.tool_name)
     return names
-
-
-def _message_chars(message: Message) -> int:
-    total = 0
-    for part in message.parts:
-        if isinstance(part, TextPart):
-            total += len(part.text)
-        elif isinstance(part, JsonPart):
-            total += len(dumps_json(part.value))
-    if isinstance(message, AssistantMessage):
-        for call in message.tool_calls:
-            total += len(call.id) + len(call.name) + len(dumps_json(call.arguments))
-        if message.reasoning is not None:
-            total += len(message.reasoning.summary or "")
-            total += sum(
-                len(dumps_json(item)) for item in message.reasoning.native_items
-            )
-    elif isinstance(message, ToolResultMessage):
-        total += (
-            len(message.call_id) + len(message.tool_name) + len(message.status.value)
-        )
-    return total

@@ -2,7 +2,12 @@
 
 from __future__ import annotations
 
+from tinysoul.infra.tokens import estimate_text_tokens
+from tinysoul.llm.protocol.tokens import estimate_message_tokens
+from tinysoul.llm.protocol.messages import UserMessage
+
 from dataclasses import dataclass, replace
+from collections import Counter
 
 from tinysoul.infra.json import JsonObject, JsonValue, dumps_json, to_json_object
 from tinysoul.kernel.interaction import QuestionContent
@@ -12,7 +17,7 @@ from tinysoul.kernel.retrieval.disclosure import (
 )
 from tinysoul.prompts.plugins import session as prompt_text
 
-from ..errors import SessionContractError, SessionInvariantError
+from ..errors import SessionContractError
 
 
 @dataclass(frozen=True)
@@ -34,129 +39,205 @@ class SessionBackgroundSnapshot:
     revision: int
     items: tuple[SessionBackgroundItem, ...] = ()
     refs: tuple[str, ...] = ()
-    max_chars: int = 24576
+    max_tokens: int | None = None
+    unclassified_count: int = 0
     day: str = ""
     navigation: tuple[JsonObject, ...] = ()
     candidates: tuple[SessionBackgroundItem, ...] = ()
     priority: tuple[str, ...] = ()
-    budget_chars: int = 24576
+    budget_tokens: int | None = None
 
     def __post_init__(self) -> None:
-        if type(self.revision) is not int or self.revision < 0 or self.max_chars <= 0:
+        if type(self.revision) is not int or self.revision < 0:
             raise SessionContractError("Invalid Session projection capacity or source")
         if len(set(self.refs)) != len(self.refs):
             raise SessionContractError("Session projection has repeated history")
 
-    def fit(self, budget: int) -> SessionBackgroundSnapshot:
-        """Pure display selection; directories retain all omitted objects."""
-        budget = min(budget, self.max_chars)
+    def levels(self) -> tuple[int, ...]:
+        visible = {
+            item.item_id: int(str(item.content.get("level", 0))) for item in self.items
+        }
+        return tuple(visible.get(ref, 3) for ref in self.refs)
+
+    def tokens(self) -> int:
+        return sum(_cost(item.content) for item in self.items)
+
+    def fit(
+        self, budget: int | None, *, previous: SessionBackgroundSnapshot | None = None
+    ) -> SessionBackgroundSnapshot:
+        """Map and chronological dialogue share one token budget. Never split a Q&A."""
+        if self.max_tokens is not None:
+            budget = (
+                min(budget, self.max_tokens) if budget is not None else self.max_tokens
+            )
         head: JsonObject = {
             "kind": "session_map",
             "ref": "session:map",
             "day": self.day,
             "total_turns": len(self.refs),
+            "unclassified_count": self.unclassified_count,
             "history": "session:history",
             "topics": "session:topics",
             "annotations": "session:annotations",
             "unclassified": "session:unclassified",
         }
-        if len(render_background(head)) > budget:
-            raise SessionInvariantError("Session minimum Map exceeds its capacity")
         details: list[JsonObject] = []
         for item in self.navigation:
             candidate = to_json_object({**head, "navigation": [*details, item]})
-            if len(render_background(candidate)) > budget // 3:
+            if budget is not None and _cost(candidate) > int(budget * 0.30):
                 item = {
                     key: value
                     for key, value in item.items()
                     if key
-                    in {"ref", "kind", "title", "basis", "source", "target", "relation"}
+                    in {
+                        "ref",
+                        "kind",
+                        "title",
+                        "basis",
+                        "source",
+                        "target",
+                        "relation",
+                        "turn_refs",
+                    }
                 }
                 item["folded"] = True
                 candidate = to_json_object({**head, "navigation": [*details, item]})
-                if len(render_background(candidate)) > budget // 3:
+                if _cost(candidate) > int(budget * 0.30):
                     continue
             details.append(item)
         if details:
             head["navigation"] = [item for item in details]
-        used = len(render_background(head))
+        used = _cost(head)
         by_ref = {item.item_id: item for item in self.candidates}
-        selected: dict[str, SessionBackgroundItem] = {}
+        floors = dict(zip(previous.refs, previous.levels())) if previous else {}
+        selected = {}
         for ref in self.priority:
-            item = by_ref[ref]
-            size = len(item.render())
-            if used + size > budget:
-                compact = _compact_turn(item.content)
-                size = len(render_background(compact))
-                if used + size > budget:
-                    continue
-                item = SessionBackgroundItem(ref, compact)
-            selected[ref] = item
-            used += size
-        for ref in self.priority:
-            if ref in selected:
-                continue
-            content: JsonObject = {"kind": "session_turn", "ref": ref, "folded": True}
-            interactions = by_ref[ref].content.get("interactions", [])
-            if isinstance(interactions, list) and interactions:
-                first = interactions[0]
-                if isinstance(first, dict) and isinstance(first.get("text"), str):
-                    content["clue"] = str(first["text"])[:120]
-            item = SessionBackgroundItem(ref, content)
-            size = len(item.render())
-            if used + size <= budget:
-                selected[ref] = item
-                used += size
+            for level in range(floors.get(ref, 0), 3):
+                content = _turn_level(by_ref[ref].content, level)
+                size = _cost(content)
+                if budget is None or used + size <= budget:
+                    selected[ref] = SessionBackgroundItem(ref, content)
+                    used += size
+                    break
         items = (
             SessionBackgroundItem("session_map", head),
             *(selected[ref] for ref in self.refs if ref in selected),
         )
-        return replace(self, items=items, budget_chars=budget)
+        return replace(self, items=items, budget_tokens=budget)
 
 
-def _compact_turn(content: JsonObject) -> JsonObject:
-    """Keep dialogue units together; never shorten a question's option list."""
-    interactions = content.get("interactions")
-    if not isinstance(interactions, list):
+def _cost(content: JsonObject) -> int:
+    return estimate_message_tokens(UserMessage.from_text(render_background(content)))
+
+
+def background_action(item: JsonObject) -> JsonObject:
+    """Only the Background copy is narrowed. Inspect and Search use original facts."""
+    if item.get("role") not in ("agent.reason", "agent.action"):
+        return item
+    value = dict(item)
+    params = item.get("request")
+    if isinstance(params, dict):
+        value["request"] = {
+            k: v[:240] if isinstance(v, str) else v
+            for k, v in params.items()
+            if k
+            in {
+                "ref",
+                "target_ref",
+                "source_ref",
+                "mode",
+                "instruction",
+                "view",
+                "command",
+                "job_id",
+            }
+            and isinstance(v, (str, int, bool))
+        }
+    result = item.get("result")
+    if isinstance(result, dict) and _is_inspect(item):
+        value["result"] = compact_recollection(result, max_chars=400)
+    elif isinstance(result, dict) and item.get("role") != "agent.reason":
+        value["result"] = {
+            k: v[:240] if isinstance(v, str) else v
+            for k, v in result.items()
+            if k not in {"text", "body", "source", "content", "stdout", "stderr"}
+            and isinstance(v, (str, int, bool))
+        }
+        hits = result.get("items")
+        if isinstance(hits, list):
+            value["result"]["item_count"] = len(hits)
+    return value
+
+
+def _turn_level(content: JsonObject, level: int) -> JsonObject:
+    if not level:
         return content
-    values: list[JsonObject] = []
-    for item in interactions:
-        if not isinstance(item, dict):
-            continue
-        value = dict(item)
-        text = value.get("text")
-        if (
-            isinstance(text, str)
-            and len(text) > 240
-            and value.get("role") not in {"agent.question", "user.reply"}
-        ):
-            value["text"] = text[:240]
-            value["excerpted"] = True
-        if value.get("role") in {"agent.action", "agent.reason"}:
-            if _is_inspect(value):
-                result = value["result"]
-                assert isinstance(result, dict)
-                value["result"] = compact_recollection(result, max_chars=400)
-                request = value.get("request")
-                if isinstance(request, dict):
-                    value["request"] = {
-                        key: body
-                        for key, body in request.items()
-                        if key != "continuation"
-                    }
-                values.append(value)
+    raw = content.get("interactions", [])
+    assert isinstance(raw, list)
+    items = [i for i in raw if isinstance(i, dict)]
+    actions = [i for i in items if i.get("role") in ("agent.reason", "agent.action")]
+    if level == 1:
+        kept = []
+        for item in items:
+            if item.get("role") == "agent.action":
                 continue
-            for key in ("request", "result"):
-                body = _action_fields(
-                    value.get(key, {}),
-                    omit_continuation=key == "request" and _is_inspect(value),
+            value = dict(item)
+            if item.get("role") in ("user.input", "user.append", "agent.output"):
+                text = str(value.get("narrative", value.get("text", "")))
+                if estimate_text_tokens(text) > 600:
+                    value.update(text=text[:600], narrative=text[:600], excerpted=True)
+            kept.append(value)
+        counts = Counter((str(a.get("action")), str(a.get("outcome"))) for a in actions)
+        outcomes = ", ".join(
+            f"{name} ×{count} ({outcome})" for (name, outcome), count in counts.items()
+        )
+        return to_json_object(
+            {
+                **content,
+                "level": 1,
+                "folded": True,
+                "interactions": kept,
+                "action_summary": (
+                    outcomes[:400] + " · " + str(content["ref"]) + "#actions"
                 )
-                if len(body) > 400:
-                    value.pop(key, None)
-                    value[f"{key}_excerpt"] = body[:400]
-                    value["excerpted"] = True
-        values.append(value)
-    return to_json_object({**content, "interactions": values, "folded": True})
+                if actions
+                else "",
+            }
+        )
+    inputs = " / ".join(
+        str(i.get("text", ""))
+        for i in items
+        if i.get("role") in ("user.input", "user.append")
+    )
+    output = next(
+        (str(i.get("text", "")) for i in items if i.get("role") == "agent.output"),
+        str(content.get("status", "")),
+    )
+    milestones = content.get("milestones", [])
+    refs = content.get("resource_refs", [])
+    return to_json_object(
+        {
+            "kind": "session_turn",
+            "ref": content["ref"],
+            "day": content.get("day"),
+            "status": content.get("status"),
+            "level": 2,
+            "folded": True,
+            "clue": prompt_text.digest(
+                inputs[:160],
+                output[:240],
+                sum(i.get("role") == "user.reply" for i in items),
+            ),
+            "milestones": [
+                {k: str(v)[:120] for k, v in m.items()}
+                for m in milestones[:3]
+                if isinstance(m, dict)
+            ]
+            if isinstance(milestones, list)
+            else [],
+            "resource_refs": refs[:3] if isinstance(refs, list) else [],
+        }
+    )
 
 
 def render_background(content: JsonObject) -> str:
@@ -169,15 +250,28 @@ def render_background(content: JsonObject) -> str:
                 count=count if isinstance(count, int) else 0,
             )
         ]
+        lines.append(
+            prompt_text.unclassified_count(str(content.get("unclassified_count", 0)))
+        )
         navigation = content.get("navigation", [])
         if isinstance(navigation, list):
+            group = ""
             for item in navigation:
                 if isinstance(item, dict):
+                    label = (
+                        prompt_text.RELATIONS
+                        if "relation" in item
+                        else prompt_text.TOPICS_NOTES
+                    )
+                    if label != group:
+                        group = label
+                        lines.append(label)
                     lines.append(
                         " · ".join(
                             str(item[key])
                             for key in (
                                 "title",
+                                "kind",
                                 "body",
                                 "basis",
                                 "relation",
@@ -188,8 +282,15 @@ def render_background(content: JsonObject) -> str:
                             if item.get(key)
                         )
                     )
+                    members = item.get("turn_refs", [])
+                    if item.get("folded"):
+                        lines.append(prompt_text.FOLDED_NOTICE)
+                    if isinstance(members, list) and members:
+                        lines.append(
+                            prompt_text.members(tuple(str(ref) for ref in members))
+                        )
                     sources = item.get("source_refs", [])
-                    if isinstance(sources, list):
+                    if isinstance(sources, list) and sources:
                         lines.append(
                             prompt_text.referenced_content(
                                 text="",
@@ -197,23 +298,6 @@ def render_background(content: JsonObject) -> str:
                                     ref for ref in sources if isinstance(ref, str)
                                 ),
                             )
-                        )
-                    relations = item.get("relations", [])
-                    if isinstance(relations, list):
-                        lines.extend(
-                            " · ".join(
-                                str(edge[key])
-                                for key in (
-                                    "relation",
-                                    "basis",
-                                    "source",
-                                    "target",
-                                    "ref",
-                                )
-                                if edge.get(key)
-                            )
-                            for edge in relations
-                            if isinstance(edge, dict)
                         )
         return "\n".join(lines)
     lines = [
@@ -279,7 +363,11 @@ def render_background(content: JsonObject) -> str:
                     body=body,
                 )
             )
-    return "\n\n".join(lines)
+    for key in ("milestones", "resource_refs", "action_summary"):
+        body = content.get(key)
+        if body:
+            lines.append(f"{key}: {_action_fields(body)}")
+    return "\\n\\n".join(lines)
 
 
 def _is_inspect(value: JsonObject) -> bool:

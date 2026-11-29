@@ -78,7 +78,6 @@ class RecordingObservations:
 class FixedTokenEstimator:
     message_tokens: int
     non_message_tokens: int = 0
-    message_chars: int = 100
 
     def estimate(
         self, messages: MessageStack, tool_scope: ToolScope
@@ -86,7 +85,6 @@ class FixedTokenEstimator:
         return RequestTokenEstimate(
             message_tokens=self.message_tokens,
             non_message_tokens=self.non_message_tokens,
-            message_chars=self.message_chars,
         )
 
 

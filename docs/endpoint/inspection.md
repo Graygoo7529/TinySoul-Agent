@@ -39,7 +39,7 @@ Reply 的 title 在各读取入口中保留核心问题及回答线索；部分�
 | --- | --- | --- |
 | /days | before?, limit? | items[{day,active}]、next_before；活动及归档日 |
 | /requests/{request_id}/interactions | continuation?, limit?, max_chars? | turn_id/generation_id/day/state、items、pending_items；完成后 result |
-| /requests/{request_id}/context | 无 | turn_id/generation_id/day/captured_at、segments、resolved_references |
+| /requests/{request_id}/context | 无 | turn_id/generation_id/day/captured_at、measurement、window、segments、resolved_references |
 | /requests/{request_id}/context/segments/{segment_id} | continuation?, max_chars? | turn_id/segment_id、messages[{message_index,message}]；可选 next_continuation/content_fragment |
 | /requests/{request_id}/context/background | continuation?, max_chars? | 当前 Turn 已安装 Home/Memory 等 Heap 的正文快照；只读、不读取 owner 当前文件 |
 | /requests/{request_id}/context/inspect | ref、query?、continuation? | 既有 DisclosurePage |
@@ -52,6 +52,8 @@ Reply 的 title 在各读取入口中保留核心问题及回答线索；部分�
 Interaction role 为 user.input/append/reply、agent.question/reason/action/output。id/ref 保留事实身份；输入 delivery 区分 installed/visible。pending_items 保留 Inbox sequence/record_id/kind/payload/state=accepted，与 Trace 顺序分开，和 items 共用有界页。queued_request 只是排队文本线索，不冒充 Context 输入。完成后用 Session 正式交互替换活动内容，不重复拼接；必要提交失败时 history_unavailable=true，不从事件伪造历史。
 
 回答的 references 记录正文明确引用的内部链接。Session 的资源出现项保留 target_ref；Workspace locator 带来源日，动态 Memory locator 使用记录时绑定并保留链接片段。unresolved_origin 表示历史绑定缺失，客户端不能自行换成当前资源绑定。
+
+`measurement=estimated_tokens`。`window` 给出参考窗口、触发/目标比例、触发线、独立任务预留、固定基线实占、弹性池和已安装消息估算；预留不是已用，不含所谓最近一次真实调用。各段 `tokens` 是总渲染估算，`budget` 给出模式、有效额度、目标、比例、全局回收资格及 owner 配置入口，豁免段无额度；`compaction` 给出实际折叠说明，Home 的动态分子单列，不与受保护基线混算。见 [真实 Overview 示例](contracts/examples/context-overview.json)。Session 解释地图中的 thread 使用 `turn_refs`，直接来源与成员分开；关系没有独立来源时返回 `source_refs: []`。
 
 Context segment descriptor 包含 id/owner/slot/shape/order/capabilities/root_refs 与 available/loaded/protected_refs；chars/image_bytes 不是精确 token。正文来自已安装段，不读取最新文件替换它；TaskPrompt 只在具体 LLM 调用中显示。GET inspect 不追加 Action 结果、不解除展示保护。关闭后 409 context.unavailable；历史转 Session 或 Observation。未找到 Turn/归档日返回 404 turn.resource_not_found；未知 Session ref 为 404 unknown_ref。
 

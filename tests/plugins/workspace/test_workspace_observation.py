@@ -39,13 +39,9 @@ def test_workspace_engine_emits_committed_mutations_from_one_owner(
     ).build()
 
     written = engine.write_text("workspace:note.md", "old")
-    patched = engine.edit_text(
+    engine.edit_text(
         written.ref,
         (WorkspaceTextEdit("old", "new"),),
-    )
-    engine.set_description(
-        patched.ref,
-        "A note.",
     )
     item = engine.trash_resource("workspace:note.md")
     engine.restore_resource(item.ref)
@@ -53,7 +49,6 @@ def test_workspace_engine_emits_committed_mutations_from_one_owner(
     assert [event.payload["operation"] for event in observations.events] == [
         "write",
         "edit",
-        "describe",
         "trash",
         "restore",
     ]

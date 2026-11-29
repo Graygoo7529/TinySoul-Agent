@@ -2,19 +2,14 @@ from __future__ import annotations
 
 from datetime import date as CalendarDate
 
-from datetime import date
-from tinysoul.plugins.workspace.projection import workspace_segment_registration
 
 from pathlib import Path
 
 from tinysoul.kernel.context import (
     ContextEngineBuilder,
-    ContextSignalBatch,
-    build_input_append_signal,
     build_trace_phase_note_signal,
 )
 from tinysoul.agent.user.pressure import UserContextPressureRecovery
-from tinysoul.kernel.loop.context_signals import ContextSignalConsumer
 from tinysoul.kernel.loop.trap_handlers import (
     ContextPressureTrapHandler,
 )
@@ -24,10 +19,6 @@ from tinysoul.runtime import (
     RunLevel,
     RunScope,
     RuntimeTransferAction,
-    RuntimeModuleRunner,
-    RuntimeTrap,
-    RuntimeException,
-    TrapHandlerRegistry,
     SignalBus,
     TrapSnap,
 )
@@ -40,7 +31,7 @@ async def test_context_pressure_trap_retries_current_phase_when_trace_changes(
     context = (
         ContextEngineBuilder(system_text="sys")
         .with_trace_heap(
-            chunk_chars=12000,
+            chunk_tokens=12000,
             branch_factor=4,
             min_hot_entries=0,
         )
@@ -84,7 +75,12 @@ async def test_context_pressure_trap_retries_current_phase_when_trace_changes(
             reason=CONTEXT_COMPRESSION_REQUIRED,
             message="budget exceeded",
             scope=scope,
-            payload={"estimated_chars": 100, "max_chars": 50},
+            payload={
+                "estimated_message_tokens": 500,
+                "effective_window_tokens": 400,
+                "reserved_output_tokens": 50,
+                "estimated_non_message_tokens": 20,
+            },
         )
     )
 

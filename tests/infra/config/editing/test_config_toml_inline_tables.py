@@ -12,12 +12,12 @@ def test_config_toml_round_trips_inline_table_arrays(tmp_path: Path) -> None:
     document = ConfigFileToml(path)
     bindings = [
         {
-            "consumer": "workspace.analyze.generate",
+            "consumer": "workspace.compose.generate",
             "implementation": "llm_task",
             "target": {"task_profile": "workspace_analysis"},
         },
         {
-            "consumer": "workspace.describe.generate",
+            "consumer": "core.reason.generate",
             "implementation": "llm_task",
             "target": {"task_profile": "llm-action"},
         },

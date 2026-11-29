@@ -582,8 +582,18 @@ class AgentBuilder:
                 action_settings=action_settings,
                 models=plan.model_uses,
             )
+            preferred_window = min(
+                plan.llm.models.get(
+                    plan.llm.tasks.get(profile).chain.model_ids[0]
+                ).context_window_tokens
+                for profile in (
+                    loop_settings.cycle.phase1_task_profile,
+                    loop_settings.cycle.phase2_task_profile,
+                )
+            )
             user_builder = UserTurnBuilder(
                 context_settings=context_settings,
+                preferred_window=preferred_window,
                 loop_settings=loop_settings,
                 llm=llm,
                 bus=bus,
@@ -621,6 +631,7 @@ class AgentBuilder:
             reflection = ReflectionBuilder(
                 action_assembly=action_assembly,
                 context_settings=context_settings,
+                preferred_window=preferred_window,
                 loop_settings=loop_settings,
                 settings=reflection_settings,
                 llm=llm,

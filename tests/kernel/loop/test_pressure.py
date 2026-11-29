@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from datetime import date as CalendarDate
 
-from datetime import date
-from tinysoul.plugins.workspace.projection import workspace_segment_registration
 
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -14,7 +12,6 @@ import pytest
 
 from tinysoul.kernel.context import (
     ContextEngineBuilder,
-    ContextSignalBatch,
     build_trace_phase_note_signal,
 )
 from tinysoul.kernel.context.prompts import PromptBlock, TaskPrompt
@@ -46,7 +43,7 @@ from tinysoul.llm.execution.task import LLMTaskRunner
 from tinysoul.llm.protocol.tools import ToolUse
 from tinysoul.agent.user.runtime import build_user_turn_trap
 from tinysoul.plugins.reflection.turn.runtime import build_reflection_turn_trap
-from tinysoul.kernel.loop.pressure import PressureRecoveryStatus, required_chars
+from tinysoul.kernel.loop.pressure import PressureRecoveryStatus, required_tokens
 from tinysoul.agent.user.pressure import UserContextPressureRecovery
 from tinysoul.plugins.reflection.turn import ReflectionContextPressureRecovery
 from tinysoul.runtime import (
@@ -99,7 +96,7 @@ async def test_capacity_recovery_rebuilds_task_or_ends_without_replaying_complet
 ) -> None:
     context = (
         ContextEngineBuilder(system_text="system")
-        .with_trace_heap(chunk_chars=12000, branch_factor=4, min_hot_entries=0)
+        .with_trace_heap(chunk_tokens=12000, branch_factor=4, min_hot_entries=0)
         .build()
     )
     turn_id = context.begin_turn("continue", turn_id="2026-10-06/105")
@@ -146,7 +143,7 @@ async def test_capacity_recovery_rebuilds_task_or_ends_without_replaying_complet
         writes.append("committed")
         workspace.write_text("workspace:committed.txt", "committed")
 
-    (await modules.run(scope=scope, name="workspace.write", callback=write_resource))
+    (await modules.run(scope=scope, name="workspace.create", callback=write_resource))
     provider = _CapacityProvider()
     runner = LLMTaskRunner(
         models=ModelRegistry(
@@ -214,19 +211,18 @@ async def test_capacity_recovery_rebuilds_task_or_ends_without_replaying_complet
     assert context.seal_trace() == canonical
 
 
-def test_model_pressure_converts_target_token_gap_to_char_reclaim() -> None:
-    required = required_chars(
+def test_model_pressure_uses_target_message_token_gap() -> None:
+    required = required_tokens(
         {
             "effective_window_tokens": 100,
             "estimated_message_tokens": 70,
             "estimated_non_message_tokens": 10,
             "reserved_output_tokens": 10,
-            "estimated_message_chars": 700,
         },
         target_ratio=0.5,
     )
 
-    assert required == 400
+    assert required == 40
 
 
 async def test_image_only_pressure_does_not_delete_workspace_files(

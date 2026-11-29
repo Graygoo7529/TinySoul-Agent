@@ -1,9 +1,9 @@
 # Workspace
 
-Workspace files are the daily resource facts. Use workspace.list to discover directories and metadata, workspace.search for literal/regex discovery, real backlinks, or directory/refs combined with filter/select/rerank, and workspace.inspect for current text, selected line/heading ranges, directories, and continuation pages. Images and documents require their corresponding resource or analysis capability; do not assume every reference is text.
+Workspace files are daily resource facts. Start with workspace.inspect on `workspace:` or a directory for its children. Use workspace.search for literal/regex discovery, real backlinks, or a bounded candidate pipeline. Inspect a file or its line/heading fragment for current content; follow its continuation for the next page.
 
-Use workspace.write for exact content, workspace.edit for ordered unambiguous replacements, workspace.insert for additions after a known line, and workspace.append for additions at the end. Edits are validated together before one file replacement. Use workspace.compose when a model must generate a complete bounded artifact, and workspace.analyze for a grounded answer from explicitly selected complete text references. Pass only workspace: references as references. Inspect bodies enter the Action result; generation inputs stay local to their actions. File bodies do not become Working state.
+Use workspace.create for short exact text, workspace.edit for ordered unique anchors (replace, before, after), and workspace.append for an exact tail addition. Edits commit together. Use workspace.compose to generate a whole file or a line/heading span from task-local instructions and references. Inspection enters Trace; file bodies do not become Working state.
 
-Use move/mkdir to organize resources, delete/restore/trash_list for recoverable deletion, and tag for pinned/tmp/important annotations. Use pinned for resources to keep across days, tmp for temporary resources, and important for long-term use.
+Use move/mkdir to organize resources. Delete moves content to today's Trash; restore by its exact trash_ref or by original ref for the most recent matching item.
 
 Writes create by default; overwrite must be explicit. Workspace does not use content-version guards. Concurrent scripts or users can modify files, so inspect current contents before making decisions. File effects remain after cancellation. Context pressure does not delete files.

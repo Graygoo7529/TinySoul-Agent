@@ -9,10 +9,8 @@ Workspace endpoint 使用 `workspace:` ref 和受约束 async WorkspaceService�
 - `PUT /v2/workspace/blob`：通过 owner 写入有界二进制资源，文件内容是唯一事实
 - `POST /v2/workspace/directory`：`{ref}`，创建目录
 - `POST /v2/workspace/move`：`{source_ref, target_ref}`，移动文件或目录，目标存在时拒绝
-- `PUT /v2/workspace/tags`：`{ref, tags}`，替换标签集合；标签为 `pinned/tmp/important`，空列表清空
-- `POST /v2/workspace/edit`：`{ref, edits: [{old_text, new_text}]}`，顺序验证 1–64 项唯一匹配后一次提交
+- `POST /v2/workspace/edit`：`{ref, edits: [{old_text, new_text, position?}]}`，`position` 为 `replace`（默认）、`before` 或 `after`，顺序验证 1–64 项唯一匹配后一次提交
 - `POST /v2/workspace/append`：`{ref, text}`，追加明确文本
-- `POST /v2/workspace/insert`：`{ref, after_line, text}`，在当前文本指定行之后插入明确文本
 - `GET/POST /v2/workspace/trash`
 - `POST /v2/workspace/restore`
 
@@ -22,11 +20,11 @@ blob 流式读取，支持标准单 `Range: bytes=start-end`、`bytes=start-` �
 
 成功 mutation 返回 record 和完整 manifest，并发布 `workspace.changed`。公开请求不携带 digest/revision CAS，也不存在 mirror/apply/discard。取消不会回滚已提交文件；若索引提交失败，错误包含有界的已提交 ref，不能伪称副作用未发生。
 
-insert 的 after_line 必须是非负整数，字符串或 bool 不隐式转换，类型错误和负数返回 422。0 表示开头；正数按 1-based 行号定位在该行已有换行符之后，末行没有换行时定位在 EOF。读取沿 owner 规范化换行，末尾换行不额外产生一行，空文件只接受 0。text 原样插入，所需分隔符由调用者提供。例如 `A\nB\n` 在 after_line=1 插入 `X\n` 得到 `A\nX\nB\n`。行号越界返回 409，错误说明当前实际行数；非文本目标和完整结果超写入上限沿既有请求错误处理。位置按执行时文件解释，不携带旧内容版本。
+edit 优先精确匹配；没有匹配才按完整行忽略末尾空格/tab，仍须唯一。失败返回 409，提示项号、未找到或歧义行号。before 在行首、after 在行尾会补足缺失的分隔换行；行内插入不改分隔。`A\nB\n` 在锚点 `A` 后插入 `X` 得到 `A\nX\nB\n`。根 `workspace:` 只定位到来源日的目录（浏览 manifest），不是文件下载、编辑或删除目标。
 
 正式写入和外部文件监听均由 Workspace owner 更新当前状态，后端自动通知活动 Turn 刷新工作台；前端无需再提交同步命令。`workspace.watch.enabled/debounce_ms` 沿配置接口保存并显式 reload。这里只监听当前 Workspace，观察事件仍是 UI 旁路，不能用 replay 代替 manifest 查询。
 
-文本写入请求为 `{ref, text, overwrite?}`，overwrite 默认 false。Trash 请求为 `{ref}`，恢复请求为 `{trash_ref}`。JSON 请求拒绝未知字段，旧 `expected_digest/expected_revision/retention` 返回 422。Manifest 使用 schema v4，资源包含类型、大小、说明与标签，不含版本字段；标签不产生跨日保留语义。
+文本写入 `{ref, text, overwrite?}` 默认不覆盖，受完整文件 `max_write_chars` 限制；较小的 `max_create_chars` 仅约束模型的 create 字面量。恢复请求为 `{trash_ref}`（精确项）或 `{ref}`（该活动日该原路径最近仍可恢复的一项），恰选一个。目标已存在不覆盖。Manifest schema v5 的 record 仅含 `ref, relative_path, kind, media_type, suffix, summary, size, mtime_ns`；目录 size 为 0。Trash original/descendants 使用相同记录。旧 manifest/Trash 记录不兼容；使用新配置和数据前单独备份，服务不会清空或改写旧归档。
 
 参数、目标冲突返回稳定的 Workspace 请求错误；存储损坏或 IO 失败与参数错误分开。客户端看到已提交引用时应重新查询资源状态，不能假定整次操作已回滚。前端字段与路由使用同一契约。
 

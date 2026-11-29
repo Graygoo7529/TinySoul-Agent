@@ -2,11 +2,23 @@
 
 from __future__ import annotations
 
+from tinysoul.kernel.context.budget import (
+    BudgetMode,
+    SegmentBudgetSpec,
+    parse_segment_budget,
+)
+from tinysoul.infra.config.validation import config_table
+
 from collections.abc import Mapping
 from dataclasses import dataclass
 
 from tinysoul.infra.config import ConfigError, reject_unknown_keys
 from tinysoul.infra.continuation import MIN_CONTINUATION_PAGE_CHARS
+
+
+DEFAULT_TRACE_BUDGET = SegmentBudgetSpec(
+    BudgetMode.POOL_SHARE, 49152, 0.6, 8192, 0.6, True, "context.trace.mode"
+)
 
 
 @dataclass(frozen=True)
@@ -19,7 +31,11 @@ class ContextSettings:
     max_image_bytes: int | None = None
     compression_trigger_ratio: float = 0.80
     compression_target_ratio: float = 0.50
-    trace_chunk_chars: int = 12288
+    trace: SegmentBudgetSpec = DEFAULT_TRACE_BUDGET
+    reserved_overhead_tokens: int = 16384
+    plan_max_tokens: int = 2048
+    plan_target_ratio: float = 0.70
+    trace_chunk_tokens: int = 3072
     trace_branch_factor: int = 4
     trace_min_hot_entries: int = 2
     max_trace_inspect_chars: int = 8192
@@ -67,7 +83,17 @@ class ContextSettings:
                 value=self.compression_target_ratio,
                 expected="float between 0 and compression_trigger_ratio",
             )
-        _require_positive(self.trace_chunk_chars, "trace_chunk_chars")
+        if (
+            type(self.reserved_overhead_tokens) is not int
+            or self.reserved_overhead_tokens < 0
+        ):
+            raise ConfigError(
+                "Reserve must be nonnegative", key="context.reserved_overhead_tokens"
+            )
+        SegmentBudgetSpec.fixed(
+            self.plan_max_tokens, self.plan_target_ratio, "context.plan_max_tokens"
+        )
+        _require_positive(self.trace_chunk_tokens, "trace_chunk_tokens")
         if self.trace_branch_factor < 2:
             raise ConfigError(
                 "Context trace_branch_factor must be at least 2",
@@ -102,14 +128,29 @@ def parse_context_settings(tree: Mapping[str, object]) -> ContextSettings:
             "max_image_bytes",
             "compression_trigger_ratio",
             "compression_target_ratio",
-            "trace_chunk_chars",
+            "trace",
+            "plan_max_tokens",
+            "plan_target_ratio",
+            "reserved_overhead_tokens",
             "trace_branch_factor",
             "trace_min_hot_entries",
             "max_trace_inspect_chars",
         },
         key="context",
     )
+    trace = dict(config_table(tree.get("trace", {}), key="context.trace"))
+    chunk = trace.pop("chunk_tokens", 3072)
+    if type(chunk) is not int or chunk <= 0:
+        raise ConfigError(
+            "Trace chunk size must be positive", key="context.trace.chunk_tokens"
+        )
     return ContextSettings(
+        trace=parse_segment_budget(trace, DEFAULT_TRACE_BUDGET, key="context.trace"),
+        plan_max_tokens=_required_optional_int(tree, "plan_max_tokens", default=2048),
+        reserved_overhead_tokens=_required_optional_int(
+            tree, "reserved_overhead_tokens", default=16384
+        ),
+        plan_target_ratio=_optional_float(tree, "plan_target_ratio", default=0.70),
         system_text=_optional_str(
             tree,
             "system_text",
@@ -132,11 +173,7 @@ def parse_context_settings(tree: Mapping[str, object]) -> ContextSettings:
             "compression_target_ratio",
             default=ContextSettings.compression_target_ratio,
         ),
-        trace_chunk_chars=_required_optional_int(
-            tree,
-            "trace_chunk_chars",
-            default=ContextSettings.trace_chunk_chars,
-        ),
+        trace_chunk_tokens=chunk,
         trace_branch_factor=_required_optional_int(
             tree,
             "trace_branch_factor",

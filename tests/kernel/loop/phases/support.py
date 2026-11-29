@@ -71,7 +71,7 @@ def _action_engine(
             "core.reason",
             "core.context.inspect",
             "home.inspect",
-            "workspace.list",
+            "workspace.inspect",
         }
         catalog = catalog.with_actions(
             action.name
@@ -91,7 +91,7 @@ def _action_engine(
     )
     if workspace is None:
         builder.register_function(
-            "workspace.list", lambda execution, context: {"scanned": True}
+            "workspace.inspect", lambda execution, context: {"scanned": True}
         )
     else:
         if workspace_context is None or workspace_bus is None or workspace_llm is None:

@@ -8,7 +8,8 @@ from tinysoul.runtime import RunScope
 from tinysoul.kernel.loop.pressure import (
     PressureRecoveryResult,
     PressureRecoveryStatus,
-    required_chars,
+    participating_segments,
+    required_tokens,
 )
 
 
@@ -21,7 +22,10 @@ class UserContextPressureRecovery:
     ) -> PressureRecoveryResult:
         try:
             report = self._context.reclaim_pressure(
-                required_chars=required_chars(payload, target_ratio=self._target_ratio)
+                required_tokens=required_tokens(
+                    payload, target_ratio=self._target_ratio
+                ),
+                participating=participating_segments(payload),
             )
         except ContextError:
             return PressureRecoveryResult(
@@ -32,9 +36,9 @@ class UserContextPressureRecovery:
         return PressureRecoveryResult(
             (
                 PressureRecoveryStatus.RECOVERED
-                if report.reclaimed_chars > 0
+                if report.reclaimed_tokens > 0
                 else PressureRecoveryStatus.NO_PROGRESS
             ),
-            report.reclaimed_chars,
+            report.reclaimed_tokens,
             evicted_background_refs=report.evicted_background_refs,
         )

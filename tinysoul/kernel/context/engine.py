@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from .budget import SegmentBudgetSpec
+from .config import DEFAULT_TRACE_BUDGET
+
 from dataclasses import dataclass, field, replace
 from datetime import date
 from uuid import uuid4
@@ -228,6 +231,10 @@ class ContextEngine:
     def __init__(
         self,
         *,
+        reference_window: int,
+        reserve: int,
+        trace_budget: SegmentBudgetSpec,
+        plan_budget: SegmentBudgetSpec,
         composer: MessageStackComposer,
         system_text: str,
         compressor: ContextCompressor,
@@ -238,6 +245,8 @@ class ContextEngine:
         compression_target_ratio: float,
         observations: ObservationEmitter | None = None,
     ) -> None:
+        self._window, self._reserve = reference_window, reserve
+        self._trace_budget, self._plan_budget = trace_budget, plan_budget
         self._composer = composer
         self._system_text = system_text
         self._segment_registry = SegmentRegistry()
@@ -289,7 +298,15 @@ class ContextEngine:
     def background_refs(self) -> tuple[str, ...]:
         """Return currently loaded background refs without exposing mutable state."""
 
-        return self._selection_view().loaded
+        return (
+            tuple(
+                ref
+                for refs in self._segments.installed_background_refs().values()
+                for ref in refs
+            )
+            if self._segments
+            else ()
+        )
 
     def working_snapshot(self) -> JsonObject:
         """Return a JSON-safe copy of the working context."""
@@ -407,6 +424,8 @@ class ContextEngine:
                     inputs=self._inputs_segment,
                     plan=self._plan_segment,
                     trace=self._trace_segment,
+                    trace_budget=self._trace_budget,
+                    plan_budget=self._plan_budget,
                 ),
                 *self._segment_registry.registrations,
             )
@@ -482,6 +501,8 @@ class ContextEngine:
     def mark_model_consumed(self, messages: MessageStack) -> None:
         self._require_turn()
         self._trace.mark_consumed(messages.messages)
+        if self._segments:
+            self._segments.mark_consumed(messages.messages)
 
     def normalize_controls(
         self,
@@ -577,7 +598,8 @@ class ContextEngine:
                 )
 
         problems = self._working.check_patch_sequence(
-            tuple(patch for _, _, _, patch in working_candidates)
+            tuple(patch for _, _, _, patch in working_candidates),
+            self._plan_budget.max_tokens,
         )
         for (sequence, signal, call_id, _patch), problem in zip(
             working_candidates, problems
@@ -692,25 +714,38 @@ class ContextEngine:
             self._trace.append_input(item)
         return len(unmerged)
 
-    def compress(self, *, required_chars: int = 1) -> TraceCompactionReport:
+    def compress(self, *, required_tokens: int = 1) -> TraceCompactionReport:
         self._require_turn()
         return self._compressor.compress(
             self._trace,
-            required_chars=required_chars,
+            required_tokens=required_tokens,
         )
 
-    def reclaim_pressure(self, *, required_chars: int) -> ContextPressureReport:
+    def compact_cycle(self) -> None:
+        if self._segments is not None:
+            self._segments.compact(
+                int(self._window * self._compression_trigger_ratio), self._reserve
+            )
+
+    def reclaim_pressure(
+        self, *, required_tokens: int, participating: frozenset[str] | None = None
+    ) -> ContextPressureReport:
         self._require_turn()
         from .segments import SegmentReclaim
 
         background_report = (
-            self._segments.reclaim(required_chars)
+            self._segments.compact(
+                int(self._window * self._compression_trigger_ratio),
+                self._reserve,
+                gap=required_tokens,
+                participating=participating,
+            )
             if self._segments is not None
             else SegmentReclaim()
         )
         report = ContextPressureReport(
-            changed=bool(background_report.reclaimed_chars),
-            reclaimed_chars=(background_report.reclaimed_chars),
+            changed=bool(background_report.reclaimed_tokens),
+            reclaimed_tokens=(background_report.reclaimed_tokens),
             evicted_background_refs=background_report.evicted_refs,
         )
         if background_report.evicted_refs:
@@ -915,8 +950,12 @@ class ContextEngine:
         self._require_turn()
         if self._segments is None:
             raise ContextContractError("Context segments are unavailable")
+        trigger = int(self._window * self._compression_trigger_ratio)
+        base, pool, sizes = self._segments.budgets(trigger, self._reserve)
+        summaries = self._segments.summaries()
         projections = self._segments.render()
         selections = self._segments.selections()
+        installed = self._segments.installed_background_refs()
         values = []
         for projection in projections:
             descriptor = projection.descriptor
@@ -934,11 +973,16 @@ class ContextEngine:
                     "root_refs": list(
                         self._segments.navigation_refs().get(descriptor.id, ())
                     ),
+                    **sizes[descriptor.id].projection(summaries.get(descriptor.id, "")),
                     "chars": estimate_chars(projection.messages),
                     "image_bytes": estimate_image_bytes(projection.messages),
                     "available_refs": list(selection.available) if selection else [],
-                    "loaded_refs": list(selection.loaded) if selection else [],
-                    "protected_refs": list(selection.protected) if selection else [],
+                    "loaded_refs": list(installed.get(descriptor.id, ())),
+                    "protected_refs": list(
+                        selection.protected
+                        if selection
+                        else installed.get(descriptor.id, ())
+                    ),
                 }
             )
         return to_json_object(
@@ -947,7 +991,17 @@ class ContextEngine:
                 "day": self._search_day.isoformat() if self._search_day else None,
                 "segments": values,
                 "resolved_references": self._segments.resolved_references(),
-                "measurement": "characters_and_inline_image_bytes_not_tokens",
+                "measurement": "estimated_tokens",
+                "window": {
+                    "reference_window_tokens": self._window,
+                    "trigger_ratio": self._compression_trigger_ratio,
+                    "target_ratio": self._compression_target_ratio,
+                    "trigger_tokens": trigger,
+                    "reserved_overhead_tokens": self._reserve,
+                    "fixed_baseline_tokens": base,
+                    "elastic_pool_tokens": pool,
+                    "used_message_tokens": sum(usage.total for usage in sizes.values()),
+                },
             }
         )
 
@@ -1099,13 +1153,16 @@ class ContextEngineBuilder:
     """Assemble a ContextEngine from configuration."""
 
     @classmethod
-    def from_settings(cls, settings: ContextSettings) -> ContextEngineBuilder:
+    def from_settings(
+        cls, settings: ContextSettings, preferred_window: int | None = None
+    ) -> ContextEngineBuilder:
         return (
             cls(system_text=settings.system_text)
+            .with_budgets(settings, preferred_window)
             .with_journal(settings.journal)
             .with_max_image_bytes(settings.max_image_bytes)
             .with_trace_heap(
-                chunk_chars=settings.trace_chunk_chars,
+                chunk_tokens=settings.trace_chunk_tokens,
                 branch_factor=settings.trace_branch_factor,
                 min_hot_entries=settings.trace_min_hot_entries,
             )
@@ -1122,7 +1179,12 @@ class ContextEngineBuilder:
         self._system_text = system_text
         self._journal = ""
         self._max_image_bytes: int | None = None
-        self._trace_chunk_chars = 12288
+        self._trace_budget = DEFAULT_TRACE_BUDGET
+        self._plan_budget = SegmentBudgetSpec.fixed(
+            2048, 0.70, "context.plan_max_tokens"
+        )
+        self._window, self._reserve = 131072, 16384
+        self._trace_chunk_tokens = 3072
         self._trace_branch_factor = 4
         self._trace_min_hot_entries = 2
         self._max_trace_inspect_chars = 8192
@@ -1130,6 +1192,24 @@ class ContextEngineBuilder:
         self._compression_target_ratio = 0.50
         self._registrations: list[RegisteredSegment] = []
         self._observations: ObservationEmitter = NullObservationEmitter()
+
+    def with_budgets(
+        self, settings: ContextSettings, preferred: int | None
+    ) -> ContextEngineBuilder:
+        windows = [
+            size for size in (settings.max_window_tokens, preferred) if size is not None
+        ]
+        self._window = min(windows, default=131072)
+        self._reserve, self._trace_budget = (
+            settings.reserved_overhead_tokens,
+            settings.trace,
+        )
+        self._plan_budget = SegmentBudgetSpec.fixed(
+            settings.plan_max_tokens,
+            settings.plan_target_ratio,
+            "context.plan_max_tokens",
+        )
+        return self
 
     def with_journal(self, journal: str) -> ContextEngineBuilder:
         self._journal = journal
@@ -1158,17 +1238,17 @@ class ContextEngineBuilder:
     def with_trace_heap(
         self,
         *,
-        chunk_chars: int,
+        chunk_tokens: int,
         branch_factor: int,
         min_hot_entries: int,
     ) -> ContextEngineBuilder:
-        if chunk_chars <= 0:
-            raise ContextContractError("Trace chunk_chars must be positive")
+        if chunk_tokens <= 0:
+            raise ContextContractError("Trace chunk_tokens must be positive")
         if branch_factor < 2:
             raise ContextContractError("Trace branch_factor must be at least 2")
         if min_hot_entries < 0:
             raise ContextContractError("Trace min_hot_entries cannot be negative")
-        self._trace_chunk_chars = chunk_chars
+        self._trace_chunk_tokens = chunk_tokens
         self._trace_branch_factor = branch_factor
         self._trace_min_hot_entries = min_hot_entries
         return self
@@ -1220,6 +1300,10 @@ class ContextEngineBuilder:
                 "Context compression target ratio must be below the trigger ratio"
             )
         return ContextEngine(
+            reference_window=self._window,
+            reserve=self._reserve,
+            trace_budget=self._trace_budget,
+            plan_budget=self._plan_budget,
             system_text=self._system_text,
             composer=MessageStackComposer(
                 budget=ContextBudget(
@@ -1227,7 +1311,7 @@ class ContextEngineBuilder:
                 ),
             ),
             compressor=ContextCompressor(
-                chunk_chars=self._trace_chunk_chars,
+                chunk_tokens=self._trace_chunk_tokens,
                 branch_factor=self._trace_branch_factor,
                 min_hot_entries=self._trace_min_hot_entries,
             ),

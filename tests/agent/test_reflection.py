@@ -125,6 +125,8 @@ async def test_memory_reflection_revises_daily_from_fixed_target_sources(
                     )
                 )
             llm.results.extend(_LLM().results)
+            llm.started.clear()
+            llm.release.clear()
             handle = await agent.submit_turn(
                 ReflectionRequest(
                     scope=ReflectionScope.MEMORY,
@@ -132,6 +134,19 @@ async def test_memory_reflection_revises_daily_from_fixed_target_sources(
                     target_day=target,
                 )
             )
+            try:
+                await asyncio.wait_for(llm.started.wait(), 5)
+                ctx = next(p.context for p in agent.runtime.generation_handle.snapshot().generation.profiles
+                           if p.context.turn_active)
+                rows = ctx.installed_overview()["segments"]
+                assert isinstance(rows, list)
+                budgets = {str(row["id"]): row["budget"] for row in rows if isinstance(row, dict)}
+                archive_budget = budgets["workspace_archive"]
+                assert archive_budget == budgets["workspace"] and isinstance(archive_budget, dict)
+                assert archive_budget["config_path"] == "workspace.max_context_tokens"
+                assert "session" in budgets and "trace" in budgets
+            finally:
+                llm.release.set()
             result = await asyncio.wait_for(handle.wait(), 10)
             assert isinstance(result.outcome, ReflectionOutcome)
             turn = next(
@@ -216,6 +231,12 @@ async def test_home_reflection_waits_and_retains_full_turn_without_user_session(
                 await asyncio.sleep(0.01)
         question = handle.question
         assert question is not None
+        ctx = next(p.context for p in agent.runtime.generation_handle.snapshot().generation.profiles
+                   if p.context.turn_active)
+        rows = ctx.installed_overview()["segments"]
+        assert isinstance(rows, list)
+        assert any(isinstance(row, dict) and row["id"] == "home" and isinstance(row["budget"], dict)
+                   and row["budget"]["config_path"] == "home.context.mode" for row in rows)
         assert any(
             "Only review the requested communication preference." in str(call)
             for call in llm.calls

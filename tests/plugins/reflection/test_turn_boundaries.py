@@ -1,16 +1,13 @@
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
-from tinysoul.infra.concurrency import AsyncMailbox
 from pathlib import Path
-from typing import cast
 
 import pytest
 
 from tinysoul.agent.dispatch.scheduler import RootScheduler
 from tinysoul.infra.time import CalendarDay
 from tinysoul.kernel.loop import TurnOutcomeStatus
-from tinysoul.kernel.loop.lifecycle.preparation import TurnPreparationRequest
 from tinysoul.kernel.loop.trap_handlers import EndFrameTrapHandler
 from tinysoul.kernel.loop.turn import TurnOutcome
 from tinysoul.plugins.archive import DailyTransitionOutcome
@@ -142,7 +139,7 @@ def test_archived_memory_context_rejects_mismatched_owner_days(tmp_path: Path) -
             workspace=WorkspaceArchiveView(
                 root=Path("."),
                 manifest=WorkspaceManifest(day=str(other_day)),
-                max_read_chars=1024,
+                max_inspect_chars=1024,
             ),
             active_memory=_active(DAY),
         )
@@ -160,7 +157,7 @@ def test_archived_memory_context_retains_source_day_independently_of_turn_day(
         workspace=WorkspaceArchiveView(
             root=Path("."),
             manifest=WorkspaceManifest(day=str(DAY)),
-            max_read_chars=1024,
+            max_inspect_chars=1024,
         ),
         active_memory=_active(DAY),
     )

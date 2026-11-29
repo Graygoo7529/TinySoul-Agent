@@ -188,7 +188,7 @@ def test_disclosure_blank_lines_keep_actual_source_range_and_small_budget_fails(
 async def test_trace_navigation_query_and_stable_refs_across_folding() -> None:
     context = (
         ContextEngineBuilder(system_text="test")
-        .with_trace_heap(chunk_chars=150, branch_factor=2, min_hot_entries=0)
+        .with_trace_heap(chunk_tokens=150, branch_factor=2, min_hot_entries=0)
         .with_max_trace_inspect_chars(2048)
         .build()
     )
@@ -215,7 +215,7 @@ async def test_trace_navigation_query_and_stable_refs_across_folding() -> None:
     unfinished = (await context.inspect(root)).to_json()
     token = unfinished.get("next_continuation")
     assert isinstance(token, str)
-    context.compress(required_chars=100000)
+    context.compress(required_tokens=100000)
     with pytest.raises(ContextInspectRequestError):
         (await context.inspect(root, continuation=token)).to_json()
     assert (await context.inspect(fact_ref)).to_json() == before

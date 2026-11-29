@@ -240,3 +240,6 @@ def trace_directory(ref: str, entries: tuple[tuple[str, str], ...]) -> str:
         f"Earlier events in this Turn ({ref}). Inspect a reference to recall details.\n"
         + "\n".join(f"- {clue} ({target})" for target, clue in entries)
     )
+
+
+PLAN_LIMIT = "The active plan exceeds its display budget. Shorten milestones or consolidate pending work."

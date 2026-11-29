@@ -21,7 +21,7 @@ class PressureRecoveryStatus(StrEnum):
 @dataclass(frozen=True)
 class PressureRecoveryResult:
     status: PressureRecoveryStatus
-    reclaimed_chars: int
+    reclaimed_tokens: int
     evicted_background_refs: tuple[str, ...] = field(default_factory=tuple)
     error: str = ""
     signals: tuple[Signal, ...] = ()
@@ -30,9 +30,9 @@ class PressureRecoveryResult:
         if not isinstance(self.status, PressureRecoveryStatus):
             raise LoopContractError("Pressure recovery requires a typed status")
         if (
-            isinstance(self.reclaimed_chars, bool)
-            or not isinstance(self.reclaimed_chars, int)
-            or self.reclaimed_chars < 0
+            isinstance(self.reclaimed_tokens, bool)
+            or not isinstance(self.reclaimed_tokens, int)
+            or self.reclaimed_tokens < 0
         ):
             raise LoopContractError("Pressure recovery reclaimed size is invalid")
         signals = tuple(self.signals)
@@ -54,72 +54,29 @@ class PressureRecovery(Protocol):
     ) -> PressureRecoveryResult: ...
 
 
-def required_chars(
+def participating_segments(payload: Mapping[str, JsonValue]) -> frozenset[str] | None:
+    values = payload.get("segment_ids")
+    return (
+        frozenset(ref for ref in values if isinstance(ref, str))
+        if isinstance(values, list)
+        else None
+    )
+
+
+def required_tokens(
     payload: Mapping[str, JsonValue],
     *,
     target_ratio: float,
 ) -> int:
-    model_required = _model_required_chars(payload, target_ratio=target_ratio)
-    if model_required is not None:
-        return model_required
-    if _image_budget_exceeded(payload):
-        return 0
-    estimated = payload.get("estimated_chars")
-    maximum = payload.get("max_chars")
-    if (
-        isinstance(estimated, int)
-        and not isinstance(estimated, bool)
-        and isinstance(maximum, int)
-        and not isinstance(maximum, bool)
-        and maximum > 0
-    ):
-        if estimated <= maximum:
-            return 0
-        target = int(maximum * target_ratio)
-        return max(1, estimated - target)
-    return 1
-
-
-def _image_budget_exceeded(payload: Mapping[str, JsonValue]) -> bool:
-    estimated = _non_negative_int(payload.get("estimated_image_bytes"))
-    maximum = _non_negative_int(payload.get("max_image_bytes"), positive=True)
-    return estimated is not None and maximum is not None and estimated > maximum
-
-
-def _model_required_chars(
-    payload: Mapping[str, JsonValue],
-    *,
-    target_ratio: float,
-) -> int | None:
     window = _non_negative_int(payload.get("effective_window_tokens"), positive=True)
-    message_tokens = _non_negative_int(payload.get("estimated_message_tokens"))
-    non_message_tokens = _non_negative_int(payload.get("estimated_non_message_tokens"))
-    output_tokens = _non_negative_int(payload.get("reserved_output_tokens"))
-    message_chars = _non_negative_int(payload.get("estimated_message_chars"))
-    if None in (
-        window,
-        message_tokens,
-        non_message_tokens,
-        output_tokens,
-        message_chars,
-    ):
-        return None
-    assert window is not None
-    assert message_tokens is not None
-    assert non_message_tokens is not None
-    assert output_tokens is not None
-    assert message_chars is not None
-    target_total_tokens = int(window * target_ratio)
-    target_message_tokens = max(
-        0,
-        target_total_tokens - non_message_tokens - output_tokens,
-    )
-    reclaim_tokens = max(0, message_tokens - target_message_tokens)
-    if reclaim_tokens <= 0 or message_tokens <= 0 or message_chars <= 0:
-        return 1
+    messages = _non_negative_int(payload.get("estimated_message_tokens"))
+    tools = _non_negative_int(payload.get("estimated_non_message_tokens"))
+    output = _non_negative_int(payload.get("reserved_output_tokens"))
+    if window is None or messages is None or tools is None or output is None:
+        return 0  # Byte-only limits are not repaired by shrinking text.
     return max(
-        1,
-        (message_chars * reclaim_tokens + message_tokens - 1) // message_tokens,
+        int(payload.get("provider_reported_limit") is True),
+        messages - max(0, int(window * target_ratio) - tools - output),
     )
 
 

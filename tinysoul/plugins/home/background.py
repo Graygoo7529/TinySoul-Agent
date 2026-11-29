@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from .config import DEFAULT_CONTEXT_BUDGET
+from tinysoul.kernel.context.budget import SegmentBudgetSpec
+
+from dataclasses import dataclass, replace
 from datetime import date
 
 from tinysoul.kernel.context import BackgroundCatalog, BackgroundCatalogItem
@@ -148,6 +151,7 @@ def home_segment_registration(
     home: HomeService,
     *,
     actual: bool = False,
+    budget: SegmentBudgetSpec = DEFAULT_CONTEXT_BUDGET,
 ) -> SegmentRegistration[HeapUpdate, HeapCandidate]:
     source = (
         ActualHomeBackgroundEntryProvider(home)
@@ -155,5 +159,5 @@ def home_segment_registration(
         else HomeBackgroundEntryProvider(home)
     )
     return heap_segment_registration(
-        HOME_SEGMENT, source, signal_name=HOME_CONTEXT_UPDATE
+        replace(HOME_SEGMENT, budget=budget), source, signal_name=HOME_CONTEXT_UPDATE
     )

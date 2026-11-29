@@ -189,18 +189,8 @@ async def test_session_organize_updates_next_cycle_and_survives_restart_until_da
                             "title": "Shared topic",
                             "body": "The three requests advance the same investigation",
                             "source_refs": prior,
+                            "turn_refs": prior,
                         }
-                    ],
-                    "upsert_edges": [
-                        {
-                            "ref": f"local:member_{index}",
-                            "source": "local:topic",
-                            "target": ref,
-                            "relation": "covers",
-                            "body": "Part of the investigation",
-                            "source_refs": [ref],
-                        }
-                        for index, ref in enumerate(prior)
                     ],
                 },
                 ToolKind.ACTION,

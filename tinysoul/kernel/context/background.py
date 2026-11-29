@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tinysoul.llm.protocol.tokens import estimate_message_tokens
+
 from dataclasses import dataclass, field
 from datetime import date
 from enum import StrEnum
@@ -67,13 +69,6 @@ class BackgroundPatch:
 
     def is_empty(self) -> bool:
         return not (self.load_refs or self.evict_refs)
-
-
-@dataclass(frozen=True)
-class BackgroundEvictionReport:
-    changed: bool
-    reclaimed_chars: int
-    evicted_refs: tuple[str, ...] = field(default_factory=tuple)
 
 
 class BackgroundContext:
@@ -192,28 +187,6 @@ class BackgroundContext:
             )
         return tuple(messages)
 
-    def evict_for_budget(self, *, required_chars: int) -> BackgroundEvictionReport:
-        if required_chars <= 0:
-            return BackgroundEvictionReport(changed=False, reclaimed_chars=0)
-        reclaimed = 0
-        evicted: list[str] = []
-        for source in (BackgroundSource.PHASE1, BackgroundSource.AUTOMATIC):
-            for entry in tuple(self._entries.values()):
-                if entry.source is not source or not entry.evictable:
-                    continue
-                del self._entries[entry.ref]
-                evicted.append(entry.ref)
-                reclaimed += len(entry.ref) + len(entry.content) + 24
-                if reclaimed >= required_chars:
-                    break
-            if reclaimed >= required_chars:
-                break
-        return BackgroundEvictionReport(
-            changed=bool(evicted),
-            reclaimed_chars=reclaimed,
-            evicted_refs=tuple(evicted),
-        )
-
     @staticmethod
     def _check_patch_against_loaded(
         patch: BackgroundPatch,
@@ -318,6 +291,8 @@ def decode_heap_update(signal: Signal) -> HeapUpdate:
 class HeapCandidate:
     catalog: BackgroundCatalog
     entries: tuple[BackgroundEntry, ...]
+    protected: tuple[str, ...] = ()
+    evictions: tuple[str, ...] = ()
 
 
 class HeapSegment:
@@ -330,7 +305,12 @@ class HeapSegment:
         self._day = day
         self._catalog = candidate.catalog
         self._view = BackgroundContext()
+        self._evicted: set[str] = set()
+        self._watermarks: tuple[int, int] | None = None
         self.install(candidate)
+
+    def installed_refs(self) -> tuple[str, ...]:
+        return self._view.refs()
 
     def selection_view(self) -> SegmentSelectionView:
         return SegmentSelectionView(
@@ -346,6 +326,7 @@ class HeapSegment:
     async def prepare(self, updates: tuple[HeapUpdate, ...]) -> HeapCandidate:
         catalog = self._catalog
         entries = {entry.ref: entry for entry in self._view.entries()}
+        newly_loaded: list[str] = []
         for update in updates:
             if update.refresh:
                 catalog = await self._source.catalog(self._day)
@@ -376,14 +357,28 @@ class HeapSegment:
             for ref in patch.evict_refs:
                 del entries[ref]
             for ref in patch.load_refs:
-                if ref not in entries:
-                    entries[ref] = await _heap_entry(
-                        self._source, self._day, catalog, ref
-                    )
-        return HeapCandidate(catalog, tuple(entries.values()))
+                entry = entries.pop(ref, None)
+                entries[ref] = entry or await _heap_entry(
+                    self._source, self._day, catalog, ref
+                )
+                newly_loaded.append(ref)
+        protect = (self._protected | set(newly_loaded)).intersection(entries)
+        candidate = tuple(entries.values())
+        evictions = ()
+        if self._watermarks:
+            maximum, target = self._watermarks
+            evictions = self._victims(candidate, protect, maximum, target)
+            for ref in evictions:
+                del entries[ref]
+        return HeapCandidate(
+            catalog, tuple(entries.values()), tuple(sorted(protect)), evictions
+        )
 
     def install(self, prepared: HeapCandidate) -> None:
+        self._protected = set(prepared.protected)
         self._catalog = prepared.catalog
+        self._evicted.difference_update(entry.ref for entry in prepared.entries)
+        self._evicted.update(prepared.evictions)
         self._view.reset_catalogs((prepared.catalog,))
         self._view.reset_entries(prepared.entries)
 
@@ -424,11 +419,60 @@ class HeapSegment:
             if item.resolved_locator is not None
         }
 
-    def reclaim(self, required_chars: int) -> SegmentReclaim:
+    def countable_tokens(self) -> int:
+        return sum(
+            self._entry_cost(entry) for entry in self._view.entries() if entry.evictable
+        )
+
+    @staticmethod
+    def _entry_cost(entry: BackgroundEntry) -> int:
+        return estimate_message_tokens(
+            UserMessage.from_text(
+                prompt_text.background_content(entry.ref, entry.content)
+            )
+        )
+
+    def compaction_summary(self) -> str:
+        return f"{len(self._evicted)} entries evicted" if self._evicted else ""
+
+    def set_watermarks(self, maximum: int, target: int) -> None:
+        self._watermarks = (maximum, target)
+
+    def _victims(
+        self,
+        entries: tuple[BackgroundEntry, ...],
+        protected: set[str],
+        maximum: int,
+        target: int,
+    ) -> tuple[str, ...]:
+        sizes = {e.ref: self._entry_cost(e) for e in entries if e.evictable}
+        used = sum(sizes.values())
+        refs = []
+        if used > maximum:
+            for ref, size in sizes.items():  # Least recently loaded first.
+                if used <= target:
+                    break
+                if ref not in protected:
+                    refs.append(ref)
+                    used -= size
+        return tuple(refs)
+
+    def compress_to(self, target_tokens: int) -> SegmentReclaim:
         from .segments import SegmentReclaim
 
-        report = self._view.evict_for_budget(required_chars=required_chars)
-        return SegmentReclaim(report.reclaimed_chars, report.evicted_refs)
+        before = self.countable_tokens()
+        refs = self._victims(
+            self._view.entries(), self._protected, target_tokens, target_tokens
+        )
+        for ref in refs:
+            self._view.evict(ref)
+        self._evicted.update(refs)
+        return SegmentReclaim(before - self.countable_tokens(), refs)
+
+    def mark_consumed(self, messages: tuple[Message, ...]) -> None:
+        self._protected.difference_update(
+            message.label.removeprefix("background:") for message in messages
+        )
 
     async def close(self) -> None:
         self._view.reset_entries()
@@ -499,10 +543,8 @@ def heap_segment_registration(
     *,
     signal_name: str,
 ) -> SegmentRegistration[HeapUpdate, HeapCandidate]:
-    from .segments import SegmentRegistration, SegmentShape
+    from .segments import SegmentRegistration
 
-    if descriptor.shape is not SegmentShape.HEAP:
-        raise ContextContractError("Heap provider requires heap shape")
     return SegmentRegistration(
         descriptor,
         HeapSegmentProvider(source, owner=descriptor.owner),

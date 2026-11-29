@@ -1,18 +1,32 @@
 # Context 统一预算与 Session 多级压缩后端执行计划
 
 - 日期：2026-11-27
-- 状态：`ready`（设计已明确，准备实施；须先完成 Workspace 后端交接，C1–C5 未实施）
-- 初审基线：`712abf02`；准入复核：`6988824d`。本次变更仅为计划审阅。
+- 状态：`done`（C1–C5 已复核；下方 §0–6 保留实施前的分析语境）
+- 初审基线：`712abf02`；准入复核：`6988824d`；实施基线：`596003ab`。
 - 关联计划：
-  - [Context 统一预算与 Session 多级压缩前端执行计划](20261127%20Context统一预算与Session多级压缩前端执行计划.md)
-  - [Workspace 渐进披露与动作收敛后端执行计划](20261127%20Workspace渐进披露与动作收敛后端执行计划.md)
+  - [Context 统一预算与 Session 多级压缩前端执行计划](../20261127%20Context统一预算与Session多级压缩前端执行计划.md)
+  - [Workspace 渐进披露与动作收敛后端执行计划](20261127-done-Workspace渐进披露与动作收敛后端执行计划.md)
 - 依据：
-  - [AGENTS.md](../../AGENTS.md)
-  - [Context 设计](../design/context.md)
-  - [Session 设计](../design/session.md)
-  - [Agent Home 设计](../design/agent_home.md)
-  - [LLM 设计](../design/llm.md)
-  - [Endpoint Inspection 协议](../endpoint/inspection.md)
+  - [AGENTS.md](../../../AGENTS.md)
+  - [Context 设计](../../design/context.md)
+  - [Session 设计](../../design/session.md)
+  - [Agent Home 设计](../../design/agent_home.md)
+  - [LLM 设计](../../design/llm.md)
+  - [Endpoint Inspection 协议](../../endpoint/inspection.md)
+
+## 实施复核与交接
+
+| 阶段 | 实际落点与可验证的行为 |
+| --- | --- |
+| C1 统一计量 | `infra/tokens.py` 负责文本/JSON/图片估算；`llm/protocol/tokens.py` 增加消息包装、工具与回放。候选窗口仍逐次检查；Provider 拒绝和图片字节约束保持独立。此估算不是 tokenizer 或硬上界。 |
+| C2 预算内核 | generation 注入 Phase1/2 配置首选窗口的最小值，各 profile 声明自己的段。`kernel/context/budget.py` 解析额度；`segments/collection.py` 按安装实占与模式分配。Cycle 起始检查而非两阶段之间主动压缩。全局回收只处理本次请求参与的可缩段，按净 token 差判断是否重试。D1 的固定段用量增长 1500、池相应减少 1500 有独立测试。 |
+| C3 段内行为 | Trace 以 token 折叠热页/旧 Cycle，保留未消费 overlay；Home 区分基线、LRU 与已请求未消费正文，prepare 不提前逐出活动视图。Memory 移除选择与回收声明，但保留已安装引用、来源日与 completion。Plan、Jobs、Connections 只缩展示，不删除 owner 状态。Workspace 直接复用先行预算。 |
+| C4 Session | 不改变不可变 Turn 记录。背景按实际可容纳档位展示对话与结果、过程摘要、轮次卡片，直至仅留目录；同一轮刷新不提高已披露档位。`map.json` v2 用 `turn_refs` 表达成员，节点来源仍必需；边的补充来源和说明可空。显式无效 ref 或无效端点仍使整批不提交。`test_optional_edge_evidence_does_not_inherit_node_sources` 覆盖 D2。 |
+| C5 契约与交接 | `GET /v2/requests/{request_id}/context` 返回 `window` 和逐段 `tokens/budget/compaction`；已从真实 HTTP 采集 [Overview](../../endpoint/contracts/examples/context-overview.json)，从配置 owner 采集 [含预算的预设](../../endpoint/contracts/examples/preset.json)。Jobs 默认值实际位于两套模板共享的 `assets/common/configs/jobs.toml`，没有制造两份配置。 |
+
+与草案的表达差异：实际采用 `CompressibleSegment` 的 `countable_tokens / compress_to / compaction_summary`、`SegmentUsage` 和既有回收结果，而非额外引入一套持久压缩状态。容量、L2 卡片长度和缓存收益都是估算/尽力目标；受保护输入或最小目录大于目标时不删除事实。入口和证据均来自 owner，不依赖前端或 Observation。
+
+最终验证：真实 HTTP、User/Home Reflection/Memory Reflection 与 Workspace/Session 聚焦 Full **179 passed**。最终 Fast **1379 passed**，完整 Full **1531 passed，3 deselected**，`uv run --locked --extra dev ty check` 及 `git diff --check` 通过。Full 报告 `30ca80d290964cc0a0e616b9d844a388`；先前一次 Windows 测试环境瞬时失败与复跑记录见配套 Workspace 计划。未执行 External 或前端构建。旧 map、配置和预设不会被自动迁移或清空。
 
 ---
 
@@ -33,11 +47,11 @@
 
 进度检查项：
 
-- [ ] C1：`llm/protocol/tokens.py` 协议消息估算（复用先行落地的 `infra/tokens.py`）与 `llm/execution/context_window.py` 对齐
-- [ ] C2：`kernel/context` 段预算协议（`SegmentBudgetPolicy`）、段级自压缩调度与全局协同压力回收重构
-- [ ] C3：`TurnTrace`、`Home`（基线/动态分离 + LRU）、`Memory`（去空壳）、`Plan`/`Jobs`/`Connections` 段内冰山自压缩实现
-- [ ] C4：`Session` 动作语义分级、L0–L3 四级线性历史冰山与 `SessionMap` v2 重构
-- [ ] C5：Context Overview 契约扩展（支持前端 Delta 风格窗口分解与跳转）、配置目录、文档与全量测试门禁验收
+- [x] C1：`llm/protocol/tokens.py` 协议消息估算与 LLM 窗口预检对齐
+- [x] C2：段预算、Cycle 自压缩与全局协同压力回收
+- [x] C3：Trace、Home、Memory、Plan、Jobs、Connections；复用 Workspace
+- [x] C4：Session 动作分级、L0–L3 线性历史与 `SessionMap` v2
+- [x] C5：Context Overview、配置目录、文档与全量测试门禁
 
 ---
 

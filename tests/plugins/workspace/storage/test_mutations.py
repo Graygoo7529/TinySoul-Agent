@@ -2,7 +2,6 @@
 
 import os
 from pathlib import Path
-from typing import cast
 
 import pytest
 
@@ -11,7 +10,7 @@ from tinysoul.plugins.workspace import (
     WorkspaceContractError,
     WorkspaceEngineBuilder,
     WorkspaceSettings,
-    WorkspaceTag,
+    WorkspaceEditPosition,
     WorkspaceTextEdit,
 )
 from tinysoul.plugins.workspace.errors import WorkspaceInvariantError, WorkspaceIOError
@@ -23,49 +22,39 @@ from tinysoul.plugins.workspace.storage.reconcile import WorkspaceReconciler
 
 
 @pytest.mark.parametrize(
-    ("original", "after_line", "text", "expected"),
-    [
-        ("A\nB\n", 0, "X\n", "X\nA\nB\n"),
-        ("A\nB\n", 1, "X\n", "A\nX\nB\n"),
-        ("A\nB\n", 2, "X", "A\nB\nX"),
-        ("A", 1, "\nX", "A\nX"),
-        ("", 0, "X", "X"),
-        ("A\r\nB\r\n", 1, "X\n", "A\nX\nB\n"),
-        ("A\u2028B\nC", 1, "X", "A\u2028B\nXC"),
-        ("A\n", 1, "", "A\n"),
-    ],
+    ("old", "position", "expected"),
+    (
+        ("B", WorkspaceEditPosition.BEFORE, "A\nX\nB\n"),
+        ("B", WorkspaceEditPosition.AFTER, "A\nB\nX\n"),
+        ("B \t", WorkspaceEditPosition.REPLACE, "A\nX\n"),
+    ),
 )
-def test_insert_uses_current_normalized_lines_and_exact_text(
-    tmp_path: Path, original: str, after_line: int, text: str, expected: str
-) -> None:
-    engine = WorkspaceEngineBuilder(WorkspaceSettings(root=tmp_path)).build()
-    engine.write_text("workspace:a.txt", original)
-    engine.insert_text("workspace:a.txt", text, after_line=after_line)
-    assert (tmp_path / "a.txt").read_bytes() == expected.encode("utf-8")
+def test_edit_matches_and_splices_original_lines(tmp_path, old, position, expected):
+    owner = WorkspaceEngineBuilder(WorkspaceSettings(root=tmp_path)).build()
+    owner.write_text("workspace:f.txt", "A\r\nB\r\n")
+    owner.edit_text("workspace:f.txt", (WorkspaceTextEdit(old, "X", position),))
+    assert (tmp_path / "f.txt").read_bytes() == expected.encode()
 
 
-@pytest.mark.parametrize("after_line", [-1, True, "1", 2])
-def test_insert_rejects_invalid_position_without_changing_file_or_index(
-    tmp_path: Path, after_line: object
-) -> None:
-    engine = WorkspaceEngineBuilder(WorkspaceSettings(root=tmp_path)).build()
-    engine.write_text("workspace:a.txt", "A\n")
-    before = engine.snapshot()
-    with pytest.raises(WorkspaceContractError) as raised:
-        engine.insert_text("workspace:a.txt", "X", after_line=cast(int, after_line))
-    assert raised.value.feedback and "0" in raised.value.feedback
-    if after_line == 2:
-        assert "1 lines" in raised.value.feedback
-    assert (tmp_path / "a.txt").read_bytes() == b"A\n"
-    assert engine.snapshot() == before
+def test_restore_by_original_ref_selects_latest_remaining_item(tmp_path):
+    owner = WorkspaceEngineBuilder(WorkspaceSettings(root=tmp_path)).build()
+    ref = "workspace:f.txt"
+    owner.write_text(ref, "first")
+    first = owner.trash_resource(ref)
+    owner.write_text(ref, "second")
+    second = owner.trash_resource(ref)
+    owner.restore_resource(ref)
+    newest = max((first, second), key=lambda entry: (entry.trashed_at, entry.trash_id))
+    assert owner.read_text(ref).text == ("second" if newest == second else "first")
+    assert newest not in owner.trash_items()
 
 
 @pytest.mark.parametrize("target", ["empty.txt", "folder", "data.bin", "full.txt"])
-def test_insert_rejects_invalid_target_or_capacity_before_commit(
+def test_edit_rejects_invalid_target_or_capacity_before_commit(
     tmp_path: Path, target: str
 ) -> None:
     engine = WorkspaceEngineBuilder(
-        WorkspaceSettings(root=tmp_path, max_write_chars=8)
+        WorkspaceSettings(root=tmp_path, max_write_chars=8, max_create_chars=8)
     ).build()
     engine.write_text("workspace:empty.txt", "")
     engine.mkdir("workspace:folder")
@@ -74,7 +63,10 @@ def test_insert_rejects_invalid_target_or_capacity_before_commit(
     engine.reconcile()
     before = engine.snapshot()
     with pytest.raises(WorkspaceContractError):
-        engine.insert_text(f"workspace:{target}", "X", after_line=1)
+        engine.edit_text(
+            f"workspace:{target}",
+            (WorkspaceTextEdit("12345678", "X", WorkspaceEditPosition.AFTER),),
+        )
     assert engine.snapshot() == before
     assert engine.read_text("workspace:empty.txt").text == ""
     assert engine.read_text("workspace:full.txt").text == "12345678"
@@ -121,7 +113,7 @@ def test_ordered_edit_append_and_explicit_overwrite(tmp_path: Path) -> None:
     assert engine.read_text("workspace:a.md").text == "replacement"
 
 
-def test_directory_move_and_trash_restore_preserve_tags_and_description(
+def test_directory_move_and_trash_restore_preserve_updated_file(
     tmp_path: Path,
 ) -> None:
     engine = WorkspaceEngineBuilder(
@@ -129,9 +121,6 @@ def test_directory_move_and_trash_restore_preserve_tags_and_description(
     ).build()
     engine.mkdir("workspace:notes")
     engine.write_text("workspace:notes/a.md", "old")
-    engine.tag("workspace:notes", (WorkspaceTag.PINNED,))
-    engine.tag("workspace:notes/a.md", (WorkspaceTag.TMP, WorkspaceTag.IMPORTANT))
-    engine.set_description("workspace:notes/a.md", "A retained description")
     (engine.root / "notes" / "a.md").write_text("external update", encoding="utf-8")
     engine.reconcile()
     engine.move("workspace:notes", "workspace:moved")
@@ -140,10 +129,7 @@ def test_directory_move_and_trash_restore_preserve_tags_and_description(
     assert engine.trash_items() == (item,)
     engine.restore_resource(item.ref)
     assert engine.trash_items() == ()
-    assert engine.stat("workspace:moved").tags == (WorkspaceTag.PINNED,)
     child = engine.stat("workspace:moved/a.md")
-    assert child.tags == (WorkspaceTag.TMP, WorkspaceTag.IMPORTANT)
-    assert child.description == "A retained description"
     assert engine.read_text(child.ref).text == "external update"
 
 
@@ -164,38 +150,6 @@ def test_move_and_restore_conflicts_preserve_both_contents(tmp_path: Path) -> No
     assert engine.trash_items() == (item,)
 
 
-@pytest.mark.parametrize("operation", ["move", "restore"])
-def test_relocated_resource_never_commits_an_index_without_its_metadata(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    operation: str,
-) -> None:
-    engine = WorkspaceEngineBuilder(
-        WorkspaceSettings(root=tmp_path / "workspace")
-    ).build()
-    engine.write_text("workspace:a.md", "a")
-    engine.tag("workspace:a.md", (WorkspaceTag.PINNED,))
-    engine.set_description("workspace:a.md", "Keep this description")
-    trash = engine.trash_resource("workspace:a.md") if operation == "restore" else None
-    persisted: list[WorkspaceManifest] = []
-    save = WorkspaceManifestStore.save
-
-    def observe(self: WorkspaceManifestStore, manifest: WorkspaceManifest) -> None:
-        save(self, manifest)
-        persisted.append(self.load())
-
-    monkeypatch.setattr(WorkspaceManifestStore, "save", observe)
-    if trash is not None:
-        result = engine.restore_resource(trash.ref)
-    else:
-        result = engine.move("workspace:a.md", "workspace:b.md")
-    assert persisted
-    for manifest in persisted:
-        record = next(item for item in manifest.resources if item.ref == result.ref)
-        assert record.tags == (WorkspaceTag.PINNED,)
-        assert record.description == "Keep this description"
-
-
 def test_index_failure_reports_committed_files_without_claiming_rollback(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -214,7 +168,7 @@ def test_index_failure_reports_committed_files_without_claiming_rollback(
 
 
 @pytest.mark.parametrize("operation", ["move", "restore"])
-@pytest.mark.parametrize("failure_at", ["metadata", "move", "index"])
+@pytest.mark.parametrize("failure_at", ["move", "index"])
 def test_relocation_failure_preserves_metadata_across_owner_reopen(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -225,8 +179,6 @@ def test_relocation_failure_preserves_metadata_across_owner_reopen(
     engine = WorkspaceEngineBuilder(settings).build()
     engine.mkdir("workspace:notes")
     engine.write_text("workspace:notes/a.md", "kept")
-    engine.tag("workspace:notes", (WorkspaceTag.PINNED,))
-    engine.set_description("workspace:notes/a.md", "retained description")
     trash = engine.trash_resource("workspace:notes") if operation == "restore" else None
     destination = "workspace:notes" if trash else "workspace:moved"
     source = (
@@ -246,9 +198,7 @@ def test_relocation_failure_preserves_metadata_across_owner_reopen(
         return replace(src, dst)
 
     with monkeypatch.context() as patch:
-        if failure_at == "metadata":
-            patch.setattr(WorkspaceManifestStore, "save", fail)
-        elif failure_at == "move":
+        if failure_at == "move":
             patch.setattr(os, "replace", fail_move)
         else:
             patch.setattr(WorkspaceReconciler, "reconcile", fail)
@@ -268,8 +218,6 @@ def test_relocation_failure_preserves_metadata_across_owner_reopen(
         assert reopened.trash_items() == (trash,)
         reopened.restore_resource(trash.ref)
     location = destination if failure_at == "index" else "workspace:notes"
-    assert reopened.stat(location).tags == (WorkspaceTag.PINNED,)
-    assert reopened.stat(location + "/a.md").description == "retained description"
     assert reopened.read_text(location + "/a.md").text == "kept"
     assert {record.ref for record in reopened.snapshot().resources} == {
         location,
@@ -318,12 +266,8 @@ def test_overwrite_alias_returns_disk_identity_and_preserves_metadata(
 ) -> None:
     engine = WorkspaceEngineBuilder(WorkspaceSettings(root=tmp_path)).build()
     original = engine.write_text("workspace:a.md", "first")
-    engine.tag(original.ref, (WorkspaceTag.PINNED,))
-    engine.set_description(original.ref, "retained")
     record = engine.write_text("workspace:A.md", "replacement", overwrite=True)
     assert record.ref == original.ref
-    assert record.tags == (WorkspaceTag.PINNED,)
-    assert record.description == "retained"
     assert engine.read_text(original.ref).text == "replacement"
 
 
@@ -356,8 +300,11 @@ def test_incomplete_discovery_keeps_existing_metadata(tmp_path: Path) -> None:
         WorkspaceSettings(root=tmp_path, max_files=1)
     ).build()
     engine.write_text("workspace:a.md", "a")
-    engine.tag("workspace:a.md", (WorkspaceTag.PINNED,))
     before = engine.snapshot()
+    with pytest.raises(WorkspaceIOError) as failure:
+        engine.write_text("workspace:b.md", "b")
+    assert failure.value.committed_refs == ("workspace:b.md",)
+    assert engine.snapshot() == before and (tmp_path / "b.md").read_text() == "b"
     (tmp_path / "b.md").write_text("b", encoding="utf-8")
     assert not engine.reconcile().complete
     assert engine.snapshot() == before

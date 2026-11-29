@@ -104,7 +104,7 @@ async def test_invalid_scope_ends_cycle_then_new_intent_reaches_only_next_phase2
                 ToolCallRecord(
                     "valid", "core.reason", {"guide_blocks": []}, ToolKind.ACTION
                 ),
-                ToolCallRecord("wrong", "workspace.list", {}, ToolKind.ACTION),
+                ToolCallRecord("wrong", "workspace.inspect", {}, ToolKind.ACTION),
             ),
         )
     intent = "Inspect one candidate, then reassess."
@@ -654,7 +654,7 @@ async def test_phase3_rejects_failed_sync_for_current_workspace_action() -> None
 
     action = (
         FunctionActionEngineBuilder(sample_catalog())
-        .register_function("workspace.list", emit_invalid_sync)
+        .register_function("workspace.inspect", emit_invalid_sync)
         .build()
     )
     scope = (
@@ -668,7 +668,7 @@ async def test_phase3_rejects_failed_sync_for_current_workspace_action() -> None
         (
             ToolCallRecord(
                 id="scan_1",
-                name="workspace.list",
+                name="workspace.inspect",
                 arguments={},
                 kind=ToolKind.ACTION,
             ),

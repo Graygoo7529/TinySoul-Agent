@@ -2,7 +2,7 @@ name = "workspace.compose"
 domain = "workspace"
 
 [tool]
-description = "Generate a complete bounded text artifact from task-local resources. Use overwrite to replace an existing complete target."
+description = "Generate a bounded text artifact or only its selected heading/line span from task-local resources. Use overwrite for whole-file replacement, or name the target fragment explicitly."
 
 [tool.schema]
 type = "object"
@@ -26,6 +26,11 @@ type = "array"
 [tool.schema.properties.references.items]
 type = "string"
 
+[tool.schema.properties.mode]
+type = "string"
+enum = ["replace", "before", "after"]
+description = "For a fragment, replace it (default) or insert beside it. Whole-file targets use replace only."
+
 [semantic]
 use_when = [
     "Generate complete file content using LLM with bounded references",
@@ -33,8 +38,7 @@ use_when = [
     "Create artifact from instruction and reference materials"
 ]
 avoid_when = [
-    "Content is already prepared; use workspace.write",
-    "Only a specific part of the file needs changing; use workspace.edit or workspace.append",
+    "Content is already prepared; use workspace.create",
     "The complete existing target exceeds the artifact budget; read relevant sections and use workspace.edit or workspace.append",
     "References exceed LLM context budget; break down task"
 ]

@@ -1,5 +1,9 @@
 """Home's explicit service, Context and Action contributions."""
 
+from .config import DEFAULT_CONTEXT_BUDGET
+from tinysoul.kernel.context.budget import SegmentBudgetSpec
+
+
 from dataclasses import dataclass, replace
 from functools import partial
 
@@ -164,7 +168,11 @@ class HomePlugin:
         ) -> PluginProfileExtension:
             actual = kind is not ProfileKind.USER
             extension = declare_home(
-                owner, actual=actual, queries=queries(), tasks=profile.tasks
+                owner,
+                actual=actual,
+                queries=queries(),
+                tasks=profile.tasks,
+                budget=context.settings.get(AgentHomeSettings).context,
             )
             actions = extension.actions
             review = (
@@ -214,6 +222,7 @@ def declare_home(
     home: AgentHomeEngine,
     *,
     actual: bool = False,
+    budget: SegmentBudgetSpec = DEFAULT_CONTEXT_BUDGET,
     queries: SearchSession | None = None,
     tasks: ActionTaskFactory | None = None,
 ) -> PluginProfileExtension:
@@ -221,7 +230,7 @@ def declare_home(
     return PluginProfileExtension(
         "home",
         services=(Service(HomeService, service),),
-        segments=(home_segment_registration(service, actual=actual),),
+        segments=(home_segment_registration(service, actual=actual, budget=budget),),
         actions=partial(
             register_home_actions,
             home=service,

@@ -10,7 +10,6 @@ from tinysoul.plugins.workspace.storage.manifest import (
     WorkspaceManifestStore,
     WorkspaceResourceKind,
     WorkspaceResourceRecord,
-    WorkspaceTag,
 )
 from tinysoul.plugins.workspace.storage.reconcile import WorkspaceReconciler
 
@@ -26,7 +25,6 @@ def test_workspace_storage_schema_is_explicit_and_round_trips(tmp_path: Path) ->
         summary="Markdown text, 5 bytes",
         size=5,
         mtime_ns=1,
-        tags=(WorkspaceTag.PINNED,),
     )
     manifest = WorkspaceManifest(day="2026-09-19", resources=(record,))
     store.save(manifest)
@@ -35,9 +33,7 @@ def test_workspace_storage_schema_is_explicit_and_round_trips(tmp_path: Path) ->
 
 def test_workspace_storage_rejects_old_cas_fields(tmp_path: Path) -> None:
     path = tmp_path / "manifest.json"
-    path.write_text(
-        '{"schema_version":3,"day":"","revision":0,"resources":[]}', encoding="utf-8"
-    )
+    path.write_text('{"schema_version":4,"day":"","resources":[]}', encoding="utf-8")
     with pytest.raises(WorkspaceInvariantError):
         WorkspaceManifestStore(path).load()
 

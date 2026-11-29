@@ -17,7 +17,6 @@ from tinysoul.kernel.interaction import (
 )
 
 from ..annotations.models import (
-    AnnotationStatus,
     SemanticEdge,
     SemanticNode,
     SessionMap,
@@ -53,20 +52,6 @@ def annotation_relations(annotations: SessionMap, ref: str) -> tuple[SemanticEdg
     return tuple(
         edge for edge in annotations.edges if ref in (edge.source, edge.target)
     )
-
-
-def annotation_navigation(
-    annotations: SessionMap, item: SemanticNode | SemanticEdge
-) -> JsonObject:
-    """One non-recursive forest entry; shared branches retain their own refs."""
-    value = annotation_content(item)
-    if isinstance(item, SemanticNode):
-        value["relations"] = [
-            annotation_content(edge)
-            for edge in annotation_relations(annotations, item.ref)
-            if edge.status is AnnotationStatus.ACTIVE
-        ]
-    return value
 
 
 def project_relations(record: SessionTurnRecord) -> tuple[JsonObject, ...]:

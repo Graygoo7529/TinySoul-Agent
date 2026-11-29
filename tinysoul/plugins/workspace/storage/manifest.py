@@ -22,12 +22,6 @@ class WorkspaceResourceKind(StrEnum):
     DIRECTORY = "directory"
 
 
-class WorkspaceTag(StrEnum):
-    PINNED = "pinned"
-    TMP = "tmp"
-    IMPORTANT = "important"
-
-
 @dataclass(frozen=True)
 class WorkspaceResourceRecord:
     ref: str
@@ -38,8 +32,6 @@ class WorkspaceResourceRecord:
     summary: str
     size: int
     mtime_ns: int
-    description: str = ""
-    tags: tuple[WorkspaceTag, ...] = ()
 
     def __post_init__(self) -> None:
         if WorkspaceRef.parse(self.ref).relative_path != self.relative_path:
@@ -51,29 +43,13 @@ class WorkspaceResourceRecord:
         for name in ("media_type", "summary"):
             if not isinstance(getattr(self, name), str) or not getattr(self, name):
                 raise WorkspaceContractError("Workspace record text is invalid")
-        if not isinstance(self.suffix, str) or not isinstance(self.description, str):
+        if not isinstance(self.suffix, str):
             raise WorkspaceContractError("Workspace record metadata is invalid")
-        if len(self.description) > 2000:
-            raise WorkspaceContractError("Workspace description exceeds its bound")
         for value in (self.size, self.mtime_ns):
             if isinstance(value, bool) or not isinstance(value, int) or value < 0:
                 raise WorkspaceContractError(
                     "Workspace file metadata must be non-negative integers"
                 )
-        if not isinstance(self.tags, tuple) or any(
-            not isinstance(tag, WorkspaceTag) for tag in self.tags
-        ):
-            raise WorkspaceContractError("Workspace tags must be typed values")
-        if len(set(self.tags)) != len(self.tags):
-            raise WorkspaceContractError("Workspace tags must be unique")
-
-    @property
-    def context_summary(self) -> str:
-        return ". ".join(
-            part
-            for part in (self.summary, self.description, ", ".join(self.tags))
-            if part
-        )
 
     def to_json(self) -> JsonObject:
         return {
@@ -85,8 +61,6 @@ class WorkspaceResourceRecord:
             "summary": self.summary,
             "size": self.size,
             "mtime_ns": self.mtime_ns,
-            "description": self.description,
-            "tags": [tag.value for tag in self.tags],
         }
 
     @classmethod
@@ -100,25 +74,15 @@ class WorkspaceResourceRecord:
             "summary",
             "size",
             "mtime_ns",
-            "description",
-            "tags",
         }
         if set(value) != expected:
             raise WorkspaceContractError(
                 "Workspace resource fields do not match the storage schema"
             )
-        tags = value["tags"]
-        if not isinstance(tags, list) or any(not isinstance(tag, str) for tag in tags):
-            raise WorkspaceContractError("Workspace tags must be a string list")
         try:
-            typed_tags = tuple(
-                WorkspaceTag(tag) for tag in tags if isinstance(tag, str)
-            )
             kind = WorkspaceResourceKind(_text(value, "kind"))
         except ValueError as exc:
-            raise WorkspaceContractError(
-                "Workspace resource kind or tag is unknown"
-            ) from exc
+            raise WorkspaceContractError("Workspace resource kind is unknown") from exc
         return cls(
             ref=_text(value, "ref"),
             relative_path=_text(value, "relative_path"),
@@ -128,8 +92,6 @@ class WorkspaceResourceRecord:
             summary=_text(value, "summary"),
             size=_integer(value, "size"),
             mtime_ns=_integer(value, "mtime_ns"),
-            description=_text(value, "description"),
-            tags=typed_tags,
         )
 
 
@@ -137,11 +99,11 @@ class WorkspaceResourceRecord:
 class WorkspaceManifest:
     day: str = ""
     resources: tuple[WorkspaceResourceRecord, ...] = ()
-    schema_version: int = 4
+    schema_version: int = 5
 
     def __post_init__(self) -> None:
-        if type(self.schema_version) is not int or self.schema_version != 4:
-            raise WorkspaceContractError("Workspace manifest schema_version must be 4")
+        if type(self.schema_version) is not int or self.schema_version != 5:
+            raise WorkspaceContractError("Workspace manifest schema_version must be 5")
         if not isinstance(self.day, str):
             raise WorkspaceContractError("Workspace day must be text")
         if self.day:

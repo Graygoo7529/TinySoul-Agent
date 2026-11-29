@@ -407,6 +407,14 @@ async def collect_contract_responses(root: Path) -> dict[str, JsonObject]:
             samples["context-overview"] = await get(
                 "/v2/requests/contract-turn/context"
             )
+            overview = samples["context-overview"]
+            rows = cast(list[JsonObject], overview["segments"])
+            window = cast(JsonObject, overview["window"])
+            assert window["used_message_tokens"] == sum(cast(int, row["tokens"]) for row in rows)
+            memory_view = next(row for row in rows if row["id"] == "memory")
+            assert memory_view["shape"] == "state" and memory_view["available_refs"] == []
+            assert "memory:current" in cast(list[str], memory_view["loaded_refs"])
+            assert cast(JsonObject, next(row["budget"] for row in rows if row["id"] == "jobs"))["global_reclaim"] is False
             installed_background = await get(
                 "/v2/requests/contract-turn/context/background", max_chars=64000
             )
@@ -432,6 +440,13 @@ async def collect_contract_responses(root: Path) -> dict[str, JsonObject]:
                 ref="memory:current#notes",
                 turn_id=handle.turn_id,
             )
+            root_locator = await get(
+                "/v2/resources/resolve", ref="workspace:", turn_id=handle.turn_id
+            )
+            assert root_locator["locator"] == {
+                "ref": "workspace:",
+                "day": handle.turn_id.partition("/")[0],
+            }
             _validate("job-list", await get("/v2/requests/contract-turn/jobs"))
             snapshots = agent.turn_jobs("contract-turn")
             assert snapshots
@@ -563,7 +578,7 @@ async def collect_contract_responses(root: Path) -> dict[str, JsonObject]:
         view: controller.status(view=view) for view in ("saved", "active")
     }
     samples["preset"] = await controller.save_preset(
-        name="Balanced", include_budgets=False
+        name="Balanced", include_budgets=True
     )
     await controller.close()
     return samples

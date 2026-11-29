@@ -763,3 +763,19 @@ group = "capabilities.expand.bindings"
 title = "tools"
 description = "Whole map of exact remote tool names to booleans; per-tool choices override tools_default."
 value_kind = "object"
+
+[[field]]
+path = "capabilities.subagent.max_connections_tokens"
+surface = "capabilities.subagent"
+group = "capabilities.subagent.limits"
+title = "Max Connections Tokens"
+description = "Maximum estimated tokens for the connection display."
+value_kind = "integer"
+
+[[field]]
+path = "capabilities.subagent.connections_target_ratio"
+surface = "capabilities.subagent"
+group = "capabilities.subagent.limits"
+title = "Connections Target Ratio"
+description = "Target occupancy after folding inactive connections."
+value_kind = "number"

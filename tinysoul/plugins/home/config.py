@@ -2,6 +2,13 @@
 
 from __future__ import annotations
 
+from tinysoul.kernel.context.budget import (
+    BudgetMode,
+    SegmentBudgetSpec,
+    parse_segment_budget,
+)
+from tinysoul.infra.config.validation import config_table
+
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -11,7 +18,12 @@ from tinysoul.infra.config import ConfigError, reject_unknown_keys
 
 DEFAULT_MAX_READ_CHARS = 8192
 DEFAULT_MAX_WRITE_CHARS = 32768
-DEFAULT_MAX_SKILL_CATALOG_CHARS = 8192
+DEFAULT_MAX_SKILL_CATALOG_TOKENS = 2048
+
+
+DEFAULT_CONTEXT_BUDGET = SegmentBudgetSpec(
+    BudgetMode.POOL_SHARE, 16384, 0.15, 4096, 0.65, True, "home.context.mode"
+)
 
 
 @dataclass(frozen=True)
@@ -47,7 +59,8 @@ class AgentHomeSettings:
     runtime_root: Path
     max_read_chars: int = DEFAULT_MAX_READ_CHARS
     max_write_chars: int = DEFAULT_MAX_WRITE_CHARS
-    max_skill_catalog_chars: int = DEFAULT_MAX_SKILL_CATALOG_CHARS
+    context: SegmentBudgetSpec = DEFAULT_CONTEXT_BUDGET
+    max_skill_catalog_tokens: int = DEFAULT_MAX_SKILL_CATALOG_TOKENS
     search: HomeSearchSettings = field(default_factory=HomeSearchSettings)
 
     def __post_init__(self) -> None:
@@ -108,14 +121,14 @@ class AgentHomeSettings:
                 expected="positive int",
             )
         if (
-            isinstance(self.max_skill_catalog_chars, bool)
-            or not isinstance(self.max_skill_catalog_chars, int)
-            or self.max_skill_catalog_chars <= 0
+            isinstance(self.max_skill_catalog_tokens, bool)
+            or not isinstance(self.max_skill_catalog_tokens, int)
+            or self.max_skill_catalog_tokens <= 0
         ):
             raise ConfigError(
-                "Agent Home max_skill_catalog_chars must be positive",
-                key="home.max_skill_catalog_chars",
-                value=self.max_skill_catalog_chars,
+                "Agent Home max_skill_catalog_tokens must be positive",
+                key="home.max_skill_catalog_tokens",
+                value=self.max_skill_catalog_tokens,
                 expected="positive int",
             )
 
@@ -132,7 +145,8 @@ def parse_agent_home_settings(
             "runtime_root",
             "max_read_chars",
             "max_write_chars",
-            "max_skill_catalog_chars",
+            "max_skill_catalog_tokens",
+            "context",
             "search",
         },
         key="home",
@@ -144,6 +158,11 @@ def parse_agent_home_settings(
         project_root=project_root,
     )
     return AgentHomeSettings(
+        context=parse_segment_budget(
+            config_table(tree.get("context", {}), key="home.context"),
+            DEFAULT_CONTEXT_BUDGET,
+            key="home.context",
+        ),
         original_root=original_root,
         runtime_root=_optional_path(
             tree,
@@ -161,10 +180,10 @@ def parse_agent_home_settings(
             "max_write_chars",
             default=DEFAULT_MAX_WRITE_CHARS,
         ),
-        max_skill_catalog_chars=_optional_int(
+        max_skill_catalog_tokens=_optional_int(
             tree,
-            "max_skill_catalog_chars",
-            default=DEFAULT_MAX_SKILL_CATALOG_CHARS,
+            "max_skill_catalog_tokens",
+            default=DEFAULT_MAX_SKILL_CATALOG_TOKENS,
         ),
         search=_parse_search_settings(tree.get("search")),
     )

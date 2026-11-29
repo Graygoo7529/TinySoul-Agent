@@ -356,7 +356,7 @@ async def test_foldable_action_result_persists_only_compact_trace_payload() -> N
         build_trace_action_result_signal(
             ToolResultMessage.from_json(
                 call_id="read_1",
-                tool_name="workspace.read",
+                tool_name="workspace.inspect",
                 value={"ref": "workspace:a.md", "text": "sensitive body"},
             ),
             scope=scope,
@@ -365,9 +365,9 @@ async def test_foldable_action_result_persists_only_compact_trace_payload() -> N
             origin_refs=("workspace:a.md",),
             canonical_message=ToolResultMessage.from_json(
                 call_id="read_1",
-                tool_name="workspace.read",
+                tool_name="workspace.inspect",
                 value={
-                    "action": "workspace.read",
+                    "action": "workspace.inspect",
                     "status": "success",
                     "stage": "execute",
                     "payload": {"ref": "workspace:a.md", "folded": True},
@@ -865,7 +865,7 @@ async def test_consume_trace_and_input_signals() -> None:
                 JsonPart({"hint": "scan first"}),
                 reasoning=Reasoning(summary="scan plan"),
                 tool_calls=(
-                    ToolCallRecord(id="a1", name="workspace.list", arguments={}),
+                    ToolCallRecord(id="a1", name="workspace.inspect", arguments={}),
                 ),
                 label="decision",
             ),
@@ -879,7 +879,7 @@ async def test_consume_trace_and_input_signals() -> None:
         build_trace_action_result_signal(
             ToolResultMessage.from_json(
                 call_id="a1",
-                tool_name="workspace.list",
+                tool_name="workspace.inspect",
                 value={"status": "success"},
             ),
             scope=scope,
@@ -976,7 +976,7 @@ async def test_trace_signal_preserves_native_replay_in_next_message_stack(
                 TextPart("choose tools"),
                 reasoning=reasoning,
                 tool_calls=(
-                    ToolCallRecord(id="a1", name="workspace.list", arguments={}),
+                    ToolCallRecord(id="a1", name="workspace.inspect", arguments={}),
                 ),
                 label="decision",
             ),
@@ -1003,7 +1003,7 @@ async def test_compress_via_engine() -> None:
     engine = (
         ContextEngineBuilder(system_text="sys")
         .with_trace_heap(
-            chunk_chars=12000,
+            chunk_tokens=12000,
             branch_factor=4,
             min_hot_entries=0,
         )
@@ -1267,7 +1267,7 @@ def test_engine_exposes_snapshots_not_mutable_context_holders() -> None:
 def test_builder_validates_background_configuration() -> None:
     with pytest.raises(ContextContractError):
         ContextEngineBuilder(system_text="sys").with_trace_heap(
-            chunk_chars=1,
+            chunk_tokens=1,
             branch_factor=1,
             min_hot_entries=0,
         )

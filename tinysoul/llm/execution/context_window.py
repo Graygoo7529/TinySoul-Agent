@@ -5,18 +5,11 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Protocol
 
-from tinysoul.infra.json import JsonObject, dumps_json, to_json_object
+from tinysoul.infra.json import JsonObject, to_json_object
 
 from ..errors import LLMContractError, LLMError
-from ..protocol.messages import (
-    AssistantMessage,
-    ImagePart,
-    ImageUrlPart,
-    JsonPart,
-    MessageStack,
-    TextPart,
-    ToolResultMessage,
-)
+from ..protocol.messages import MessageStack
+from ..protocol.tokens import estimate_messages_tokens, estimate_tool_scope_tokens
 from ..protocol.models import ModelSpec
 from ..protocol.tools import ToolScope
 
@@ -27,13 +20,11 @@ class RequestTokenEstimate:
 
     message_tokens: int
     non_message_tokens: int
-    message_chars: int
 
     def __post_init__(self) -> None:
         for name, value in (
             ("message_tokens", self.message_tokens),
             ("non_message_tokens", self.non_message_tokens),
-            ("message_chars", self.message_chars),
         ):
             if isinstance(value, bool) or not isinstance(value, int) or value < 0:
                 raise LLMContractError(
@@ -55,6 +46,7 @@ class ModelContextUsage:
     estimate: RequestTokenEstimate
     reserved_output_tokens: int
     provider_reported_limit: bool = False
+    segment_ids: tuple[str, ...] = ()
 
     @property
     def used_tokens(self) -> int:
@@ -72,12 +64,12 @@ class ModelContextUsage:
         return to_json_object(
             {
                 "model_id": self.model_id,
+                "segment_ids": list(self.segment_ids),
                 "effective_window_tokens": self.effective_window_tokens,
                 "compression_trigger_ratio": self.trigger_ratio,
                 "estimated_message_tokens": self.estimate.message_tokens,
                 "estimated_non_message_tokens": self.estimate.non_message_tokens,
                 "estimated_input_tokens": self.estimate.input_tokens,
-                "estimated_message_chars": self.estimate.message_chars,
                 "reserved_output_tokens": self.reserved_output_tokens,
                 "used_tokens": self.used_tokens,
                 "trigger_tokens": self.trigger_tokens,
@@ -108,85 +100,14 @@ class RequestTokenEstimator(Protocol):
 
 
 class ConservativeRequestTokenEstimator:
-    """Use serialized UTF-8 bytes as a deterministic token upper estimate."""
-
-    _MESSAGE_OVERHEAD = 16
-    _PART_OVERHEAD = 4
-    _TOOL_OVERHEAD = 32
-    _REQUEST_OVERHEAD = 16
+    """A deterministic estimate, not a provider tokenizer or a hard upper bound."""
 
     def estimate(
-        self,
-        messages: MessageStack,
-        tool_scope: ToolScope,
+        self, messages: MessageStack, tool_scope: ToolScope
     ) -> RequestTokenEstimate:
-        message_tokens = 0
-        message_chars = 0
-        for message in messages.messages:
-            message_tokens += self._MESSAGE_OVERHEAD
-            for part in message.parts:
-                message_tokens += self._PART_OVERHEAD
-                if isinstance(part, TextPart):
-                    chars, tokens = _text_size(part.text)
-                elif isinstance(part, JsonPart):
-                    chars, tokens = _text_size(dumps_json(part.value))
-                elif isinstance(part, ImagePart):
-                    chars, tokens = 0, ((len(part.data) + 2) // 3) * 4
-                elif isinstance(part, ImageUrlPart):
-                    chars, tokens = _text_size(part.url)
-                else:  # pragma: no cover - MessagePart is a closed union.
-                    continue
-                message_chars += chars
-                message_tokens += tokens
-            if isinstance(message, AssistantMessage):
-                for call in message.tool_calls:
-                    values = [call.id, call.name, dumps_json(call.arguments)]
-                    if call.kind is not None:
-                        values.append(call.kind.value)
-                    for value in values:
-                        chars, tokens = _text_size(value)
-                        message_chars += chars
-                        message_tokens += tokens
-                reasoning = message.reasoning
-                if reasoning is not None:
-                    for value in (reasoning.summary,):
-                        if value is None:
-                            continue
-                        chars, tokens = _text_size(value)
-                        message_chars += chars
-                        message_tokens += tokens
-                    for item in reasoning.native_items:
-                        chars, tokens = _text_size(dumps_json(item))
-                        message_chars += chars
-                        message_tokens += tokens
-            elif isinstance(message, ToolResultMessage):
-                for value in (message.call_id, message.tool_name, message.status.value):
-                    chars, tokens = _text_size(value)
-                    message_chars += chars
-                    message_tokens += tokens
-
-        non_message_tokens = self._REQUEST_OVERHEAD
-        for tool in tool_scope.visible_tools():
-            non_message_tokens += self._TOOL_OVERHEAD
-            values = [
-                tool.name,
-                tool.description,
-                dumps_json(tool.parameters),
-                tool.kind.value,
-            ]
-            if tool.strict is not None:
-                values.append("true" if tool.strict else "false")
-            non_message_tokens += sum(_text_size(value)[1] for value in values)
-        selection = tool_scope.selection
-        non_message_tokens += sum(
-            _text_size(value)[1] for value in selection.allowed_names
-        )
-        if selection.forced_name is not None:
-            non_message_tokens += _text_size(selection.forced_name)[1]
         return RequestTokenEstimate(
-            message_tokens=message_tokens,
-            non_message_tokens=non_message_tokens,
-            message_chars=message_chars,
+            estimate_messages_tokens(messages.messages),
+            estimate_tool_scope_tokens(tool_scope),
         )
 
 
@@ -237,8 +158,11 @@ class ModelContextPolicy:
             estimate=self._estimator.estimate(messages, tool_scope),
             reserved_output_tokens=reserved_output_tokens,
             provider_reported_limit=provider_reported_limit,
+            segment_ids=tuple(
+                dict.fromkeys(
+                    origin.segment_id
+                    for origin in messages.provenance
+                    if origin.message_indices
+                )
+            ),
         )
-
-
-def _text_size(value: str) -> tuple[int, int]:
-    return len(value), len(value.encode("utf-8"))

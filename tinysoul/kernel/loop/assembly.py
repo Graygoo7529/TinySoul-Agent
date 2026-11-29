@@ -79,13 +79,15 @@ class TurnProfile:
 
 
 def build_turn_context(
-    settings: ContextSettings, observations: ObservationEmitter
+    settings: ContextSettings,
+    observations: ObservationEmitter,
+    preferred_window: int | None = None,
 ) -> ContextEngine:
     """Build core views before domain declarations are resolved."""
     bridge = RuntimeContextBridge()
     try:
         return (
-            ContextEngineBuilder.from_settings(settings)
+            ContextEngineBuilder.from_settings(settings, preferred_window)
             .with_observations(observations)
             .build()
         )

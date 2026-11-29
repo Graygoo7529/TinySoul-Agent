@@ -24,7 +24,6 @@ class AnnotationStatus(StrEnum):
 
 
 class SemanticRelation(StrEnum):
-    COVERS = "covers"
     CONTINUES = "continues"
     BRANCHES_FROM = "branches_from"
     CLARIFIES = "clarifies"
@@ -103,12 +102,24 @@ class SemanticNode:
     title: str
     body: str
     source_refs: tuple[str, ...]
+    turn_refs: tuple[str, ...] = ()
     status: AnnotationStatus = AnnotationStatus.ACTIVE
 
     def __post_init__(self) -> None:
         _identity(self.ref, "node")
+        members = _refs(
+            self.turn_refs, "turn_refs", 64, empty=self.kind is AnnotationKind.NOTE
+        )
+        if any(
+            not re.fullmatch(
+                r"session:turn/[0-9]{4}-[0-9]{2}-[0-9]{2}/[1-9][0-9]*", ref
+            )
+            for ref in members
+        ):
+            _reject(prompt_text.INVALID_TURN_MEMBERS)
+        object.__setattr__(self, "turn_refs", members)
         _text(self.title, "title", 160)
-        _text(self.body, "body", 4000)
+        _text(self.body, "body", 1200)
         if not isinstance(self.kind, AnnotationKind) or not isinstance(
             self.status, AnnotationStatus
         ):
@@ -121,6 +132,7 @@ class SemanticNode:
         return {
             "ref": self.ref,
             "kind": self.kind.value,
+            "turn_refs": list(self.turn_refs),
             "title": self.title,
             "body": self.body,
             "source_refs": list(self.source_refs),
@@ -129,15 +141,18 @@ class SemanticNode:
 
     @classmethod
     def parse(cls, value: object, *, persisted: bool = False) -> SemanticNode:
-        fields = {"ref", "kind", "title", "body", "source_refs"}
+        fields = {"ref", "kind", "title", "body", "source_refs", "turn_refs"}
+        if not persisted and isinstance(value, dict):
+            value = {"turn_refs": [], **value}
         data = _object(value, fields | ({"status"} if persisted else set()))
         try:
             return cls(
                 _text(data["ref"], "ref", 240),
                 AnnotationKind(data["kind"]),
                 _text(data["title"], "title", 160),
-                _text(data["body"], "body", 4000),
+                _text(data["body"], "body", 1200),
                 _refs(data["source_refs"], "source_refs", 32),
+                _refs(data["turn_refs"], "turn_refs", 64, empty=True),
                 AnnotationStatus(data["status"])
                 if persisted
                 else AnnotationStatus.ACTIVE,
@@ -155,21 +170,21 @@ class SemanticEdge:
     source: str
     target: str
     relation: SemanticRelation
-    body: str
-    source_refs: tuple[str, ...]
+    body: str = ""
+    source_refs: tuple[str, ...] = ()
     status: AnnotationStatus = AnnotationStatus.ACTIVE
 
     def __post_init__(self) -> None:
         _identity(self.ref, "edge")
         _text(self.source, "source", 240)
         _text(self.target, "target", 240)
-        _text(self.body, "body", 4000)
+        _text(self.body, "body", 240, empty=True)
         if not isinstance(self.relation, SemanticRelation) or not isinstance(
             self.status, AnnotationStatus
         ):
             _reject(prompt_text.EDGE_REQUIRES_A_TYPED_RELATION_AND_STATUS)
         object.__setattr__(
-            self, "source_refs", _refs(self.source_refs, "source_refs", 32)
+            self, "source_refs", _refs(self.source_refs, "source_refs", 32, empty=True)
         )
 
     def to_json(self) -> JsonObject:
@@ -185,6 +200,8 @@ class SemanticEdge:
 
     @classmethod
     def parse(cls, value: object, *, persisted: bool = False) -> SemanticEdge:
+        if not persisted and isinstance(value, dict):
+            value = {"body": "", "source_refs": [], **value}
         data = _object(
             value,
             {"ref", "source", "target", "relation", "body", "source_refs"}
@@ -196,8 +213,8 @@ class SemanticEdge:
                 _text(data["source"], "source", 240),
                 _text(data["target"], "target", 240),
                 SemanticRelation(data["relation"]),
-                _text(data["body"], "body", 4000),
-                _refs(data["source_refs"], "source_refs", 32),
+                _text(data["body"], "body", 240, empty=True),
+                _refs(data["source_refs"], "source_refs", 32, empty=True),
                 AnnotationStatus(data["status"])
                 if persisted
                 else AnnotationStatus.ACTIVE,
@@ -296,14 +313,6 @@ class SessionMap:
                         )
                 elif not endpoint.startswith("session:turn/"):
                     _reject(prompt_text.INVALID_RELATION_ENDPOINTS)
-            if edge.relation is SemanticRelation.COVERS:
-                node = nodes.get(edge.source)
-                if (
-                    node is None
-                    or node.kind is not AnnotationKind.THREAD
-                    or not edge.target.startswith("session:turn/")
-                ):
-                    _reject(prompt_text.COVERS_LINKS_A_THREAD_TO_A_HISTORY_FACT)
 
     def get(self, ref: str) -> SemanticNode | SemanticEdge | None:
         return next(
@@ -312,7 +321,7 @@ class SessionMap:
 
     def to_json(self) -> JsonObject:
         return {
-            "version": 1,
+            "version": 2,
             "nodes": [item.to_json() for item in self.nodes],
             "edges": [item.to_json() for item in self.edges],
         }
@@ -323,7 +332,7 @@ class SessionMap:
         nodes, edges = data["nodes"], data["edges"]
         if (
             type(data["version"]) is not int
-            or data["version"] != 1
+            or data["version"] != 2
             or not isinstance(nodes, list)
             or not isinstance(edges, list)
         ):
@@ -387,6 +396,7 @@ class SessionMap:
             nodes[ref] = replace(
                 node,
                 ref=ref,
+                turn_refs=tuple(fact(member, False) for member in node.turn_refs),
                 source_refs=tuple(fact(source, True) for source in node.source_refs),
             )
             changed.append(ref)

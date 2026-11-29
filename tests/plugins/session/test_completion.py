@@ -202,7 +202,7 @@ async def test_ordered_facts_survive_parallel_completion_and_session_reopen(
     settle(0)
     for index, state in ((2, ExecutionState.CANCELLED), (3, ExecutionState.UNKNOWN)):
         context.record_execution(ExecutionFact(calls[index], frames[index], state))
-    context.compress(required_chars=100000)
+    context.compress(required_tokens=100000)
     source = context.end_turn()
     await context.close_segments()
 
@@ -302,7 +302,7 @@ def test_completion_projects_typed_action_business_facts() -> None:
 def test_completion_does_not_reconstruct_actions_from_message_pairing() -> None:
     source = completion(
         "2026-07-25/1003",
-        actions=(SyntheticAction("workspace.read"),),
+        actions=(SyntheticAction("workspace.inspect"),),
     )
     broken = replace(
         source,

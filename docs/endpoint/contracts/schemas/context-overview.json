@@ -1,9 +1,62 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
+    "CompactionResponse": {
+      "additionalProperties": true,
+      "properties": {
+        "compressed": {
+          "title": "Compressed",
+          "type": "boolean"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        },
+        "baseline_tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Baseline Tokens"
+        },
+        "dynamic_tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Dynamic Tokens"
+        }
+      },
+      "required": [
+        "compressed",
+        "summary",
+        "baseline_tokens",
+        "dynamic_tokens"
+      ],
+      "title": "CompactionResponse",
+      "type": "object"
+    },
     "ContextSegmentResponse": {
       "additionalProperties": true,
       "properties": {
+        "tokens": {
+          "title": "Tokens",
+          "type": "integer"
+        },
+        "budget": {
+          "$ref": "#/$defs/SegmentBudgetResponse"
+        },
+        "compaction": {
+          "$ref": "#/$defs/CompactionResponse"
+        },
         "id": {
           "title": "Id",
           "type": "string"
@@ -71,6 +124,9 @@
         }
       },
       "required": [
+        "tokens",
+        "budget",
+        "compaction",
         "id",
         "owner",
         "slot",
@@ -78,6 +134,55 @@
         "order"
       ],
       "title": "ContextSegmentResponse",
+      "type": "object"
+    },
+    "ContextWindowResponse": {
+      "additionalProperties": true,
+      "properties": {
+        "reference_window_tokens": {
+          "title": "Reference Window Tokens",
+          "type": "integer"
+        },
+        "trigger_ratio": {
+          "title": "Trigger Ratio",
+          "type": "number"
+        },
+        "target_ratio": {
+          "title": "Target Ratio",
+          "type": "number"
+        },
+        "trigger_tokens": {
+          "title": "Trigger Tokens",
+          "type": "integer"
+        },
+        "reserved_overhead_tokens": {
+          "title": "Reserved Overhead Tokens",
+          "type": "integer"
+        },
+        "fixed_baseline_tokens": {
+          "title": "Fixed Baseline Tokens",
+          "type": "integer"
+        },
+        "elastic_pool_tokens": {
+          "title": "Elastic Pool Tokens",
+          "type": "integer"
+        },
+        "used_message_tokens": {
+          "title": "Used Message Tokens",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "reference_window_tokens",
+        "trigger_ratio",
+        "target_ratio",
+        "trigger_tokens",
+        "reserved_overhead_tokens",
+        "fixed_baseline_tokens",
+        "elastic_pool_tokens",
+        "used_message_tokens"
+      ],
+      "title": "ContextWindowResponse",
       "type": "object"
     },
     "ResourceLocatorResponse": {
@@ -129,10 +234,92 @@
       ],
       "title": "ResourceLocatorResponse",
       "type": "object"
+    },
+    "SegmentBudgetResponse": {
+      "additionalProperties": true,
+      "properties": {
+        "mode": {
+          "title": "Mode",
+          "type": "string"
+        },
+        "effective_max_tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Effective Max Tokens"
+        },
+        "target_tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Target Tokens"
+        },
+        "pool_share": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Pool Share"
+        },
+        "target_ratio": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Target Ratio"
+        },
+        "global_reclaim": {
+          "title": "Global Reclaim",
+          "type": "boolean"
+        },
+        "config_path": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Config Path"
+        }
+      },
+      "required": [
+        "mode",
+        "effective_max_tokens",
+        "target_tokens",
+        "pool_share",
+        "target_ratio",
+        "global_reclaim",
+        "config_path"
+      ],
+      "title": "SegmentBudgetResponse",
+      "type": "object"
     }
   },
   "additionalProperties": true,
   "properties": {
+    "window": {
+      "$ref": "#/$defs/ContextWindowResponse"
+    },
     "generation_id": {
       "title": "Generation Id",
       "type": "string"
@@ -177,6 +364,7 @@
     }
   },
   "required": [
+    "window",
     "generation_id",
     "captured_at",
     "turn_id",

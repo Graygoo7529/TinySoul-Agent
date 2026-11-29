@@ -93,7 +93,6 @@ def register_inspection_routes(app: FastAPI, engine: EndpointEngine) -> None:
     @app.get(
         "/v2/requests/{request_id}/context",
         response_model=ContextOverviewResponse,
-        response_model_exclude_none=True,
         response_model_exclude_unset=True,
     )
     async def context(request_id: str):

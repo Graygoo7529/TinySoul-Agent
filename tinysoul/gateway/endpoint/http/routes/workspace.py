@@ -26,9 +26,7 @@ from ..schemas.workspace import (
     WorkspaceAppendRequest,
     WorkspaceDirectoryRequest,
     WorkspaceEditRequest,
-    WorkspaceInsertRequest,
     WorkspaceMoveRequest,
-    WorkspaceTagRequest,
 )
 
 
@@ -41,23 +39,14 @@ def register_workspace_routes(app: FastAPI, engine: EndpointEngine) -> None:
     async def workspace_move(body: WorkspaceMoveRequest) -> JsonObject:
         return await engine.workspace.move(body.source_ref, body.target_ref)
 
-    @app.put("/v2/workspace/tags")
-    async def workspace_tags(body: WorkspaceTagRequest) -> JsonObject:
-        return await engine.workspace.tag(body.ref, tuple(body.tags))
-
     @app.post("/v2/workspace/edit")
     async def workspace_edit(body: WorkspaceEditRequest) -> JsonObject:
         return await engine.workspace.edit(
             body.ref,
             tuple(
-                WorkspaceTextEdit(item.old_text, item.new_text) for item in body.edits
+                WorkspaceTextEdit(item.old_text, item.new_text, item.position)
+                for item in body.edits
             ),
-        )
-
-    @app.post("/v2/workspace/insert")
-    async def workspace_insert(body: WorkspaceInsertRequest) -> JsonObject:
-        return await engine.workspace.insert(
-            body.ref, body.text, after_line=body.after_line
         )
 
     @app.post("/v2/workspace/append")
@@ -132,9 +121,9 @@ def register_workspace_routes(app: FastAPI, engine: EndpointEngine) -> None:
 
     @app.post("/v2/workspace/restore")
     async def restore_workspace_resource(body: WorkspaceRestoreRequest) -> JsonObject:
-        return await engine.workspace.restore(
-            trash_ref=body.trash_ref,
-        )
+        selector = body.ref if body.ref is not None else body.trash_ref
+        assert selector is not None  # WorkspaceRestoreRequest validates exactly one.
+        return await engine.workspace.restore(selector)
 
 
 class WorkspaceBlobResponse(Response):

@@ -4,4 +4,6 @@ Working is the latest state projection for this User Turn. It contains plan mile
 
 A `workspace:<relative-posix-path>` reference is a resource handle, not file content. Use the exact exposed reference with the owning Workspace action; read-only inputs use `references` and mutation targets use `target_ref`.
 
+The directory tree is bounded. Inspect `workspace:` or a collapsed directory to browse its children; omission from Working does not mean that a file was deleted.
+
 Update milestones and todos from authoritative results. A successful mutation result establishes its declared commit; inspect content only when the task needs it.

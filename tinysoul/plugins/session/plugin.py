@@ -1,5 +1,9 @@
 """Session's public service and fixed source projection."""
 
+from .config import DEFAULT_CONTEXT_BUDGET
+from tinysoul.kernel.context.budget import SegmentBudgetSpec
+
+
 from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
@@ -92,6 +96,7 @@ class SessionPlugin:
             )
             return declare_session(
                 owner,
+                budget=context.settings.get(SessionSettings).context,
                 source=source.source if source else None,
                 source_day=source.source_day if source else None,
                 record_completed=kind is ProfileKind.USER,
@@ -175,6 +180,7 @@ def declare_session(
     session: SessionEngine,
     *,
     source: SessionViewSource | None = None,
+    budget: SegmentBudgetSpec = DEFAULT_CONTEXT_BUDGET,
     source_day: Callable[[], CalendarDay] | None = None,
     record_completed: bool = False,
     facts: Callable[[], ContextTurnFacts] | None = None,
@@ -189,7 +195,11 @@ def declare_session(
         ),
         segments=(
             session_segment_registration(
-                service, source_day=source_day, writer=writer, facts=facts
+                service,
+                budget=budget,
+                source_day=source_day,
+                writer=writer,
+                facts=facts,
             ),
         ),
         actions=partial(register_session_actions, service=writer, facts=facts)

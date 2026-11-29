@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from .background import background_action
+
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
@@ -34,7 +36,6 @@ from ..annotations.models import (
     OrganizeFailureReason,
     OrganizeRequestError,
     SemanticNode,
-    SemanticRelation,
     SessionMap,
 )
 from ..config import SessionSettings
@@ -56,7 +57,6 @@ from .navigation import (
     SessionEvidence,
     action_leaf_ref,
     annotation_content,
-    annotation_navigation,
     annotation_relations,
     parse_action_ref,
     project_action,
@@ -174,8 +174,11 @@ class SessionView:
                 ref,
                 {
                     **interaction_header(record),
+                    "milestones": record.working.get("milestones", []),
+                    "resource_refs": list(resource_refs(record)),
                     "interactions": [
-                        item.to_json() for item in project_interactions(record)
+                        background_action(item.to_json())
+                        for item in project_interactions(record)
                     ],
                 },
             )
@@ -194,31 +197,30 @@ class SessionView:
                 key=lambda item: max(
                     (
                         positions.get(ref.partition("#")[0], -1)
-                        for ref in item.source_refs
+                        for ref in (*item.turn_refs, *item.source_refs)
                     ),
                     default=-1,
                 ),
                 reverse=True,
             )
         )
-        navigation = tuple(
-            annotation_navigation(self.annotations, item) for item in active
-        )
-        # Fact-to-fact interpretations have no owning topic; keep them discoverable too.
+        navigation = tuple(annotation_content(item) for item in active)
+        # Edges appear once, never repeated under both endpoints.
         navigation += tuple(
             annotation_content(edge)
             for edge in self.annotations.edges
             if edge.status is AnnotationStatus.ACTIVE
-            and edge.source.startswith("session:turn/")
-            and edge.target.startswith("session:turn/")
         )
         referenced = {
-            ref.partition("#")[0] for item in active for ref in item.source_refs
+            ref.partition("#")[0]
+            for item in active
+            for ref in (*item.source_refs, *item.turn_refs)
         }
         referenced.update(
-            edge.target.partition("#")[0]
+            endpoint.partition("#")[0]
             for edge in self.annotations.edges
             if edge.status is AnnotationStatus.ACTIVE
+            for endpoint in (edge.source, edge.target)
         )
         recent = tuple(reversed(self.manifest.refs[-3:]))
         priority = tuple(
@@ -231,15 +233,22 @@ class SessionView:
                 )
             )
         )
-        return SessionBackgroundSnapshot(
+        snapshot = SessionBackgroundSnapshot(
             revision=self.manifest.revision,
             refs=self.manifest.refs,
-            max_chars=self.settings.max_background_chars,
+            max_tokens=self.settings.context.max_tokens,
+            unclassified_count=len(self._unclassified()),
             day=self.manifest.day,
             navigation=navigation,
             candidates=projected,
             priority=priority,
-        ).fit(self.settings.max_background_chars)
+        ).fit(self.settings.context.max_tokens)
+        cap = self.settings.context.max_tokens
+        if cap is not None and any(snapshot.levels()):
+            # The uncompressed candidate already crossed its owner's hard cap.
+            # Leave growth room instead of starting the Turn right on that cap.
+            return snapshot.fit(int(cap * self.settings.context.target_ratio))
+        return snapshot
 
     def fact_ref(self, ref: str, allow_current: bool) -> str:
         if allow_current and self.evidence is not None:
@@ -281,6 +290,16 @@ class SessionView:
                     DisclosureReference(source, "source_evidence", self.day.value)
                     for source in annotation.source_refs
                 )
+                if isinstance(annotation, SemanticNode):
+                    refs.extend(
+                        DisclosureReference(ref, "member", self.day.value)
+                        for ref in annotation.turn_refs
+                    )
+                else:
+                    refs.extend(
+                        DisclosureReference(ref, "endpoint", self.day.value)
+                        for ref in (annotation.source, annotation.target)
+                    )
             elif ref.partition("#")[0] in self.manifest.refs:
                 record = self._record(ref.partition("#")[0])
                 action_ref = parse_action_ref(ref)
@@ -714,10 +733,11 @@ class SessionView:
 
     def _unclassified(self) -> tuple[str, ...]:
         covered = {
-            edge.target.partition("#")[0]
-            for edge in self.annotations.edges
-            if edge.status is AnnotationStatus.ACTIVE
-            and edge.relation is SemanticRelation.COVERS
+            ref
+            for node in self.annotations.nodes
+            if node.status is AnnotationStatus.ACTIVE
+            and node.kind is AnnotationKind.THREAD
+            for ref in node.turn_refs
         }
         return tuple(ref for ref in self.manifest.refs if ref not in covered)
 
@@ -771,6 +791,12 @@ class SessionView:
             )
             for target in targets
         )
+        if isinstance(item, SemanticNode):
+            children += tuple(
+                DisclosureHint(ref, "Member Turn")
+                for ref in item.turn_refs
+                if ref not in targets
+            )
         return DisclosurePage(
             ref,
             "session_annotation",

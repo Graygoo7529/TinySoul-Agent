@@ -16,7 +16,7 @@
 | [kernel/retrieval.py](kernel/retrieval.py) | 选择/排序 LLM 请求、decision model 问题及有序等级、检索工具说明和局部反馈 | `kernel/retrieval/selection.py`、请求与管道 owner |
 | [kernel/jobs.py](kernel/jobs.py) | Job Action 的修正反馈 | `kernel/jobs/actions.py` |
 | [plugins/reflection.py](plugins/reflection.py) | Reflection 初始输入、Phase 情景指引和该情景的 answer 语义 | `plugins/reflection/{home,memory}/task.py`、`turn/prompts.py`、`actions.py` |
-| [plugins/workspace.py](plugins/workspace.py) | Workspace describe/compose/analyze 的 TaskPrompt、资源包装、资源状态说明和局部反馈 | `plugins/workspace/prompts.py`、`actions/`、`projection.py` |
+| [plugins/workspace.py](plugins/workspace.py) | Workspace compose 的 TaskPrompt、资源包装、资源状态说明和局部反馈 | `plugins/workspace/prompts.py`、`actions/`、`projection.py` |
 | [plugins/home.py](plugins/home.py) | Home 操作与 review 的局部反馈 | `plugins/home/actions/`、`engine.py` |
 | [plugins/memory.py](plugins/memory.py) | Memory 背景入口标题/说明，以及活动记忆和持久文档操作反馈 | `plugins/memory/background.py`、`actions/`、`engine.py` |
 | [plugins/session.py](plugins/session.py) | Session 按 Turn 排列的历史、地图导航、折叠提示，以及 Organize 校验和来源引用反馈 | `plugins/session/views/background.py`、`annotations/models.py`、`engine.py`、`views/inspection.py` |

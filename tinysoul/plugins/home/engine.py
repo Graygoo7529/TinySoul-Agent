@@ -135,14 +135,14 @@ class AgentHomeEngine:
         overlay: HomeOverlayManager,
         max_read_chars: int,
         max_write_chars: int,
-        max_skill_catalog_chars: int,
+        max_skill_catalog_tokens: int,
         search_settings: HomeSearchSettings,
     ) -> None:
         self._layout = layout
         self._overlay = overlay
         self._max_read_chars = max_read_chars
         self._max_write_chars = max_write_chars
-        self._max_skill_catalog_chars = max_skill_catalog_chars
+        self._max_skill_catalog_tokens = max_skill_catalog_tokens
         self._prompt_mount_refs: frozenset[HomePromptMountRef] | None = None
         self._review = HomeReviewService(
             layout=layout,
@@ -1281,11 +1281,11 @@ class AgentHomeEngine:
         self,
         items: tuple[HomeSkillMetadata, ...],
     ) -> None:
-        total = sum(item.catalog_chars for item in items)
-        if total > self._max_skill_catalog_chars:
+        total = sum(item.catalog_tokens for item in items)
+        if total > self._max_skill_catalog_tokens:
             raise AgentHomeContractError(
                 "General skill metadata catalog exceeds "
-                f"{self._max_skill_catalog_chars} characters"
+                f"{self._max_skill_catalog_tokens} estimated tokens"
             )
 
     def _validate_actual_special_files(self) -> None:
@@ -1341,7 +1341,7 @@ class AgentHomeEngineBuilder:
             overlay=overlay,
             max_read_chars=self._settings.max_read_chars,
             max_write_chars=self._settings.max_write_chars,
-            max_skill_catalog_chars=self._settings.max_skill_catalog_chars,
+            max_skill_catalog_tokens=self._settings.max_skill_catalog_tokens,
             search_settings=self._settings.search,
         )
         engine.reconcile()

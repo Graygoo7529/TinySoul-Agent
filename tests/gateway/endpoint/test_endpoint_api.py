@@ -55,8 +55,6 @@ from tinysoul.plugins.workspace.services import WorkspaceService
 from tinysoul.runtime import (
     ObservationEvent,
     ObservationLevel,
-    RunLevel,
-    RunScope,
     RuntimeException,
 )
 
@@ -383,10 +381,17 @@ def test_endpoint_workspace_overwrite_trash_and_restore(tmp_path: Path) -> None:
     trash = trashed.json()["trash"]
     assert trash["ref"].startswith("trash:workspace/")
 
+    for invalid in ({}, {"ref": "workspace:notes/demo.md", "trash_ref": trash["ref"]}):
+        assert (
+            client.post(
+                "/v2/workspace/restore", headers=_auth(), json=invalid
+            ).status_code
+            == 422
+        )
     restored = client.post(
         "/v2/workspace/restore",
         headers=_auth(),
-        json={"trash_ref": trash["ref"]},
+        json={"ref": "workspace:notes/demo.md"},
     )
     assert restored.status_code == 200
     assert restored.json()["record"]["ref"] == "workspace:notes/demo.md"
@@ -414,8 +419,7 @@ def test_endpoint_workspace_directory_edit_move_tags_and_rejects_old_guards(
         headers=_auth(),
         json={"ref": "workspace:notes/a.md", "tags": ["pinned", "important"]},
     )
-    assert tagged.status_code == 200
-    assert tagged.json()["record"]["tags"] == ["pinned", "important"]
+    assert tagged.status_code == 404
     edited = client.post(
         "/v2/workspace/edit",
         headers=_auth(),
@@ -468,8 +472,12 @@ def test_endpoint_workspace_insert_shares_owner_and_rejects_invalid_positions(
         json={"ref": "workspace:a.md", "text": "A\nB\n"},
     )
     assert created.status_code == 200
-    body = {"ref": "workspace:a.md", "text": "X\n", "after_line": 1}
-    result = client.post("/v2/workspace/insert", headers=_auth(), json=body)
+    assert client.post("/v2/workspace/insert", headers=_auth()).status_code == 404
+    body = {
+        "ref": "workspace:a.md",
+        "edits": [{"old_text": "A", "new_text": "X", "position": "after"}],
+    }
+    result = client.post("/v2/workspace/edit", headers=_auth(), json=body)
     assert result.status_code == 200
     assert result.json()["record"]["ref"] == body["ref"]
     assert any(
@@ -478,14 +486,20 @@ def test_endpoint_workspace_insert_shares_owner_and_rejects_invalid_positions(
     )
     for position in (True, "1", -1):
         invalid = client.post(
-            "/v2/workspace/insert", headers=_auth(),
-            json={**body, "after_line": position},
+            "/v2/workspace/edit",
+            headers=_auth(),
+            json={
+                **body,
+                "edits": [{"old_text": "A", "new_text": "X", "position": position}],
+            },
         )
         assert invalid.status_code == 422
     rejected = client.post(
-        "/v2/workspace/insert", headers=_auth(), json={**body, "after_line": 8}
+        "/v2/workspace/edit",
+        headers=_auth(),
+        json={**body, "edits": [{"old_text": "missing", "new_text": "X"}]},
     )
-    assert rejected.status_code == 409 and "3 lines" in rejected.text
+    assert rejected.status_code == 409 and "anchor not found" in rejected.text
     current = client.get(
         "/v2/workspace/resource", headers=_auth(), params={"ref": body["ref"]}
     )

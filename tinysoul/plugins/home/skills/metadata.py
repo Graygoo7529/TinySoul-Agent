@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import cast
 
 import yaml
+from tinysoul.infra.tokens import estimate_text_tokens
 
 from ..errors import AgentHomeContractError
 from ..refs import HomeTopRef
@@ -41,8 +42,8 @@ class HomeSkillMetadata:
         )
 
     @property
-    def catalog_chars(self) -> int:
-        return len(str(self.ref)) + len(self.title) + len(self.description) + 32
+    def catalog_tokens(self) -> int:
+        return estimate_text_tokens(f"{self.title} · {self.description} ({self.ref})")
 
 
 def parse_home_skill_metadata(text: str, *, ref: HomeTopRef) -> HomeSkillMetadata:

@@ -31,8 +31,7 @@ use_when = [
 ]
 avoid_when = [
     "Discovering unknown resources; use workspace.search",
-    "Modifying resource content; use write/edit/append",
-    "Need deeper analysis; consider workspace.analyze"
+    "Modifying resource content; use create/edit/append"
 ]
 effects = ["read_only"]
 examples = [

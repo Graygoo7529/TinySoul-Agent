@@ -1,8 +1,8 @@
-name = "workspace.write"
+name = "workspace.create"
 domain = "workspace"
 
 [tool]
-description = "Write exact UTF-8 content. Create by default; overwrite explicitly replaces an existing file."
+description = "Create a short exact UTF-8 artifact. Overwrite must be explicit; use compose or a script for long generated content."
 
 [tool.schema]
 type = "object"
@@ -41,4 +41,4 @@ examples = [
 parallel_policy = "serial"
 
 [execution]
-executor = "workspace.write"
+executor = "workspace.create"

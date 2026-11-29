@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from ..budget import SegmentBudgetSpec
 
 from tinysoul.infra.continuation import (
     ContinuationError,
@@ -55,7 +56,8 @@ from ..signals import (
     parse_working_patch_signal,
 )
 from .trace import PendingInputs, TraceEntry, TurnTraceHeap
-from .working import WorkingContext, WorkingPatch
+from .working import TodoStatus, WorkingContext, WorkingPatch
+from tinysoul.llm.protocol.tokens import estimate_messages_tokens
 
 IDENTITY = SegmentDescriptor("identity", "context", SegmentSlot.BACKGROUND, 10)
 INPUTS = SegmentDescriptor("inputs", "context", SegmentSlot.BACKGROUND, 30)
@@ -146,6 +148,7 @@ class InputsSegment:
 class PlanSegment:
     def __init__(self) -> None:
         self.state = WorkingContext()
+        self._folded: set[str] = set()
 
     async def prepare(self, updates: tuple[WorkingPatch, ...]) -> WorkingContext:
         candidate = deepcopy(self.state)
@@ -155,9 +158,42 @@ class PlanSegment:
 
     def install(self, prepared: WorkingContext) -> None:
         self.state = prepared
+        self._folded.intersection_update(self._finished())
 
     def render(self) -> tuple[Message, ...]:
-        return self.state.render_messages()
+        if not self._folded:
+            return self.state.render_messages()
+        value = self.state.to_json()
+        todos = value["todos"]
+        assert isinstance(todos, list)
+        value["todos"] = [
+            t
+            for t in todos
+            if isinstance(t, dict) and str(t["key"]) not in self._folded
+        ]
+        value["completed_todos_folded"] = len(self._folded)
+        return (UserMessage.from_json(value, label="plan"),)
+
+    def _finished(self) -> tuple[str, ...]:
+        return tuple(
+            t.key
+            for t in self.state.todos()
+            if t.status in (TodoStatus.DONE, TodoStatus.CANCELLED)
+        )
+
+    def countable_tokens(self) -> int:
+        return estimate_messages_tokens(self.render())
+
+    def compress_to(self, target_tokens: int) -> SegmentReclaim:
+        before = self.countable_tokens()
+        for key in self._finished():
+            if self.countable_tokens() <= target_tokens:
+                break
+            self._folded.add(key)
+        return SegmentReclaim(max(0, before - self.countable_tokens()))
+
+    def compaction_summary(self) -> str:
+        return f"{len(self._folded)} completed todos folded" if self._folded else ""
 
     def seal(self) -> JsonObject:
         return self.state.to_json()
@@ -176,6 +212,7 @@ class TraceSegment:
     ) -> None:
         self.state = trace
         self._input_projection = input_projection
+        self._folded_overlays = 0
         self._max_trace_inspect_chars = max_inspect_chars
         self._trace_continuations = OpaqueContinuationCodec(
             owner="context", operation="inspect"
@@ -221,10 +258,23 @@ class TraceSegment:
     def resolve_reference(self, ref: str) -> str:
         return self.state.resolve_reference(ref)
 
-    def reclaim(self, required_chars: int) -> SegmentReclaim:
-        return SegmentReclaim(
-            self.state.compact(required_chars=required_chars).reclaimed_chars
+    def countable_tokens(self) -> int:
+        return self.state.visible_token_count()
+
+    def compaction_summary(self) -> str:
+        count = len(self.state.nodes())
+        return (
+            f"{count} cold nodes, {self._folded_overlays} folded overlays"
+            if count or self._folded_overlays
+            else ""
         )
+
+    def compress_to(self, target_tokens: int) -> SegmentReclaim:
+        report = self.state.compact(
+            required_tokens=max(0, self.countable_tokens() - target_tokens)
+        )
+        self._folded_overlays += report.folded_overlay_count
+        return SegmentReclaim(report.reclaimed_tokens)
 
     def _entry_content(self, entry: TraceEntry) -> JsonObject:
         content = entry.to_semantic()
@@ -378,6 +428,8 @@ def core_registrations(
     inputs: InputsSegment,
     plan: PlanSegment,
     trace: TraceSegment,
+    trace_budget: SegmentBudgetSpec,
+    plan_budget: SegmentBudgetSpec,
 ) -> tuple[RegisteredSegment, ...]:
     return (
         ReadOnlySegmentRegistration(
@@ -394,14 +446,14 @@ def core_registrations(
             parse_input_append_signal,
         ),
         SegmentRegistration(
-            PLAN,
+            replace(PLAN, budget=plan_budget),
             CoreSegmentProvider(plan),
             SIGNAL_WORKING_PATCH,
             WorkingPatch,
             _working_update,
         ),
         SegmentRegistration(
-            TRACE,
+            replace(TRACE, budget=trace_budget),
             CoreSegmentProvider(trace),
             SIGNAL_TRACE_APPEND,
             TraceAppend,

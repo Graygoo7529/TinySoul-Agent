@@ -15,7 +15,7 @@ from .protocol import (
     NavigableSegment,
     ReferenceResolvableSegment,
     SelectableSegment,
-    ReclaimableSegment,
+    CompressibleSegment,
 )
 from .registration import (
     RegisteredSegment,

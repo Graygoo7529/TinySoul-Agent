@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from enum import StrEnum
 from typing import BinaryIO
 
 from ..errors import WorkspaceContractError
@@ -13,7 +12,6 @@ from ..storage.manifest import (
     WorkspaceResourceKind,
     WorkspaceResourceRecord,
 )
-from .text import WorkspaceTextRangeRead
 
 
 @dataclass(frozen=True)
@@ -109,64 +107,6 @@ class WorkspaceTextSlice:
             )
         if self.size < 0:
             raise WorkspaceContractError("WorkspaceTextSlice.size must be non-negative")
-
-
-@dataclass(frozen=True)
-class WorkspaceTextRangeResult:
-    """A bounded page from the current contents of an explicit line range."""
-
-    ref: str
-    size: int
-    start_line: int
-    end_line: int
-    max_chars: int
-    page: WorkspaceTextRangeRead
-
-
-@dataclass(frozen=True)
-class WorkspaceAnalysisReference:
-    """One complete text reference for a Workspace analysis task."""
-
-    source_id: str
-    ref: str
-    text: str
-    size: int
-    end_line: int
-
-
-@dataclass(frozen=True)
-class WorkspaceAnalysisInput:
-    """A complete bounded reference bundle for one analysis task."""
-
-    references: tuple[WorkspaceAnalysisReference, ...]
-    total_chars: int
-
-
-class WorkspaceAnalysisBudgetReason(StrEnum):
-    REFERENCE_COUNT = "reference_count_exceeded"
-    REFERENCE_CHARS = "reference_chars_exceeded"
-    SOURCE_CHARS = "source_chars_exceeded"
-
-
-@dataclass(frozen=True)
-class WorkspaceAnalysisBudgetFailure:
-    reason: WorkspaceAnalysisBudgetReason
-    limit: int
-    observed: int
-    offending_ref: str = ""
-    inspected: tuple[WorkspaceResourceRecord, ...] = ()
-
-
-@dataclass(frozen=True)
-class WorkspaceAnalysisPreparation:
-    input: WorkspaceAnalysisInput | None = None
-    failure: WorkspaceAnalysisBudgetFailure | None = None
-
-    def __post_init__(self) -> None:
-        if (self.input is None) == (self.failure is None):
-            raise WorkspaceContractError(
-                "Workspace analysis preparation requires exactly one outcome"
-            )
 
 
 @dataclass(frozen=True)

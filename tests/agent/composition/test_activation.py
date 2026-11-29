@@ -289,7 +289,7 @@ async def test_endpoint_config_reload_rebuilds_generation_and_keeps_event_buffer
             json={
                 "operations": [
                     {
-                        "source_id": "project-document:action.catalog:configs/action/catalog/workspace/actions/analyze.toml",
+                        "source_id": "project-document:action.catalog:configs/action/catalog/workspace/actions/compose.toml",
                         "path": "runtime.timeout_seconds",
                         "op": "set",
                         "value": 30.0,
@@ -297,7 +297,7 @@ async def test_endpoint_config_reload_rebuilds_generation_and_keeps_event_buffer
                     {
                         "source_id": (
                             "project-document:action.catalog:configs/action/catalog/"
-                            "workspace/actions/read.toml"
+                            "workspace/actions/inspect.toml"
                         ),
                         "path": "visibility.default",
                         "op": "set",
@@ -306,7 +306,7 @@ async def test_endpoint_config_reload_rebuilds_generation_and_keeps_event_buffer
                     {
                         "source_id": (
                             "project-document:action.catalog:configs/action/catalog/"
-                            "workspace/actions/read.toml"
+                            "workspace/actions/inspect.toml"
                         ),
                         "path": "tool.description",
                         "op": "set",
@@ -348,14 +348,14 @@ async def test_endpoint_config_reload_rebuilds_generation_and_keeps_event_buffer
     assert endpoint.events is events
     assert action_catalog.status_code == 200
     assert any(
-        item["id"] == "workspace.analyze"
-        and item["execution"]["executor"] == "workspace.analyze"
+        item["id"] == "workspace.compose"
+        and item["execution"]["executor"] == "workspace.compose"
         and item["model_uses"]
         and item["available"] is True
         for item in action_catalog.json()["actions"]
     )
     assert any(
-        item["id"] == "workspace.read"
+        item["id"] == "workspace.inspect"
         and item["tool"]["description"]
         == "Read one project workspace resource for the current task."
         and item["selection"]["enabled"] is False
@@ -382,7 +382,7 @@ async def test_endpoint_config_reload_rebuilds_generation_and_keeps_event_buffer
         / "catalog"
         / "workspace"
         / "actions"
-        / "analyze.toml"
+        / "compose.toml"
     ).read_text(encoding="utf-8")
     assert "Read one project workspace resource for the current task." in (
         project_root
@@ -391,7 +391,7 @@ async def test_endpoint_config_reload_rebuilds_generation_and_keeps_event_buffer
         / "catalog"
         / "workspace"
         / "actions"
-        / "read.toml"
+        / "inspect.toml"
     ).read_text(encoding="utf-8")
     assert "default = false" in (
         project_root
@@ -400,7 +400,7 @@ async def test_endpoint_config_reload_rebuilds_generation_and_keeps_event_buffer
         / "catalog"
         / "workspace"
         / "actions"
-        / "read.toml"
+        / "inspect.toml"
     ).read_text(encoding="utf-8")
     invalid = client.patch(
         "/v2/config",
@@ -410,7 +410,7 @@ async def test_endpoint_config_reload_rebuilds_generation_and_keeps_event_buffer
                 {
                     "source_id": (
                         "project-document:action.catalog:configs/action/catalog/"
-                        "workspace/actions/read.toml"
+                        "workspace/actions/inspect.toml"
                     ),
                     "path": "tool.description",
                     "op": "set",
@@ -432,7 +432,7 @@ async def test_endpoint_config_reload_rebuilds_generation_and_keeps_event_buffer
                 {
                     "source_id": (
                         "project-document:action.catalog:configs/action/catalog/"
-                        "workspace/actions/read.toml"
+                        "workspace/actions/inspect.toml"
                     ),
                     "path": "runtime.timeout_seconds",
                     "op": "set",
@@ -455,7 +455,7 @@ async def test_endpoint_config_reload_rebuilds_generation_and_keeps_event_buffer
         / "catalog"
         / "workspace"
         / "actions"
-        / "read.toml"
+        / "inspect.toml"
     ).read_text(encoding="utf-8")
     activation_events = events.replay(
         after=after_sequence,
@@ -499,20 +499,20 @@ async def test_endpoint_reload_activates_saved_action_configuration(
         base_url="http://test",
     ) as client:
         headers = {"Authorization": f"Bearer {'x' * 32}"}
-        before = await _action_catalog_item(client, headers, "workspace.read")
+        before = await _action_catalog_item(client, headers, "workspace.inspect")
         saved = await client.patch(
             "/v2/config",
             headers=headers,
             json={
                 "operations": [
                     {
-                        "source_id": "project-document:action.catalog:configs/action/catalog/workspace/actions/read.toml",
+                        "source_id": "project-document:action.catalog:configs/action/catalog/workspace/actions/inspect.toml",
                         "path": "visibility.default",
                         "op": "set",
                         "value": False,
                     },
                     {
-                        "source_id": "project-document:action.catalog:configs/action/catalog/workspace/actions/read.toml",
+                        "source_id": "project-document:action.catalog:configs/action/catalog/workspace/actions/inspect.toml",
                         "path": "runtime.timeout_seconds",
                         "op": "set",
                         "value": 19,
@@ -521,10 +521,12 @@ async def test_endpoint_reload_activates_saved_action_configuration(
             },
         )
         assert saved.status_code == 200
-        assert await _action_catalog_item(client, headers, "workspace.read") == before
+        assert (
+            await _action_catalog_item(client, headers, "workspace.inspect") == before
+        )
         reloaded = await client.post("/v2/config/reload", headers=headers)
         assert reloaded.status_code == 200
-        after = await _action_catalog_item(client, headers, "workspace.read")
+        after = await _action_catalog_item(client, headers, "workspace.inspect")
         assert after["supported"] is True and after["available"] is False
         assert _json_object(after["selection"])["source"] == "action.visibility.default"
         assert _json_object(after["runtime"])["timeout_seconds"] == 19

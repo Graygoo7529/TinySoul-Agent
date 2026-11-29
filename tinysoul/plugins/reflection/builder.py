@@ -55,6 +55,7 @@ class ReflectionBuilder:
         self,
         *,
         context_settings: ContextSettings,
+        preferred_window: int | None = None,
         loop_settings: LoopSettings,
         settings: ReflectionSettings,
         llm: LLMRunner,
@@ -69,6 +70,7 @@ class ReflectionBuilder:
         action_assembly: ProfileAssemblyPort,
         memory_controller: MemoryWriteSession,
     ) -> None:
+        self._preferred_window = preferred_window
         self._context_settings = context_settings
         self._loop_settings = loop_settings
         self._settings = settings
@@ -86,11 +88,17 @@ class ReflectionBuilder:
 
     def build(self) -> ReflectionAssembly:
         target_context = MemoryReflectionContext()
-        home_context = build_turn_context(self._context_settings, self._observations)
-        memory_context = build_turn_context(self._context_settings, self._observations)
+        home_context = build_turn_context(
+            self._context_settings, self._observations, self._preferred_window
+        )
+        memory_context = build_turn_context(
+            self._context_settings, self._observations, self._preferred_window
+        )
         home_action, home_jobs, home_services = build_reflection_action(
-            kind=ProfileKind.HOME_REFLECTION, context=home_context,
-            assembly=self._action_assembly, action_catalog=self._action_catalog,
+            kind=ProfileKind.HOME_REFLECTION,
+            context=home_context,
+            assembly=self._action_assembly,
+            action_catalog=self._action_catalog,
         )
         memory_action, memory_jobs, memory_services = build_reflection_action(
             kind=ProfileKind.MEMORY_REFLECTION, context=memory_context,

@@ -22,7 +22,7 @@ use_when = [
 ]
 avoid_when = [
     "Directory already exists (will reject)",
-    "Only need to write files; workspace.write creates parent directories automatically"
+    "Only need to write files; workspace.create creates parent directories automatically"
 ]
 effects = ["modifying"]
 examples = [

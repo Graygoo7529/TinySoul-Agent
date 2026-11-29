@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from .config import DEFAULT_CONTEXT_BUDGET
+from tinysoul.kernel.context.budget import SegmentBudgetSpec
+from tinysoul.llm.protocol.tokens import estimate_messages_tokens
+
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 
@@ -95,25 +99,18 @@ class SessionSegment:
     def navigation_refs(self) -> tuple[str, ...]:
         return ("session:map",)
 
-    def reclaim(self, required_chars: int) -> SegmentReclaim:
-        before = sum(len(item.render()) for item in self._snapshot.items)
-        if required_chars <= 0 or before <= self._snapshot.max_chars * 0.8:
-            return SegmentReclaim()
-        visible = self._snapshot.items[1:]
-        visible_refs = {item.item_id for item in visible}
-        navigation = self._snapshot.items[0].content.get("navigation", [])
-        assert isinstance(navigation, list)
-        prepared = replace(
-            self._snapshot,
-            candidates=visible,
-            navigation=tuple(item for item in navigation if isinstance(item, dict)),
-            priority=tuple(
-                ref for ref in self._snapshot.priority if ref in visible_refs
-            ),
-        )
-        self._snapshot = prepared.fit(max(512, self._snapshot.budget_chars // 2))
-        after = sum(len(item.render()) for item in self._snapshot.items)
-        return SegmentReclaim(max(0, before - after))
+    def countable_tokens(self) -> int:
+        return estimate_messages_tokens(self.render())
+
+    def compaction_summary(self) -> str:
+        levels = self._snapshot.levels()
+        return ", ".join(f"L{i}: {levels.count(i)}" for i in range(1, 4) if i in levels)
+
+    def compress_to(self, target_tokens: int) -> SegmentReclaim:
+        before = self.countable_tokens()
+        if target_tokens < before:
+            self._snapshot = self._snapshot.fit(target_tokens, previous=self._snapshot)
+        return SegmentReclaim(max(0, before - self.countable_tokens()))
 
     async def search_entries(
         self, seed_refs: tuple[str, ...] = ()
@@ -197,7 +194,10 @@ class UpdatingSessionSegment(SessionSegment):
             annotations = await self._writer.annotation_snapshot()
             view = replace(self._view, annotations=annotations, evidence=evidence)
             background = await SessionService(view).background_snapshot(self._day)
-            return PreparedSession(view, background.fit(self._snapshot.budget_chars))
+            return PreparedSession(
+                view,
+                background.fit(self._snapshot.budget_tokens, previous=self._snapshot),
+            )
         except SessionError as exc:
             raise RuntimeSessionBridge().from_session_error(exc) from exc
 
@@ -234,6 +234,7 @@ def session_segment_registration(
     source: SessionService,
     *,
     source_day: Callable[[], CalendarDay] | None = None,
+    budget: SegmentBudgetSpec = DEFAULT_CONTEXT_BUDGET,
     writer: SessionOrganizeService | None = None,
     facts: Callable[[], ContextTurnFacts] | None = None,
 ) -> ReadOnlySegmentRegistration | SegmentRegistration[SessionRefresh, PreparedSession]:
@@ -252,6 +253,7 @@ def session_segment_registration(
                 SegmentCapability.RECLAIM,
             }
         ),
+        budget,
     )
     if writer is not None and facts is not None:
         return SegmentRegistration(

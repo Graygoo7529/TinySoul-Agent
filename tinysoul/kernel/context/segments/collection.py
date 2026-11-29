@@ -7,6 +7,8 @@ from dataclasses import dataclass
 
 from tinysoul.infra.concurrency import AsyncResourceScope, CleanupDiagnostic
 from tinysoul.infra.json import JsonObject, to_json_object
+from tinysoul.llm.protocol.tokens import estimate_messages_tokens
+from tinysoul.llm.protocol.messages import Message
 from tinysoul.kernel.retrieval.disclosure import InspectPage
 from tinysoul.prompts.kernel import context as prompt_text
 from tinysoul.runtime import (
@@ -16,7 +18,7 @@ from tinysoul.runtime import (
     Signal,
 )
 
-from ..background import BackgroundPatch
+from ..background import BackgroundPatch, HeapSegment
 from ..disclosure import DisclosureSearchEntry
 from ..errors import (
     ContextContractError,
@@ -26,17 +28,17 @@ from ..errors import (
     ContextInvariantError,
 )
 from ..providers import SegmentSelectionView
+from ..budget import BudgetMode, SegmentUsage
 from .protocol import (
     InspectableSegment,
     NavigableSegment,
-    ReclaimableSegment,
+    CompressibleSegment,
     ReferenceBindingSegment,
     ReferenceResolvableSegment,
     SearchableSegment,
     SegmentCapability,
     SegmentProjection,
     SegmentReclaim,
-    SegmentShape,
     SelectableSegment,
     TurnInfo,
 )
@@ -132,8 +134,8 @@ class TurnSegments:
                     raise ContextContractError(
                         "Selection capability requires a view and update channel"
                     )
-                if SegmentCapability.RECLAIM in declared and not isinstance(
-                    opened.segment, ReclaimableSegment
+                if (SegmentCapability.RECLAIM in declared or opened.descriptor.budget.global_reclaim) and not isinstance(
+                    opened.segment, CompressibleSegment
                 ):
                     raise ContextContractError(
                         "Reclamation capability requires a reclaim handler"
@@ -169,8 +171,24 @@ class TurnSegments:
         return {
             item.descriptor.id: item.segment.selection_view()
             for item in self._opened
-            if isinstance(item.segment, SelectableSegment)
+            if SegmentCapability.SELECT in item.descriptor.capabilities
+            and isinstance(item.segment, SelectableSegment)
         }
+
+    def installed_background_refs(self) -> dict[str, tuple[str, ...]]:
+        """Completion and inspection describe installed content, not control permissions."""
+        refs = {}
+        for item in self._opened:
+            if isinstance(item.segment, HeapSegment):
+                refs[item.descriptor.id] = item.segment.installed_refs()
+            elif SegmentCapability.SELECT in item.descriptor.capabilities and isinstance(item.segment, SelectableSegment):
+                refs[item.descriptor.id] = item.segment.selection_view().loaded
+        return refs
+
+    def mark_consumed(self, messages: tuple[Message, ...]) -> None:
+        for item in self._opened:
+            if isinstance(item.segment, HeapSegment):
+                item.segment.mark_consumed(messages)
 
     def resolved_references(self) -> JsonObject:
         self._require_ready()
@@ -235,26 +253,103 @@ class TurnSegments:
             )
         return tuple(signals)
 
-    def reclaim(self, required_chars: int) -> SegmentReclaim:
-        self._require_ready()
+    def budgets(
+        self, trigger: int, reserve: int
+    ) -> tuple[int, int, dict[str, SegmentUsage]]:
+        """Charge fixed projections and protected content once, at installed usage."""
+        sizes = {}
+        baseline = 0
+        weight = 0.0
+        for item in self._opened:
+            spec = item.descriptor.budget
+            total = estimate_messages_tokens(item.segment.render())
+            dynamic = (
+                item.segment.countable_tokens()
+                if isinstance(item.segment, CompressibleSegment)
+                else total
+            )
+            if spec.mode is BudgetMode.POOL_SHARE:
+                baseline += total - dynamic
+                weight += spec.pool_share or 0
+            else:
+                baseline += total
+            sizes[item.descriptor.id] = total, dynamic
+        pool = max(0, trigger - reserve - baseline)
+        return (
+            baseline,
+            pool,
+            {
+                d.id: SegmentUsage(*sizes[d.id], d.budget.resolve(pool, weight))
+                for d in (item.descriptor for item in self._opened)
+            },
+        )
+
+    def summaries(self) -> dict[str, str]:
+        return {
+            item.descriptor.id: item.segment.compaction_summary()
+            for item in self._opened
+            if isinstance(item.segment, CompressibleSegment)
+        }
+
+    def compact(
+        self,
+        trigger: int,
+        reserve: int,
+        *,
+        gap: int | None = None,
+        participating: frozenset[str] | None = None,
+    ) -> SegmentReclaim:
+        """None means normal Cycle admission; global recovery uses this request's gap."""
+        if gap is not None and gap <= 0:
+            return SegmentReclaim()
+        _, _, sizes = self.budgets(trigger, reserve)
         reclaimed = 0
-        refs: list[str] = []
-        for item in sorted(
-            self._opened,
-            key=lambda item: (
-                tuple(SegmentShape).index(item.descriptor.shape),
-                item.descriptor.sort_key,
-            ),
-        ):
-            if reclaimed >= required_chars:
-                break
-            if SegmentCapability.RECLAIM in item.descriptor.capabilities and isinstance(
-                item.segment, ReclaimableSegment
-            ):
-                result = item.segment.reclaim(required_chars - reclaimed)
-                reclaimed += result.reclaimed_chars
+        refs = []
+        shared = []
+        for item in self._opened:
+            segment = item.segment
+            usage = sizes[item.descriptor.id]
+            current, budget = usage.countable, usage.budget
+            target = budget.target_tokens
+            if not isinstance(segment, CompressibleSegment) or target is None:
+                continue
+            if gap is None:
+                if (
+                    isinstance(segment, HeapSegment)
+                    and budget.effective_max_tokens is not None
+                ):
+                    segment.set_watermarks(budget.effective_max_tokens, target)
+                if current <= (budget.effective_max_tokens or 0):
+                    continue
+            else:
+                if not budget.spec.global_reclaim or (
+                    participating is not None
+                    and item.descriptor.id not in participating
+                ):
+                    continue
+                if budget.spec.mode is BudgetMode.POOL_SHARE:
+                    shared.append(
+                        (segment, current, target, budget.spec.pool_share or 0)
+                    )
+                    continue
+                # If only fixed segments participate, pressure can still demand a
+                # smaller request; never evict protected content to guarantee it.
+            if current > target:
+                result = segment.compress_to(target)
+                reclaimed += current - segment.countable_tokens()
                 refs.extend(result.evicted_refs)
-        return SegmentReclaim(reclaimed, tuple(refs))
+        if shared and gap is not None:
+            available = max(
+                0, sum(size for _, size, _, _ in shared) - max(0, gap - reclaimed)
+            )
+            weight = sum(row[3] for row in shared)
+            for segment, size, target, share in shared:
+                target = min(target, int(available * (share / weight)))
+                if size > target:
+                    result = segment.compress_to(target)
+                    reclaimed += size - segment.countable_tokens()
+                    refs.extend(result.evicted_refs)
+        return SegmentReclaim(max(0, reclaimed), tuple(refs))
 
     async def prepare(self, signals: tuple[Signal, ...]) -> PreparedSegmentBatch:
         self._require_ready()

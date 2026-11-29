@@ -41,7 +41,6 @@ from tinysoul.plugins.session.views import SessionView
 from tinysoul.plugins.session.views.interaction import project_current_interactions
 from tinysoul.plugins.workspace.engine import WorkspaceArchiveView, WorkspaceEngine
 from tinysoul.plugins.workspace.inspection.models import WorkspaceBlobRead
-from tinysoul.plugins.workspace.refs import WorkspaceRef
 from tinysoul.runtime import RuntimeException, RuntimeGenerationError, RuntimeHandle
 
 from .dispatch.scheduler import RootScheduler
@@ -730,7 +729,11 @@ class AgentRuntimeServices:
             )
             kind = "memory"
         elif resource.startswith("workspace:"):
-            WorkspaceRef.parse(resource)
+            if resource == "workspace:" and marker:
+                raise ReferenceError("Workspace root cannot have a fragment")
+            self._handle.snapshot().generation.workspace.canonical_reference(
+                resource, fragment
+            )
             if turn_id is not None and day is None:
                 raise AgentServiceUnavailableError(
                     module="resource", kind="resource.unresolved_origin"

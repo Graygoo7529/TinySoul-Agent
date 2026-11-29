@@ -134,9 +134,7 @@ class WorkspaceReconciler:
             )
         )
 
-    def inspect_record(
-        self, path: Path, previous: WorkspaceResourceRecord | None = None
-    ) -> WorkspaceResourceRecord:
+    def inspect_record(self, path: Path) -> WorkspaceResourceRecord:
         try:
             relative = path.relative_to(self._settings.root.resolve()).as_posix()
             ref = WorkspaceRef.from_relative_path(relative)
@@ -174,11 +172,11 @@ class WorkspaceReconciler:
             kind=kind,
             media_type=media_type,
             suffix=suffix,
-            summary=f"{label}, {stat.st_size} bytes",
-            size=stat.st_size,
+            summary=label
+            if kind is WorkspaceResourceKind.DIRECTORY
+            else f"{label}, {stat.st_size} bytes",
+            size=0 if kind is WorkspaceResourceKind.DIRECTORY else stat.st_size,
             mtime_ns=stat.st_mtime_ns,
-            description=previous.description if previous else "",
-            tags=previous.tags if previous else (),
         )
 
     def reconcile(self) -> WorkspaceReconcileResult:
@@ -188,7 +186,6 @@ class WorkspaceReconciler:
             raise WorkspaceIOError("Workspace root cannot be prepared") from exc
         current = self._store.load()
         root = self._settings.root.resolve()
-        previous = {root / record.relative_path: record for record in current.resources}
         resources: list[WorkspaceResourceRecord] = []
         skipped: list[WorkspaceDiscoverySkip] = []
         limit_reached = False
@@ -227,7 +224,7 @@ class WorkspaceReconciler:
                     limit_reached = True
                     break
                 try:
-                    resources.append(self.inspect_record(path, previous.get(path)))
+                    resources.append(self.inspect_record(path))
                 except WorkspaceContractError:
                     skipped.append(
                         WorkspaceDiscoverySkip(

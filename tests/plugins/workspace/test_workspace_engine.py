@@ -6,7 +6,6 @@ from pathlib import Path
 
 import pytest
 
-from tests.support.catalog import builtin_action_catalog_root
 from tests.support.model_uses import action_tasks
 from tinysoul.infra.config import ConfigError
 from tinysoul.infra.json import JsonObject, dumps_json
@@ -14,8 +13,6 @@ from tinysoul.infra.references import ReferenceResolver
 from tinysoul.infra.time import CalendarDay
 from tinysoul.kernel.action.call import ActionCall, ActionExecution
 from tinysoul.kernel.action.catalog.catalog import ActionCatalog
-from tinysoul.kernel.action.catalog.loader import ActionCatalogLoader
-from tinysoul.kernel.action.catalog.schema import validate_action_params
 from tinysoul.kernel.action.catalog.specs import (
     ActionDomainSpec,
     ActionExecutionSpec,
@@ -54,7 +51,7 @@ from tinysoul.llm.protocol.responses import (
     TextAnswer,
 )
 from tinysoul.plugins.workspace import (
-    WorkspaceAnalysisSettings,
+    WorkspaceComposeSettings,
     WorkspaceContractError,
     WorkspaceEngineBuilder,
     WorkspaceManifest,
@@ -64,12 +61,10 @@ from tinysoul.plugins.workspace import (
     WorkspaceResourceKind,
     WorkspaceSearchSettings,
     WorkspaceSettings,
-    WorkspaceTag,
     WorkspaceTextSlice,
     parse_workspace_settings,
 )
 from tinysoul.plugins.workspace.actions import (
-    WorkspaceAnalyzeExecutor,
     WorkspaceExecutor,
 )
 from tinysoul.plugins.workspace.errors import WorkspacePromptReferenceError
@@ -165,17 +160,17 @@ class FakeLLMRunner:
         )
 
 
-def test_workspace_settings_parse_search_and_analysis_tables(tmp_path: Path) -> None:
+def test_workspace_settings_parse_search_and_compose_tables(tmp_path: Path) -> None:
     settings = parse_workspace_settings(
         {
             "search": {
                 "max_scan_chars": 1234,
                 "max_query_chars": 321,
             },
-            "analysis": {
+            "compose": {
                 "max_reference_refs": 3,
-                "max_source_chars": 6000,
-                "max_chars_per_reference": 2000,
+                "max_instruction_chars": 6000,
+                "max_reference_chars": 2000,
             },
         },
         project_root=tmp_path,
@@ -183,9 +178,9 @@ def test_workspace_settings_parse_search_and_analysis_tables(tmp_path: Path) -> 
 
     assert settings.search.max_scan_chars == 1234
     assert settings.search.max_query_chars == 321
-    assert settings.analysis.max_reference_refs == 3
-    assert settings.analysis.max_source_chars == 6000
-    assert settings.analysis.max_chars_per_reference == 2000
+    assert settings.compose.max_reference_refs == 3
+    assert settings.compose.max_instruction_chars == 6000
+    assert settings.compose.max_reference_chars == 2000
 
 
 def test_workspace_settings_reject_unknown_nested_key(tmp_path: Path) -> None:
@@ -461,7 +456,7 @@ async def test_workspace_prompt_reference_resolver_returns_prefix_block(
         WorkspaceSettings(
             root=tmp_path,
             manifest_path=tmp_path / ".tinysoul" / "workspace_manifest.json",
-            max_read_chars=3,
+            compose=WorkspaceComposeSettings(max_reference_chars=3),
         )
     ).build()
     resolver = WorkspacePromptReferenceResolver(WorkspaceService(engine))
@@ -478,109 +473,6 @@ async def test_workspace_prompt_reference_resolver_returns_prefix_block(
     assert "ref: workspace:a.md" in text
     assert "abc" in text
     assert "truncated: true" in text
-
-
-async def test_workspace_prompt_reference_resolver_returns_target_block(
-    tmp_path: Path,
-) -> None:
-    (tmp_path / "a.md").write_text("abcdef", encoding="utf-8")
-    engine = WorkspaceEngineBuilder(
-        WorkspaceSettings(
-            root=tmp_path,
-            manifest_path=tmp_path / ".tinysoul" / "workspace_manifest.json",
-            max_read_chars=3,
-        )
-    ).build()
-    resolver = WorkspacePromptReferenceResolver(WorkspaceService(engine))
-
-    blocks = await resolver.resolve_target("workspace:a.md")
-
-    assert len(blocks) == 1
-    assert (
-        blocks[0].label == "task_prompt:input:workspace:target:workspace:a.md:prefix:3"
-    )
-    text = _message_text(blocks[0].message)
-    assert "# Workspace Target" in text
-    assert "ref: workspace:a.md" in text
-    assert "abc" in text
-    assert "truncated: true" in text
-
-
-def test_workspace_read_text_range_continues_inside_long_line(tmp_path: Path) -> None:
-    (tmp_path / "a.md").write_text("abcdef\nsecond\n", encoding="utf-8")
-    engine = WorkspaceEngineBuilder(
-        WorkspaceSettings(root=tmp_path, max_read_chars=4)
-    ).build()
-
-    first = engine.read_text_range(
-        "workspace:a.md",
-        start_line=1,
-        end_line=1,
-        max_chars=3,
-    )
-    second = engine.read_text_range(
-        "workspace:a.md",
-        start_line=1,
-        end_line=1,
-        cursor=first.page.next_cursor or 0,
-        max_chars=10,
-    )
-
-    assert first.page.text == "abc"
-    assert first.page.truncated is True
-    assert first.page.next_cursor == 3
-    assert first.page.next_position is not None
-    assert (first.page.next_position.line, first.page.next_position.column) == (1, 4)
-    assert second.page.text == "def\n"
-    assert second.page.truncated is False
-    assert second.max_chars == 4
-
-
-def test_workspace_read_text_range_normalizes_crlf_unicode_and_reports_eof(
-    tmp_path: Path,
-) -> None:
-    (tmp_path / "a.txt").write_bytes("alpha\r\n中文".encode())
-    engine = WorkspaceEngineBuilder(WorkspaceSettings(root=tmp_path)).build()
-    engine.reconcile()
-
-    result = engine.read_text_range(
-        "workspace:a.txt",
-        start_line=2,
-        end_line=2,
-    )
-
-    assert result.page.text == "中文"
-    assert result.page.actual_start is not None
-    assert result.page.actual_start.line == 2
-    assert result.page.actual_start.column == 1
-    assert result.page.actual_end is not None
-    assert result.page.actual_end.column == 2
-    assert result.page.eof_reached is True
-    assert result.page.truncated is False
-
-
-async def test_workspace_read_action_returns_foldable_text_range(
-    tmp_path: Path,
-) -> None:
-    (tmp_path / "a.md").write_text("one\ntwo\nthree\n", encoding="utf-8")
-    engine = WorkspaceEngineBuilder(
-        WorkspaceSettings(root=tmp_path, max_read_chars=7)
-    ).build()
-
-    result = await _executor(engine).execute(
-        _execution(
-            "workspace.read",
-            {"ref": "workspace:a.md", "start_line": 2, "end_line": 3},
-        ),
-        ActionExecutionContext(),
-    )
-
-    assert result.status.value == "success"
-    assert result.payload["text"] == "two\nthr"
-    assert result.payload["truncated"] is True
-    assert result.trace_projection is not None
-    assert result.trace_projection.origin_refs == ("workspace:a.md",)
-    assert "text" not in result.trace_projection.canonical_payload
 
 
 def _search_service(engine: WorkspaceEngine) -> WorkspaceService:
@@ -741,180 +633,6 @@ async def test_workspace_search_action_returns_foldable_fragments(
     ]
 
 
-@pytest.mark.parametrize("answer_limit", [37, 73])
-async def test_workspace_analyze_honors_configured_answer_limit(
-    tmp_path: Path, answer_limit: int
-) -> None:
-    engine = WorkspaceEngineBuilder(
-        WorkspaceSettings(
-            root=tmp_path,
-            analysis=WorkspaceAnalysisSettings(max_answer_chars=answer_limit),
-        )
-    ).build()
-    engine.write_text("workspace:a.md", "source")
-    context = ContextEngineBuilder(system_text="system").build()
-    context.begin_turn("analyze", turn_id="2026-10-28/1")
-    await context.open_segments(CalendarDate(2026, 10, 28))
-    for size in (answer_limit, answer_limit + 1):
-        llm = FakeLLMRunner(answer={"answer": "x" * size, "source_ids": ["source_1"]})
-        result = await WorkspaceAnalyzeExecutor(
-            workspace=WorkspaceService(engine), tasks=action_tasks(context), llm=llm,
-        ).execute(
-            _execution(
-                "workspace.analyze",
-                {"intent": "Analyze.", "references": ["workspace:a.md"]},
-            ),
-            ActionExecutionContext(),
-        )
-        assert str(answer_limit) in "\n".join(
-            part.text
-            for message in llm.calls[0].messages.messages
-            for part in message.parts
-            if isinstance(part, TextPart)
-        )
-        assert (result.status.value == "success") is (size == answer_limit)
-        if size > answer_limit:
-            assert result.failure is not None
-            assert result.failure.reason == "analysis_answer_chars_exceeded"
-            assert result.failure.constraint["limit"] == answer_limit
-
-
-async def test_workspace_analyze_returns_grounded_standard_result(
-    tmp_path: Path,
-) -> None:
-    (tmp_path / "a.md").write_text("alpha\n", encoding="utf-8")
-    (tmp_path / "b.md").write_text("beta\n", encoding="utf-8")
-    engine = WorkspaceEngineBuilder(WorkspaceSettings(root=tmp_path)).build()
-    context_engine = ContextEngineBuilder(system_text="system").build()
-    context_engine.begin_turn("analyze files", turn_id="2026-07-12/695")
-    await context_engine.open_segments(CalendarDate(2026, 7, 12))
-    llm = FakeLLMRunner(
-        answer={"answer": "Alpha and beta are present.", "source_ids": ["source_1"]}
-    )
-    executor = WorkspaceAnalyzeExecutor(
-        workspace=WorkspaceService(engine),
-        tasks=action_tasks(context_engine),
-        llm=llm,
-    )
-    before = engine.reconcile().manifest
-
-    result = await executor.execute(
-        _execution(
-            "workspace.analyze",
-            {
-                "intent": "Compare the files.",
-                "references": ["workspace:a.md", "workspace:b.md"],
-            },
-        ),
-        ActionExecutionContext(),
-    )
-
-    assert result.status.value == "success"
-    assert result.payload["answer"] == "Alpha and beta are present."
-    assert result.payload["sources"] == [
-        {
-            "source_id": "source_1",
-            "ref": "workspace:a.md",
-            "size": engine.stat("workspace:a.md").size,
-            "range": {"start_line": 1, "end_line": 1},
-        }
-    ]
-    assert result.trace_projection is None
-    assert engine.load_manifest() == before
-    assert len(llm.calls) == 1
-    assert "alpha" in _task_call_text_for_label(
-        llm.calls[0], "task_prompt:input:workspace:analysis:source_1"
-    )
-
-
-async def test_workspace_analyze_budget_failure_does_not_call_llm(
-    tmp_path: Path,
-) -> None:
-    (tmp_path / "a.md").write_text("abcdef", encoding="utf-8")
-    engine = WorkspaceEngineBuilder(
-        WorkspaceSettings(
-            root=tmp_path,
-            analysis=WorkspaceAnalysisSettings(
-                max_chars_per_reference=5,
-                max_source_chars=10,
-            ),
-        )
-    ).build()
-    context_engine = ContextEngineBuilder(system_text="system").build()
-    context_engine.begin_turn("analyze files", turn_id="2026-07-12/750")
-    await context_engine.open_segments(CalendarDate(2026, 7, 12))
-    llm = FakeLLMRunner(answer={"answer": "unused", "source_ids": ["source_1"]})
-
-    result = await WorkspaceAnalyzeExecutor(
-        workspace=WorkspaceService(engine),
-        tasks=action_tasks(context_engine),
-        llm=llm,
-    ).execute(
-        _execution(
-            "workspace.analyze",
-            {"intent": "Analyze.", "references": ["workspace:a.md"]},
-        ),
-        ActionExecutionContext(),
-    )
-
-    assert result.status.value == "failed"
-    assert result.payload["reason"] == "reference_chars_exceeded"
-    assert result.payload["offending_ref"] == "workspace:a.md"
-    assert llm.calls == []
-
-
-async def test_workspace_analyze_rejects_invented_source_id(tmp_path: Path) -> None:
-    (tmp_path / "a.md").write_text("alpha", encoding="utf-8")
-    engine = WorkspaceEngineBuilder(WorkspaceSettings(root=tmp_path)).build()
-    context_engine = ContextEngineBuilder(system_text="system").build()
-    context_engine.begin_turn("analyze files", turn_id="2026-07-12/776")
-    await context_engine.open_segments(CalendarDate(2026, 7, 12))
-    llm = FakeLLMRunner(answer={"answer": "Invented.", "source_ids": ["source_99"]})
-
-    result = await WorkspaceAnalyzeExecutor(
-        workspace=WorkspaceService(engine),
-        tasks=action_tasks(context_engine),
-        llm=llm,
-    ).execute(
-        _execution(
-            "workspace.analyze",
-            {"intent": "Analyze.", "references": ["workspace:a.md"]},
-        ),
-        ActionExecutionContext(),
-    )
-
-    assert result.status.value == "failed"
-    assert result.failure is not None
-    assert result.failure.reason == "unknown_analysis_source_ids"
-
-
-async def test_workspace_analyze_requires_at_least_one_grounding_source(
-    tmp_path: Path,
-) -> None:
-    (tmp_path / "a.md").write_text("alpha", encoding="utf-8")
-    engine = WorkspaceEngineBuilder(WorkspaceSettings(root=tmp_path)).build()
-    context_engine = ContextEngineBuilder(system_text="system").build()
-    context_engine.begin_turn("analyze files", turn_id="2026-07-12/803")
-    await context_engine.open_segments(CalendarDate(2026, 7, 12))
-    llm = FakeLLMRunner(answer={"answer": "Alpha is present.", "source_ids": []})
-
-    result = await WorkspaceAnalyzeExecutor(
-        workspace=WorkspaceService(engine),
-        tasks=action_tasks(context_engine),
-        llm=llm,
-    ).execute(
-        _execution(
-            "workspace.analyze",
-            {"intent": "Analyze.", "references": ["workspace:a.md"]},
-        ),
-        ActionExecutionContext(),
-    )
-
-    assert result.status.value == "failed"
-    assert result.failure is not None
-    assert result.failure.reason == "invalid_analysis_source_ids"
-
-
 def test_workspace_write_text_creates_resource_and_manifest(tmp_path: Path) -> None:
     engine = WorkspaceEngineBuilder(
         WorkspaceSettings(
@@ -1043,74 +761,6 @@ def _executor(engine: WorkspaceEngine) -> WorkspaceExecutor:
     )
 
 
-async def test_catalog_insert_executes_and_returns_owner_position_feedback(
-    tmp_path: Path,
-) -> None:
-    with builtin_action_catalog_root() as root:
-        catalog = ActionCatalogLoader().load(root)
-    engine = WorkspaceEngineBuilder(WorkspaceSettings(root=tmp_path)).build()
-    engine.write_text("workspace:a.md", "A\nB\n")
-    for after_line in (1, 8):
-        params: JsonObject = {
-            "target_ref": "workspace:a.md", "after_line": after_line, "text": "X\n"
-        }
-        validate_action_params(
-            params, schema=catalog.get_action("workspace.insert").tool.schema
-        )
-        prepared = ActionExecutionBuilder().prepare_batch(
-            (ActionCall("insert", "workspace.insert", params, 1),),
-            catalog=catalog,
-            scope=RunScope().push(RunLevel.PHASE, "phase3"), batch_id="insert",
-        )
-        result = await _executor(engine).execute(
-            prepared.batch.executions[0], ActionExecutionContext()
-        )
-        if after_line == 1:
-            assert result.status.value == "success"
-            assert result.payload["ref"] == "workspace:a.md"
-            assert "text" not in result.payload
-        else:
-            assert result.failure is not None
-            assert result.failure.reason == "request_conflict"
-            assert result.failure.scope == "workspace.action"
-            assert "3 lines" in result.failure.feedback
-    assert engine.read_text("workspace:a.md").text == "A\nX\nB\n"
-
-
-async def test_catalog_tags_execute_and_persist(tmp_path: Path) -> None:
-    with builtin_action_catalog_root() as root:
-        catalog = ActionCatalogLoader().load(root)
-    params: JsonObject = {
-        "target_ref": "workspace:notes.md",
-        "tags": ["pinned", "tmp", "important"],
-    }
-    validate_action_params(
-        params, schema=catalog.get_action("workspace.tag").tool.schema
-    )
-    preparation = ActionExecutionBuilder().prepare_batch(
-        (ActionCall("tag_1", "workspace.tag", params, 1),),
-        catalog=catalog,
-        scope=RunScope().push(RunLevel.PHASE, "phase3"),
-        batch_id="batch_1",
-    )
-    settings = WorkspaceSettings(root=tmp_path)
-    engine = WorkspaceEngineBuilder(settings).build()
-    engine.write_text("workspace:notes.md", "notes")
-
-    result = await _executor(engine).execute(
-        preparation.batch.executions[0], ActionExecutionContext()
-    )
-
-    assert result.status.value == "success"
-    assert result.payload["tags"] == params["tags"]
-    reopened = WorkspaceEngineBuilder(settings).build()
-    assert reopened.stat("workspace:notes.md").tags == (
-        WorkspaceTag.PINNED,
-        WorkspaceTag.TMP,
-        WorkspaceTag.IMPORTANT,
-    )
-
-
 @pytest.mark.parametrize("overwrite", [False, True])
 async def test_compose_uses_local_sources_and_commits_only_complete_text(
     tmp_path: Path, overwrite: bool
@@ -1156,7 +806,7 @@ async def test_compose_rejects_truncated_target_before_generating(
 ) -> None:
     (tmp_path / "target.md").write_text("too much text", encoding="utf-8")
     engine = WorkspaceEngineBuilder(
-        WorkspaceSettings(root=tmp_path, max_write_chars=4)
+        WorkspaceSettings(root=tmp_path, max_write_chars=4, max_create_chars=4)
     ).build()
     context = ContextEngineBuilder(system_text="system").build()
     context.begin_turn("compose", turn_id="2026-07-12/998")
@@ -1184,6 +834,114 @@ async def test_compose_rejects_truncated_target_before_generating(
     assert (tmp_path / "target.md").read_text(encoding="utf-8") == "too much text"
 
 
+@pytest.mark.parametrize(
+    ("position", "expected"),
+    (
+        ("before", "first\nnew text\nold\nlast\n"),
+        ("after", "first\nold\nnew text\nlast\n"),
+        ("replace", "first\nnew text\nlast\n"),
+    ),
+)
+async def test_compose_commits_only_selected_lines(tmp_path, position, expected):
+    owner = WorkspaceEngineBuilder(WorkspaceSettings(root=tmp_path)).build()
+    owner.write_text("workspace:note.md", "first\nold\nlast\n")
+    context = ContextEngineBuilder(system_text="system").build()
+    context.begin_turn("edit chapter", turn_id="2026-07-12/1")
+    await context.open_segments(CalendarDate(2026, 7, 12))
+    executor = WorkspaceExecutor(
+        WorkspaceService(owner),
+        action_tasks(context),
+        FakeLLMRunner(),
+        RuntimeWorkspaceBridge(),
+    )
+    result = await executor.execute(
+        _execution(
+            "workspace.compose",
+            {
+                "target_ref": "workspace:note.md#L2",
+                "mode": position,
+                "instruction": "Add the new text.",
+                "references": ["workspace:note.md#L1"],
+            },
+        ),
+        ActionExecutionContext(),
+    )
+    assert result.status.value == "success"
+    assert result.payload["target_range"] == {"start_line": 2, "end_line": 2}
+    assert owner.read_text("workspace:note.md").text == expected
+
+
+async def test_compose_heading_and_invalid_fragment_never_retarget_other_text(tmp_path):
+    owner = WorkspaceEngineBuilder(WorkspaceSettings(root=tmp_path)).build()
+    owner.write_text("workspace:n.md", "# First\nkeep\n# Next\nreplace\n# Last\nkeep\n")
+    context = ContextEngineBuilder(system_text="system").build()
+    context.begin_turn("revise", turn_id="2026-07-12/1")
+    await context.open_segments(CalendarDate(2026, 7, 12))
+    llm = FakeLLMRunner({"text": "# Next\nrevised"})
+    executor = WorkspaceExecutor(WorkspaceService(owner), action_tasks(context), llm, RuntimeWorkspaceBridge())
+    for fragment in ("missing", "L3-L99", "next"):
+        result = await executor.execute(_execution("workspace.compose", {
+            "target_ref": "workspace:n.md#" + fragment, "instruction": "revise chapter"
+        }), ActionExecutionContext())
+        if fragment != "next":
+            assert result.failure and not llm.calls and "replace" in owner.read_text("workspace:n.md").text
+        else:
+            assert result.status.value == "success" and result.payload["target_range"] == {"start_line":3, "end_line":4}
+    assert owner.read_text("workspace:n.md").text == "# First\nkeep\n# Next\nrevised\n# Last\nkeep\n"
+
+
+async def test_create_limit_is_not_a_file_write_limit(tmp_path):
+    engine = WorkspaceEngineBuilder(
+        WorkspaceSettings(root=tmp_path, max_create_chars=4)
+    ).build()
+    executor = _executor(engine)
+    params: JsonObject = {"target_ref": "workspace:a.md", "text": "12345"}
+    result = await executor.execute(
+        _execution("workspace.create", params), ActionExecutionContext()
+    )
+    assert result.failure and result.failure.reason == "create_chars_exceeded"
+    assert not (tmp_path / "a.md").exists()
+    engine.write_text("workspace:a.md", "12345")
+    result = await executor.execute(
+        _execution(
+            "workspace.create",
+            {
+                "target_ref": "workspace:a.md",
+                "text": "OK",
+                "overwrite": True,
+            },
+        ),
+        ActionExecutionContext(),
+    )
+    assert (
+        result.status.value == "success"
+        and engine.read_text("workspace:a.md").text == "OK"
+    )
+
+
+def test_root_directory_is_a_read_scope_not_a_file(tmp_path):
+    from tinysoul.kernel.retrieval.contracts import (
+        DirectorySource,
+        ResourceScopeKind,
+        ResourceScope,
+        RetrievalRequest,
+        SearchFailure,
+    )
+
+    engine = WorkspaceEngineBuilder(WorkspaceSettings(root=tmp_path)).build()
+    engine.write_text("workspace:src/a.md", "一")
+    source = DirectorySource(ResourceScope(ResourceScopeKind.DIRECTORY, "workspace:"))
+    corpus = engine.retrieval_corpus(
+        RetrievalRequest(source), references=ReferenceResolver()
+    )
+    assert {c.ref for c in corpus.candidates} == {"workspace:src", "workspace:src/a.md"}
+    assert engine.canonical_reference("workspace:").resource == "workspace:"
+    with pytest.raises(SearchFailure):
+        ResourceScope(ResourceScopeKind.FILE, "workspace:")
+    with pytest.raises(WorkspaceContractError):
+        engine.write_text("workspace:", "no")
+
+
 async def test_workspace_owner_io_failure_crosses_bridge_without_raw_detail(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1199,7 +957,7 @@ async def test_workspace_owner_io_failure_crosses_bridge_without_raw_detail(
     with pytest.raises(RuntimeException) as raised:
         await _executor(engine).execute(
             _execution(
-                "workspace.write",
+                "workspace.create",
                 {
                     "target_ref": "workspace:a.md",
                     "text": "a",
@@ -1247,50 +1005,6 @@ def test_workspace_backlinks_read_markdown_edges_without_similarity(
         )
         assert [item.ref for item in corpus.candidates] == ["workspace:sub/source.md"]
         assert corpus.candidates[0].attributes["day"] == str(DAY)
-
-
-def test_analysis_prompt_keeps_dynamic_limits_and_reference_bodies(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from tinysoul.plugins.workspace.inspection.models import (
-        WorkspaceAnalysisInput,
-        WorkspaceAnalysisReference,
-    )
-    from tinysoul.plugins.workspace.prompts import WorkspaceAnalysisPromptBuilder
-    from tinysoul.prompts.plugins import workspace as prompt_text
-
-    guide = "analysis guide {literal}"
-    body = 'source body: {"answer": "data"}\n{unexpanded}'
-    source_id = "source_17"
-    monkeypatch.setattr(prompt_text, "ANALYSIS_GUIDE", guide)
-    prompt = WorkspaceAnalysisPromptBuilder().build(
-        intent="inspect {literal}",
-        analysis_input=WorkspaceAnalysisInput(
-            references=(
-                WorkspaceAnalysisReference(
-                    source_id, "workspace:a.md", body, len(body), 2
-                ),
-            ),
-            total_chars=len(body),
-        ),
-        max_answer_chars=731,
-    )
-    assert prompt.guide_blocks[0].message.parts == (TextPart(guide),)
-    reference_text = "".join(
-        part.text
-        for part in prompt.input_blocks[1].message.parts
-        if isinstance(part, TextPart)
-    )
-    assert body in reference_text
-    assert source_id in reference_text
-    output = "".join(
-        part.text
-        for part in prompt.output_blocks[0].message.parts
-        if isinstance(part, TextPart)
-    )
-    assert "731" in output
-    assert source_id in output
-    assert all(isinstance(message, UserMessage) for message in prompt.render_messages())
 
 
 async def test_inspect_pages_selected_text_and_keeps_only_read_facts(
@@ -1342,10 +1056,9 @@ async def test_inspect_directory_and_nontext_describe_current_resources(
     engine = WorkspaceEngineBuilder(WorkspaceSettings(root=tmp_path)).build()
     engine.initialize_day(CalendarDay.parse("2026-10-06"))
     engine.write_text("workspace:docs/note.md", "hello")
-    engine.set_description("workspace:docs/note.md", "Meeting notes")
     page = (engine.inspect("workspace:docs")).to_json()
     assert "workspace:docs/note.md" in str(page["items"])
-    assert "Meeting notes" in str(page["items"])
+    assert engine.stat("workspace:docs/note.md").summary in str(page["items"])
     (tmp_path / "image.png").write_bytes(b"\x89PNG\r\n\x1a\n")
     page = (engine.inspect("workspace:image.png")).to_json()
     assert page["view"] == "metadata" and "text" not in page

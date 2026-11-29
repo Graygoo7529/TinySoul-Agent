@@ -1,18 +1,32 @@
 # Workspace 渐进披露与动作收敛后端执行计划
 
 - 日期：2026-11-27
-- 状态：`ready`（准备实施，P1–P5 均未开始；可先于 Context/Session 独立实施）
+- 状态：`done`（实施基线 `596003ab`，P1–P5 已复核；下方 §0–7 保留实施前的分析语境）
 - 初审基线：`712abf02`；实施准入复核：`6988824d`。两者之间只有计划与讨论笔记变化，没有后端实现变化。
 - 关联计划：
-  - [Workspace 契约同步与界面精简前端执行计划](20261127%20Workspace契约同步与界面精简前端执行计划.md)
-  - [Context 统一预算与 Session 多级压缩后端执行计划](20261127%20Context统一预算与Session多级压缩后端执行计划.md)
+  - [Workspace 契约同步与界面精简前端执行计划](../20261127%20Workspace契约同步与界面精简前端执行计划.md)
+  - [Context 统一预算与 Session 多级压缩后端执行计划](20261127-done-Context统一预算与Session多级压缩后端执行计划.md)
 - 依据：
-  - [AGENTS.md](../../AGENTS.md)
-  - [Workspace 设计](../design/workspace.md)
-  - [Context 设计](../design/context.md)
-  - [Action 设计](../design/action.md)
-  - [引用设计](../design/references.md)
-  - [Endpoint Workspace 协议](../endpoint/workspace.md)
+  - [AGENTS.md](../../../AGENTS.md)
+  - [Workspace 设计](../../design/workspace.md)
+  - [Context 设计](../../design/context.md)
+  - [Action 设计](../../design/action.md)
+  - [引用设计](../../design/references.md)
+  - [Endpoint Workspace 协议](../../endpoint/workspace.md)
+
+## 实施复核与交接
+
+| 阶段 | 已交付与核查依据 |
+| --- | --- |
+| P1 存储与配置 | `config.py`、两套项目模板和配置目录同源使用新边界；manifest v5 严格接受 8 个派生 record 字段。目录大小为 0，Trash 保留原身份和来源日。超过索引上限的已提交写入不回滚、不安装部分索引；见 `tests/plugins/workspace/storage/`。 |
+| P2 投影与根引用 | `projection.py` 在准备期从一次快照按深度、活跃度与文本预算折树；`seal()` 保留完整资源索引。活动与归档使用各自的 owner/ref。`inspect` 支持根分页，检索允许目录根而不是文件根；宿主 HTTP resolve 保留来源日。 |
+| P3 动作 | Workspace 自有动作 17 → 10，加 2 个 Resource 转换动作共 12 个。短字面量 create 与 SDK 写入上限分开，edit 使用唯一锚点、compose 支持标题/行片段，restore 支持精确 Trash 或当日原路径。取消检查在生成后提交前，未新增 CAS。 |
+| P4 协议与资源 | catalog、模型绑定、固定反馈、Home Skill 及 Endpoint 已同步。模型 restore 的“恰选一个”由 executor 校验（catalog 仅使用项目支持的 schema 子集），HTTP 由请求模型校验；删除 tags/insert 写路由，保留真实 Trash 列表。 |
+| P5 验证 | owner、真实 Agent/HTTP、Reflection、项目初始化与 wheel 验收均纳入最终 Full。相关设计文档、前端计划入口与本计划同步；未修改 `visualization/`。 |
+
+最终两份后端计划在同一工作树验收：Fast **1379 passed**（`ce7436536aa5448ba2f795183c47927d`）；完整 Full **1531 passed，3 deselected**（`30ca80d290964cc0a0e616b9d844a388`）；`uv run --locked --extra dev ty check` 与 `git diff --check` 通过。此前与 Fast 同时运行的一次 Full 在 AnyIO 创建 Windows 本地 socketpair 时遇到 WinError 10055，测试尚未进入正文；同一用例单独复跑 1 passed，随后独立运行完整 Full 通过。未运行公网 External。
+
+**已有实例交接**：新模板不升级旧项目的 TOML、catalog、Home、manifest 或 Trash。保留旧数据备份并另行切换；本次没有操作真实实例、清空存储或迁移归档。
 
 ---
 
@@ -32,11 +46,11 @@
 
 进度检查项：
 
-- [ ] P1：`infra/tokens.py` 纯文本估算基座、配置模型、配置目录描述符与纯派生 Manifest Schema v5 重构
-- [ ] P2：`WorkspaceSegment` 无状态渐进式树折叠投影与根 `workspace:` 披露支持
-- [ ] P3：`edit` 锚点语义、`create`、`restore` 原路径恢复与 `compose` 片段定位生成实现
-- [ ] P4：Action Catalog、模型用途绑定、固定提示词、Home Skills 与 Endpoint 契约同步
-- [ ] P5：设计/协议文档同步、测试迁移补齐及完整本地门禁（Full + `ty check`）验收
+- [x] P1：`infra/tokens.py` 纯文本估算基座、配置模型、配置目录描述符与纯派生 Manifest Schema v5 重构
+- [x] P2：`WorkspaceSegment` 无状态渐进式树折叠投影与根 `workspace:` 披露支持
+- [x] P3：`edit` 锚点语义、`create`、`restore` 原路径恢复与 `compose` 片段定位生成实现
+- [x] P4：Action Catalog、模型用途绑定、固定提示词、Home Skills 与 Endpoint 契约同步
+- [x] P5：设计/协议文档同步、测试迁移补齐及完整本地门禁（Full + `ty check`）验收
 
 ---
 

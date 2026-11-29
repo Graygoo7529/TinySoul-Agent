@@ -40,6 +40,7 @@ class UserTurnBuilder:
         self,
         *,
         context_settings: ContextSettings,
+        preferred_window: int | None = None,
         loop_settings: LoopSettings,
         llm: LLMRunner,
         bus: SignalBus,
@@ -47,6 +48,7 @@ class UserTurnBuilder:
         action_catalog: LoadedActionCatalog,
         action_assembly: ProfileAssembly,
     ) -> None:
+        self._preferred_window = preferred_window
         self._context_settings = context_settings
         self._loop_settings = loop_settings
         self._action_catalog = action_catalog
@@ -71,9 +73,13 @@ class UserTurnBuilder:
         return self
 
     def build(self) -> UserTurnEntry:
-        context = build_turn_context(self._context_settings, self._observations)
+        context = build_turn_context(
+            self._context_settings, self._observations, self._preferred_window
+        )
         builder, process_jobs, plugins = self._action_assembly.prepare(
-            context, self._action_catalog, kind=ProfileKind.USER,
+            context,
+            self._action_catalog,
+            kind=ProfileKind.USER,
         )
         domain_skills = self._domain_skills or HomeDomainSkillProvider(
             plugins.services.get(HomeService),

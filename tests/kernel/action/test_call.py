@@ -133,7 +133,7 @@ def test_normalizer_returns_result_for_duplicate_call_id() -> None:
             ),
             ToolCallRecord(
                 id="call_1",
-                name="workspace.list",
+                name="workspace.inspect",
                 arguments={},
                 kind=ToolKind.ACTION,
             ),
@@ -211,7 +211,7 @@ def test_normalizer_returns_result_for_unexpected_action_arguments() -> None:
         (
             ToolCallRecord(
                 id="call_1",
-                name="workspace.list",
+                name="workspace.inspect",
                 arguments={"path": "."},
                 kind=ToolKind.ACTION,
             ),
@@ -239,7 +239,7 @@ def test_normalization_merges_results_by_original_sequence() -> None:
             ),
             ToolCallRecord(
                 id="call_2",
-                name="workspace.list",
+                name="workspace.inspect",
                 arguments={},
                 kind=ToolKind.ACTION,
             ),
@@ -250,7 +250,7 @@ def test_normalization_merges_results_by_original_sequence() -> None:
         call_id="call_2",
         invoke_id="invoke_2",
         batch_id="batch_1",
-        action_name="workspace.list",
+        action_name="workspace.inspect",
         sequence=2,
     )
 
@@ -269,7 +269,7 @@ def test_build_execution_batch_from_calls() -> None:
         (
             ToolCallRecord(
                 id="call_1",
-                name="workspace.list",
+                name="workspace.inspect",
                 arguments={},
                 kind=ToolKind.ACTION,
             ),
@@ -323,7 +323,7 @@ def test_prepare_batch_returns_result_for_duplicate_call_id() -> None:
     preparation = ActionExecutionBuilder().prepare_batch(
         (
             ActionCall("call_1", "core.answer", {}, 1),
-            ActionCall("call_1", "workspace.list", {}, 2),
+            ActionCall("call_1", "workspace.inspect", {}, 2),
         ),
         catalog=sample_catalog(),
         scope=RunScope(),
@@ -369,8 +369,8 @@ def test_action_batch_rejects_duplicate_call_id() -> None:
                     ),
                 ),
                 ActionExecution(
-                    action=catalog.get_action("workspace.list"),
-                    call=ActionCall("call_1", "workspace.list", {}, 2),
+                    action=catalog.get_action("workspace.inspect"),
+                    call=ActionCall("call_1", "workspace.inspect", {}, 2),
                     framework=ActionFramework(
                         invoke_id="invoke_2",
                         batch_id="batch_1",
@@ -399,8 +399,8 @@ def test_action_batch_rejects_duplicate_sequence() -> None:
                     ),
                 ),
                 ActionExecution(
-                    action=catalog.get_action("workspace.list"),
-                    call=ActionCall("call_2", "workspace.list", {}, 1),
+                    action=catalog.get_action("workspace.inspect"),
+                    call=ActionCall("call_2", "workspace.inspect", {}, 1),
                     framework=ActionFramework(
                         invoke_id="invoke_2",
                         batch_id="batch_1",

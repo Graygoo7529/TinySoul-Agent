@@ -16,7 +16,7 @@ description = "Active memory, persistent knowledge documents, search, and docume
 [[surface]]
 id = "workspace"
 title = "Workspace"
-description = "Current business-day resources, search, writing, analysis, and file boundaries."
+description = "Current business-day resources, discovery, file boundaries and composition."
 
 [[surface]]
 id = "context_rules"
@@ -96,10 +96,10 @@ title = "Search"
 description = "Controls Workspace query, scan, ranking, excerpt, and result limits."
 
 [[field_group]]
-id = "workspace.analysis"
+id = "workspace.compose"
 surface = "workspace"
-title = "Analysis"
-description = "Bounds instructions, references, source reads, and answers for Workspace analysis."
+title = "Composition"
+description = "Bounds task-local instructions and reference inputs for generated artifacts."
 
 [[field_group]]
 id = "context_rules.composition"
@@ -160,11 +160,11 @@ description = "Maximum characters accepted by one Home content write or rewrite.
 value_kind = "integer"
 
 [[field]]
-path = "home.max_skill_catalog_chars"
+path = "home.max_skill_catalog_tokens"
 surface = "home"
 group = "home.resources"
 title = "Skill Catalog Length"
-description = "Maximum characters used to present the available skill catalog in Context."
+description = "Estimated token limit for general skill discovery metadata."
 value_kind = "integer"
 importance = "advanced"
 
@@ -176,14 +176,6 @@ title = "Session Root"
 description = "Project-relative runtime directory containing the active business-day Session."
 value_kind = "string"
 importance = "advanced"
-
-[[field]]
-path = "session.max_background_chars"
-surface = "session"
-group = "session.background"
-title = "Session Background Length"
-description = "Shared character budget for the Session map and completed-turn history projection; folds history without changing stored facts."
-value_kind = "integer"
 
 [[field]]
 path = "session.max_inspect_chars"
@@ -313,7 +305,7 @@ value_kind = "integer"
 importance = "advanced"
 
 [[field]]
-path = "workspace.max_read_chars"
+path = "workspace.max_inspect_chars"
 surface = "workspace"
 group = "workspace.storage"
 title = "Default Read Length"
@@ -363,45 +355,51 @@ value_kind = "integer"
 importance = "advanced"
 
 [[field]]
-path = "workspace.analysis.max_intent_chars"
+path = "workspace.max_context_tokens"
 surface = "workspace"
-group = "workspace.analysis"
-title = "Analysis Instruction Length"
-description = "Maximum characters accepted in a Workspace analysis instruction."
+group = "workspace.storage"
+title = "Workspace Context Budget"
+description = "Estimated tokens for the installed directory tree."
 value_kind = "integer"
 
 [[field]]
-path = "workspace.analysis.max_reference_refs"
+path = "workspace.default_expand_depth"
 surface = "workspace"
-group = "workspace.analysis"
-title = "Analysis References"
-description = "Maximum reference resources accepted by one Workspace analysis action."
+group = "workspace.storage"
+title = "Directory Depth"
+description = "Maximum initial tree depth."
 value_kind = "integer"
 
 [[field]]
-path = "workspace.analysis.max_source_chars"
+path = "workspace.max_create_chars"
 surface = "workspace"
-group = "workspace.analysis"
-title = "Analysis Source Length"
-description = "Maximum combined complete source text characters for one Workspace analysis, excluding the existing Context."
+group = "workspace.storage"
+title = "Literal Create Length"
+description = "Maximum inline characters for workspace.create."
 value_kind = "integer"
-importance = "advanced"
 
 [[field]]
-path = "workspace.analysis.max_chars_per_reference"
+path = "workspace.compose.max_instruction_chars"
 surface = "workspace"
-group = "workspace.analysis"
-title = "Reference Read Length"
-description = "Maximum characters in each complete UTF-8 text reference used by Workspace analysis."
+group = "workspace.compose"
+title = "Compose Instruction Length"
+description = "Maximum characters in composition instructions."
 value_kind = "integer"
-importance = "advanced"
 
 [[field]]
-path = "workspace.analysis.max_answer_chars"
+path = "workspace.compose.max_reference_refs"
 surface = "workspace"
-group = "workspace.analysis"
-title = "Analysis Answer Length"
-description = "Maximum characters returned in a completed Workspace analysis answer."
+group = "workspace.compose"
+title = "Compose References"
+description = "Maximum task-local references."
+value_kind = "integer"
+
+[[field]]
+path = "workspace.compose.max_reference_chars"
+surface = "workspace"
+group = "workspace.compose"
+title = "Reference Length"
+description = "Maximum characters per reference excerpt."
 value_kind = "integer"
 
 [[field]]
@@ -454,11 +452,11 @@ description = "Target usage ratio after Context recomposition."
 value_kind = "number"
 
 [[field]]
-path = "context.trace_chunk_chars"
+path = "context.trace.chunk_tokens"
 surface = "context_rules"
 group = "context_rules.trace"
 title = "Trace Chunk Target"
-description = "Target characters per TurnTrace compression chunk; complete entries may exceed the target."
+description = "Target estimated tokens per TurnTrace chunk; complete entries may exceed it."
 value_kind = "integer"
 importance = "advanced"
 
@@ -528,3 +526,150 @@ group = "memory.search"
 title = "Memory Embedding Use"
 description = "Logical embedding use shared by Memory discovery and similarity ranking."
 value_kind = "string"
+
+[[field]]
+path = "context.trace.mode"
+surface = "context_rules"
+group = "context_rules.trace"
+title = "Mode"
+description = "Use a fixed maximum or a share of the remaining window."
+value_kind = "enum"
+choices = [{value = "fixed", label = "Fixed maximum"}, {value = "pool_share", label = "Share of elastic pool"}]
+
+[[field]]
+path = "context.trace.pool_share"
+surface = "context_rules"
+group = "context_rules.trace"
+title = "Pool Share"
+description = "Relative weight among installed elastic segments."
+value_kind = "number"
+
+[[field]]
+path = "context.trace.min_tokens"
+surface = "context_rules"
+group = "context_rules.trace"
+title = "Min Tokens"
+description = "Minimum normal allocation, not reserved occupancy."
+value_kind = "integer"
+
+[[field]]
+path = "context.trace.max_tokens"
+surface = "context_rules"
+group = "context_rules.trace"
+title = "Max Tokens"
+description = "Maximum estimated tokens for the countable projection."
+value_kind = "integer"
+
+[[field]]
+path = "context.trace.target_ratio"
+surface = "context_rules"
+group = "context_rules.trace"
+title = "Target Ratio"
+description = "Target occupancy relative to the effective maximum."
+value_kind = "number"
+
+[[field]]
+path = "session.context.mode"
+surface = "session"
+group = "session.background"
+title = "Mode"
+description = "Use a fixed maximum or a share of the remaining window."
+value_kind = "enum"
+choices = [{value = "fixed", label = "Fixed maximum"}, {value = "pool_share", label = "Share of elastic pool"}]
+
+[[field]]
+path = "session.context.pool_share"
+surface = "session"
+group = "session.background"
+title = "Pool Share"
+description = "Relative weight among installed elastic segments."
+value_kind = "number"
+
+[[field]]
+path = "session.context.min_tokens"
+surface = "session"
+group = "session.background"
+title = "Min Tokens"
+description = "Minimum normal allocation, not reserved occupancy."
+value_kind = "integer"
+
+[[field]]
+path = "session.context.max_tokens"
+surface = "session"
+group = "session.background"
+title = "Max Tokens"
+description = "Maximum estimated tokens for the countable projection."
+value_kind = "integer"
+
+[[field]]
+path = "session.context.target_ratio"
+surface = "session"
+group = "session.background"
+title = "Target Ratio"
+description = "Target occupancy relative to the effective maximum."
+value_kind = "number"
+
+[[field]]
+path = "home.context.mode"
+surface = "home"
+group = "home.resources"
+title = "Mode"
+description = "Use a fixed maximum or a share of the remaining window."
+value_kind = "enum"
+choices = [{value = "fixed", label = "Fixed maximum"}, {value = "pool_share", label = "Share of elastic pool"}]
+
+[[field]]
+path = "home.context.pool_share"
+surface = "home"
+group = "home.resources"
+title = "Pool Share"
+description = "Relative weight among installed elastic segments."
+value_kind = "number"
+
+[[field]]
+path = "home.context.min_tokens"
+surface = "home"
+group = "home.resources"
+title = "Min Tokens"
+description = "Minimum normal allocation, not reserved occupancy."
+value_kind = "integer"
+
+[[field]]
+path = "home.context.max_tokens"
+surface = "home"
+group = "home.resources"
+title = "Max Tokens"
+description = "Maximum estimated tokens for the countable projection."
+value_kind = "integer"
+
+[[field]]
+path = "home.context.target_ratio"
+surface = "home"
+group = "home.resources"
+title = "Target Ratio"
+description = "Target occupancy relative to the effective maximum."
+value_kind = "number"
+
+[[field]]
+path = "context.reserved_overhead_tokens"
+surface = "context_rules"
+group = "context_rules.budget"
+title = "Reserved Overhead Tokens"
+description = "Allowance for tools, output and task-local content; not actual usage."
+value_kind = "integer"
+
+[[field]]
+path = "context.plan_max_tokens"
+surface = "context_rules"
+group = "context_rules.budget"
+title = "Plan Max Tokens"
+description = "Maximum estimated tokens for the plan."
+value_kind = "integer"
+
+[[field]]
+path = "context.plan_target_ratio"
+surface = "context_rules"
+group = "context_rules.budget"
+title = "Plan Target Ratio"
+description = "Target occupancy after folding completed tasks."
+value_kind = "number"

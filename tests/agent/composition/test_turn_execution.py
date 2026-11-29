@@ -220,8 +220,8 @@ async def test_agent_builder_cycle_limit_suspends_until_explicit_decision(
                     _tool_result(
                         ToolCallRecord(
                             id="scan_1",
-                            name="workspace.list",
-                            arguments={},
+                            name="workspace.inspect",
+                            arguments={"ref": "workspace:"},
                             kind=ToolKind.ACTION,
                         )
                     ),

@@ -97,31 +97,26 @@ class WorkspaceService(ScopedService[WorkspaceEngine]):
         self._queries = queries
         self.retrieval_policies = queries.retrieval_policies if queries else ()
         self.search = scope.remote(self._search)
-        self.max_read_chars = owner.settings.max_read_chars
+        self.max_inspect_chars = owner.settings.max_inspect_chars
         self.max_write_chars = owner.settings.max_write_chars
-        self.analysis_settings = owner.settings.analysis
+        self.compose_settings = owner.settings.compose
+        self.max_create_chars = owner.settings.max_create_chars
         self.snapshot = scope.local(owner.snapshot)
         self.stat = scope.local(owner.stat)
         self.inspect = scope.local(owner.inspect)
         self.read_image = scope.local(owner.read_image)
         self.read_document = scope.local(owner.read_document)
-        self.set_description = scope.local(
-            owner.set_description, after=owner.events.flush
-        )
         self.reconcile = scope.local(owner.reconcile, after=owner.events.flush)
         self.load_manifest = scope.local(owner.load_manifest)
         self.read_text = scope.local(owner.read_text)
         self.browse_text = scope.local(owner.browse_text)
         self.open_blob = scope.local(owner.open_blob)
-        self.read_text_range = scope.local(owner.read_text_range)
         self.read_bytes = scope.local(owner.read_bytes)
         self.write_text = scope.local(owner.write_text, after=owner.events.flush)
         self.write_bundle = scope.local(owner.write_bundle, after=owner.events.flush)
         self.edit_text = scope.local(owner.edit_text, after=owner.events.flush)
-        self.insert_text = scope.local(owner.insert_text, after=owner.events.flush)
         self.mkdir = scope.local(owner.mkdir, after=owner.events.flush)
         self.move = scope.local(owner.move, after=owner.events.flush)
-        self.tag = scope.local(owner.tag, after=owner.events.flush)
         self.append_text = scope.local(owner.append_text, after=owner.events.flush)
         self.trash_resource = scope.local(
             owner.trash_resource, after=owner.events.flush
@@ -132,9 +127,6 @@ class WorkspaceService(ScopedService[WorkspaceEngine]):
         self.trash_items = scope.local(owner.trash_items)
         self.write_target_exists = scope.local(owner.write_target_exists)
         self.prepare_task_input = scope.local(owner.prepare_task_input)
-        self.prepare_analysis_references = scope.local(
-            owner.prepare_analysis_references
-        )
 
     def _bind(self, scope: ServiceScope) -> Self:
         return type(self)(self._owner, scope, queries=self._queries)

@@ -1,9 +1,9 @@
 # Workspace 契约同步与界面精简前端执行计划
 
 - 日期：2026-11-27
-- 状态：`ready`（方案准备就绪；依赖 Workspace 后端 P4/P5 交付实际协议、catalog 与样例，尚未实施）
+- 状态：`ready`（后端已交接 Workspace 协议与 catalog；本计划尚未实施）
 - 核对基线：`712abf02`
-- 上游依赖：[Workspace 渐进披露与动作收敛后端执行计划](20261127%20Workspace渐进披露与动作收敛后端执行计划.md)、更新后的 [Endpoint Workspace 协议](../endpoint/workspace.md)
+- 上游依赖：[Workspace 渐进披露与动作收敛后端执行计划](done/20261127-done-Workspace渐进披露与动作收敛后端执行计划.md)、[Endpoint Workspace 协议](../endpoint/workspace.md)
 - 依据：
   - [AGENTS.md](../../AGENTS.md)（前后端协作规约：前端仅在 `visualization/` 目录下修改，通过 Endpoint 与契约文档对接）
 
@@ -11,7 +11,7 @@
 
 ## 0. 协作边界与上游契约变更总览
 
-以下是后端拟交付的契约，不是当前 API。前端只改 `visualization/`，按已发布的 Endpoint 协议与配置 catalog 收敛界面。根 `workspace:` 是带来源日的目录入口，不是可以预览或下载的文件。
+以下契约已由后端交付。前端只改 `visualization/`，按 Endpoint 协议与配置 catalog 收敛界面。根 `workspace:` 是带来源日的目录入口，不是可以预览或下载的文件。
 
 | 契约维度 | 后端变更内容 | 前端对接动作 |
 | --- | --- | --- |

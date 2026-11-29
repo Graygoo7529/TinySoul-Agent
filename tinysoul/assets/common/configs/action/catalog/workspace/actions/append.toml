@@ -25,9 +25,9 @@ use_when = [
 ]
 avoid_when = [
     "Need to replace specific text; use workspace.edit",
-    "Target file doesn't exist; use workspace.write",
+    "Target file doesn't exist; use workspace.create",
     "Target is not a UTF-8 text file",
-    "Need to insert at a known line; use workspace.insert"
+    "Need to insert beside an anchor; use workspace.edit"
 ]
 effects = ["modifying"]
 examples = [
