@@ -187,7 +187,13 @@ class SegmentReclaim:
 
 
 @runtime_checkable
-class CompressibleSegment(Protocol):
+class CompactedSegment(Protocol):
+    """Read a summary of folding already visible in the installed projection."""
+
+    def compaction_summary(self) -> str: ...
+
+
+@runtime_checkable
+class CompressibleSegment(CompactedSegment, Protocol):
     def countable_tokens(self) -> int: ...
     def compress_to(self, target_tokens: int) -> SegmentReclaim: ...
-    def compaction_summary(self) -> str: ...

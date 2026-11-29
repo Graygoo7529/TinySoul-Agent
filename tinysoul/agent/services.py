@@ -728,6 +728,16 @@ class AgentRuntimeServices:
                 ref=str(memory_ref) + ("#" + fragment if marker else "")
             )
             kind = "memory"
+        elif resource.startswith("workspace_archive:"):
+            target = WorkspaceEngine.canonical_archive_reference(resource, fragment)
+            if marker and target.resource == "workspace:":
+                raise ReferenceError("Archived Workspace root cannot have a fragment")
+            assert target.day is not None
+            locator = ResourceLocator(
+                ref=target.resource + ("#" + fragment if marker else ""),
+                day=target.day.isoformat(),
+            )
+            kind = "workspace"
         elif resource.startswith("workspace:"):
             if resource == "workspace:" and marker:
                 raise ReferenceError("Workspace root cannot have a fragment")

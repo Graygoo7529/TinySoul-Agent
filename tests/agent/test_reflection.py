@@ -10,13 +10,18 @@ from tinysoul.agent.composition.builder import standard_agent
 from tinysoul.agent.config import AgentSettings
 from tinysoul.infra.config import ConfigEnvironment, ConfigError
 from tinysoul.infra.time import CalendarDay
+from tinysoul.infra.json import JsonObject
+from tinysoul.kernel.context.errors import ContextInspectRequestError
 from tinysoul.kernel.interaction import AnswerKind, QuestionAnswer
 from tinysoul.kernel.loop.interaction.inbox import WaitReason
 from tinysoul.kernel.loop.outcomes import TurnOutcomeStatus
+from tinysoul.kernel.loop.turn import TurnOutcome
 from tinysoul.llm.protocol.responses import RawResponse, TaskResult
 from tinysoul.llm.protocol.tools import ToolCallRecord, ToolKind
 from tinysoul.plugins.home import AgentHomeEngineBuilder, AgentHomeSettings
 from tinysoul.plugins.memory import MemoryEngine, MemoryRef
+from tinysoul.plugins.workspace.services import WorkspaceService
+from tinysoul.llm.protocol.requests import TaskCall
 from tinysoul.plugins.reflection import (
     ReflectionOutcome,
     ReflectionRequest,
@@ -145,6 +150,10 @@ async def test_memory_reflection_revises_daily_from_fixed_target_sources(
                 assert archive_budget == budgets["workspace"] and isinstance(archive_budget, dict)
                 assert archive_budget["config_path"] == "workspace.max_context_tokens"
                 assert "session" in budgets and "trace" in budgets
+                if source != "archive":
+                    with pytest.raises(ContextInspectRequestError) as unbound:
+                        await ctx.inspect(f"workspace_archive:{target}")
+                    assert unbound.value.reason.value == "unknown_ref"
             finally:
                 llm.release.set()
             result = await asyncio.wait_for(handle.wait(), 10)
@@ -174,6 +183,148 @@ async def test_memory_reflection_revises_daily_from_fixed_target_sources(
             assert content in persisted
         records = tuple((root / "runtime" / "session").rglob("turns/*.json"))
         assert len(records) == (0 if source == "archive" else 1)
+    finally:
+        await agent.shutdown()
+
+
+async def test_reflection_reads_archived_pages_and_searches_the_target_day(tmp_path):
+    clock = _Clock()
+    target = clock.today()
+    ref = f"workspace_archive:{target}/report.md"
+    local = "workspace:report.md"
+    text = "# Prior report\n" + "Yesterday's findings.\n" * 1000 + "FINAL: archived."
+
+    def cycle(name: str, params: JsonObject) -> list[TaskResult]:
+        calls = (
+            ToolCallRecord(
+                "select",
+                "select_action_domains",
+                {"domains": [name.split(".")[0]]},
+                ToolKind.CONTROL,
+            ),
+            ToolCallRecord(name, name, params, ToolKind.ACTION),
+        )
+        return [
+            TaskResult.success(
+                raw_response=RawResponse("", "fake", "fake", tool_calls=(c,)),
+                answer=None,
+                tool_calls=(c,),
+            )
+            for c in calls
+        ]
+
+    class ReadingLLM(_LLM):
+        async def run(self, call: TaskCall) -> TaskResult:
+            # Script the next page request with the real settled ActionResult,
+            # never a guessed cursor or a second read of the archive by the test.
+            if not self.results:
+                ctx = next(
+                    p.context
+                    for p in agent.runtime.generation_handle.snapshot().generation.profiles
+                    if p.context.turn_active
+                )
+                last = ctx.current_facts().actions[-1].result
+                assert (
+                    last is not None
+                    and last.action_name == "core.context.inspect"
+                    and last.status.value == "success"
+                )
+                token = last.payload["next_continuation"]
+                if isinstance(token, str):
+                    self.results.extend(
+                        cycle(
+                            "core.context.inspect", {"ref": ref, "continuation": token}
+                        )
+                    )
+                else:
+                    for anchor in (ref, local):
+                        self.results.extend(
+                            cycle(
+                                "core.context.search",
+                                {
+                                    "source": {
+                                        "kind": "backlinks",
+                                        "scope": "session",
+                                        "anchor_ref": anchor,
+                                    }
+                                },
+                            )
+                        )
+                    self.results.extend(
+                        cycle(
+                            "memory.write_daily",
+                            {"markdown": "Reviewed the prior report."},
+                        )
+                    )
+                    self.results.extend(_LLM().results)
+            return await super().run(call)
+
+    llm = ReadingLLM()
+    llm.release.set()
+    agent = await _create(tmp_path, llm, clock=clock)
+    await agent.start()
+    try:
+        await agent.services.get(WorkspaceService).write_text(local, text)
+        llm.results.extendleft(reversed(cycle("core.context.inspect", {"ref": ref})))
+        user = await agent.submit_turn(
+            UserTurnRequest("Check the [report](workspace:report.md)")
+        )
+        prior = (await user.wait()).outcome
+        assert isinstance(prior, TurnOutcome) and prior.context_completion is not None
+        denied = prior.context_completion.trace.actions[0].result
+        assert denied and denied.failure and denied.failure.reason == "unknown_ref"
+        clock.value = datetime(2026, 9, 16, 12, tzinfo=ZoneInfo("Asia/Shanghai"))
+        llm.results.extend(_LLM().results)
+        today = await agent.submit_turn(
+            UserTurnRequest("Today's [report](workspace:report.md)")
+        )
+        assert (await today.wait()).status is TurnOutcomeStatus.ANSWERED
+        await agent.services.get(WorkspaceService).write_text(
+            local, "Today's different report."
+        )
+
+        llm.results.extend(cycle("core.context.inspect", {"ref": ref}))
+        handle = await agent.submit_turn(
+            ReflectionRequest(
+                scope=ReflectionScope.MEMORY,
+                trigger=ReflectionTrigger.MANUAL,
+                target_day=target,
+            )
+        )
+        result = await asyncio.wait_for(handle.wait(), 15)
+        assert isinstance(result.outcome, ReflectionOutcome)
+        turn = result.outcome.tasks[-1].turn_outcome
+        assert (
+            turn
+            and turn.status is TurnOutcomeStatus.COMPLETED
+            and turn.context_completion
+        )
+        actions = [a.result for a in turn.context_completion.trace.actions if a.result]
+        chunks = []
+        for page in (r for r in actions if r.action_name == "core.context.inspect"):
+            assert page.trace_projection and page.trace_projection.origin_refs == (ref,)
+            assert page.trace_projection.canonical_payload["ref"] == ref
+            items = page.payload["items"]
+            assert (
+                isinstance(items, list)
+                and len(items) == 1
+                and isinstance(items[0], dict)
+            )
+            assert items[0]["ref"] == ref
+            chunks.append(items[0]["text"])
+        assert len(chunks) > 1 and "".join(str(chunk) for chunk in chunks) == text
+        yesterday_hits, today_hits = [
+            r.payload["items"]
+            for r in actions
+            if r.action_name == "core.context.search"
+        ]
+        assert isinstance(yesterday_hits, list) and user.turn_id is not None
+        assert any(
+            isinstance(hit, dict)
+            and hit["ref"] == f"session:turn/{user.turn_id}#input/0"
+            for hit in yesterday_hits
+        )
+        assert today_hits == []
     finally:
         await agent.shutdown()
 

@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import PurePosixPath
 
+from tinysoul.infra.time import CalendarDay, CalendarDayError
+
 from .errors import WorkspaceContractError, WorkspaceInvariantError
 
 WORKSPACE_REF_PREFIX = "workspace:"
@@ -38,6 +40,25 @@ class WorkspaceRef:
 
     def __str__(self) -> str:
         return f"{WORKSPACE_REF_PREFIX}{self.relative_path}"
+
+
+def parse_archive_resource(
+    resource: str, *, has_fragment: bool
+) -> tuple[CalendarDay, WorkspaceRef | None]:
+    """Parse an absolute target-day identity; this does not open or bind a view."""
+    scheme, colon, address = resource.partition(":")
+    if scheme != "workspace_archive" or not colon:
+        raise WorkspaceContractError("Expected an archived Workspace reference")
+    day, slash, relative = address.partition("/")
+    try:
+        target_day = CalendarDay.parse(day)
+    except CalendarDayError as exc:
+        raise WorkspaceContractError("Invalid archived Workspace date") from exc
+    if slash:
+        return target_day, WorkspaceRef.parse(WORKSPACE_REF_PREFIX + relative)
+    if has_fragment:
+        raise WorkspaceContractError("Archived Workspace root cannot have a fragment")
+    return target_day, None
 
 
 def _validate_relative_path(value: str) -> None:

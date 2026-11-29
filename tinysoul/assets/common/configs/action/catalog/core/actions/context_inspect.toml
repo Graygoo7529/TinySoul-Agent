@@ -2,7 +2,7 @@ name = "core.context.inspect"
 domain = "core"
 
 [tool]
-description = "Follow Context clues to bounded detail and child references, or locate evidence within a reference using query. Supports current Turn trace and the current day's prior-Turn Session Map."
+description = "Follow Context clues to bounded detail in the current Turn trace, prior-Turn Session Map, or bound workspace_archive. Use query only for references that support it."
 
 [tool.schema]
 type = "object"
@@ -11,7 +11,7 @@ additionalProperties = false
 
 [tool.schema.properties.ref]
 type = "string"
-description = "A visible turn:trace ref, session:map entry point, Session topic/annotation/history directory, Turn or factual occurrence ref."
+description = "A visible turn:trace ref, Session Map, topic, history or fact ref, or a bound workspace_archive ref. Archived text accepts #L10-L20 or a Markdown heading fragment."
 
 [tool.schema.properties.continuation]
 type = "string"
@@ -29,7 +29,7 @@ use_when = [
 ]
 avoid_when = [
     "The needed content is already visible in Context",
-    "Should use home/memory/workspace inspect for those owners",
+    "Use the owner's inspect for home:, memory:, or active workspace: resources",
     "General discovery is needed; use core.context.search instead"
 ]
 effects = ["read_only"]

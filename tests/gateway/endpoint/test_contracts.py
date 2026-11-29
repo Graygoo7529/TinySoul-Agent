@@ -415,6 +415,10 @@ async def collect_contract_responses(root: Path) -> dict[str, JsonObject]:
             assert memory_view["shape"] == "state" and memory_view["available_refs"] == []
             assert "memory:current" in cast(list[str], memory_view["loaded_refs"])
             assert cast(JsonObject, next(row["budget"] for row in rows if row["id"] == "jobs"))["global_reclaim"] is False
+            workspace = next(row for row in rows if row["id"] == "workspace")
+            folding = cast(JsonObject, workspace["compaction"])
+            assert folding["compressed"] is bool(folding["summary"])
+            assert cast(JsonObject, workspace["budget"])["global_reclaim"] is False
             installed_background = await get(
                 "/v2/requests/contract-turn/context/background", max_chars=64000
             )
@@ -447,6 +451,34 @@ async def collect_contract_responses(root: Path) -> dict[str, JsonObject]:
                 "ref": "workspace:",
                 "day": handle.turn_id.partition("/")[0],
             }
+            for suffix in ("", "/notes/report.md#L10"):
+                resolved = await get(
+                    "/v2/resources/resolve",
+                    ref="workspace_archive:2020-12-01" + suffix,
+                    turn_id=handle.turn_id,
+                    day=handle.turn_id.partition("/")[0],
+                )
+                assert resolved["kind"] == "workspace" and resolved["capabilities"] == [
+                    "read"
+                ]
+                assert resolved["locator"] == {
+                    "ref": "workspace:" + suffix.lstrip("/"),
+                    "day": "2020-12-01",
+                }
+            for bad_params in (
+                {
+                    "ref": "workspace_archive:2020-12-01",
+                    "turn_id": handle.turn_id,
+                    "day": "2000-01-01",
+                },
+                {"ref": "workspace_archive:2020-12-01#"},
+                {"ref": "workspace_archive:2020-12-01#L1"},
+                {"ref": "workspace_archive:2020-02-31/a.md"},
+                {"ref": "workspace_archive:2020-12-01/../today.md"},
+            ):
+                rejected = await client.get("/v2/resources/resolve", params=bad_params)
+                assert rejected.status_code == 422
+                assert rejected.json()["error"]["code"] == "resource.invalid_reference"
             _validate("job-list", await get("/v2/requests/contract-turn/jobs"))
             snapshots = agent.turn_jobs("contract-turn")
             assert snapshots

@@ -11,7 +11,7 @@ RESOURCE_NOT_FOUND = (
 # Local feedback. Used by plugins/workspace/inspection/reader.py:read_text.
 RESOURCE_NOT_TEXT = "Workspace resource is not a text file. Choose a text resource."
 
-# Local feedback. Used by plugins/workspace/inspection/reader.py:read_text, inspect_text.
+# Local feedback. Used by plugins/workspace/inspection/reader.py:read_text, _inspect_text.
 RESOURCE_NOT_UTF8 = (
     "The referenced file is not readable as UTF-8 text. Use a UTF-8 text file."
 )
@@ -120,13 +120,18 @@ ARCHIVED_WORKSPACE_SUPPORTS_NAVIGATION_ONLY = (
 NO_ARCHIVED_WORKSPACE_IS_BOUND = "No archived Workspace is bound"
 
 # Local model feedback. Used by plugins/workspace/projection.py:inspect.
-INVALID_ARCHIVE_CONTINUATION = "Invalid archive continuation"
+INVALID_ARCHIVED_WORKSPACE_REFERENCE = (
+    "Use a valid reference from the bound archived Workspace."
+)
 
 # Local model feedback. Used by plugins/workspace/projection.py:inspect.
 UNKNOWN_ARCHIVED_WORKSPACE_REFERENCE = "Unknown archived Workspace reference"
 
-# Local model feedback. Used by plugins/workspace/projection.py:inspect.
-ARCHIVED_RESOURCE_CANNOT_BE_READ_AS_TEXT = "Archived resource cannot be read as text"
+# Used by plugins/workspace/inspection/reader.py:inspect_file.
+ARCHIVED_INSPECT_METADATA_ONLY = (
+    "Metadata only; core.context.inspect does not read archived non-text bodies inline."
+)
+METADATA_HAS_NO_CONTINUATION = "This metadata page has no continuation."
 
 # Local model feedback. Used by plugins/workspace/prompts.py:_resolve.
 REFERENCE_REF_REQUIRED = "Workspace prompt reference requires a non-empty ref."
@@ -171,6 +176,8 @@ EMPTY_DIRECTORY = "No resources."
 
 def directory_header(root: str) -> str:
     """Consumer: Workspace Working/archived projection."""
+    if root.startswith("workspace_archive:"):
+        return f"Archived Workspace directory ({root} · read-only target-day evidence; inspect via core.context.inspect)"
     return f"Workspace directory ({root})"
 
 
@@ -191,13 +198,8 @@ def root_folded(root: str, count: int) -> str:
     return f"... (+{count} root items folded; inspect {root} to browse)"
 
 
-def archived_text_title(title: str, truncated: bool) -> str:
-    """Consumer: plugins/workspace/projection.py archive disclosure."""
-    return f"{title} (available excerpt; resource continues)" if truncated else title
-
-
 def inspect_metadata(kind: str, media_type: str, size: str) -> str:
-    """Consumer: plugins/workspace/actions/operations.py."""
+    """Consumer: plugins/workspace/inspection/reader.py:inspect_file."""
     return f"Resource type: {kind}; media type: {media_type}; size: {size} bytes."
 
 

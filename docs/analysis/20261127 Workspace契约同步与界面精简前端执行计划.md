@@ -1,11 +1,11 @@
 # Workspace 契约同步与界面精简前端执行计划
 
 - 日期：2026-11-27（2026-11-28 结合后端落地与精修计划修订）
-- 状态：`ready`（待前置后端精修计划完成后实施）
+- 状态：`ready`（归档引用解析与 Workspace 协议已交接；前端尚未实施）
 - 核对基线：`176a50e5`
 - 上游依赖：
   - [Workspace 渐进披露与动作收敛后端执行计划](done/20261127-done-Workspace渐进披露与动作收敛后端执行计划.md)
-  - [Context 呈现精修与归档工作区披露对齐后端执行计划](20261128%20Context呈现精修与归档工作区披露对齐后端执行计划.md)
+  - [Context 呈现精修与归档工作区披露对齐后端执行计划](done/20261128-done-Context呈现精修与归档工作区披露对齐后端执行计划.md)
   - [Endpoint Workspace 协议](../endpoint/workspace.md)
 - 依据：
   - [AGENTS.md](../../AGENTS.md)（前后端协作规约：前端仅在 `visualization/` 目录下修改，通过 Endpoint 与契约文档对接）
@@ -14,7 +14,7 @@
 
 ## 0. 协作边界与上游契约变更总览
 
-以下契约已由后端交付（归档引用宿主解析将在前置 `20261128` 后端计划收口）。前端仅修改 `visualization/`，按 Endpoint 协议与配置 catalog 收敛界面。根 `workspace:` 是带来源日的目录入口，不是可以预览或下载的文件；Memory Reflection 中的 `workspace_archive:YYYY-MM-DD[/<path>]` 经解析后同样打开对应归档日的只读 Workspace 视图。
+以下契约已由后端交付，包括归档引用的宿主解析。前端仅修改 `visualization/`，按 Endpoint 协议与配置 catalog 收敛界面。根 `workspace:` 是带来源日的目录入口，不是可以预览或下载的文件；Memory Reflection 中的 `workspace_archive:YYYY-MM-DD[/<path>]` 应按解析后的目标日打开只读 Workspace 视图。
 
 | 契约维度 | 后端变更内容 | 前端对接动作 |
 | --- | --- | --- |

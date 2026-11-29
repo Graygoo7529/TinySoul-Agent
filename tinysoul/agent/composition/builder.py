@@ -565,6 +565,7 @@ class AgentBuilder:
                     "home": home.canonical_reference,
                     "memory": memory.canonical_reference,
                     "workspace": workspace.canonical_reference,
+                    "workspace_archive": workspace.canonical_archive_reference,
                 }
             )
             jobs = services.get(JobRegistry)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
@@ -73,7 +74,7 @@ from .inspection.models import (
     WorkspaceTextRead,
 )
 from .inspection.reader import WorkspaceReader
-from .refs import WorkspaceRef
+from .refs import WorkspaceRef, parse_archive_resource
 from .storage.manifest import (
     WorkspaceManifest,
     WorkspaceManifestStore,
@@ -112,6 +113,41 @@ class WorkspaceExecutionLocation:
     result_refs: tuple[str, ...]
 
 
+def _child_unit(
+    ref: str, record: WorkspaceResourceRecord, summary: str
+) -> DisclosureUnit:
+    name = record.relative_path.rpartition("/")[2]
+    return DisclosureUnit(
+        ref,
+        name,
+        summary,
+        {
+            "ref": ref,
+            "title": name,
+            "kind": record.kind.value,
+            "summary": summary,
+        },
+    )
+
+
+def _children_page(
+    ref: str,
+    units: list[DisclosureUnit],
+    *,
+    day: str,
+    limit: int,
+    continuation: str | None,
+) -> InspectPage:
+    return DisclosurePage(ref, "children", title=ref, content=tuple(units)).render(
+        codec=OpaqueContinuationCodec(
+            owner=ref.partition(":")[0], operation="inspect_directory"
+        ),
+        max_chars=limit,
+        continuation=continuation,
+        binding={"day": day},
+    )
+
+
 @dataclass(frozen=True)
 class WorkspaceArchiveView:
     """Fixed metadata and bounded read-only access to archived resources."""
@@ -126,6 +162,12 @@ class WorkspaceArchiveView:
     def day(self) -> str:
         return self.manifest.day
 
+    def _record(self, ref: str) -> WorkspaceResourceRecord:
+        for item in self.manifest.resources:
+            if item.ref == ref:
+                return item
+        raise WorkspaceNotFoundError("Archived Workspace resource is absent")
+
     def reader(self) -> WorkspaceReader:
         settings = WorkspaceSettings(
             root=self.root, max_inspect_chars=self.max_inspect_chars
@@ -135,16 +177,8 @@ class WorkspaceArchiveView:
             manifest_store=WorkspaceManifestStore(settings.manifest_path),
         )
 
-        def stat(ref: str) -> WorkspaceResourceRecord:
-            record = next(
-                (item for item in self.manifest.resources if item.ref == ref), None
-            )
-            if record is None:
-                raise WorkspaceNotFoundError("Archived Workspace resource is absent")
-            return record
-
         return WorkspaceReader(
-            settings=settings, stat=stat, path_for=discovery.path_for
+            settings=settings, stat=self._record, path_for=discovery.path_for
         )
 
     def browse_text(
@@ -160,11 +194,59 @@ class WorkspaceArchiveView:
     def trash_items(self) -> tuple[WorkspaceTrashItem, ...]:
         return WorkspaceTrashStore(self.root.parent / "trash").list()
 
-    def read_text(self, ref: str, *, max_chars: int | None = None) -> WorkspaceTextRead:
-        limit = self.max_inspect_chars if max_chars is None else max_chars
-        if type(limit) is not int or not 0 < limit <= self.max_inspect_chars:
-            raise WorkspaceContractError("Archived Workspace read bound is invalid")
-        return self.reader().read_text(ref, max_chars=limit)
+    def inspect(self, ref: str, *, continuation: str | None = None) -> InspectPage:
+        resource, marker, _ = ref.partition("#")
+        day, path = parse_archive_resource(resource, has_fragment=bool(marker))
+        if str(day) != self.day:
+            raise WorkspaceNotFoundError("Resource is outside the bound Workspace day")
+        parent = ""
+        if path is not None:
+            record = self._record(str(path))
+            if record.kind is not WorkspaceResourceKind.DIRECTORY:
+                return self.reader().inspect_file(
+                    ref,
+                    record,
+                    day=self.day,
+                    max_chars=self.max_inspect_chars,
+                    continuation=continuation,
+                )
+            if marker:
+                raise WorkspaceContractError(
+                    "Directory cannot have a fragment",
+                    feedback=prompt_text.NON_TEXT_RESOURCE_HAS_NO_TEXT_FRAGMENT,
+                )
+            parent = record.relative_path
+
+        # Only the bound manifest is authoritative, including for direct child counts.
+        counts: Counter[tuple[str, bool]] = Counter()
+        children = []
+        for item in self.manifest.resources:
+            directory = item.relative_path.rpartition("/")[0]
+            counts[directory, item.kind is WorkspaceResourceKind.DIRECTORY] += 1
+            if directory == parent:
+                children.append(item)
+        units = []
+        for child in children:
+            summary = child.summary
+            if child.kind is WorkspaceResourceKind.DIRECTORY:
+                summary = prompt_text.directory_counts(
+                    counts[child.relative_path, True],
+                    counts[child.relative_path, False],
+                )
+            units.append(
+                _child_unit(
+                    f"workspace_archive:{self.day}/{child.relative_path}",
+                    child,
+                    summary,
+                )
+            )
+        return _children_page(
+            ref,
+            units,
+            day=self.day,
+            limit=self.max_inspect_chars,
+            continuation=continuation,
+        )
 
 
 class WorkspaceEngine:
@@ -313,7 +395,7 @@ class WorkspaceEngine:
                 "Inspect page budget must be at least 512 characters"
             )
         limit = min(limit, self._settings.max_inspect_chars)
-        resource, marker, fragment = ref.partition("#")
+        resource, marker, _ = ref.partition("#")
         with self._lock:
             day = self._manifest_store.load().day
             if resource == "workspace:":
@@ -325,54 +407,14 @@ class WorkspaceEngine:
                     resource, self._settings.root.resolve(), day, continuation, limit
                 )
             record = self.stat(resource)
-            base: JsonObject = {
-                "ref": ref,
-                "title": record.relative_path,
-                "summary": record.summary,
-                "kind": record.kind.value,
-                "media_type": record.media_type,
-                "size": record.size,
-            }
-            if record.kind is WorkspaceResourceKind.TEXT:
-                return self._reader.inspect_text(
-                    ref,
-                    day=day,
-                    continuation=continuation,
-                    max_chars=limit,
-                    metadata=base,
-                )
-            if marker:
-                raise WorkspaceContractError("This resource has no text fragment")
             if record.kind is WorkspaceResourceKind.DIRECTORY:
+                if marker:
+                    raise WorkspaceContractError("This resource has no text fragment")
                 return self._directory_page(
                     resource, self.path_for(resource), day, continuation, limit
                 )
-            if continuation is not None:
-                raise WorkspaceContractError("Metadata has no continuation")
-            return DisclosurePage(
-                ref,
-                "metadata",
-                title=record.relative_path,
-                metadata=base,
-                content=(
-                    DisclosureUnit(
-                        ref,
-                        record.relative_path,
-                        prompt_text.inspect_metadata(
-                            str(base["kind"]),
-                            str(base["media_type"]),
-                            str(base["size"]),
-                        )
-                        + "\n"
-                        + prompt_text.INSPECT_METADATA_ONLY,
-                    ),
-                ),
-            ).render(
-                codec=OpaqueContinuationCodec(
-                    owner="workspace", operation="inspect_metadata"
-                ),
-                max_chars=limit,
-                binding={"day": day},
+            return self._reader.inspect_file(
+                ref, record, day=day, continuation=continuation, max_chars=limit
             )
 
     def write_target_exists(self, ref: str) -> bool:
@@ -600,6 +642,17 @@ class WorkspaceEngine:
         return ResourceTarget(
             str(ref), fragment, source_day or (day.value if day else None)
         )
+
+    @staticmethod
+    def canonical_archive_reference(
+        resource: str, fragment: str = "", source_day: date | None = None
+    ) -> ResourceTarget:
+        """The embedded target day is independent of the referring Turn's day."""
+        try:
+            day, path = parse_archive_resource(resource, has_fragment=bool(fragment))
+        except WorkspaceContractError as exc:
+            raise ReferenceError("Invalid archived Workspace reference") from exc
+        return ResourceTarget(str(path) if path else "workspace:", fragment, day.value)
 
     def retrieval_corpus(
         self,
@@ -882,28 +935,11 @@ class WorkspaceEngine:
                     children = [p for p in path.iterdir() if visible(p)]
                     dirs = sum(p.is_dir() for p in children)
                     summary = prompt_text.directory_counts(dirs, len(children) - dirs)
-                units.append(
-                    DisclosureUnit(
-                        child.ref,
-                        path.name,
-                        summary,
-                        {
-                            "ref": child.ref,
-                            "title": path.name,
-                            "kind": child.kind.value,
-                            "summary": summary,
-                        },
-                    )
-                )
+                units.append(_child_unit(child.ref, child, summary))
         except OSError as exc:
             raise WorkspaceIOError("Workspace directory could not be read") from exc
-        return DisclosurePage(ref, "children", title=ref, content=tuple(units)).render(
-            codec=OpaqueContinuationCodec(
-                owner="workspace", operation="inspect_directory"
-            ),
-            max_chars=limit,
-            continuation=continuation,
-            binding={"day": day},
+        return _children_page(
+            ref, units, day=day, limit=limit, continuation=continuation
         )
 
     def trash_items(self) -> tuple[WorkspaceTrashItem, ...]:

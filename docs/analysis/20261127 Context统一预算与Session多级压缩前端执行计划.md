@@ -1,11 +1,11 @@
 # Context 统一预算与 Session 多级压缩前端执行计划
 
 - 日期：2026-11-27（2026-11-28 结合后端落地与精修计划修订）
-- 状态：`ready`（待前置后端精修计划完成后实施）
+- 状态：`ready`（前置后端精修与 HTTP 样例已交接；前端尚未实施）
 - 核对基线：`176a50e5`
 - 上游依赖：
   - [Context 统一预算与 Session 多级压缩后端执行计划](done/20261127-done-Context统一预算与Session多级压缩后端执行计划.md)
-  - [Context 呈现精修与归档工作区披露对齐后端执行计划](20261128%20Context呈现精修与归档工作区披露对齐后端执行计划.md)
+  - [Context 呈现精修与归档工作区披露对齐后端执行计划](done/20261128-done-Context呈现精修与归档工作区披露对齐后端执行计划.md)
   - [真实 Overview 样例](../endpoint/contracts/examples/context-overview.json)
   - `reference/design/delta-context.png`（视觉与信息层级参考）
 - 依据：
@@ -171,5 +171,5 @@ pnpm run build
 
 1. **信息架构与后端所有权高度一致**：各插件仍在各自配置命名空间持有持久预算字段，前端 `ContextPage` 聚合实时 `ContextOverview` 并利用 `budget.config_path` -> `pageForPath` 实现双向直达，既有 `delta-context.png` 式的全局掌控感，又无跨模块配置复制。
 2. **与前置后端精修计划及 Workspace 前端计划顺畅咬合**：
-   - 前置 `20261128` 后端计划补齐 `workspace.compaction.summary` 与 `workspace_archive:` 解析后，`<ContextWindowBreakdown />` 对有状态与无状态段的冰山提示遵循同一 `compaction.summary !== ""` 规则，零特例分叉；
+   - 后端已提供 `workspace.compaction.summary` 与 `workspace_archive:` 解析；`<ContextWindowBreakdown />` 对有状态与无状态段的提示遵循同一 `compaction.summary !== ""` 规则；
    - 与 Workspace 前端计划共享 `api/v2/types.ts`、`WorkspacePage.tsx`（共用单一 `workspace.max_context_tokens`）及 `i18n/catalog/zh-CN.ts`，建议在前置后端精修计划落地后，按 **Workspace 前端计划 → Context 前端计划** 顺序依次实施并通过门禁。

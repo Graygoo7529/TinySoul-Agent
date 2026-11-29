@@ -32,6 +32,7 @@ from ..budget import BudgetMode, SegmentUsage
 from .protocol import (
     InspectableSegment,
     NavigableSegment,
+    CompactedSegment,
     CompressibleSegment,
     ReferenceBindingSegment,
     ReferenceResolvableSegment,
@@ -288,7 +289,7 @@ class TurnSegments:
         return {
             item.descriptor.id: item.segment.compaction_summary()
             for item in self._opened
-            if isinstance(item.segment, CompressibleSegment)
+            if isinstance(item.segment, CompactedSegment)
         }
 
     def compact(

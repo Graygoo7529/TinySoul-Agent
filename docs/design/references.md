@@ -131,7 +131,7 @@ Markdown 中的 `../guide.md#section`、`#section` 依赖来源文档解析。ow
 | --- | --- |
 | `mcp:<server-id>/<tool-name>` | MCP 工具目录候选；由 expand 的操作解释 |
 | `trash:workspace/<id>` | 已删除 Workspace 项目的恢复身份 |
-| `workspace_archive:<day>[/path]` | 已有 Reflection 等情景安装的归档视图；不授予普通模型新的跨日读取能力 |
+| `workspace_archive:<day>[/path]` | Memory Reflection 已绑定的只读目标日；目录根不带片段，文本可加 `#L10-L20` 或 Markdown 标题片段 |
 | `local:<name>` | 一次 Organize 请求内声明新解释对象的局部身份 |
 | `search-result:<id>` | 由 result_handle 承载的临时完整搜索结果集，可供同一搜索作用域继续处理 |
 | continuation、cursor、offset | 所属读取协议中的续页或位置，不是长期内容身份 |
@@ -140,7 +140,9 @@ Search result_handle 指向最终保留的完整集合，不只指当前页面�
 
 scope 中的 all/trace/session 等选择器，以及 question_id/job_id/call_id 等业务身份，不因为字符串可指代某物就自动获得 ref + Inspect 语义。
 
-Execution/ACP 的 cwd 参数还支持 `workspace:` 表示活动工作区根目录；这是已有 cwd 操作约定，不是可交给普通 Workspace Inspect 的空路径资源。发现整个 Workspace 仍使用 Search 的 `kind=workspace` 范围。
+`workspace:` 可传给 `workspace.inspect` 浏览活动根目录，也可作为 Execution/ACP 的 cwd；它不是可写文件。全工作区 Search 仍可使用 `kind=workspace` 范围。
+
+归档 ref 的日期是**目标日**，不是提到它的 Turn 的执行日。反链将它与来源日相同的 `workspace:` 资源比对；宿主将它定位为 `kind=workspace`、带目标日和原片段的 locator。解析身份不证明文件存在，也不授予读取权限。模型继续拿原归档 ref 向 `core.context.inspect` 续读；没有绑定该日视图就不能读它。
 
 ## continuation 的共同语义
 

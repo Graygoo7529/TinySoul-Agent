@@ -9,11 +9,11 @@
     "elastic_pool_tokens": 9418,
     "used_message_tokens": 1197
   },
-  "generation_id": "generation_c07404955eef4c5ea741a9e2fd82017a",
-  "captured_at": "2026-11-27T14:23:14.078442+00:00",
-  "turn_id": "2026-11-27/1",
+  "generation_id": "generation_e74c377b7a7542408601c9eaa2472010",
+  "captured_at": "2026-11-29T05:05:02.103479+00:00",
+  "turn_id": "2026-11-29/1",
   "measurement": "estimated_tokens",
-  "day": "2026-11-27",
+  "day": "2026-11-29",
   "segments": [
     {
       "tokens": 25,
@@ -246,7 +246,7 @@
         "search"
       ],
       "root_refs": [
-        "turn:trace/2026-11-27/1"
+        "turn:trace/2026-11-29/1"
       ],
       "chars": 1626,
       "image_bytes": 0,
@@ -296,8 +296,8 @@
         "config_path": "workspace.max_context_tokens"
       },
       "compaction": {
-        "compressed": false,
-        "summary": "",
+        "compressed": true,
+        "summary": "1 dir collapsed",
         "baseline_tokens": null,
         "dynamic_tokens": null
       },
@@ -378,7 +378,7 @@
   "resolved_references": {
     "memory:current": {
       "ref": "memory:current",
-      "day": "2026-11-27"
+      "day": "2026-11-29"
     }
   }
 }

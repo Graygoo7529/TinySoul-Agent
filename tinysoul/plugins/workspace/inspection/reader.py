@@ -6,10 +6,16 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from urllib.parse import unquote
 
-from tinysoul.infra.continuation import ContinuationPosition, OpaqueContinuationCodec
+from tinysoul.infra.continuation import (
+    ContinuationError,
+    ContinuationFailureReason,
+    ContinuationPosition,
+    OpaqueContinuationCodec,
+)
 from tinysoul.infra.filesystem import file_digest, read_text_prefix
 from tinysoul.infra.json import JsonObject
 from tinysoul.infra.paging import PageOptions
+from tinysoul.kernel.retrieval.contracts import SearchFailure, SearchFailureKind
 from tinysoul.prompts.plugins import workspace as prompt_text
 from tinysoul.kernel.retrieval.disclosure import (
     DisclosurePage,
@@ -48,18 +54,80 @@ class WorkspaceReader:
     ) -> None:
         self._settings, self._stat, self._path_for = settings, stat, path_for
 
-    def inspect_text(
+    def inspect_file(
         self,
         ref: str,
+        record: WorkspaceResourceRecord,
         *,
         day: str,
         continuation: str | None,
         max_chars: int,
-        metadata: JsonObject,
     ) -> InspectPage:
-        """Return a content-bound page, without retaining a second copy of the file."""
-        resource, _, fragment = ref.partition("#")
-        path = self._path_for(resource)
+        """Use the record for file access and the public ref for all disclosure."""
+        owner = ref.partition(":")[0]
+        archived = owner == "workspace_archive"
+        _, marker, fragment = ref.partition("#")
+        metadata: JsonObject = {
+            "ref": ref,
+            "title": record.relative_path,
+            "summary": record.summary,
+            "kind": record.kind.value,
+            "media_type": record.media_type,
+            "size": record.size,
+        }
+        if archived:
+            metadata["source_day"] = day
+        if record.kind is WorkspaceResourceKind.TEXT:
+            page = self._inspect_text(record, ref, fragment, metadata)
+            operation = "inspect"
+        else:
+            if marker:
+                raise WorkspaceContractError(
+                    "This resource has no text fragment",
+                    feedback=prompt_text.NON_TEXT_RESOURCE_HAS_NO_TEXT_FRAGMENT
+                    if archived
+                    else "",
+                )
+            if continuation is not None:
+                if archived:
+                    raise ContinuationError(
+                        ContinuationFailureReason.INVALID,
+                        prompt_text.METADATA_HAS_NO_CONTINUATION,
+                    )
+                raise WorkspaceContractError("Metadata has no continuation")
+            body = prompt_text.inspect_metadata(
+                record.kind.value, record.media_type, str(record.size)
+            )
+            note = (
+                prompt_text.ARCHIVED_INSPECT_METADATA_ONLY
+                if archived
+                else prompt_text.INSPECT_METADATA_ONLY
+            )
+            page = DisclosurePage(
+                ref,
+                "metadata",
+                title=record.relative_path,
+                metadata=metadata,
+                content=(
+                    DisclosureUnit(ref, record.relative_path, body + "\n" + note),
+                ),
+            )
+            operation = "inspect_metadata"
+        return page.render(
+            codec=OpaqueContinuationCodec(owner=owner, operation=operation),
+            max_chars=max_chars,
+            continuation=continuation,
+            binding={"day": day},
+        )
+
+    def _inspect_text(
+        self,
+        record: WorkspaceResourceRecord,
+        ref: str,
+        fragment: str,
+        metadata: JsonObject,
+    ) -> DisclosurePage:
+        path = self._path_for(record.ref)
         try:
             text = path.read_text(encoding="utf-8")
         except UnicodeError as exc:
@@ -69,20 +137,25 @@ class WorkspaceReader:
             ) from exc
         except OSError as exc:
             raise WorkspaceIOError("Workspace text cannot be read") from exc
-        first, last = fragment_range(text, unquote(fragment))
+        try:
+            first, last = fragment_range(text, unquote(fragment))
+        except SearchFailure as exc:
+            if (
+                not ref.startswith("workspace_archive:")
+                or exc.kind is not SearchFailureKind.INVALID_REQUEST
+            ):
+                raise
+            raise WorkspaceContractError(
+                "Invalid archived text fragment", feedback=str(exc)
+            ) from exc
         selected = "".join(text.splitlines(keepends=True)[first - 1 : last])
-        title = str(metadata["title"])
+        title = record.relative_path
         return DisclosurePage(
             ref,
             "content",
             title=title,
             metadata=metadata,
             content=(DisclosureUnit(ref, title, selected, {"text": selected}, first),),
-        ).render(
-            codec=OpaqueContinuationCodec(owner="workspace", operation="inspect"),
-            max_chars=max_chars,
-            continuation=continuation,
-            binding={"day": day},
         )
 
     def read_text(self, ref: str, *, max_chars: int | None = None) -> WorkspaceTextRead:

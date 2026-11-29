@@ -8,6 +8,12 @@ remain internal routing scopes. Normal roots include `session:map`,
 `turn:trace/YYYY-MM-DD/<sequence>`, and `workspace_archive:<day>` when an archive view is
 installed.
 
+`workspace_archive:<day>/<path>` is read through `core.context.inspect` on its
+bound view (or the current request's Context inspect route). Text supports
+`#L10-L20`, Markdown headings and continuation; directories disclose direct
+children and non-text files disclose metadata. A missing binding/entry yields
+`unknown_ref`; an invalid selection yields `invalid_ref`, not a runtime failure.
+
 Trace inspection may return compact branch/leaf refs such as
 `turn:trace/YYYY-MM-DD/<sequence>#node/<number>`. Resource resolution preserves that exact
 `ref` and the owning Turn binding. Dynamic Memory refs also preserve a
@@ -59,6 +65,8 @@ Context segment descriptor 包含 id/owner/slot/shape/order/capabilities/root_re
 
 段正文的集合字段为 `messages`，不同于资源和 Disclosure 页的 `items`；分页与 JSON fragment 仍复用同一基础协议，不应把段正文交给要求 `items` 的资源页类型。
 
+Workspace 的 `compaction.compressed` / `summary` 描述已安装目录树是否折叠。摘要不为空，不意味着段可被全局回收；读取 Overview 不重新扫描目录。
+
 background 页共用普通 Page envelope，附带 `turn_id/day/source/snapshot_available`，其中 source 为 `installed` 或 `session`。资源项为 `{ref,title,content,owner,source,evictable}`；项的 source 表示加载来源（`default/automatic/phase1`）。content 是实际安装时的正文，包括 owner 自带的内容头；例如动态 Memory 的首行元数据与后续 Markdown。两种读取均不重新打开 Home/Memory 文件，也不执行 Agent 的加载操作。
 
 已完成 User Turn 的 Heap 正文沿既有 completion 段快照保存，读取需给出该 Turn 的 day。`snapshot_available=false` 表示记录没有保存正文，不能用今天的文件补全；已保存但没有资源则为 true 和空 items。长资源仍按 canonical_json fragment 续读。背景快照不表示整份 Context 在 Turn 结束后仍活动，ModelCall 的 TaskPrompt 和调用消息仍从模型详情读取。
@@ -79,6 +87,8 @@ background 页共用普通 Page envelope，附带 `turn_id/day/source/snapshot_a
 目录 query 只做名称/已有摘要筛选；全文检索用显式 Search。Home 不提供虚构的日期快照，不给 HTTP review token 或接受写权限。Memory active 与 persistent daily 分开，浏览历史日不会把持久知识改成历史版本。
 
 ResourceLocator 只含 单一 ref，附有意义的 day/turn_id/view。相对引用由 origin_ref owner 解释。历史动态 memory:latest/current/target 使用原 Context/Session/Task 记录的绑定，缺失返回 422 resource.unresolved_origin；绝不替换成今天 latest。Workspace 来源 Turn 保留原 day。Search result_handle 和模型短 ID 不是永久资源。网页由客户端直接打开，不经后端代理。
+
+资源解析示例：11 月 28 日的 Turn 打开 `workspace_archive:2026-11-27/notes/report.md#L10`，`GET /v2/resources/resolve` 返回 `kind: "workspace"`、`locator: {ref: "workspace:notes/report.md#L10", day: "2026-11-27"}`、`capabilities: ["read"]`。请求若同时提供 `turn_id` 和 `day`，两者仍须描述同一来源日；返回的 locator 使用归档目标日。无需新路由或新字段。
 
 ## 页面 Search
 

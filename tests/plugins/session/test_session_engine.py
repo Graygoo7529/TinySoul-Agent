@@ -38,6 +38,85 @@ from .synthetic import SyntheticAction, completion
 DAY = CalendarDay.parse("2026-07-25")
 
 
+@pytest.mark.parametrize("filler", ["log output ", "日志详情"])
+def test_excerpted_turn_retains_request_and_conclusion_at_both_levels(tmp_path, filler):
+    from dataclasses import replace
+    from tinysoul.infra.tokens import estimate_text_tokens
+    from tinysoul.kernel.context import ContextTurnInput
+
+    session = _session(tmp_path)
+    body = filler * 2100
+    source = completion(
+        "2026-07-25/1",
+        ask="Start investigation. " + body + " Diagnose the timeout?",
+        actions=(
+            SyntheticAction("core.ask", result={"question": "Which file?"}),
+            SyntheticAction(
+                "workspace.inspect", request={"ref": "workspace:report.md"}
+            ),
+        ),
+        working={"milestones": [{"key": "diagnosis", "content": body}]},
+    )
+    reply = "Keep this whole reply " * 50
+    source = replace(
+        source,
+        inputs=(
+            *source.inputs,
+            ContextTurnInput(
+                input_id="reply",
+                text=reply,
+                received_at=2,
+                reply_to="result_0",
+            ),
+        ),
+    )
+    output = "Finding: " + body + " Final conclusion."
+    session.record_turn(
+        source,
+        day=DAY,
+        output=SessionOutputRecord(text=output),
+        status=TurnOutcomeStatus.ANSWERED,
+        exhausted=False,
+    )
+    original = session.background_snapshot(DAY)
+    # The L1 projection keeps milestones intact; account for them in the Turn budget.
+    l1 = original.fit(estimate_text_tokens(body) + 2300)
+    assert l1.levels() == (1,) and l1.tokens() <= estimate_text_tokens(body) + 2300
+    turn = l1.items[-1]
+    interactions = _json_object_list(turn.content["interactions"])
+    for item in interactions:
+        if item["role"] in ("user.input", "agent.output"):
+            assert item["excerpted"] is True and "narrative" not in item
+            assert estimate_text_tokens(str(item["text"])) <= 600
+    for fact in (
+        "Start investigation.",
+        "Diagnose the timeout?",
+        "Finding:",
+        "Final conclusion.",
+        "Which file?",
+        reply.strip(),
+    ):
+        assert fact in turn.render()
+    action_ref = turn.item_id + "#actions"
+    assert action_ref in turn.render() and session.inspect(action_ref).items
+    l2 = original.fit(550, previous=l1)
+    assert l2.levels() == (2,) and l2.tokens() <= 550
+    assert all(
+        fact in l2.items[-1].render()
+        for fact in (
+            "Start investigation.",
+            "Diagnose the timeout?",
+            "Finding:",
+            "Final conclusion.",
+        )
+    )
+    milestone = _json_object_list(l2.items[-1].content["milestones"])[0]
+    assert estimate_text_tokens(str(milestone["content"])) <= 50
+    assert original.fit(24000, previous=l2).levels() == (2,)
+    saved = session.inspect("session:turn/2026-07-25/1#output")
+    assert saved.items[0].unit.data["text"] == output
+
+
 def test_background_is_clean_and_inspect_expands_turn_actions(tmp_path: Path) -> None:
     session = _session(tmp_path)
     session.record_turn(

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from tinysoul.infra.tokens import estimate_text_tokens
+from tinysoul.infra.tokens import excerpt_text_tokens
 from tinysoul.llm.protocol.tokens import estimate_message_tokens
 from tinysoul.llm.protocol.messages import UserMessage
 
@@ -183,23 +183,22 @@ def _turn_level(content: JsonObject, level: int) -> JsonObject:
                 continue
             value = dict(item)
             if item.get("role") in ("user.input", "user.append", "agent.output"):
-                text = str(value.get("narrative", value.get("text", "")))
-                if estimate_text_tokens(text) > 600:
-                    value.update(text=text[:600], narrative=text[:600], excerpted=True)
+                text, shortened = excerpt_text_tokens(str(value.get("text", "")), 600)
+                if shortened:
+                    value.update(text=text, excerpted=True)
             kept.append(value)
         counts = Counter((str(a.get("action")), str(a.get("outcome"))) for a in actions)
         outcomes = ", ".join(
             f"{name} ×{count} ({outcome})" for (name, outcome), count in counts.items()
         )
+        outcomes, _ = excerpt_text_tokens(outcomes, 120, head_ratio=1.0, ellipsis="...")
         return to_json_object(
             {
                 **content,
                 "level": 1,
                 "folded": True,
                 "interactions": kept,
-                "action_summary": (
-                    outcomes[:400] + " · " + str(content["ref"]) + "#actions"
-                )
+                "action_summary": (outcomes + " · " + str(content["ref"]) + "#actions")
                 if actions
                 else "",
             }
@@ -224,12 +223,17 @@ def _turn_level(content: JsonObject, level: int) -> JsonObject:
             "level": 2,
             "folded": True,
             "clue": prompt_text.digest(
-                inputs[:160],
-                output[:240],
+                excerpt_text_tokens(inputs, 80, ellipsis=" ... ")[0],
+                excerpt_text_tokens(output, 120, head_ratio=0.55, ellipsis=" ... ")[0],
                 sum(i.get("role") == "user.reply" for i in items),
             ),
             "milestones": [
-                {k: str(v)[:120] for k, v in m.items()}
+                {
+                    k: excerpt_text_tokens(str(v), 50, head_ratio=1.0, ellipsis="...")[
+                        0
+                    ]
+                    for k, v in m.items()
+                }
                 for m in milestones[:3]
                 if isinstance(m, dict)
             ]

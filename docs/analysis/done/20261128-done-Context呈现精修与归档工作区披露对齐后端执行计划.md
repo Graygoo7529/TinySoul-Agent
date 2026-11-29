@@ -1,21 +1,43 @@
 # Context 呈现精修与归档工作区披露对齐后端执行计划
 
 - 日期：2026-11-28
-- 状态：`ready`（设计与验收口径已复核，B1–B4 均未实施）
+- 状态：`done`（实施基线 `73dfe722`；B1–B4 已按当前工作树复核）
 - 代码基线：`176a50e5`；准入复核：`57c6b3ca`（两者之间只改动计划文档）。下文区分现状复现、目标示意与实施后验收。
 - 前置已完成计划：
-  - [Workspace 渐进披露与动作收敛后端执行计划](done/20261127-done-Workspace渐进披露与动作收敛后端执行计划.md)
-  - [Context 统一预算与 Session 多级压缩后端执行计划](done/20261127-done-Context统一预算与Session多级压缩后端执行计划.md)
+  - [Workspace 渐进披露与动作收敛后端执行计划](20261127-done-Workspace渐进披露与动作收敛后端执行计划.md)
+  - [Context 统一预算与 Session 多级压缩后端执行计划](20261127-done-Context统一预算与Session多级压缩后端执行计划.md)
 - 下游衔接计划：
-  - [Workspace 契约同步与界面精简前端执行计划](20261127%20Workspace契约同步与界面精简前端执行计划.md)
-  - [Context 统一预算与 Session 多级压缩前端执行计划](20261127%20Context统一预算与Session多级压缩前端执行计划.md)
+  - [Workspace 契约同步与界面精简前端执行计划](../20261127%20Workspace契约同步与界面精简前端执行计划.md)
+  - [Context 统一预算与 Session 多级压缩前端执行计划](../20261127%20Context统一预算与Session多级压缩前端执行计划.md)
 - 依据：
-  - [AGENTS.md](../../AGENTS.md)
-  - [Context 设计](../design/context.md)
-  - [Session 设计](../design/session.md)
-  - [Workspace 设计](../design/workspace.md)
-  - [引用设计](../design/references.md)
-  - [Endpoint Workspace 协议](../endpoint/workspace.md) 与 [Inspection / 资源解析协议](../endpoint/inspection.md)
+  - [AGENTS.md](../../../AGENTS.md)
+  - [Context 设计](../../design/context.md)
+  - [Session 设计](../../design/session.md)
+  - [Workspace 设计](../../design/workspace.md)
+  - [引用设计](../../design/references.md)
+  - [Endpoint Workspace 协议](../../endpoint/workspace.md) 与 [Inspection / 资源解析协议](../../endpoint/inspection.md)
+
+## 实施复核与交接
+
+| 阶段 | 实际实现与核对结果 |
+| --- | --- |
+| B1 | `infra/tokens.py` 按估算预算选择头尾，分隔符计费；Session 只改 Background 副本。中英文真实 Turn 经 `fit()` 降至 L1/L2 后仍包含诉求和结论，问答与 `#actions` 保持可读，Inspect 取回原文。未改存储、整段水位或模型预检算法。 |
+| B2 | `WorkspaceArchiveView.inspect` 先校验绑定日期和 manifest，再交给 Workspace 的共享文件/目录披露逻辑。**与接口草图的差别**：实际以 `WorkspaceReader.inspect_file(公开 ref, 已验证 record, …)` 区分公开身份和寻址记录，内部 `_inspect_text` 复用选段逻辑；无需给调用方额外传 `page_ref`、`codec_owner` 两个可选开关。移除了无消费者的归档前缀读取方法。日期与路径解析收在 `workspace/refs.py`，反链端口与 `AgentRuntimeServices.resolve_resource` 共用目标身份。 |
+| B2 验收 | 真实 Agent 跨日建立同名不同内容的报告。普通 User Turn 的归档 Inspect 返回 `unknown_ref`；Memory Reflection 用每个已结算 ActionResult 的 continuation 发起下一次 `core.context.inspect`，拼接结果等于昨日完整正文。按昨日 anchor 命中昨日 Session 输入，按活动日 anchor 不误中。owner 测试覆盖片段、目录计数、PDF 等元数据、错日/错片段/活动令牌、内容变化与 I/O 失败；ASGI HTTP 验证归档根和文件 locator、片段保留、来源冲突与非法路径。 |
+| B3 | 活动与归档段共享 `DirectoryProjection`，只报告最终可见的非空折叠目录和被省略的根项。`TurnSegments.summaries()` 接受只读 `CompactedSegment`；预算和回收仍按原协议执行。真实 [Context Overview 样例](../../endpoint/contracts/examples/context-overview.json) 中，工作区为 `compressed: true`、`summary: "1 dir collapsed"`，仍不参与全局回收。 |
+| B4 | 已同步 §3 所列四份设计文档、两份 Endpoint 文档和真实 HTTP 样例。无新增路由、响应字段或存储版本；未修改 `visualization/`。下游可按已交接协议实施，不代表前端已实现。 |
+
+**本地验证**（命令见 §4）：
+
+| 检查 | 结果 | `.local-test/reports/` 报告编号 |
+| --- | --- | --- |
+| Token / Session / Workspace / 引用聚焦 | 33 passed | `2a971c9046db4d12845e04bb73559b55` |
+| Memory Reflection / Endpoint 契约聚焦 Full | 27 passed | `25327a5b614b4ffdbd02eadb5eccc2b2` |
+| 默认 Fast | 1389 passed，156 deselected | `f4b65e14c1504a42bb4a32d3df90adc8` |
+| 完整本地 Full | 1542 passed，3 deselected | `e570634d18594d209e0eace595e1830b` |
+| `ty check` / `git diff --check` | 通过 | — |
+
+未运行 External、公网供应商或前端构建。分页消除的是归档前缀截断，不是流式 I/O 改造。以下保留实施前的复现、设计示意和验收口径，结论以上表为准。
 
 ---
 
@@ -35,10 +57,10 @@
 
 进度检查项：
 
-- [ ] B1：`infra/tokens.py` Token 头尾摘录原语与 `Session` L1/L2 背景渲染升级
-- [ ] B2：`WorkspaceArchiveView.inspect` 同构披露、`context_inspect` 文案指引与 `workspace_archive:` 引用解析闭环
-- [ ] B3：`CompactedSegment` 协议拆分与 `WorkspaceSegment` / `ArchivedWorkspaceSegment` 折叠摘要透出
-- [ ] B4：设计/契约样例同步、针对性单测补齐与完整本地门禁（Full + `ty check`）验收
+- [x] B1：`infra/tokens.py` Token 头尾摘录原语与 `Session` L1/L2 背景渲染升级
+- [x] B2：`WorkspaceArchiveView.inspect` 同构披露、`context_inspect` 文案指引与 `workspace_archive:` 引用解析闭环
+- [x] B3：`CompactedSegment` 协议拆分与 `WorkspaceSegment` / `ArchivedWorkspaceSegment` 折叠摘要透出
+- [x] B4：设计/契约样例同步、针对性单测补齐与完整本地门禁（Full + `ty check`）验收
 
 边界声明：
 
@@ -82,7 +104,7 @@
    - 而 `tinysoul/assets/common/configs/action/catalog/core/actions/context_inspect.toml:5, 14, 32` 完全未提及 `workspace_archive:`，甚至在 `avoid_when` 写明 `"Should use home/memory/workspace inspect for those owners"`，极易诱导模型拿 `workspace_archive:...` 调用只接受 `workspace:` 的 `workspace.inspect` 触发局部失败。
 5. **断层 D：`ReferenceResolver` 与宿主 `/v2/resources/resolve` 缺少 `workspace_archive:` 映射**：
    - `tinysoul/agent/composition/builder.py:563-569` 仅注册了 `home`、`memory`、`workspace` 三个 scheme；在 Memory Reflection 中若对 `workspace_archive:2026-11-26/report.md` 执行 `core.context.search` 反链查询，`tinysoul/kernel/context/search.py:68` 会因未知 scheme 报 `Reference has no supported resource owner`；
-   - `tinysoul/agent/services.py` 的 `AgentServices.resolve_resource()` 是 `GET /v2/resources/resolve` 的 SDK 入口，当前不处理 `workspace_archive:`。宿主若提交这一引用，不能取得归档日 locator。
+   - 在复核基线中，`tinysoul/agent/services.py` 的 `AgentRuntimeServices.resolve_resource()` 是 `GET /v2/resources/resolve` 的 SDK 入口，尚不处理 `workspace_archive:`。宿主若提交这一引用，不能取得归档日 locator。
 
 ### 1.3 `WorkspaceSegment` 折叠状态未接入 `ContextOverview` 核实
 
@@ -263,7 +285,7 @@ L2 的 80/120 tokens 对长英文通常可保留更多字符，对纯中文则�
    - 使用既有身份端口签名 `(resource, fragment, source_day) -> ResourceTarget`。目标日期由 ref 中的规范 `YYYY-MM-DD` 决定（`CalendarDay.parse(...).value`），**不是**引用出现的 `source_day`。根对应 `ResourceTarget("workspace:", "", parsed_day)`，不能带片段；子路径用 `WorkspaceRef.parse` 校验，返回 `ResourceTarget("workspace:<rel>", fragment, parsed_day)`。格式错误转为 `ReferenceError`。此步骤不访问 manifest/文件，也不据语法判断子路径是文件还是目录；允许比较身份不等于确认目标存在。
    - 在 `tinysoul/agent/composition/builder.py:563-569` 的 `references.bind(...)` 增加 `"workspace_archive": workspace.canonical_archive_reference`。
    - **收益**：在 Memory Reflection 中，目标日 Session 记录里的 `workspace:notes/architecture.md`（`source_day=2026-11-27`）与 `workspace_archive:2026-11-27/notes/architecture.md` 解析到完全相同的 `ResourceTarget("workspace:notes/architecture.md", "", date(2026, 11, 27))`，`core.context.search` 的 `backlinks` 可直接查出目标日哪些对话轮次引用过该归档文件。
-2. **`AgentServices.resolve_resource()`（宿主 `GET /v2/resources/resolve`）**：
+2. **`AgentRuntimeServices.resolve_resource()`（宿主 `GET /v2/resources/resolve`）**：
    - 保留现有 `turn_id` 与可选 `day` 的**来源**一致性校验；两者冲突仍拒绝。绝对归档 ref 单独走上述身份解析；嵌入日期是 locator 的**目标**日期，不被执行日覆盖。宿主沿现有响应返回 `kind="workspace"`、`capabilities=["read"]` 和带目标日的 `ResourceLocator`，保留原始片段供导航；不返回文件内容。不会更改非归档 ref 或扩展相对路径解析规则。
    - **双日示例**：11 月 28 日的 Turn 打开 `workspace_archive:2026-11-27/notes/report.md#L10`；模型页、回忆和下一次 Inspect 的 ref 始终是该归档 ref。宿主返回 `{kind: "workspace", locator: {ref: "workspace:notes/report.md#L10", day: "2026-11-27"}, capabilities: ["read"]}`。即使 28 日也有同名文件，不能命中其反链或读取其正文。归档根映射为 `{ref: "workspace:", day: "2026-11-27"}`，供客户端查看该日 manifest，不作为 `resource` / `blob` 文件目标。
    - 身份解析、授权与读取分别验收：能生成 locator 不授予模型跨日能力；模型仍须有绑定的只读视图，鉴权宿主读取仍走既有日级服务。同步 `docs/design/references.md` 与 `docs/endpoint/{inspection,workspace}.md`，纠正引用设计中将活动 `workspace:` 根仅解释为 cwd 的旧说明。
@@ -341,6 +363,6 @@ git diff --check
 
 ## 5. 实施准入与下游交接
 
-按 B1 → B2 → B3 实施，B4 对同一工作树验收。三项变更分别改字段摘录、归档披露、只读展示摘要，不改变 Session 持久事实、活动 Workspace 写权限或 Context 压缩策略。没有阻塞实施的设计决策；`ready` 不代表功能已经交付。
+三项变更分别改字段摘录、归档披露、只读展示摘要，不改变 Session 持久事实、活动 Workspace 写权限或 Context 压缩策略。实施证据与完整门禁见文首复核表。
 
 前端可提前按既有结构开发；实际联调以 B4 的 HTTP 响应和文档为准。Workspace 前端计划仍须识别 `workspace_archive:`、保留目标日和片段、将根打开为目录；Context 前端计划仍须消费 `compaction.summary`。后端不替客户端实现这些跳转，也不因前端显示需求扩展模型的读取权限。

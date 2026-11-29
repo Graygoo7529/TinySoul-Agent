@@ -41,6 +41,10 @@ Trash 条目保存原身份、日期、子项记录和内容。内容存在是�
 
 ## 有界读取与模型输入
 
+Memory Reflection 的历史工作区和执行日工作台彼此独立。`core.context.inspect` 只在绑定的归档日、按归档 manifest 查找；目录列直接子项和计数，文本复用 Workspace 的标题/行范围与内容绑定分页，图片、文档和二进制只披露元数据。文件访问用记录的相对路径，返回页、覆盖与回忆用 `workspace_archive:<day>[/path]`，不替换成当天同名文件。可逐页读到选择范围末尾；与活动文本 Inspect 一样，页面有界并不代表内部流式读取。
+
+两段的目录文本和折叠摘要来自同一份准备好的投影。摘要只数最终可见但未展开的非空目录，以及因根层容量省略的根项，不数隐藏子树中的目录；不改变磁盘或索引。
+
 compose 的固定引导、输出说明及资源包装由 `prompts/plugins/workspace.py` 管理；owner 解析引用、选择正文和组合 TaskPrompt，限制来自真实调用参数，见[固定模型文案设计](prompts.md)。
 
 WorkspaceReader 提供 owner 绑定的文本分页、全文可编辑读取和 blob 流式 Range。Text continuation 绑定实际文件 digest 以识别内容变化，但不形成 CAS；full 读取超过写入上限拒绝，归档视图 editable=false。Agent SDK 负责 generation/day lease，HTTP 不直接打开任意路径。

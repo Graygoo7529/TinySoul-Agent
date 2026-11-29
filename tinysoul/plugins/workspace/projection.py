@@ -7,11 +7,11 @@ from .config import DEFAULT_MAX_CONTEXT_TOKENS
 
 from collections import defaultdict
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Protocol
 
 from tinysoul.infra.concurrency import JoinedOperations
-from tinysoul.infra.continuation import ContinuationError, OpaqueContinuationCodec
+from tinysoul.infra.continuation import ContinuationError
 from tinysoul.infra.json import JsonObject, JsonValue, to_json_object
 from tinysoul.infra.tokens import estimate_text_tokens
 from tinysoul.kernel.context.errors import (
@@ -28,18 +28,13 @@ from tinysoul.kernel.context.segments import (
     SegmentSlot,
     TurnInfo,
 )
-from tinysoul.kernel.retrieval.disclosure import (
-    DisclosureHint,
-    DisclosurePage,
-    DisclosureUnit,
-    InspectPage,
-)
+from tinysoul.kernel.retrieval.disclosure import InspectPage
 from tinysoul.llm.protocol.messages import Message, UserMessage
 from tinysoul.prompts.plugins import workspace as prompt_text
 from tinysoul.runtime import RunScope, RuntimeException, Signal
 
 from .engine import WorkspaceArchiveView, WorkspaceEngine
-from .errors import WorkspaceContractError, WorkspaceError
+from .errors import WorkspaceContractError, WorkspaceError, WorkspaceNotFoundError
 from .failures import WorkspaceFailureKind
 from .runtime_bridge import RuntimeWorkspaceBridge
 from .storage.manifest import (
@@ -75,11 +70,17 @@ class WorkspaceResource:
 
 
 @dataclass(frozen=True)
+class DirectoryProjection:
+    text: str
+    compaction_summary: str = ""
+
+
+@dataclass(frozen=True)
 class WorkspaceSnapshot:
     """A complete current Workspace manifest projection."""
 
-    resources: tuple[WorkspaceResource, ...] = field(default_factory=tuple)
-    directory_text: str = ""
+    resources: tuple[WorkspaceResource, ...]
+    directory: DirectoryProjection
 
     def __post_init__(self) -> None:
         resources = tuple(self.resources)
@@ -147,7 +148,7 @@ class WorkspaceSegment:
     def render(self) -> tuple[Message, ...]:
         return (
             UserMessage.from_text(
-                self._snapshot.directory_text
+                self._snapshot.directory.text
                 if self._snapshot
                 else prompt_text.EMPTY_DIRECTORY,
                 label="workspace",
@@ -159,6 +160,9 @@ class WorkspaceSegment:
             {"ref": item.ref, "summary": item.summary}
             for item in (self._snapshot.resources if self._snapshot is not None else ())
         ]
+
+    def compaction_summary(self) -> str:
+        return self._snapshot.directory.compaction_summary if self._snapshot else ""
 
     async def close(self) -> None:
         self._snapshot = None
@@ -198,20 +202,23 @@ class ArchivedWorkspaceSegment:
     def __init__(self, view: WorkspaceArchiveView | None) -> None:
         self._view = view
         self._directory = (
-            directory_text(
+            directory_projection(
                 view.manifest,
                 view.max_context_tokens,
                 view.default_expand_depth,
                 root=f"workspace_archive:{view.day}",
             )
             if view
-            else ""
+            else DirectoryProjection("")
         )
 
     def render(self) -> tuple[Message, ...]:
         if self._view is None:
             return ()
-        return (UserMessage.from_text(self._directory, label="workspace_archive"),)
+        return (UserMessage.from_text(self._directory.text, label="workspace_archive"),)
+
+    def compaction_summary(self) -> str:
+        return self._directory.compaction_summary
 
     def seal(self) -> JsonObject:
         return {"source_day": self._view.day if self._view is not None else None}
@@ -235,91 +242,31 @@ class ArchivedWorkspaceSegment:
                 ContextInspectFailureReason.UNKNOWN_REF,
                 prompt_text.NO_ARCHIVED_WORKSPACE_IS_BOUND,
             )
-        root = f"workspace_archive:{view.day}"
-        directory = next(
-            (
-                item
-                for item in view.manifest.resources
-                if item.kind is WorkspaceResourceKind.DIRECTORY
-                and f"{root}/{item.relative_path}" == ref
-            ),
-            None,
-        )
-        if ref == root or directory is not None:
-            parent = directory.relative_path if directory else ""
-            page = DisclosurePage(
-                ref,
-                "archive_directory",
-                children=tuple(
-                    DisclosureHint(
-                        f"{root}/{item.relative_path}",
-                        item.relative_path,
-                        item.summary,
-                    )
-                    for item in view.manifest.resources
-                    if item.relative_path.rpartition("/")[0] == parent
-                ),
+        try:
+            operations = JoinedOperations()
+            page = await operations.run(
+                lambda: view.inspect(ref, continuation=continuation)
             )
-            return self._render_page(page, continuation)
-        record = next(
-            (
-                item
-                for item in view.manifest.resources
-                if ref == f"{root}/{item.relative_path}"
-            ),
-            None,
-        )
-        if record is None:
+            operations.check_cancelled()
+            return page
+        except ContinuationError as exc:
+            raise inspect_continuation_error(exc, ref=ref) from exc
+        except WorkspaceNotFoundError as exc:
             raise ContextInspectRequestError(
                 ContextInspectFailureReason.UNKNOWN_REF,
                 prompt_text.UNKNOWN_ARCHIVED_WORKSPACE_REFERENCE,
-            )
-        try:
-            operations = JoinedOperations()
-            read = await operations.run(lambda: view.read_text(record.ref))
-            operations.check_cancelled()
+            ) from exc
         except WorkspaceContractError as exc:
             raise ContextInspectRequestError(
-                ContextInspectFailureReason.UNKNOWN_REF,
-                prompt_text.ARCHIVED_RESOURCE_CANNOT_BE_READ_AS_TEXT,
+                ContextInspectFailureReason.INVALID_REF,
+                exc.feedback or prompt_text.INVALID_ARCHIVED_WORKSPACE_REFERENCE,
             ) from exc
         except WorkspaceError as exc:
             raise RuntimeWorkspaceBridge().from_workspace_error(exc) from exc
-        page = DisclosurePage(
-            ref,
-            "archive_text",
-            content=(
-                DisclosureUnit(
-                    ref,
-                    prompt_text.archived_text_title(
-                        record.relative_path, read.truncated
-                    ),
-                    read.text,
-                    {
-                        "source_day": view.day,
-                        "text": read.text,
-                        "truncated": read.truncated,
-                    },
-                ),
-            ),
-        )
-        return self._render_page(page, continuation)
-
-    @staticmethod
-    def _render_page(page: DisclosurePage, continuation: str | None) -> InspectPage:
-        try:
-            return page.render(
-                codec=OpaqueContinuationCodec(
-                    owner="workspace_archive", operation="inspect"
-                ),
-                max_chars=8000,
-                continuation=continuation,
-            )
-        except ContinuationError as exc:
-            raise inspect_continuation_error(exc, ref=page.ref) from exc
 
     async def close(self) -> None:
         self._view = None
+        self._directory = DirectoryProjection("")
 
 
 class ArchivedWorkspaceSegmentProvider:
@@ -363,13 +310,13 @@ class WorkspaceRuntimeBridge(Protocol):
     ) -> RuntimeException: ...
 
 
-def directory_text(
+def directory_projection(
     manifest: WorkspaceManifest,
     max_tokens: int,
     depth: int,
     *,
     root: str = "workspace:",
-) -> str:
+) -> DirectoryProjection:
     """Prepare once from a single index. No file reads or persistent expansion state."""
     children: dict[str, list[WorkspaceResourceRecord]] = defaultdict(list)
     latest: dict[str, int] = {}
@@ -409,7 +356,7 @@ def directory_text(
     header = prompt_text.directory_header(root)
     roots = sorted(children[""], key=lambda r: (low(r.relative_path), r.ref))
     if not roots:
-        return header + "\n" + prompt_text.EMPTY_DIRECTORY
+        return DirectoryProjection(header + "\n" + prompt_text.EMPTY_DIRECTORY)
 
     # Round line costs up independently: fitting lines never exceed the complete-text cap.
     def cost(row: str) -> int:
@@ -445,6 +392,7 @@ def directory_text(
             break
         level = following
     rows = [header]
+    collapsed = 0
     todo = list(reversed(roots))
     while todo:
         item = todo.pop()
@@ -453,9 +401,17 @@ def directory_text(
             todo.extend(
                 sorted(children[item.relative_path], key=lambda r: r.ref, reverse=True)
             )
+        elif item.kind is WorkspaceResourceKind.DIRECTORY and children.get(
+            item.relative_path
+        ):
+            collapsed += 1
+    summary = []
+    if collapsed:
+        summary.append(f"{collapsed} {'dir' if collapsed == 1 else 'dirs'} collapsed")
     if omitted:
         rows.append(prompt_text.root_folded(root, omitted))
-    return "\n".join(rows)
+        summary.append(f"{omitted} root {'item' if omitted == 1 else 'items'} folded")
+    return DirectoryProjection("\n".join(rows), ", ".join(summary))
 
 
 def workspace_snapshot(
@@ -468,7 +424,7 @@ def workspace_snapshot(
             WorkspaceResource(ref=record.ref, summary=record.summary)
             for record in manifest.resources
         ),
-        directory_text=directory_text(manifest, max_tokens, depth),
+        directory=directory_projection(manifest, max_tokens, depth),
     )
 
 
