@@ -214,7 +214,11 @@ function ConversationView() {
         onScroll={scroll.onScroll}
         onWheel={scroll.onWheel}
         onTouchStart={scroll.onTouchStart}
-        className="chat-grid min-h-0 flex-1 overflow-y-auto"
+        className={`chat-grid min-h-0 flex-1 overflow-y-auto ${
+          (snapshot?.question ?? pendingQuestion) !== null
+            ? "scroll-pb-[min(76vh,40rem)]"
+            : ""
+        }`}
       >
         <div ref={contentRef} className="mx-auto max-w-3xl space-y-8 px-4 py-6">
           {!historyView && chronologicalTurns.length > 0 && <div className="flex items-center text-[11px] text-fg-faint">

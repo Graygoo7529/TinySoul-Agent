@@ -258,5 +258,15 @@ export const traceMessages = {
   "trace.exitCode": "Exit {code}",
   "trace.attemptFailed": "Attempt failed ({reason})",
   "trace.imageType": "Image {type}",
-  "trace.modelCallCount": "{count} model calls"
+  "trace.modelCallCount": "{count} model calls",
+  "trace.inspectRecollection": "Folded progressive-disclosure record",
+  "trace.inspectHasMore": "More pages available",
+  "trace.inspectPartialCount": "{count} partial",
+  "trace.composeFragment": "Target fragment",
+  "trace.composeMode": "Write mode",
+  "trace.composeRange": "Target lines",
+  "trace.generatedChars": "Generated chars",
+  "trace.upsertedNodes": "Upserted nodes",
+  "trace.upsertedEdges": "Upserted edges",
+  "trace.retractedRefs": "Retracted"
 } as const;

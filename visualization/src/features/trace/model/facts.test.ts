@@ -78,16 +78,16 @@ function actionResult(
 
 describe("parseActionCall / parseActionResult / parseActionExecution", () => {
   it("narrows the payloads and rejects other events", () => {
-    const call = parseActionCall(actionCall("c1", "workspace.read", { ref: "workspace:a.md" }));
+    const call = parseActionCall(actionCall("c1", "workspace.inspect", { ref: "workspace:a.md" }));
     expect(call).toEqual({
       callId: "c1",
-      action: "workspace.read",
+      action: "workspace.inspect",
       domain: "workspace",
       sequence: 1,
       params: { ref: "workspace:a.md" },
     });
 
-    const result = parseActionResult(actionResult("c1", "workspace.read", "success", { text: "hi" }));
+    const result = parseActionResult(actionResult("c1", "workspace.inspect", "success", { text: "hi" }));
     expect(result?.status).toBe("success");
     expect(result?.invokeId).toBe("invoke_c1");
     expect(result?.payload).toEqual({ text: "hi" });
@@ -248,9 +248,9 @@ describe("buildTurnProcess", () => {
   });
   it("joins call/result/execution by call_id and places actions on the path", () => {
     const process = buildTurnProcess([
-      actionCall("c1", "workspace.read"),
+      actionCall("c1", "workspace.inspect"),
       event("action.execution", { invoke_id: "invoke_c1", call_id: "c1", state: "started" }, [TURN, CYCLE, PHASE3]),
-      actionResult("c1", "workspace.read", "success", { text: "hi" }),
+      actionResult("c1", "workspace.inspect", "success", { text: "hi" }),
     ]);
     expect(process.cycles).toHaveLength(1);
     const phase = process.cycles[0]!.phases.find((entry) => entry.phase === "phase3");
@@ -301,10 +301,10 @@ describe("buildTurnProcess", () => {
 
   it("orders actions by first event sequence even when results arrive out of order", () => {
     const process = buildTurnProcess([
-      actionCall("c1", "workspace.read"),
-      actionCall("c2", "workspace.list"),
-      actionResult("c2", "workspace.list", "success"),
-      actionResult("c1", "workspace.read", "success"),
+      actionCall("c1", "workspace.inspect"),
+      actionCall("c2", "workspace.search"),
+      actionResult("c2", "workspace.search", "success"),
+      actionResult("c1", "workspace.inspect", "success"),
     ]);
     const actions = process.cycles[0]!.phases.flatMap((phase) => phase.actions);
     expect(actions.map((trace) => trace.call?.callId)).toEqual(["c1", "c2"]);
@@ -373,25 +373,25 @@ describe("actionTraceStatus", () => {
 
 describe("locateAction", () => {
   const process = buildTurnProcess([
-    actionCall("c1", "workspace.read"),
-    actionCall("c2", "workspace.read"),
-    actionCall("c3", "workspace.list"),
+    actionCall("c1", "workspace.inspect"),
+    actionCall("c2", "workspace.inspect"),
+    actionCall("c3", "workspace.search"),
   ]);
 
   it("locates by call_id first", () => {
-    const trace = locateAction(process, { callId: "c2", action: "workspace.read", ordinal: 0 });
+    const trace = locateAction(process, { callId: "c2", action: "workspace.inspect", ordinal: 0 });
     expect(trace?.call?.callId).toBe("c2");
   });
 
   it("locates by the same-name ordinal without a call_id", () => {
-    const first = locateAction(process, { action: "workspace.read", ordinal: 0 });
-    const second = locateAction(process, { action: "workspace.read", ordinal: 1 });
+    const first = locateAction(process, { action: "workspace.inspect", ordinal: 0 });
+    const second = locateAction(process, { action: "workspace.inspect", ordinal: 1 });
     expect(first?.call?.callId).toBe("c1");
     expect(second?.call?.callId).toBe("c2");
   });
 
   it("falls back to the last same-named call when the ordinal overshoots", () => {
-    const trace = locateAction(process, { action: "workspace.read", ordinal: 9 });
+    const trace = locateAction(process, { action: "workspace.inspect", ordinal: 9 });
     expect(trace?.call?.callId).toBe("c2");
   });
 

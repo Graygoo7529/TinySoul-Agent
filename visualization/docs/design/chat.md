@@ -54,7 +54,7 @@ Details 的 Activity 恢复倒序、时间、All/Thinking/Actions/Context/Errors
 
 ## Context Inspector
 
-Chat 右上角 Context Inspector 提供四个子页：当前 Context、Session map、已加载 Home、已加载 Memory。Home/Memory 共用 background 页读取，活动 Turn 显示已安装内容，完成后显示 Session 中的结束快照并标明来源；无活动 Turn 时可读取最近会话。标题、ref 和短正文直接呈现，长正文就地展开，子页切换保留展开状态。它不会调用 `read_top`，也不会改变 Agent 的 Context 或 Home/Memory owner 状态。
+Chat 右上角 Context Inspector 提供四个子页：当前 Context、Session map、已加载 Home、已加载 Memory。当前 Context 总览使用 `ContextWindowBreakdown` 呈现后端 `/v2/context/overview` 返回的参考窗口、已用估算 token、斜纹预留区、压缩触发刻度，以及按 Background / Trace / Working 分组的段落预算模式、压缩摘要、Home 受保护基线/动态顶层双行展开和配置定位入口；进入单段面板后可查看段预算指标、已加载引用（含 `memory:current` 活动记忆读取）与渐进披露正文。Home/Memory 子页共用 background 页读取，活动 Turn 显示已安装内容，完成后显示 Session 中的结束快照并标明来源；无活动 Turn 时可读取最近会话。Session map 与语义注释卡片直接展示节点声明的 `turn_refs` 成员芯片及关系拓扑，空边说明与空证据列表自动省略。标题、ref 和短正文直接呈现，长正文就地展开，子页切换保留展开状态。它不会调用 `read_top`，也不会改变 Agent 的 Context 或 Home/Memory owner 状态。
 
 抽屉打开时绑定 Turn 和日期，Session map 使用同一来源日；当前 Context 总览不把历史快照解释成活动语境。旧 Session 没有背景正文时明确提示，不能重新读当前文件冒充旧正文。Markdown 链接保留资源、日期与 Turn 来源。
 

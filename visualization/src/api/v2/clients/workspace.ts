@@ -10,7 +10,6 @@
 import type {
   WorkspaceManifest,
   WorkspaceMutationResult,
-  WorkspaceTag,
   WorkspaceTextEdit,
   WorkspaceTextPage,
   WorkspaceTrashPage,
@@ -35,7 +34,7 @@ export function formatByteRange(range: ByteRange): string {
 export class WorkspaceClient {
   constructor(private readonly transport: V2Transport) {}
 
-  /** GET /v2/workspace/manifest — committed index (schema v4), no reconcile. */
+  /** GET /v2/workspace/manifest — committed index (schema v5), no reconcile. */
   manifest(
     params?: { day?: string },
     options?: RequestOptions,
@@ -124,17 +123,6 @@ export class WorkspaceClient {
     });
   }
 
-  /** PUT /v2/workspace/tags — replace the tag set; an empty list clears. */
-  setTags(
-    body: { ref: string; tags: WorkspaceTag[] },
-    options?: RequestOptions,
-  ): Promise<WorkspaceMutationResult> {
-    return this.transport.put<WorkspaceMutationResult>("/workspace/tags", {
-      ...options,
-      body,
-    });
-  }
-
   /** POST /v2/workspace/edit — 1–64 unique old_text matches, one commit. */
   edit(
     body: { ref: string; edits: WorkspaceTextEdit[] },
@@ -179,9 +167,9 @@ export class WorkspaceClient {
     });
   }
 
-  /** POST /v2/workspace/restore — restore by trash_ref. */
+  /** POST /v2/workspace/restore — restore by trash_ref or original ref. */
   restore(
-    body: { trash_ref: string },
+    body: { trash_ref: string } | { ref: string },
     options?: RequestOptions,
   ): Promise<WorkspaceMutationResult> {
     return this.transport.post<WorkspaceMutationResult>("/workspace/restore", {

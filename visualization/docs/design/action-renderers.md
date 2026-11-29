@@ -1,6 +1,6 @@
 # Action 渲染器覆盖矩阵（F4-B，计划 §9/§21.3）
 
-本文档记录 `src/features/trace/` 的 ActionRenderer 注册与覆盖情况。Action ID 以当前 Action Catalog 的 canonical 名称为准（`tinysoul/assets/common/configs/action/catalog/*/actions/*.toml` 的 `name`，共 62 个），注册表是 `registry.ts` 的 `ACTION_FAMILY` 显式映射：精确 Action ID → 一个主结果族 → 通用结构视图兜底。无别名、无旧名兼容映射。
+本文档记录 `src/features/trace/` 的 ActionRenderer 注册与覆盖情况。Action ID 以当前 Action Catalog 的 canonical 名称为准（`tinysoul/assets/common/configs/action/catalog/*/actions/*.toml` 的 `name`，共 56 个），注册表是 `registry.ts` 的 `ACTION_FAMILY` 显式映射：精确 Action ID → 一个主结果族 → 通用结构视图兜底。无别名、无旧名兼容映射。
 
 `registry.test.ts` 把下表 ID 全集作为快照断言：后端增删 Action 时，注册表、本矩阵与测试一起更新，不存在静默漂移。
 
@@ -9,7 +9,7 @@
 - 一个 Action 只选一个主结果族；族之间复用共享组件（引用按钮、事实行、Search 卡片、有界文本），不为每个 Action 复制组件。
 - 渲染器只处理呈现与导航，不执行后端动作；摘要行与展开内容全部来自该次调用真实记录的 payload/params，缺字段就少显示，不猜。
 - 事件是过程详情的定向读取来源；正式状态以 owner 投影为准。失败、未执行、取消、结果未知按正式执行状态分别展示，不压平成"工具返回文本"。
-- 未知 Action（例如更新后端的新动作）落入通用结构视图：保留可读 JSON（结果与调用参数），不吞掉结果。当前 Catalog 中没有任何已知 Action 以通用视图验收——全部 62 个 ID 都有明确族归属，见下表。
+- 未知 Action（例如更新后端的新动作）落入通用结构视图：保留可读 JSON（结果与调用参数），不吞掉结果。当前 Catalog 中没有任何已知 Action 以通用视图验收——全部 56 个 ID 都有明确族归属，见下表。
 
 ### 不虚构原则（全部渲染器共享）
 
@@ -74,29 +74,24 @@
 | web.fetch_with_defuddle | web | 页面标题 | 同上 | 同上 |
 | web.discover_pages | web | N pages · host | 来源、逐页目录（链接/visited-failed-candidate 状态/失败原因，截断显示+计数）、停止原因 | 页面链接 → 外部浏览器 |
 | workspace.search | search | 结果数 · workspace | Search 卡片 | item ref → Workspace；search_id → 模型 Inspector |
-| workspace.read | inspect | 目标 link | requested→actual 真实区间、所读文本、有界读取注记 | link → Workspace |
-| workspace.list | inspect | N resources | 目录页、next_offset | link → Workspace |
-| workspace.trash_list | inspect | N resources | 回收站 items（可点原 link + tags + trash ref），不落 JsonTree | link → Workspace |
-| workspace.analyze | analysis | intent — 摘要 | 实际分析内容、来源、coverage（complete/files_loaded/source_chars） | sources → Workspace；模型调用 |
-| workspace.describe | analysis | 摘要 | 资源描述结果 | link → Workspace |
-| workspace.compose | analysis | 摘要 | 生成内容、产物 | 产物 → Workspace |
+| workspace.inspect | inspect | 所读 ref / 首行摘录 | `DisclosurePage` 内容（带行号/覆盖区间、目录子项、续页提示）或已完成轮次的 `inspected: true` 覆盖回忆 | ref → Workspace（含 `workspace_archive:`） |
+| workspace.compose | analysis | 目标 ref · 片段 · 生成字数 | 指令、参考引用、定位片段/模式/行区间、产物资源 | 产物 → Workspace |
 | workspace.convert_with_pypdf | analysis | 转换产物 | converter、产物 markdown、视觉引用、警告码 | 产物 → Workspace |
 | workspace.convert_with_markitdown | analysis | 转换产物 | 同上 | 产物 → Workspace |
-| workspace.write | write | 目标 link | 操作 + locator + 无 before/after 注记 | link → Workspace |
-| workspace.append | write | 目标 link | 同上 | link → Workspace |
-| workspace.edit | write | 目标 link | 同上 | link → Workspace |
-| workspace.mkdir | write | 目标 link | 同上 | link → Workspace |
-| workspace.move | write | 目标 link | 同上 | link → Workspace |
-| workspace.delete | write | 目标 link | 同上（移入回收站语义由后端表达） | link → Workspace |
-| workspace.tag | write | 目标 link | 同上 | link → Workspace |
-| workspace.restore | write | 目标 link | 同上 | link → Workspace |
+| workspace.create | write | 目标 ref | 写入内容预览、操作 + locator + 无 before/after 注记 | ref → Workspace |
+| workspace.append | write | 目标 ref | 同上 | ref → Workspace |
+| workspace.edit | write | N 项编辑 | `replace` 行级差异或 `before/after` 锚点上下文插入预览 + 产出引用 | ref → Workspace |
+| workspace.mkdir | write | 目标 ref | 操作 + locator | ref → Workspace |
+| workspace.move | write | 目标 ref | 来源与目标 locator | ref → Workspace |
+| workspace.delete | write | 目标 ref | 移入回收站事实（`trash_ref` 保持非路由单宽句柄） | ref → Workspace |
+| workspace.restore | write | 目标 ref | 按 `trash_ref` 或原 `ref` 恢复后的资源引用 | ref → Workspace |
 
 ## 代表性样例（测试锚点）
 
 每个族选能区分真实行为的样例，不为每个 Action 复制用例：
 
 - **search**：`searchResultView.test.tsx` 用契约 fixture `search-evidence.json`——真实 evidence 高亮（码点映射含 emoji/CJK）、无 matches 片段如实显示、双分数分离、覆盖注记与 continuation 提示。
-- **inspect / write / web / analysis / execution / job-control / acp / mcp / session-organize / reflection-write / core-dialog / generic**：族视图经 `actionGlimpse.test.tsx`（写入无 before/after 注记、失败 feedback、执行态区分；discover_pages 逐页目录与失败原因、analyze coverage 行、read 的 requested→actual 区间、trash_list 可点 link+tags 列表）与 `panels.test.tsx`（失败详情、无 result 说明、模块域关联模型调用、Job 分页）覆盖；generic 兜底由 `registry.test.ts` 的未知 ID 断言与 `FAMILY_VIEWS.generic` 存在性保证。
+- **inspect / write / web / analysis / execution / job-control / acp / mcp / session-organize / reflection-write / core-dialog / generic**：族视图经 `ActivityGlimpse.test.tsx`（`edit` 替换与锚点插入预览、失败 feedback、`discover_pages` 逐页目录与失败原因、`compose` 与 `convert_with_*` 摘要、`DisclosurePage` 正文预览）与 `panels.test.tsx`（`DisclosurePage` 行号与 `inspected` 回忆卡、失败详情、无 result 说明、模块域关联模型调用、Job 分页）覆盖；generic 兜底由 `registry.test.ts` 的未知 ID 断言与 `FAMILY_VIEWS.generic` 存在性保证。
 
 ## 已知边界
 

@@ -258,5 +258,15 @@ export const traceMessages = {
   "trace.exitCode": "退出码 {code}",
   "trace.attemptFailed": "调用失败（{reason}）",
   "trace.imageType": "图片 {type}",
-  "trace.modelCallCount": "{count} 次模型调用"
+  "trace.modelCallCount": "{count} 次模型调用",
+  "trace.inspectRecollection": "已折叠的渐进读取记录",
+  "trace.inspectHasMore": "尚有后续分页",
+  "trace.inspectPartialCount": "{count} 项部分读取",
+  "trace.composeFragment": "目标片段",
+  "trace.composeMode": "写入模式",
+  "trace.composeRange": "覆盖行区间",
+  "trace.generatedChars": "生成字符",
+  "trace.upsertedNodes": "新增 / 更新节点",
+  "trace.upsertedEdges": "新增 / 更新关系",
+  "trace.retractedRefs": "撤回解释"
 } as const;

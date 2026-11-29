@@ -41,14 +41,14 @@ describe("preset strategy model", () => {
     const definition = decodePresetDefinition({
       values: {
         "loop.user.max_cycles": 12,
-        "session.max_background_chars": 64000,
+        "session.context.max_tokens": 32768,
       },
       retrieval: {},
       include_budgets: true,
     });
     expect(definition === null ? [] : budgetSummary(definition)).toEqual([
       { path: "loop.user.max_cycles", value: 12 },
-      { path: "session.max_background_chars", value: 64000 },
+      { path: "session.context.max_tokens", value: 32768 },
     ]);
   });
 

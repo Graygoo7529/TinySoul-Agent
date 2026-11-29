@@ -47,12 +47,20 @@ export function AcpPage() {
             "capabilities.subagent.max_output_chars",
             "capabilities.subagent.max_collect_chars",
             "capabilities.subagent.max_brief_chars",
+            "capabilities.subagent.max_connections_tokens",
+            "capabilities.subagent.connections_target_ratio",
           ]}
           overrides={{
             "capabilities.subagent.max_connections": { min: 1 },
             "capabilities.subagent.connect_timeout_seconds": { min: 1 },
             "capabilities.subagent.max_runtime_seconds": { min: 1 },
             "capabilities.subagent.stop_timeout_seconds": { min: 1 },
+            "capabilities.subagent.max_connections_tokens": { min: 1 },
+            "capabilities.subagent.connections_target_ratio": {
+              min: 0.01,
+              max: 1,
+              slider: { min: 0.2, max: 1, step: 0.05 },
+            },
           }}
         />
       </>}

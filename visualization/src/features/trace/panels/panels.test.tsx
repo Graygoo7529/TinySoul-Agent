@@ -201,7 +201,7 @@ describe("ProcessPanel", () => {
   const processEvents = [
     event("action.call", 10, {
       call_id: "c1",
-      action: "workspace.read",
+      action: "workspace.inspect",
       domain: "workspace",
       sequence: 1,
       params: { ref: "workspace:a.md" },
@@ -209,7 +209,7 @@ describe("ProcessPanel", () => {
     event("action.result", 20, {
       result_id: "r1",
       call_id: "c1",
-      action: "workspace.read",
+      action: "workspace.inspect",
       status: "success",
       stage: "execute",
       sequence: 1,
@@ -245,7 +245,7 @@ describe("ProcessPanel", () => {
     clickPhase("phase3");
     const text = container.textContent ?? "";
     expect(text).toContain("Cycle 1");
-    expect(text).toContain("workspace.read");
+    expect(text).toContain("workspace.inspect");
     expect(text).toContain(t("trace.status.success"));
     expect(text).toContain("execution.run");
     // The expanded phase shows the action's result gist inline (payload text).
@@ -260,7 +260,7 @@ describe("ProcessPanel", () => {
       event("llm.task.started", 20, { task_id: "t1", consumer: "loop.phase1", target: "default", profile: "control" }, [TURN, CYCLE, PHASE1]),
       event("llm.model.response", 30, { task_id: "t1", usage: { input_tokens: 100, output_tokens: 5 } }, [TURN, CYCLE, PHASE1]),
       event("action.result", 40, {
-        result_id: "r1", call_id: "c1", action: "workspace.read", status: "failed",
+        result_id: "r1", call_id: "c1", action: "workspace.inspect", status: "failed",
         stage: "execute", sequence: 1, domain: "workspace", invoke_id: "invoke_c1",
         batch_id: "b1", failure: { reason: "execution_failed", scope: "action", disposition: "change_request", feedback: "boom" }, payload: null,
       }, [TURN, CYCLE, PHASE3]),
@@ -288,7 +288,7 @@ describe("ProcessPanel", () => {
     await flush();
     clickButton(t("trace.process"));
     clickPhase("phase3");
-    clickButton("workspace.read");
+    clickButton("workspace.inspect");
     const entries = useInspectorStore.getState().entries;
     expect(entries).toHaveLength(1);
     expect(entries[0]!.key).toContain("trace:action:contract-turn:c1");
@@ -310,15 +310,15 @@ describe("ActionDetailPanel", () => {
   it("locates by the same-name ordinal and renders the failure honestly", async () => {
     serveEvents([
       event("action.call", 10, {
-        call_id: "c1", action: "workspace.write", domain: "workspace", sequence: 1,
-        params: { ref: "workspace:a.md", content: "v1" },
+        call_id: "c1", action: "workspace.create", domain: "workspace", sequence: 1,
+        params: { target_ref: "workspace:a.md", text: "v1" },
       }, [TURN, CYCLE, PHASE2]),
       event("action.call", 20, {
-        call_id: "c2", action: "workspace.write", domain: "workspace", sequence: 2,
-        params: { ref: "workspace:b.md", content: "v2" },
+        call_id: "c2", action: "workspace.create", domain: "workspace", sequence: 2,
+        params: { target_ref: "workspace:b.md", text: "v2" },
       }, [TURN, CYCLE, PHASE2]),
       event("action.result", 30, {
-        result_id: "r2", call_id: "c2", action: "workspace.write",
+        result_id: "r2", call_id: "c2", action: "workspace.create",
         status: "failed", stage: "hook", sequence: 2, domain: "workspace",
         invoke_id: "invoke_c2", batch_id: "b1",
         failure: { reason: "hook_rejected", scope: "action", disposition: "change_request", feedback: "write rejected by hook" },
@@ -330,7 +330,7 @@ describe("ActionDetailPanel", () => {
         epoch={epoch}
         turnId={TURN_ID}
         day="2026-09-29"
-        selector={{ action: "workspace.write", ordinal: 1 }}
+        selector={{ action: "workspace.create", ordinal: 1 }}
       />,
     );
     await flush();
@@ -407,83 +407,45 @@ describe("ActionDetailPanel", () => {
     expect(entries[0]!.key).toContain("trace:model:llm:task_7");
   });
 
-  it("renders analysis intent, actual sources and the Markdown report", async () => {
+  it("renders workspace.compose fragment facts and conversion outputs without fabricating narrative", async () => {
     serveEvents([
       event("action.call", 10, {
-        call_id: "c1", action: "workspace.analyze", domain: "workspace", sequence: 1,
-        params: { intent: "核对容量恢复边界", references: ["workspace:src/context.ts"] },
+        call_id: "c1", action: "workspace.compose", domain: "workspace", sequence: 1,
+        params: {
+          target_ref: "workspace:reports/weekly.md#summary",
+          instruction: "汇总本周结果",
+          references: ["workspace:src/context.ts"],
+          mode: "after",
+        },
       }, [TURN, CYCLE, PHASE2]),
       event("action.result", 20, {
-        result_id: "r1", call_id: "c1", action: "workspace.analyze",
+        result_id: "r1", call_id: "c1", action: "workspace.compose",
         status: "success", stage: "execute", sequence: 1, domain: "workspace",
         invoke_id: "invoke_c1", batch_id: "b1", failure: null,
         payload: {
-          intent: "核对容量恢复边界",
-          answer: "# 容量恢复分析\n\n## 结论\n\n先回收 **Context**，再重建 `MessageStack`。",
-          sources: [{ ref: "workspace:src/context.ts", size: 1200 }],
-          coverage: { complete: true, files_loaded: 1, source_chars: 1200 },
+          ref: "workspace:reports/weekly.md",
+          kind: "text",
+          media_type: "text/markdown",
+          size: 8420,
+          summary: "Markdown, 8420 bytes",
+          fragment: "summary",
+          mode: "after",
+          target_range: { start_line: 12, end_line: 24 },
+          generated_chars: 640,
         },
       }, [TURN, CYCLE, PHASE3]),
     ]);
     render(
       <ActionDetailPanel epoch={epoch} turnId={TURN_ID} day="2026-09-29"
-        selector={{ callId: "c1", action: "workspace.analyze", ordinal: 0 }} />,
+        selector={{ callId: "c1", action: "workspace.compose", ordinal: 0 }} />,
     );
     await flush();
     expect(container.textContent).toContain(t("trace.planningInput"));
     expect(container.textContent).toContain(t("trace.executionResult"));
-    expect(container.textContent).toContain("核对容量恢复边界");
-    expect(container.querySelector(".md-body h1")?.textContent).toBe("容量恢复分析");
-    expect(container.querySelector(".md-body strong")?.textContent).toBe("Context");
-    expect(container.querySelector(".md-body code")?.textContent).toBe("MessageStack");
-    expect(container.textContent).toContain(t("trace.reportReferences", { count: 1 }));
-    expect(container.textContent).toContain(t("trace.sourceChars", { count: 1200 }));
-  });
-
-  it("shows describe output as text without fabricating compose narrative", async () => {
-    serveEvents([
-      event("action.call", 10, {
-        call_id: "c1", action: "workspace.describe", domain: "workspace", sequence: 1,
-        params: { target_ref: "workspace:docs/context.md", instruction: "说明职责" },
-      }, [TURN, CYCLE, PHASE2]),
-      event("action.result", 20, {
-        result_id: "r1", call_id: "c1", action: "workspace.describe",
-        status: "success", stage: "execute", sequence: 1, domain: "workspace",
-        invoke_id: "invoke_c1", batch_id: "b1", failure: null,
-        payload: { ref: "workspace:docs/context.md", description: "记录 Context 的装配与恢复职责。" },
-      }, [TURN, CYCLE, PHASE3]),
-    ]);
-    render(
-      <ActionDetailPanel epoch={epoch} turnId={TURN_ID} day="2026-09-29"
-        selector={{ callId: "c1", action: "workspace.describe", ordinal: 0 }} />,
-    );
-    await flush();
-    expect(container.textContent).toContain(t("chat.resourceDescription"));
-    expect(container.textContent).toContain("记录 Context 的装配与恢复职责。");
-
-    serveEvents([
-      event("action.call", 30, {
-        call_id: "c2", action: "workspace.compose", domain: "workspace", sequence: 1,
-        params: { target_ref: "workspace:reports/weekly.md", instruction: "汇总本周结果" },
-      }, [TURN, CYCLE, PHASE2]),
-      event("action.result", 40, {
-        result_id: "r2", call_id: "c2", action: "workspace.compose",
-        status: "success", stage: "execute", sequence: 1, domain: "workspace",
-        invoke_id: "invoke_c2", batch_id: "b1", failure: null,
-        payload: {
-          ref: "workspace:reports/weekly.md", kind: "text", media_type: "text/markdown",
-          size: 8420, description: "产物元数据，不是生成正文",
-        },
-      }, [TURN, CYCLE, PHASE3]),
-    ]);
-    render(
-      <ActionDetailPanel epoch={epoch} turnId={TURN_ID} day="2026-09-29"
-        selector={{ callId: "c2", action: "workspace.compose", ordinal: 0 }} />,
-    );
-    await flush();
     expect(container.textContent).toContain("汇总本周结果");
     expect(container.textContent).toContain("workspace:reports/weekly.md");
-    expect(container.textContent).not.toContain("产物元数据，不是生成正文");
+    expect(container.textContent).toContain("#summary");
+    expect(container.textContent).toContain(t("trace.lineRange", { start: 12, end: 24 }));
     expect(container.querySelector(".md-body")).toBeNull();
   });
 
@@ -580,62 +542,83 @@ describe("ActionDetailPanel", () => {
     expect(container.textContent).toContain("API reference");
   });
 
-  it("renders workspace.read line numbers only when an actual or requested start exists", async () => {
+  it("renders workspace.inspect DisclosurePage line numbers, complete narratives, and compacted recollections", async () => {
     serveEvents([
       event("action.call", 10, {
-        call_id: "c1", action: "workspace.read", domain: "workspace", sequence: 1,
-        params: { ref: "workspace:src/context.ts", start_line: 120, end_line: 140 },
+        call_id: "c1", action: "workspace.inspect", domain: "workspace", sequence: 1,
+        params: { ref: "workspace:src/context.ts#L120-L121" },
       }, [TURN, CYCLE, PHASE2]),
       event("action.result", 20, {
-        result_id: "r1", call_id: "c1", action: "workspace.read",
+        result_id: "r1", call_id: "c1", action: "workspace.inspect",
         status: "success", stage: "execute", sequence: 1, domain: "workspace",
         invoke_id: "invoke_c1", batch_id: "b1", failure: null,
         payload: {
-          ref: "workspace:src/context.ts",
-          requested: { start_line: 120, end_line: 140, cursor: 0, max_chars: 4000 },
-          actual: { start: { line: 120, column: 1 }, end: { line: 126, column: 48 } },
-          text: "alpha\nbeta", truncated: true,
+          ref: "workspace:src/context.ts#L120-L121",
+          title: "src/context.ts",
+          view: "content",
+          items: [
+            {
+              ref: "workspace:src/context.ts#L120-L121",
+              title: "src/context.ts",
+              narrative: "alpha\nbeta\n",
+              coverage: { start: 0, end: 11, total: 11, complete: true, start_line: 120, end_line: 121 },
+            },
+          ],
+          next_continuation: "tok_2",
         },
       }, [TURN, CYCLE, PHASE3]),
     ]);
     render(
       <ActionDetailPanel epoch={epoch} turnId={TURN_ID} day="2026-09-29"
-        selector={{ callId: "c1", action: "workspace.read", ordinal: 0 }} />,
+        selector={{ callId: "c1", action: "workspace.inspect", ordinal: 0 }} />,
     );
     await flush();
     expect([...container.querySelectorAll("[data-line-number]")].map((node) => node.textContent))
       .toEqual(["120", "121"]);
+    expect(container.textContent).toContain(t("trace.boundedRead"));
 
     serveEvents([
       event("action.call", 30, {
-        call_id: "c2", action: "workspace.read", domain: "workspace", sequence: 1,
-        params: { ref: "workspace:src/context.ts", start_line: 42 },
+        call_id: "c2", action: "workspace.inspect", domain: "workspace", sequence: 1,
+        params: { ref: "workspace:src/context.ts" },
       }, [TURN, CYCLE, PHASE2]),
       event("action.result", 40, {
-        result_id: "r2", call_id: "c2", action: "workspace.read",
+        result_id: "r2", call_id: "c2", action: "workspace.inspect",
         status: "success", stage: "execute", sequence: 1, domain: "workspace",
         invoke_id: "invoke_c2", batch_id: "b1", failure: null,
         payload: {
-          ref: "workspace:src/context.ts", requested: { start_line: 42 },
-          actual: null, text: "first\nsecond",
+          inspected: true,
+          ref: "workspace:src/context.ts",
+          title: "src/context.ts",
+          view: "content",
+          item_count: 1,
+          partial_count: 0,
+          has_more: false,
+          coverage: [
+            {
+              ref: "workspace:src/context.ts",
+              title: "src/context.ts",
+              coverage: { start: 0, end: 240, total: 240, complete: true, start_line: 1, end_line: 18 },
+            },
+          ],
         },
       }, [TURN, CYCLE, PHASE3]),
     ]);
     render(
       <ActionDetailPanel epoch={epoch} turnId={TURN_ID} day="2026-09-29"
-        selector={{ callId: "c2", action: "workspace.read", ordinal: 0 }} />,
+        selector={{ callId: "c2", action: "workspace.inspect", ordinal: 0 }} />,
     );
     await flush();
-    expect([...container.querySelectorAll("[data-line-number]")].map((node) => node.textContent))
-      .toEqual(["42", "43"]);
+    expect(container.textContent).toContain(t("trace.inspectRecollection"));
+    expect(container.textContent).toContain("L1–L18");
 
     serveEvents([
       event("action.call", 50, {
-        call_id: "c3", action: "workspace.read", domain: "workspace", sequence: 1,
+        call_id: "c3", action: "workspace.inspect", domain: "workspace", sequence: 1,
         params: { ref: "workspace:src/context.ts" },
       }, [TURN, CYCLE, PHASE2]),
       event("action.result", 60, {
-        result_id: "r3", call_id: "c3", action: "workspace.read",
+        result_id: "r3", call_id: "c3", action: "workspace.inspect",
         status: "success", stage: "execute", sequence: 1, domain: "workspace",
         invoke_id: "invoke_c3", batch_id: "b1", failure: null,
         payload: { ref: "workspace:src/context.ts", text: "plain text" },
@@ -643,7 +626,7 @@ describe("ActionDetailPanel", () => {
     ]);
     render(
       <ActionDetailPanel epoch={epoch} turnId={TURN_ID} day="2026-09-29"
-        selector={{ callId: "c3", action: "workspace.read", ordinal: 0 }} />,
+        selector={{ callId: "c3", action: "workspace.inspect", ordinal: 0 }} />,
     );
     await flush();
     expect(container.querySelectorAll("[data-line-number]")).toHaveLength(0);
@@ -813,7 +796,7 @@ describe("trace entries", () => {
     act(() => {
       pushActionDetail(epoch, TURN_ID, "2026-09-29", {
         callId: "c1",
-        action: "workspace.read",
+        action: "workspace.inspect",
         ordinal: 0,
       });
       pushJobDetail(epoch, TURN_ID, "2026-09-29", "job_1");

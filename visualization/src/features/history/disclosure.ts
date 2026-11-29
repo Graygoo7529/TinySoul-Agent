@@ -103,6 +103,7 @@ export interface AnnotationNodeView {
   title: string;
   body: string;
   status: string;
+  turnRefs: string[];
   sourceRefs: string[];
 }
 
@@ -151,6 +152,9 @@ export function parseAnnotation(item: JsonObject): AnnotationView | null {
     };
   }
   if (typeof item.title === "string") {
+    const turnRefs = Array.isArray(item.turn_refs)
+      ? item.turn_refs.filter((ref): ref is string => typeof ref === "string")
+      : [];
     return {
       family: "node",
       ref: item.ref,
@@ -158,6 +162,7 @@ export function parseAnnotation(item: JsonObject): AnnotationView | null {
       title: item.title,
       body,
       status,
+      turnRefs,
       sourceRefs,
     };
   }
@@ -173,7 +178,7 @@ export function splitAnnotationClue(clue: string): {
   status: string | null;
   text: string;
 } {
-  const match = /^(active|retracted): ([\s\S]*)$/.exec(clue);
+  const match = /^(active|retracted):\s*([\s\S]*)$/.exec(clue);
   if (match === null) return { status: null, text: clue };
   return { status: match[1] ?? null, text: match[2] ?? "" };
 }

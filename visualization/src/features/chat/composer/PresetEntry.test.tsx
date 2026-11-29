@@ -51,7 +51,7 @@ const OTHER_DETAIL: Preset = {
       "loop.cycle.phase1_task_profile": "frame-phase1",
       "loop.cycle.phase2_task_profile": "frame-phase2",
       "loop.user.max_cycles": 16,
-      "session.max_background_chars": 48000,
+      "session.context.max_tokens": 32768,
     },
     retrieval: {},
     include_budgets: true,

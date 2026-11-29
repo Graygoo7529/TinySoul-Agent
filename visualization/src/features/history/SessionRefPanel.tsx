@@ -36,6 +36,7 @@ import {
   parseDisclosureItems,
   sessionTurnId,
   shortRef,
+  type AnnotationEdgeView,
   type AnnotationView,
 } from "./disclosure";
 import { HintRow, historyClients, SequenceStatus } from "./panelShared";
@@ -70,13 +71,31 @@ export function SessionRefPanel({
     [day, targetRef, query],
   );
   const parsed = useMemo(() => parseDisclosureItems(seq.items), [seq.items]);
+  const { primaryContent, adjacentEdges } = useMemo(() => {
+    const primary: JsonObject[] = [];
+    const edges: AnnotationEdgeView[] = [];
+    for (const item of parsed.content) {
+      const annotation = parseAnnotation(item);
+      if (
+        annotation !== null &&
+        annotation.family === "edge" &&
+        annotation.ref !== targetRef
+      ) {
+        edges.push(annotation);
+      } else {
+        primary.push(item);
+      }
+    }
+    return { primaryContent: primary, adjacentEdges: edges };
+  }, [parsed.content, targetRef]);
   const turnId = sessionTurnId(targetRef);
 
   const exhausted =
     !seq.loading && seq.next === null && seq.error === null;
   const nothing =
     exhausted &&
-    parsed.content.length === 0 &&
+    primaryContent.length === 0 &&
+    adjacentEdges.length === 0 &&
     parsed.children.length === 0 &&
     parsed.relations.length === 0 &&
     parsed.sources.length === 0;
@@ -123,12 +142,20 @@ export function SessionRefPanel({
         </div>
       )}
 
-      {parsed.content.map((item, index) => (
+      {primaryContent.map((item, index) => (
         <ContentCard key={contentKey(item, index)} epoch={epoch} day={day} item={item} />
       ))}
 
-      {parsed.relations.length > 0 && (
+      {(adjacentEdges.length > 0 || parsed.relations.length > 0) && (
         <PanelSection title={t("history.relations")}>
+          {adjacentEdges.map((edge) => (
+            <AdjacentEdgeRow
+              key={edge.ref}
+              epoch={epoch}
+              day={day}
+              edge={edge}
+            />
+          ))}
           {parsed.relations.map((relation, index) => (
             <RelationRow
               key={`${relation.source}-${relation.relation}-${relation.target}-${index}`}
@@ -516,6 +543,18 @@ function AnnotationCard({
           >
             {item.title}
           </div>
+          {item.turnRefs.length > 0 && (
+            <div className="mt-2 space-y-1">
+              <div className="text-[10px] font-medium tracking-wide text-fg-faint uppercase">
+                {t("history.memberTurns")}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {item.turnRefs.map((turnRef) => (
+                  <RefChip key={turnRef} epoch={epoch} day={day} ref_={turnRef} />
+                ))}
+              </div>
+            </div>
+          )}
         </>
       ) : (
         <>
@@ -571,6 +610,56 @@ function EndpointChip({
     >
       <span className="truncate">{shortRef(ref_)}</span>
     </button>
+  );
+}
+
+function AdjacentEdgeRow({
+  epoch,
+  day,
+  edge,
+}: {
+  epoch: number;
+  day: string;
+  edge: AnnotationEdgeView;
+}) {
+  const { t } = useI18n();
+  const retracted = edge.status === "retracted";
+  return (
+    <div
+      className={`rounded-lg border border-line bg-bg-elev px-3 py-2 text-[12px] ${
+        retracted ? "opacity-60" : ""
+      }`}
+    >
+      <div className="flex flex-wrap items-center gap-1.5">
+        <EndpointChip epoch={epoch} day={day} ref_={edge.source} />
+        <button
+          type="button"
+          title={edge.ref}
+          onClick={() => pushSessionRef(epoch, day, edge.ref)}
+          className="inline-flex shrink-0 items-center gap-1 rounded px-1 py-0.5 transition-colors hover:bg-hover"
+        >
+          <ArrowRight size={10} className="text-fg-faint" />
+          <Badge tone="purple">{edge.relation}</Badge>
+        </button>
+        <EndpointChip epoch={epoch} day={day} ref_={edge.target} />
+        {retracted && <Badge tone="yellow">{t("history.retracted")}</Badge>}
+        <Badge tone="accent" className="ml-auto">
+          {t("history.interpretation")}
+        </Badge>
+      </div>
+      {edge.body !== "" && (
+        <div className="mt-1.5 text-fg-muted">
+          <Markdown density="compact">{edge.body}</Markdown>
+        </div>
+      )}
+      {edge.sourceRefs.length > 0 && (
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
+          {edge.sourceRefs.map((ref) => (
+            <RefChip key={ref} epoch={epoch} day={day} ref_={ref} />
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 

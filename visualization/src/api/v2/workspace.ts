@@ -7,9 +7,9 @@
 
 import type { ContentFragment, ContinuationPage, ResourceLocator } from "./common";
 
-export type WorkspaceTag = "pinned" | "tmp" | "important" | (string & {});
+export type WorkspaceEditPosition = "replace" | "before" | "after";
 
-/** Manifest resource record (WorkspaceManifest record to_json). */
+/** Manifest resource record (WorkspaceManifest record to_json, schema v5). */
 export interface WorkspaceResourceRecord {
   ref: string;
   relative_path: string;
@@ -19,12 +19,10 @@ export interface WorkspaceResourceRecord {
   summary: string;
   size: number;
   mtime_ns: number;
-  description: string;
-  tags: WorkspaceTag[];
   [key: string]: unknown;
 }
 
-/** GET /v2/workspace/manifest (manifest schema v4). */
+/** GET /v2/workspace/manifest (manifest schema v5). */
 export interface WorkspaceManifest {
   schema_version: number;
   day: string;
@@ -67,6 +65,7 @@ export interface WorkspaceMutationResult {
 export interface WorkspaceTextEdit {
   old_text: string;
   new_text: string;
+  position?: WorkspaceEditPosition;
 }
 
 /**

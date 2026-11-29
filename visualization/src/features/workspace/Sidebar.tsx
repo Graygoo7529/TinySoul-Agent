@@ -52,7 +52,6 @@ import {
   buildWorkspaceTree,
   fileKindIcon,
   filterWorkspaceTree,
-  TAG_TONES,
   type WorkspaceTreeNode,
 } from "./tree";
 
@@ -347,6 +346,7 @@ function TreeNodeRow({
   const ref = `workspace:${node.path}`;
 
   if (node.kind === "directory") {
+    const selected = selectedLink === ref;
     return (
       <div
         onDrop={(event) => onDrop(event, node.path)}
@@ -355,30 +355,44 @@ function TreeNodeRow({
           onDragOver(event);
         }}
       >
-        <button
-          type="button"
-          onClick={() => setCollapsed((value) => !value)}
-          className="flex h-6.5 w-full items-center gap-1 rounded-md px-1 text-left text-[12.5px] text-fg-muted hover:bg-hover"
-          style={{ paddingLeft: `${depth * 12 + 4}px` }}
-          title={node.path}
+        <div
+          className={`flex h-6.5 w-full items-center rounded-md pr-1 text-[12.5px] transition-colors ${
+            selected ? "bg-accent-soft text-accent" : "text-fg-muted hover:bg-hover"
+          }`}
+          style={{ paddingLeft: `${depth * 12 + 2}px` }}
         >
-          {collapsed ? (
-            <ChevronRight size={12} className="shrink-0 text-fg-faint" />
-          ) : (
-            <ChevronDown size={12} className="shrink-0 text-fg-faint" />
-          )}
-          <FolderIcon size={13} className="shrink-0 text-fg-faint" />
-          <span className="min-w-0 flex-1 truncate">{node.name}</span>
-          {node.record?.tags.map((tag) => (
-            <Badge
-              key={tag}
-              tone={TAG_TONES[tag] ?? "gray"}
-              className="px-1 text-[9.5px] opacity-80"
-            >
-              {tag}
-            </Badge>
-          ))}
-        </button>
+          <button
+            type="button"
+            aria-label={node.name}
+            onClick={() => setCollapsed((value) => !value)}
+            className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-fg-faint hover:text-fg"
+          >
+            {collapsed ? (
+              <ChevronRight size={12} className="shrink-0" />
+            ) : (
+              <ChevronDown size={12} className="shrink-0" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (node.record !== null) {
+                select(ref);
+              } else {
+                setCollapsed((value) => !value);
+              }
+            }}
+            onDoubleClick={() => setCollapsed((value) => !value)}
+            className="flex h-full min-w-0 flex-1 items-center gap-1.5 text-left"
+            title={node.path}
+          >
+            <FolderIcon
+              size={13}
+              className={`shrink-0 ${selected ? "text-accent" : "text-domain-workspace opacity-80"}`}
+            />
+            <span className="min-w-0 flex-1 truncate">{node.name}</span>
+          </button>
+        </div>
         {!collapsed && (
           <TreeLevel
             nodes={node.children}
@@ -397,15 +411,14 @@ function TreeNodeRow({
     node.record !== null
       ? fileKindIcon(node.record)
       : { Icon: FileIcon, className: "text-fg-faint" };
-  const tags = node.record?.tags ?? [];
   return (
     <button
       type="button"
       onClick={() => select(ref)}
-      className={`flex h-6.5 w-full items-center gap-1 rounded-md px-1 text-left text-[12.5px] ${
+      className={`flex h-6.5 w-full items-center gap-1.5 rounded-md px-1 text-left text-[12.5px] transition-colors ${
         selected ? "bg-accent-soft text-accent" : "text-fg-muted hover:bg-hover"
       }`}
-      style={{ paddingLeft: `${depth * 12 + 17}px` }}
+      style={{ paddingLeft: `${depth * 12 + 22}px` }}
       title={
         node.record !== null
           ? t("workspace.fileModified", { path: node.path, date: formatDateTime(node.record.mtime_ns / 1e9) })
@@ -420,15 +433,6 @@ function TreeNodeRow({
           title={t("workspace.unsavedEdits")}
         />
       )}
-      {tags.map((tag) => (
-        <Badge
-          key={tag}
-          tone={TAG_TONES[tag] ?? "gray"}
-          className="px-1 text-[9.5px] opacity-80"
-        >
-          {tag}
-        </Badge>
-      ))}
     </button>
   );
 }
@@ -507,8 +511,12 @@ function TrashPanel({
             {item.original.relative_path}
           </div>
           <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10.5px] text-fg-faint">
-            <span>{formatSize(item.original.size)}</span>
-            <span>·</span>
+            {item.original.kind !== "directory" && (
+              <>
+                <span>{formatSize(item.original.size)}</span>
+                <span>·</span>
+              </>
+            )}
             <span>{formatDateTime(item.trashed_at)}</span>
             {item.descendants.length > 0 && (
               <Badge tone="gray" className="px-1 text-[9.5px]">

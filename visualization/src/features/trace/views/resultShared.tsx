@@ -6,14 +6,15 @@ import { t, useI18n } from "../../../i18n";
 import type { ReactElement, ReactNode } from "react";
 import type { JsonObject } from "../../../api/v2/types";
 import { JsonTree } from "../../../components/ui/JsonTree";
-import { asNumber, asObject, asStringArray } from "../model/facts";
+import { isRoutableReference } from "../../resources/reference";
+import { asStringArray } from "../model/facts";
 import type { ResultViewProps } from "../model/registry";
 
 // ---------------------------------------------------------------------------
 // Shared pieces
 // ---------------------------------------------------------------------------
 
-/** A routable reference rendered as an open button. */
+/** A routable reference rendered as an open button; non-routable handles stay plain monospace. */
 export function ReferenceButton({
   reference,
   label,
@@ -23,7 +24,8 @@ export function ReferenceButton({
   label?: string;
   onOpen?: (reference: string) => void;
 }): ReactElement {
-  if (onOpen === undefined) {
+  const canRoute = onOpen !== undefined && isRoutableReference(reference);
+  if (!canRoute) {
     return (
       <span
         className="block truncate font-mono text-[12px] text-fg-muted"
@@ -62,46 +64,6 @@ export function FactGrid({ children }: { children: ReactNode }) {
   );
 }
 
-/**
- * The requested→actual line range of a bounded text read (workspace.read).
- * The backend resolves unbounded requests to a sentinel end line; that tail
- * reads as "end" instead of a giant number.
- */
-export function readRangeLine(requested: JsonObject, actual: JsonObject | null): string {
-  const start = asNumber(requested.start_line);
-  const end = asNumber(requested.end_line);
-  const endText =
-    end === null ? "?" : end >= 2 ** 31 - 1 ? t("trace.rangeEnd") : String(end);
-  const requestedText = t("trace.lineRange", { start: start ?? "?", end: endText });
-  if (actual === null) return t("trace.requestedRange", { range: requestedText });
-  const position = (value: unknown): string => {
-    const point = asObject(value);
-    if (point === null) return "–";
-    const line = asNumber(point.line);
-    const column = asNumber(point.column);
-    return line !== null
-      ? `${line}${column !== null ? `:${column}` : ""}`
-      : "–";
-  };
-  return t("trace.actualRange", { requested: requestedText, start: position(actual.start), end: position(actual.end) });
-}
-
-/** workspace.analyze coverage: complete/files_loaded/source_chars. */
-export function analysisCoverageLine(coverage: JsonObject): string | null {
-  const parts: string[] = [];
-  if (coverage.complete === true) parts.push(t("trace.coverageComplete"));
-  if (coverage.complete === false) parts.push(t("trace.coveragePartial"));
-  const filesLoaded = asNumber(coverage.files_loaded);
-  if (filesLoaded !== null) {
-    parts.push(t("trace.fileCount", { count: filesLoaded }));
-  }
-  const sourceChars = asNumber(coverage.source_chars);
-  if (sourceChars !== null) {
-    parts.push(t("trace.sourceChars", { count: sourceChars }));
-  }
-  return parts.length > 0 ? parts.join(" · ") : null;
-}
-
 /** Bounded pre-wrap text; longer bodies stay behind the collapsible. */
 export function Excerpt({ text, max = 600 }: { text: string; max?: number }) {
   const truncated = text.length > max;
@@ -112,15 +74,14 @@ export function Excerpt({ text, max = 600 }: { text: string; max?: number }) {
   );
 }
 
-/** Every string field of the payload that looks like a routable reference. */
+/** Every string field of the payload that carries a reference or handle. */
 export function referenceFields(payload: JsonObject): { key: string; value: string }[] {
   const out: { key: string; value: string }[] = [];
   for (const [key, value] of Object.entries(payload)) {
     if (typeof value !== "string" || value === "") continue;
     if (
-      /^(workspace|home|memory):/.test(value) ||
+      /^(workspace|workspace_archive|home|memory):/.test(value) ||
       key === "link" ||
-      key.endsWith("_ref") ||
       key === "ref" ||
       key.endsWith("_ref")
     ) {
@@ -159,8 +120,6 @@ export function LinksBlock({
     </div>
   );
 }
-
-// ---------------------------------------------------------------------------
 
 // ---------------------------------------------------------------------------
 // generic fallback
@@ -203,5 +162,3 @@ export function GenericView({ result, params }: Omit<ResultViewProps, "action">)
     </div>
   );
 }
-
-// ---------------------------------------------------------------------------

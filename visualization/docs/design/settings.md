@@ -16,7 +16,7 @@ Settings 页面维护 Agent 配置草稿、后端配置视图与项目共享界�
 
 ## 页面语义
 
-Context 页编辑全局窗口上限与独立图片字节预算。窗口输入使用普通正整数控件，清空生成 delete 草稿；有效窗口取全局上限与模型标称窗口的较小值，包含预留输出。压缩比例也以有效窗口为基准。模型页维护精确标称窗口，并提供 Context 页跳转；前端不另行估算 token 占用。当前 Context 使用卡继续显示实际字符和图像字节。
+Context 页维护全局窗口上限、预留开销、压缩触发与目标比例、TurnTrace 段落预算、Working Plan 预算与独立图片字节预算。窗口输入使用普通正整数控件，清空生成 delete 草稿；有效窗口取全局上限与模型标称窗口的较小值，包含预留输出。Trace、Session 与 Home 各自使用共享的 `SegmentBudgetControl` 在 `pool_share`（弹性池权重、保底与封顶）和 `fixed`（独立固定上限）之间切换；Home 同时展示受保护基线的 `home.max_skill_catalog_tokens` 与动态加载顶层的 `home.context.*` 两层预算。Workspace、Jobs 与 ACP 子智能体的上下文 token 预算留在各自所属页面编辑，Context 页通过草稿响应式的预算分配蓝图展示归一化弹性池权重及跨模块跳转。存在活动轮次时，Context 页与 Context Inspector 共用 `ContextWindowBreakdown` 展示后端返回的估算 token 窗口、预留区、压缩触发刻度与各段分解；无活动轮次时不虚构实时用量。
 
 运行方案按声明呈现窗口等预算，未声明项保持当前值、显式 null 恢复默认；新捕获包含预算时读取当前窗口配置。内容和应用差异复用既有组件，不维护前端预算白名单。
 

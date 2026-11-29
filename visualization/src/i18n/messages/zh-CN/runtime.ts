@@ -14,7 +14,7 @@ export const runtimeMessages = {
   "runtime.subagentTargetsConfigured": "没有已配置的子代理目标",
   "runtime.targetsConfigurationFactsAddSettingsDelegationUse": "目标是配置事实——先在设置中添加，委派才能使用。",
   "runtime.openAcpSettings": "打开 ACP 设置",
-  "runtime.liveConnectionsConnectionAppearsDelegationStartsIdle": "当前没有活动连接。委派开始时会出现连接 and an idle one can be reused across turns.",
+  "runtime.liveConnectionsConnectionAppearsDelegationStartsIdle": "当前没有活动连接；委派开始时建立连接，空闲连接可跨轮复用。",
   "runtime.turnRunning": "当前没有运行中的轮次",
   "runtime.newTurnsStartConversationQueuedTurnsAppear": "新轮次从对话发起；排队的轮次会显示在下方。",
   "runtime.copyTurnId": "复制轮次 ID",

@@ -125,15 +125,21 @@ describe("contract fixtures: turn family", () => {
 });
 
 describe("contract fixtures: context family", () => {
-  it("context-overview lists segments with slot/shape and resolved refs", () => {
+  it("context-overview lists window telemetry, segments with budget/compaction and resolved refs", () => {
     const overview = contextOverview as ContextOverview;
     expect(overview.generation_id).toBe("generation_1");
+    expect(overview.measurement).toBe("estimated_tokens");
+    expect(overview.window.reference_window_tokens).toBeGreaterThan(0);
+    expect(overview.window.used_message_tokens).toBeGreaterThan(0);
     expect(overview.segments.length).toBeGreaterThan(0);
     for (const segment of overview.segments) {
       expect(typeof segment.id).toBe("string");
       expect(typeof segment.owner).toBe("string");
       expect(typeof segment.slot).toBe("string");
       expect(typeof segment.shape).toBe("string");
+      expect(typeof segment.tokens).toBe("number");
+      expect(typeof segment.budget.mode).toBe("string");
+      expect(typeof segment.compaction.compressed).toBe("boolean");
       expect(Array.isArray(segment.root_refs)).toBe(true);
     }
     expect(overview.resolved_references["memory:current"]?.ref).toBe(

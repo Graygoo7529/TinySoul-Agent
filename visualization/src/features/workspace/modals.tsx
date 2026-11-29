@@ -7,9 +7,10 @@ import { t, useI18n } from "../../i18n";
 
 import { useState, type ReactElement } from "react";
 
-import type { WorkspaceTag } from "../../api/v2/types";
+import type { WorkspaceEditPosition } from "../../api/v2/types";
 import { Button } from "../../components/ui/Button";
 import { Modal } from "../../components/ui/Modal";
+import { Tabs } from "../../components/ui/Tabs";
 
 /** Single-path form (new file, new folder, move target). */
 export function PathInputModal({
@@ -70,83 +71,6 @@ export function PathInputModal({
   );
 }
 
-const KNOWN_TAGS: { tag: WorkspaceTag; label: string }[] = [
-  { tag: "pinned", label: "pinned" },
-  { tag: "tmp", label: "tmp" },
-  { tag: "important", label: "important" },
-];
-
-/** Replace the tag set; tags outside the known three are preserved. */
-export function TagsModal({
-  tags,
-  busy,
-  onSubmit,
-  onClose,
-}: {
-  tags: WorkspaceTag[];
-  busy: boolean;
-  onSubmit: (tags: WorkspaceTag[]) => void;
-  onClose: () => void;
-}): ReactElement {
-  useI18n();
-  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set(tags));
-  const preserved = tags.filter(
-    (tag) => !KNOWN_TAGS.some((known) => known.tag === tag),
-  );
-  const toggle = (tag: string, on: boolean) => {
-    setSelected((current) => {
-      const next = new Set(current);
-      if (on) next.add(tag);
-      else next.delete(tag);
-      return next;
-    });
-  };
-  return (
-    <Modal title={t("workspace.tags")} onClose={onClose} width="max-w-sm">
-      <div className="space-y-3">
-        <div className="space-y-1.5">
-          {KNOWN_TAGS.map(({ tag, label }) => (
-            <label
-              key={tag}
-              className="flex cursor-pointer items-center gap-2 text-[13px] text-fg"
-            >
-              <input
-                type="checkbox"
-                checked={selected.has(tag)}
-                onChange={(event) => toggle(tag, event.target.checked)}
-                className="accent-accent"
-              />
-              {label}
-            </label>
-          ))}
-        </div>
-        {preserved.length > 0 && (
-          <div className="text-[11px] text-fg-faint">
-            {t("workspace.kept")}{preserved.join("，")}
-          </div>
-        )}
-        <div className="flex justify-end gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            {t("runtime.cancel")}</Button>
-          <Button
-            variant="primary"
-            loading={busy}
-            onClick={() =>
-              onSubmit([
-                ...KNOWN_TAGS.map((known) => known.tag).filter((tag) =>
-                  selected.has(tag),
-                ),
-                ...preserved,
-              ])
-            }
-          >
-            {t("workspace.saveTags")}</Button>
-        </div>
-      </div>
-    </Modal>
-  );
-}
-
 /** Append explicit text to a text resource. */
 export function AppendModal({
   busy,
@@ -187,25 +111,45 @@ export function AppendModal({
   );
 }
 
-/** One find-and-replace pair (POST /edit; the backend verifies uniqueness). */
+/** One anchor-aware edit (POST /edit; the backend verifies uniqueness). */
 export function ReplaceModal({
   busy,
   onSubmit,
   onClose,
 }: {
   busy: boolean;
-  onSubmit: (oldText: string, newText: string) => void;
+  onSubmit: (
+    oldText: string,
+    newText: string,
+    position: WorkspaceEditPosition,
+  ) => void;
   onClose: () => void;
 }): ReactElement {
   useI18n();
+  const [position, setPosition] = useState<WorkspaceEditPosition>("replace");
   const [oldText, setOldText] = useState("");
   const [newText, setNewText] = useState("");
+  const isInsert = position === "before" || position === "after";
+  const canSubmit = oldText !== "" && (!isInsert || newText !== "");
+
   return (
     <Modal title={t("workspace.findReplace")} onClose={onClose}>
       <div className="space-y-3">
+        <Tabs
+          items={[
+            { value: "replace", label: t("workspace.editModeReplace") },
+            { value: "before", label: t("workspace.editModeBefore") },
+            { value: "after", label: t("workspace.editModeAfter") },
+          ]}
+          value={position}
+          onChange={setPosition}
+        />
         <label className="block space-y-1">
           <span className="text-[12px] text-fg-muted">
-            {t("workspace.findMustMatchExactlyOnce")}</span>
+            {isInsert
+              ? t("workspace.anchorMustMatchOnce")
+              : t("workspace.findMustMatchExactlyOnce")}
+          </span>
           <textarea
             // eslint-disable-next-line jsx-a11y/no-autofocus -- modal form focus
             autoFocus
@@ -216,7 +160,9 @@ export function ReplaceModal({
           />
         </label>
         <label className="block space-y-1">
-          <span className="text-[12px] text-fg-muted">{t("workspace.replace")}</span>
+          <span className="text-[12px] text-fg-muted">
+            {isInsert ? t("workspace.insertText") : t("workspace.replace")}
+          </span>
           <textarea
             value={newText}
             onChange={(event) => setNewText(event.target.value)}
@@ -230,10 +176,11 @@ export function ReplaceModal({
           <Button
             variant="primary"
             loading={busy}
-            disabled={oldText === ""}
-            onClick={() => onSubmit(oldText, newText)}
+            disabled={!canSubmit}
+            onClick={() => onSubmit(oldText, newText, position)}
           >
-            {t("workspace.replace2")}</Button>
+            {isInsert ? t("workspace.insertAction") : t("workspace.replace2")}
+          </Button>
         </div>
       </div>
     </Modal>

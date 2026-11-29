@@ -80,7 +80,7 @@ function actionResult(sequence: number, text: string): ObservationEvent {
     payload: {
       result_id: `result-${sequence}`,
       call_id: `call-${sequence}`,
-      action: "workspace.read",
+      action: "workspace.inspect",
       status: "success",
       stage: "execute",
       sequence,

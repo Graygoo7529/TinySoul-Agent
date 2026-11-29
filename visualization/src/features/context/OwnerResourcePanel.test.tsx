@@ -113,10 +113,10 @@ describe("OwnerResourcePanel", () => {
       root.render(
         <OwnerResourcePanel
           epoch={epoch}
-          reference="memory:current"
+          reference="memory:latest"
           turnId={TURN_ID}
           day={DAY}
-          resolved={{ ref: "memory:current", day: DAY }}
+          resolved={{ ref: "memory:daily/2026-09-28", day: "2026-09-28" }}
         />,
       );
     });
@@ -125,7 +125,7 @@ describe("OwnerResourcePanel", () => {
     expect(resolveCalls()).toHaveLength(0);
     const documentCalls = endpoint.calls("/v2/memory/document");
     expect(documentCalls).toHaveLength(1);
-    expect(queryOf(documentCalls[0]!, "ref")).toBe("memory:current");
+    expect(queryOf(documentCalls[0]!, "ref")).toBe("memory:daily/2026-09-28");
     expect(container.textContent).toContain("Project notes");
     expect(container.textContent).toContain("entity");
     // Direct refs open as further owner reads.
@@ -140,6 +140,48 @@ describe("OwnerResourcePanel", () => {
     expect(entries[entries.length - 1]?.key).toContain(
       "context:resource:memory:concept/tinysoul",
     );
+  });
+
+  it("reads memory:current from /v2/memory/active with its bound day", async () => {
+    endpoint.get("/v2/memory/active", () =>
+      jsonResponse({
+        ref: "memory:current",
+        day: DAY,
+        items: [
+          {
+            kind: "content_slice",
+            ref: "memory:current",
+            text: "# Active Memory\n\n- Keep unified token budgets crisp.",
+            coverage: {
+              start_char: 0,
+              end_char: 53,
+              total_chars: 53,
+              complete: true,
+            },
+          },
+        ],
+        next_continuation: null,
+      }),
+    );
+    act(() => {
+      root.render(
+        <OwnerResourcePanel
+          epoch={epoch}
+          reference="memory:current"
+          turnId={TURN_ID}
+          day={DAY}
+          resolved={{ ref: "memory:current", day: DAY }}
+        />,
+      );
+    });
+    await flush();
+
+    expect(resolveCalls()).toHaveLength(0);
+    expect(endpoint.calls("/v2/memory/document")).toHaveLength(0);
+    const activeCalls = endpoint.calls("/v2/memory/active");
+    expect(activeCalls).toHaveLength(1);
+    expect(queryOf(activeCalls[0]!, "day")).toBe(DAY);
+    expect(container.textContent).toContain("Keep unified token budgets crisp.");
   });
 
   it("reports an unbound dynamic reference instead of substituting today", async () => {

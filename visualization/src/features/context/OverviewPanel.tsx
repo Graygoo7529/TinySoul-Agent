@@ -3,11 +3,10 @@ import { requestIdForTurn } from "../../store/turnStore";
 /**
  * Context overview: the first screen of the Context drawer (plan §8).
  *
- * Reads only GET /v2/turns/{id}/context and groups the installed segments by
- * slot (Background/Trace/Working). Each row shows the segment name, a
- * shape-aware status line and character usage (never tokens); the technical
- * descriptor lives in the segment detail's Details section. A segment body is
- * fetched only after the user selects the segment.
+ * Reads only GET /v2/requests/{id}/context and renders the unified token
+ * window breakdown (`ContextWindowBreakdown`) grouped by slot
+ * (Background/Trace/Working). A segment body is fetched only after the user
+ * selects the segment.
  *
  * Refresh semantics (plan §3.5): a context install marks the overview stale
  * without touching what is on screen; an explicit refresh re-reads the
@@ -16,16 +15,17 @@ import { requestIdForTurn } from "../../store/turnStore";
  */
 
 import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
-import { AlertTriangle, ChevronRight, Layers, Loader2, RotateCw } from "lucide-react";
+import { AlertTriangle, Layers, Loader2, RotateCw } from "lucide-react";
 
-import type { ContextOverview, SegmentView } from "../../api/v2/types";
+import type { ContextOverview } from "../../api/v2/types";
 import { isContextUnavailable } from "../../api/v2/errors";
 import { selectActiveTurnId, useConnectionStore } from "../../store/connectionStore";
-import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { openHistoryBrowser } from "../history/entries";
+import { openSettingsPath } from "../settings/uiStore";
 import { useTurnActivity } from "./activity";
+import { ContextWindowBreakdown } from "./ContextWindowBreakdown";
 import { pushSegment, openContextDrawer } from "./entries";
 import {
   ClosedBanner,
@@ -33,12 +33,6 @@ import {
   errorMessage,
   RefreshNotice,
 } from "./panelShared";
-import {
-  groupBySlot,
-  segmentStatusLine,
-  shapeLabel,
-  usageLine,
-} from "./segments";
 
 type OverviewState =
   | { kind: "loading" }
@@ -69,9 +63,10 @@ export function ContextOverviewPanel({
     setRefreshing(true);
     void (async () => {
       try {
-        const overview = await contextClients(epoch).context.overview(requestIdForTurn(turnId), {
-          signal: controller.signal,
-        });
+        const overview = await contextClients(epoch).context.overview(
+          requestIdForTurn(turnId),
+          { signal: controller.signal },
+        );
         if (seqRef.current !== seq) return;
         markFresh();
         setFetchClosed(false);
@@ -118,7 +113,8 @@ export function ContextOverviewPanel({
       {state.kind === "loading" && (
         <div className="flex items-center gap-2 px-1 py-3 text-[12px] text-fg-faint">
           <Loader2 size={13} className="animate-spin-slow" />
-          {t("context.loadingInstalled")}</div>
+          {t("context.loadingInstalled")}
+        </div>
       )}
       {state.kind === "error" && (
         <div className="flex items-center gap-2 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-[12px] text-danger">
@@ -130,7 +126,8 @@ export function ContextOverviewPanel({
             className="inline-flex shrink-0 items-center gap-1 font-medium hover:underline"
           >
             <RotateCw size={11} />
-            {t("common.retry")}</button>
+            {t("common.retry")}
+          </button>
         </div>
       )}
       {state.kind === "closed" && (
@@ -140,19 +137,46 @@ export function ContextOverviewPanel({
           description={t("context.turnEndedContextReadBrowseDayHistory")}
           action={
             <Button variant="outline" onClick={() => openHistoryBrowser(epoch)}>
-              {t("context.browseHistory")}</Button>
+              {t("context.browseHistory")}
+            </Button>
           }
         />
       )}
       {state.kind === "data" && (
-        <OverviewBody
-          epoch={epoch}
-          overview={state.overview}
-          closed={closed}
-        />
+        <>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-[11px] text-fg-faint">
+            <span title={state.overview.captured_at}>
+              {t("context.captured")}{" "}
+              <span className="font-mono tabular-nums">
+                {formatCapturedAt(state.overview.captured_at)}
+              </span>
+            </span>
+          </div>
+          <ContextWindowBreakdown
+            overview={state.overview}
+            onSelectSegment={(segment) =>
+              pushSegment(epoch, state.overview.turn_id, segment, {
+                day: state.overview.day ?? null,
+                resolvedReferences: state.overview.resolved_references,
+                closed,
+              })
+            }
+            onOpenConfigPath={(configPath) => {
+              openSettingsPath(configPath);
+            }}
+          />
+        </>
       )}
     </div>
   );
+}
+
+function formatCapturedAt(raw: string): string {
+  const parsed = Date.parse(raw);
+  if (!Number.isFinite(parsed)) return raw;
+  const date = new Date(parsed);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
 /** After the bound turn ends: jump to the now-active turn, or to history. */
@@ -166,7 +190,8 @@ function ClosedAction({ epoch }: { epoch: number }): ReactElement | null {
         onClick={() => openContextDrawer(epoch)}
         className="shrink-0 font-medium hover:underline"
       >
-        {t("context.openCurrent")}</button>
+        {t("context.openCurrent")}
+      </button>
     );
   }
   return (
@@ -175,98 +200,7 @@ function ClosedAction({ epoch }: { epoch: number }): ReactElement | null {
       onClick={() => openHistoryBrowser(epoch)}
       className="shrink-0 font-medium hover:underline"
     >
-      {t("context.browseHistory")}</button>
-  );
-}
-
-function OverviewBody({
-  epoch,
-  overview,
-  closed,
-}: {
-  epoch: number;
-  overview: ContextOverview;
-  closed: boolean;
-}): ReactElement {
-  useI18n();
-  const groups = groupBySlot(overview.segments);
-  return (
-    <>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-[11px] text-fg-faint">
-        <span>
-          {t("context.captured")}<span className="font-mono">{overview.captured_at}</span>
-        </span>
-        {overview.day && <span>{t("common.day")}{overview.day}</span>}
-        <span title={overview.measurement}>{t("context.usageInCharacters")}</span>
-      </div>
-      {groups.length === 0 ? (
-        <EmptyState
-          icon={<Layers size={26} />}
-          title={t("context.segmentsInstalled")}
-          description={t("context.turnInstalledAnyContextSegmentsYet")}
-        />
-      ) : (
-        groups.map((group) => (
-          <section key={group.slot}>
-            <h3 className="px-1 pb-1.5 text-[11px] font-semibold tracking-wide text-fg-faint uppercase">
-              {group.label}
-            </h3>
-            <div className="space-y-1.5">
-              {group.segments.map((segment) => (
-                <SegmentRow
-                  key={segment.id}
-                  epoch={epoch}
-                  overview={overview}
-                  segment={segment}
-                  closed={closed}
-                />
-              ))}
-            </div>
-          </section>
-        ))
-      )}
-    </>
-  );
-}
-
-function SegmentRow({
-  epoch,
-  overview,
-  segment,
-  closed,
-}: {
-  epoch: number;
-  overview: ContextOverview;
-  segment: SegmentView;
-  closed: boolean;
-}): ReactElement {
-  const { t } = useI18n();
-  const status = segmentStatusLine(segment);
-  const empty = segment.chars === 0 && segment.root_refs.length === 0;
-  return (
-    <button
-      type="button"
-      onClick={() =>
-        pushSegment(epoch, overview.turn_id, segment, {
-          day: overview.day ?? null,
-          resolvedReferences: overview.resolved_references,
-          closed,
-        })
-      }
-      className="flex w-full items-center gap-3 rounded-lg border border-line bg-bg-elev px-3 py-2.5 text-left transition-colors hover:border-line-strong hover:bg-hover"
-    >
-      <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-2">
-          <span className="truncate text-[13px] font-medium">{segment.id}</span>
-          <Badge>{shapeLabel(segment.shape)}</Badge>
-          {empty && <Badge tone="gray">{t("common.empty")}</Badge>}
-        </span>
-        <span className="mt-0.5 block truncate text-[11px] text-fg-faint">
-          {status !== null && !empty ? `${status} · ` : ""}
-          {usageLine(segment)}
-        </span>
-      </span>
-      <ChevronRight size={14} className="shrink-0 text-fg-faint" />
+      {t("context.browseHistory")}
     </button>
   );
 }

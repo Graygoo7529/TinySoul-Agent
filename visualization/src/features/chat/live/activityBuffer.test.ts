@@ -77,11 +77,11 @@ describe("ActivityBuffer v2 event projection", () => {
   it("retains released trail history, deduplicates replay and preserves failed outcomes", () => {
     const buffer = new ActivityBuffer("turn-1");
     const events = Array.from({ length: 20 }, (_, index) => event("action.call", {
-      call_id: `call-${index}`, action: "workspace.read", params: { path: "notes.md" },
+      call_id: `call-${index}`, action: "workspace.inspect", params: { ref: "workspace:notes.md" },
     }, index + 1));
     buffer.loadEvents(events);
     buffer.addEvent(events[0]);
-    buffer.addEvent(event("action.result", { call_id: "call-19", action: "workspace.read", status: "failed" }, 21));
+    buffer.addEvent(event("action.result", { call_id: "call-19", action: "workspace.inspect", status: "failed" }, 21));
     const activity = buffer.toPresentation(new Date().toISOString());
     expect(activity?.trail).toHaveLength(21);
     expect(activity?.trail[20].content).toMatchObject({ glimpse: { result: { status: "failure" } } });

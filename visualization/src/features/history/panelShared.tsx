@@ -17,6 +17,7 @@ import { pushSessionRef } from "./entries";
 import {
   flattenClue,
   sessionTurnId,
+  shortRef,
   splitAnnotationClue,
   type DisclosureChild,
 } from "./disclosure";
@@ -102,6 +103,11 @@ export function HintRow({
   const clue = splitAnnotationClue(child.clue);
   const retracted = clue.status === "retracted";
   const openDetail = () => pushSessionRef(epoch, day, child.ref, child.title);
+  const compactRef = shortRef(child.ref);
+  const showRefPill =
+    turnId !== null ||
+    child.ref.startsWith("session:node/") ||
+    child.ref.startsWith("session:edge/");
 
   return (
     <div className="flex items-center gap-1">
@@ -123,6 +129,11 @@ export function HintRow({
           >
             {child.title}
           </span>
+          {showRefPill && (
+            <code className="shrink-0 rounded bg-bg-sunken px-1.5 py-0.5 font-mono text-[10.5px] text-fg-faint">
+              {compactRef}
+            </code>
+          )}
           {retracted && <Badge tone="yellow">{t("history.retracted")}</Badge>}
           <ChevronRight size={13} className="shrink-0 text-fg-faint" />
         </span>

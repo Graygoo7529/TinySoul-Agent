@@ -167,22 +167,24 @@ catalog value_kind = object，**整张 map 原子提交**；source_id 为 `proje
 
 规则：可用 search action 必须有 policy；policy 不得超出代码声明能力。不 PATCH `action.retrieval.home.search.page` 等子路径。
 
-### 3.4 Cycle 与 Reflection
+### 3.4 Cycle、Context 与 Reflection
 
 | 路径 | 类型 | 默认（模板） | 归属页 |
 | --- | --- | --- | --- |
-| `loop.user.max_cycles` | integer | 20 | 行为与调用 → 预算 |
-| `reflection.home.max_cycles` | integer | 20 | 行为与调用 → 预算 |
-| `reflection.memory.max_cycles` | integer | 20 | 行为与调用 → 预算 |
-| `context.max_window_tokens` | optional positive integer（tokens） | 262144；缺失时使用模型窗口 | 数据与知识 → Context |
-| `context.max_image_bytes` | integer | 10485760 | 数据与知识 → Context |
-| `context.compression_trigger_ratio` | number | 0.8 | 同上 |
-| `context.compression_target_ratio` | number | 0.5 | 同上 |
-| `context.trace_chunk_chars` | integer | 12288 | 同上 |
+| `loop.user.max_cycles` | integer | 20 | 行为与调用 → Loop 设置 |
+| `reflection.home.max_cycles` | integer | 20 | 行为与调用 → Loop 设置 |
+| `reflection.memory.max_cycles` | integer | 20 | 行为与调用 → Loop 设置 |
+| `context.max_window_tokens` | optional positive integer（tokens） | 131072；缺失时使用模型窗口 | 数据与知识 → Context |
+| `context.reserved_overhead_tokens` | integer（tokens） | 16384 | 同上 |
+| `context.compression_trigger_ratio` | number（0 < target < trigger < 1） | 0.8 | 同上 |
+| `context.compression_target_ratio` | number（0 < target < trigger < 1） | 0.5 | 同上 |
+| `context.max_image_bytes` | integer | 10485760 | 同上 |
+| `context.trace.{mode,pool_share,target_ratio,min_tokens,max_tokens}` | SegmentBudget | `pool_share` / 0.6 / 0.6 / 8192 / 49152 | 同上 |
+| `context.trace.chunk_tokens` | integer | 4096 | 同上 |
 | `context.trace_branch_factor` | integer | 4 | 同上 |
 | `context.trace_min_hot_entries` | integer | 2 | 同上 |
 | `context.max_trace_inspect_chars` | integer | 8192 | 同上 |
-| `session.max_background_chars` | integer | 24576 | 数据与知识 → Context |
+| `context.plan_max_tokens` / `context.plan_target_ratio` | integer / number | 2048 / 0.7 | 同上 |
 | `reflection.timezone` | string | Asia/Shanghai | 行为与调用 → Reflection 调度 |
 | `reflection.archive_root` | string | archive | 同上 |
 | `reflection.schedule.enabled` | boolean | true | 同上 |
@@ -190,7 +192,7 @@ catalog value_kind = object，**整张 map 原子提交**；source_id 为 `proje
 | `context.system_text` | string | "You are TinySoul." | 数据与知识 → Context（稳定身份文本） |
 | `context.journal` | string | ""（advanced） | 同上 |
 
-窗口上限可直接编辑或清空，不提供任意范围滑条。模型页展示标称窗口并跳转至 Context；有效窗口由后端取模型窗口与全局上限的较小值，输入及预留输出共用该预算。方案内容与 diff 显示真实声明的窗口预算，未声明保留、显式 null 清除。
+窗口上限可直接编辑或清空，不提供任意范围滑条。模型页展示标称窗口并跳转至 Context；有效窗口由后端取模型窗口与全局上限的较小值，输入及预留输出共用该预算。Trace、Session、Home 共用 `SegmentBudgetControl` 编辑 `pool_share` / `fixed` 模式，各段预算留在所属 owner 页面并在 Context 页通过预算分配蓝图汇总跳转。方案内容与 diff 显示真实声明的预算键，未声明保留、显式 null 清除。
 
 ## 4. 工具与连接（计划 §18 / P13 前半）
 
@@ -214,6 +216,7 @@ catalog value_kind = object，**整张 map 原子提交**；source_id 为 `proje
 | --- | --- | --- | --- |
 | `jobs.retained_capacity` | integer | 16 | 保留结果容量 |
 | `jobs.per_turn_live_capacity` | integer | 1 | live ≤ retained |
+| `jobs.max_context_tokens` / `jobs.context_target_ratio` | integer / number | 1536 / 0.65 | Working 槽位 Job 投影 token 上限与目标比例 |
 
 ### 4.3 Web —— `capabilities.web`
 
@@ -254,6 +257,7 @@ catalog value_kind = object，**整张 map 原子提交**；source_id 为 `proje
 | 路径 | 类型 | 默认 | 影响 |
 | --- | --- | --- | --- |
 | `max_connections` / `connect_timeout_seconds` / `max_runtime_seconds` / `stop_timeout_seconds` / `max_output_chars` / `max_collect_chars` / `max_brief_chars` | integer / number | 4 / 30 / 3600 / 10 / 1048576 / 12288 / 24576 | 连接与委派边界 |
+| `max_connections_tokens` / `connections_target_ratio` | integer / number | 1024 / 0.7 | Working 槽位子智能体连接状态 token 预算 |
 | `capabilities.subagent.agents.<id>` | collection；create_source `project:configs/capabilities/subagent.toml`；新条目 enabled=false | — | ACP 目标 |
 | `agents.*.enabled` / `.description` / `.command` / `.args` / `.env` / `.env_refs` / `.auto_approve` | 按 catalog（env/env_refs 为 object 原子值，env_refs 是 credential_reference） | — | 目标定义；auto_approve 使用适配器自动批准，否则请求回到父 Agent |
 
@@ -265,27 +269,29 @@ catalog value_kind = object，**整张 map 原子提交**；source_id 为 `proje
 | --- | --- | --- | --- |
 | `workspace.root` | string（advanced） | runtime/workspace | 当日工作区根；日切归档语义不变 |
 | `workspace.max_files` | integer | 100 | manifest 跟踪上限 |
-| `workspace.max_read_chars` / `max_write_chars` / `max_image_bytes` | integer | 8192 / 32768 / 5242880 | 读写/图片边界 |
+| `workspace.max_context_tokens` | integer（≥ 128） | 3000 | Working 槽位目录树 token 上限 |
+| `workspace.max_inspect_chars` / `max_write_chars` / `max_image_bytes` | integer | 8192 / 32768 / 5242880 | inspect 单页上限（≥ 1024）、写入与图片边界 |
 | `workspace.ignore_dirs` | string_list（advanced） | .git 等 8 项 | 调和忽略目录 |
 | `workspace.watch.enabled` / `.debounce_ms` | boolean / integer（advanced） | true / 200 | 文件监听；正式操作不依赖监听 |
 | `workspace.search.max_query_chars` / `.max_scan_chars` | integer | 256 / 1048576 | 词法搜索边界 |
-| `workspace.analysis.max_intent_chars` / `.max_reference_links` / `.max_source_chars` / `.max_chars_per_reference` / `.max_answer_chars` | integer | 2048 / 8 / 24576 / 12288 / 4096 | analyze Action 边界 |
+| `workspace.compose.max_instruction_chars` / `.max_reference_links` / `.max_source_chars` / `.max_chars_per_reference` / `.max_generated_chars` | integer | 2048 / 8 / 24576 / 12288 / 16384 | `workspace.compose` 长文生成边界 |
 
 ### 5.2 Session
 
 | 路径 | 类型 | 默认 | 备注 |
 | --- | --- | --- | --- |
 | `session.root` | string（advanced） | runtime/session | 当日 Session 根 |
-| `session.max_background_chars` | integer | 24576 | Context 背景投影预算 |
-| `session.max_inspect_chars` | integer（advanced） | 8192 | inspect 单页上限 |
+| `session.context.{mode,pool_share,target_ratio,min_tokens,max_tokens}` | SegmentBudget | `pool_share` / 0.25 / 0.7 / 2048 / 24576 | Background 槽位历史与语义地图共用 token 预算 |
+| `session.max_inspect_chars` | integer（advanced，≥ 1024） | 8192 | inspect 单页上限 |
 
 ### 5.3 Home
 
 | 路径 | 类型 | 默认 | 备注 |
 | --- | --- | --- | --- |
 | `home.root` / `home.runtime_root` | string（advanced） | home / runtime/home | actual Home 与跨日 overlay 根 |
+| `home.max_skill_catalog_tokens` | integer | 4096 | 受保护基线中的 Skill 目录 token 上限 |
+| `home.context.{mode,pool_share,target_ratio,min_tokens,max_tokens}` | SegmentBudget | `pool_share` / 0.15 / 0.75 / 1024 / 16384 | 动态加载顶层文档的段落 token 预算 |
 | `home.max_read_chars` / `home.max_write_chars` | integer | 8192 / 32768 | 渐进读取/单次写入上限 |
-| `home.max_skill_catalog_chars` | integer（advanced） | 8192 | Skill 目录投影 |
 | `home.search.scan_limit` / `.max_resource_chars` / `.max_embedding_cache_chars` | integer | 1000 / 131072 / 16777216 | 搜索与可重建向量缓存 |
 | `home.search.embedding_use` | string，引用 `infra.model_services.uses`（embedding kind），可空 | 模板未设置 | 主编辑入口在 Home 设置；专用用途页仅显示被谁使用并跳转 |
 
@@ -340,8 +346,11 @@ Endpoint：`GET/POST /v2/config/presets`、`GET/PUT/DELETE /v2/config/presets/{i
 
 **可选 budgets**（`include_budgets`）：
 
-- `loop.user.max_cycles`、`reflection.home.max_cycles`、`reflection.memory.max_cycles`、`session.max_background_chars`
-- `context.max_image_bytes`、`context.compression_trigger_ratio`、`context.compression_target_ratio`、`context.trace_chunk_chars`、`context.trace_branch_factor`、`context.trace_min_hot_entries`、`context.max_trace_inspect_chars`
+- `loop.user.max_cycles`、`reflection.home.max_cycles`、`reflection.memory.max_cycles`
+- `context.max_window_tokens`、`context.reserved_overhead_tokens`、`context.max_image_bytes`、`context.compression_trigger_ratio`、`context.compression_target_ratio`
+- `context.trace.{mode,pool_share,target_ratio,min_tokens,max_tokens,chunk_tokens}`、`context.trace_branch_factor`、`context.trace_min_hot_entries`、`context.max_trace_inspect_chars`、`context.plan_max_tokens`、`context.plan_target_ratio`
+- `session.context.{mode,pool_share,target_ratio,min_tokens,max_tokens}`、`home.max_skill_catalog_tokens`、`home.context.{mode,pool_share,target_ratio,min_tokens,max_tokens}`
+- `workspace.max_context_tokens`、`jobs.max_context_tokens`、`jobs.context_target_ratio`、`capabilities.subagent.max_connections_tokens`、`capabilities.subagent.connections_target_ratio`
 - 每个 retrieval policy 的 `max_steps`、`max_snapshot_chars`、`page.max_items`、`page.max_chars`，以及已开放 select/rerank 的 `max_input_chars`
 
 **不包含**：LLM 模型目录（含 family/collapsed）、Provider 连接与凭据、`infra.model_services.*`、Home/Memory `embedding_use`、各类路径、`system_text`、Reflection 调度、visibility、retrieval 的 sources/operations/allowed_context、知识正文、本地外观。方案内的 `null` 表示恢复 owner 默认，不是 `set(null)`（PATCH 协议禁止 null 值）。
@@ -371,7 +380,7 @@ Endpoint：`GET/POST /v2/config/presets`、`GET/PUT/DELETE /v2/config/presets/{i
 
 - Conversation interaction uses API-02 and TurnSnapshot state; terminal input keys are not configuration and do not appear in the settings form.
 - 问题卡片协议（选项数上限 8、choice/text answer）由后端固定协议决定，不可配置。
-- 历史/Session 页只有读取分页；`session.max_background_chars` 在“数据与知识 → Context”编辑，`session.max_inspect_chars` 仍归“数据与知识 → Session”（§5.2），对话页自身不暴露。
+- 历史/Session 页只有读取分页；`session.context.*` 与 `session.max_inspect_chars` 均在“数据与知识 → Session”（§5.2）编辑，对话页自身不暴露。
 - 对话页唯一与配置相关的入口是运行方案快捷选择器（§19 / API-06/07），方案内容本身在设置中管理。
 
 即：P01–P03 的实现不依赖任何新增设置控件，只需消费运行方案列表/应用与 Turn 状态。
@@ -388,7 +397,7 @@ Endpoint：`GET/POST /v2/config/presets`、`GET/PUT/DELETE /v2/config/presets/{i
 | MCP servers / ACP agents | 工具与连接 → MCP / ACP（§4.5/§4.6） | 运行观察只读实际连接/目录 |
 | 凭据值 | 模型与服务 → 凭据（§2.5），统一 dotenv 草稿 | Provider/工具页引用同一编辑流程 |
 | Cycle 与 Reflection 键 | 行为与调用 → Budgets/Reflection（§3.4） | 概览/方案显示摘要 |
-| Context 组合与容量键 | 数据与知识 → Context | Session/Home 页面显示只读归属与跳转 |
-| Workspace/Session/Home/Memory owner 键 | 数据与知识各页（§5） | — |
+| Context 组合与窗口键 | 数据与知识 → Context | 预算分配蓝图汇总各模块段预算并提供定位跳转 |
+| Workspace/Session/Home/Memory owner 键 | 数据与知识各页（§5） | 各模块自行维护所属段预算并提供跳转回 Context 总览 |
 | Action catalog 文档字段 | 行为与调用 → Actions 协议详情（§6） | 契约字段只读展示 |
 | 进程独有只读项 | 系统与诊断（§7） | 显示只读归属 |

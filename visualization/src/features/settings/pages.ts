@@ -7,8 +7,9 @@ import { effectiveLocale, localizeCollection, localizeDocument, localizeField, t
  *
  * Ownership rules that later workflows rely on:
  * - `pathPrefixes` name the config paths a page is primarily responsible for;
- *   the longest matching prefix wins, so `session.max_background_chars` lands
- *   on Context while the rest of `session.` stays with the Session page.
+ *   the longest matching prefix wins, so each owner keeps its own budget keys
+ *   (`session.context.*`, `home.context.*`, `workspace.max_context_tokens`,
+ *   `jobs.max_context_tokens`, `capabilities.subagent.*`).
  * - `draftSources` and `draftSourcePrefixes` name whole sources whose drafts
  *   belong to a page. Dotenv fields route by exact source; model source drafts
  *   route by the model directory because source operations have no field path.
@@ -227,7 +228,7 @@ export const SETTINGS_PAGES: Record<SettingsPageId, SettingsPageDef> = {
     title: "Context",
     description: "Background, Trace and Working composition and capacity.",
     surfaces: ["context_rules"],
-    pathPrefixes: ["context", "session.max_background_chars", "home.max_skill_catalog_chars"],
+    pathPrefixes: ["context"],
   },
   session: {
     id: "session",

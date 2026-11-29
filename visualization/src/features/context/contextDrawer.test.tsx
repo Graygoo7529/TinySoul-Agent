@@ -161,9 +161,12 @@ describe("openContextDrawer", () => {
     ]) {
       expect(container.textContent).toContain(id);
     }
-    // Usage is reported in characters, never as tokens.
+    // Window telemetry reports estimated tokens, compaction summary and character counts.
+    expect(container.textContent).toContain("3.7k");
+    expect(container.textContent).toContain("32.8k");
+    expect(container.textContent).toContain("1 dir collapsed");
     expect(container.textContent).toContain(t("context.characterUsage", { count: "11,317" }));
-    expect(container.textContent?.toLowerCase()).not.toContain("token");
+    expect(container.textContent).toContain(t("context.protectedBaselineSubrow"));
     // Heap rows summarize installed/available.
     expect(container.textContent).toContain(t("context.heapStatus", { installed: 7, available: 3 }));
     // Only the overview was fetched — segment bodies wait for selection.

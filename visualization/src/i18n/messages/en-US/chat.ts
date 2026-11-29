@@ -183,5 +183,9 @@ export const chatMessages = {
   "chat.updated": "updated",
   "chat.questionTitle": "Question",
   "chat.optionCount": "{count} options",
-  "chat.cycleCount": "{count} cycles"
+  "chat.cycleCount": "{count} cycles",
+  "chat.insertBeforeAnchor": "Insert before anchor",
+  "chat.insertAfterAnchor": "Insert after anchor",
+  "chat.composed": "Composed",
+  "chat.converted": "Converted"
 } as const;

@@ -89,22 +89,16 @@ export const ACTION_FAMILY: Readonly<Record<string, ActionFamily>> = {
   "web.discover_pages": "web",
   // workspace
   "workspace.search": "search",
-  "workspace.read": "inspect",
   "workspace.inspect": "inspect",
-  "workspace.list": "inspect",
-  "workspace.trash_list": "inspect",
-  "workspace.analyze": "analysis",
-  "workspace.describe": "analysis",
   "workspace.compose": "analysis",
   "workspace.convert_with_pypdf": "analysis",
   "workspace.convert_with_markitdown": "analysis",
-  "workspace.write": "write",
+  "workspace.create": "write",
   "workspace.append": "write",
   "workspace.edit": "write",
   "workspace.mkdir": "write",
   "workspace.move": "write",
   "workspace.delete": "write",
-  "workspace.tag": "write",
   "workspace.restore": "write",
 };
 

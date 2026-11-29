@@ -34,6 +34,7 @@ import {
 import { pushContextInspect } from "../context/entries";
 import { useWorkspacePage } from "../workspace/store";
 import {
+  archiveWorkspaceDay,
   classifyReference,
   splitFragment,
   traceTurnId,
@@ -123,6 +124,7 @@ function needsBackendResolve(
   switch (kind) {
     case "relative":
     case "memory-dynamic":
+    case "workspace-archive":
       return true;
     case "workspace":
       // A Turn-bound reference takes the Turn's day; only the backend binds it.
@@ -447,7 +449,11 @@ function describeSource(
   resolvedValue?: ResolvedReference,
 ): string | null {
   const target = resolvedValue?.target;
-  const day = (target && "day" in target ? target.day : null) ?? origin.day ?? null;
+  const day =
+    (target && "day" in target ? target.day : null) ??
+    archiveWorkspaceDay(reference) ??
+    origin.day ??
+    null;
   switch (target?.kind ?? classifyQuoteKind(reference, origin)) {
     case "workspace": {
       if (day === null) return null;
@@ -495,6 +501,8 @@ function classifyQuoteKind(
       case "session":
       case "trace":
         return kind;
+      case "workspace-archive":
+        return "workspace";
       case "memory-dynamic":
         return "memory";
       default:

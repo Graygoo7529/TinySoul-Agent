@@ -57,5 +57,6 @@ export const historyMessages = {
   "history.yourReply": "Your reply",
   "history.unknownLink": "(unknown link)",
   "history.lineCoverage": "Lines {start}–{end}; ",
-  "history.characterCoverage": "Characters {start}–{end} of {total} ({coverage})"
+  "history.characterCoverage": "Characters {start}–{end} of {total} ({coverage})",
+  "history.memberTurns": "Member turns"
 } as const;

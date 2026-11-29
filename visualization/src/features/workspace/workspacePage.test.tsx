@@ -90,11 +90,9 @@ function textRecord(
     kind: "text",
     media_type: "text/markdown",
     suffix: ".md",
-    summary: "",
+    summary: "Markdown, 128 bytes",
     size: 128,
     mtime_ns: 1000,
-    description: "",
-    tags: [],
     ...overrides,
   };
 }
@@ -103,7 +101,7 @@ function manifest(
   day: string,
   records: WorkspaceResourceRecord[],
 ): Record<string, unknown> {
-  return { schema_version: 4, day, resources: records };
+  return { schema_version: 5, day, resources: records };
 }
 
 function textPage(
@@ -658,23 +656,29 @@ describe("fileKindIcon", () => {
 });
 
 describe("WorkspacePage tree presentation", () => {
-  it("renders typed icons and shared tag tones in the tree", async () => {
+  it("renders typed icons in the tree and opens explicit directory records on click", async () => {
     endpoint.get("/v2/workspace/manifest", () =>
       jsonResponse(manifest(ACTIVE, [
-        textRecord("notes/a.md", { tags: ["pinned"] }),
-        textRecord("data.json", { suffix: ".json", media_type: "application/json", tags: ["tmp"] }),
+        textRecord("notes", { kind: "directory", media_type: "inode/directory", suffix: "", size: 0, summary: "Directory" }),
+        textRecord("notes/a.md"),
+        textRecord("data.json", { suffix: ".json", media_type: "application/json" }),
         textRecord("archive/report.pdf", { suffix: ".pdf", media_type: "application/pdf" }),
       ])),
     );
     await renderPage();
     const mdRow = fileRow("notes/a.md");
     expect(mdRow.querySelector("svg.text-info")).not.toBeNull();
-    expect(mdRow.querySelector("span.text-accent")?.textContent).toBe("pinned");
     const jsonRow = fileRow("data.json");
     expect(jsonRow.querySelector("svg.text-warning")).not.toBeNull();
-    expect(jsonRow.querySelector("span.text-warning")?.textContent).toBe("tmp");
     const pdfRow = fileRow("archive/report.pdf");
     expect(pdfRow.querySelector("svg.text-fg-faint")).not.toBeNull();
+
+    const dirRow = container.querySelector('button[title="notes"]') as HTMLButtonElement;
+    await act(async () => {
+      dirRow.click();
+    });
+    expect(useWorkspacePage.getState().ref).toBe("workspace:notes");
+    expect(container.textContent).toContain(t("workspace.directoryHint"));
   });
 });
 
@@ -695,10 +699,10 @@ describe("mediaTypeLabel", () => {
 });
 
 describe("WorkspacePage header semantics", () => {
-  it("shows a readable type label and the description line in the header", async () => {
+  it("shows a readable type label and file size in the header", async () => {
     endpoint.get("/v2/workspace/manifest", () =>
       jsonResponse(manifest(ACTIVE, [
-        textRecord("notes/a.md", { description: "按城市分组的天气调研笔记" }),
+        textRecord("notes/a.md"),
       ])),
     );
     endpoint.get("/v2/workspace/resource", () =>
@@ -711,17 +715,18 @@ describe("WorkspacePage header semantics", () => {
     expect(container.textContent).toContain("Markdown");
     expect(container.textContent).not.toContain("text/markdown");
     expect(container.querySelector('span[title="text/markdown"]')).not.toBeNull();
-    expect(container.textContent).toContain("按城市分组的天气调研笔记");
+    expect(container.textContent).toContain("128 B");
   });
 
-  it("labels directories and keeps the description only in the header", async () => {
+  it("labels directories without showing a meaningless 0 B size", async () => {
     endpoint.get("/v2/workspace/manifest", () =>
       jsonResponse(manifest(ACTIVE, [
         textRecord("notes", {
           kind: "directory",
           media_type: "inode/directory",
           suffix: "",
-          description: "调研与草稿笔记",
+          size: 0,
+          summary: "Directory",
         }),
         textRecord("notes/a.md"),
       ])),
@@ -732,8 +737,7 @@ describe("WorkspacePage header semantics", () => {
     });
     expect(container.textContent).toContain(t("trace.directory"));
     expect(container.textContent).toContain(t("workspace.directoryHint"));
-    const matches = container.textContent!.match(/调研与草稿笔记/g) ?? [];
-    expect(matches).toHaveLength(1);
+    expect(container.textContent).not.toContain("0 B");
   });
 });
 
@@ -807,7 +811,7 @@ describe("WorkspacePage tree row facts", () => {
       jsonResponse(manifest(ACTIVE, [
         textRecord("notes/a.md", { size: 128, mtime_ns: 1759968000 * 1e9 }),
         textRecord("big.json", { suffix: ".json", media_type: "application/json", size: 18 * 1024 }),
-        textRecord("crowded.md", { tags: ["pinned", "tmp", "important"], size: 999 }),
+        textRecord("crowded.md", { size: 999 }),
       ])),
     );
     await renderPage();
@@ -818,7 +822,6 @@ describe("WorkspacePage tree row facts", () => {
     const bigRow = fileRow("big.json");
     expect(bigRow.textContent).not.toContain("18.0 KB");
     const crowdedRow = fileRow("crowded.md");
-    expect(crowdedRow.textContent).toContain("pinned");
     expect(crowdedRow.textContent).not.toContain("999 B");
     // Directory rows keep the plain path tooltip.
     const dirRow = container.querySelector('button[title="notes"]') as HTMLButtonElement;

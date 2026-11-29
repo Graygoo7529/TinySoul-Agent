@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  archiveWorkspaceDay,
   classifyReference,
   isRoutableReference,
   parseLineFragment,
@@ -14,20 +15,32 @@ describe("classifyReference", () => {
     expect(classifyReference("http://example.com")).toBe("external");
   });
 
-  it("classifies workspace links and validates the path", () => {
+  it("classifies workspace links, root workspace:, and archived workspace refs", () => {
+    expect(classifyReference("workspace:")).toBe("workspace");
     expect(classifyReference("workspace:notes/a.md")).toBe("workspace");
     expect(classifyReference("workspace:notes/a.md#L3")).toBe("workspace");
     expect(classifyReference("workspace:single")).toBe("workspace");
+    expect(classifyReference("workspace_archive:2026-10-06")).toBe("workspace-archive");
+    expect(classifyReference("workspace_archive:2026-10-06/notes/a.md")).toBe("workspace-archive");
+    expect(classifyReference("workspace_archive:2026-10-06/notes/a.md#L3")).toBe("workspace-archive");
+    expect(archiveWorkspaceDay("workspace_archive:2026-10-06/notes/a.md#L3")).toBe("2026-10-06");
+    expect(archiveWorkspaceDay("workspace_archive:2026-10-06")).toBe("2026-10-06");
+    expect(archiveWorkspaceDay("workspace:notes/a.md")).toBeNull();
   });
 
-  it("rejects malformed workspace paths", () => {
+  it("rejects malformed workspace and archived workspace paths", () => {
     expect(classifyReference("workspace:C:\\temp")).toBe("other");
     expect(classifyReference("workspace:a//b")).toBe("other");
     expect(classifyReference("workspace:../x")).toBe("other");
     expect(classifyReference("workspace:a/./b")).toBe("other");
     expect(classifyReference("workspace:a:b")).toBe("other");
     expect(classifyReference("workspace:/abs")).toBe("other");
-    expect(classifyReference("workspace:")).toBe("other");
+    expect(classifyReference("workspace:#frag")).toBe("other");
+    expect(classifyReference("workspace_archive:")).toBe("other");
+    expect(classifyReference("workspace_archive:2026-10-06#frag")).toBe("other");
+    expect(classifyReference("workspace_archive:2026-02-30/a.md")).toBe("other");
+    expect(classifyReference("workspace_archive:2026-10-06/")).toBe("other");
+    expect(classifyReference("workspace_archive:2026-10-06/../a.md")).toBe("other");
   });
 
   it("classifies persistent and dynamic memory references", () => {

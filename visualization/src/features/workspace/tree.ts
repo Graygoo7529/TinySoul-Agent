@@ -17,14 +17,6 @@ import { message, resolveText, effectiveLocale, type UiText } from "../../i18n";
 import { Braces, File, FileCode, FileText, Image, type LucideIcon } from "lucide-react";
 
 import type { WorkspaceResourceRecord } from "../../api/v2/types";
-import type { BadgeTone } from "../../components/ui/Badge";
-
-/** Tag → badge tone, shared by the tree rows and the FilePanel header. */
-export const TAG_TONES: Record<string, BadgeTone> = {
-  pinned: "accent",
-  tmp: "yellow",
-  important: "teal",
-};
 
 const MARKDOWN_SUFFIXES = new Set([".md", ".markdown"]);
 const CODE_SUFFIXES = new Set([

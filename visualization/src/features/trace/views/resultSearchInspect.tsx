@@ -1,13 +1,13 @@
 /**
- * Search, inspect and write result views.
+ * Search, inspect (DisclosurePage + compacted recollection) and write result views.
  */
 
 import { t, useI18n } from "../../../i18n";
 import type { JsonObject } from "../../../api/v2/types";
 import { Badge } from "../../../components/ui/Badge";
 import { Collapsible } from "../../../components/ui/Collapsible";
-import { JsonTree } from "../../../components/ui/JsonTree";
-import { asNumber, asObject, asString, asStringArray } from "../model/facts";
+import { refTypeIcon } from "../../resources/refTypeIcon";
+import { asNumber, asObject, asString } from "../model/facts";
 import { DiffGlimpse } from "../../chat/live/ActivityGlimpse";
 import type { ResultViewProps } from "../model/registry";
 import { isSearchPage, SearchResultView } from "./SearchResultView";
@@ -18,12 +18,11 @@ import {
   Excerpt,
   EmptyResult,
   GenericView,
-  readRangeLine,
   referenceFields,
 } from "./resultShared";
 
 // ---------------------------------------------------------------------------
-// search / inspect / write
+// search
 // ---------------------------------------------------------------------------
 
 export function SearchFamilyView({ result, params, nav }: ResultViewProps) {
@@ -39,32 +38,61 @@ export function SearchFamilyView({ result, params, nav }: ResultViewProps) {
   );
 }
 
-function ReadTextWithLines({
+// ---------------------------------------------------------------------------
+// inspect (DisclosurePage & compacted canonical_payload recollection)
+// ---------------------------------------------------------------------------
+
+function formatCoverageBadge(coverage: JsonObject | null): {
+  label: string | null;
+  partial: boolean;
+} {
+  if (coverage === null) return { label: null, partial: false };
+  const startLine = asNumber(coverage.start_line);
+  const endLine = asNumber(coverage.end_line);
+  const start = asNumber(coverage.start);
+  const end = asNumber(coverage.end);
+  const total = asNumber(coverage.total);
+  const partial = coverage.complete === false;
+
+  if (startLine !== null && endLine !== null) {
+    const span =
+      startLine === endLine ? `L${startLine}` : `L${startLine}–L${endLine}`;
+    return { label: span, partial };
+  }
+  if (start !== null && end !== null && total !== null && total > 0) {
+    return {
+      label: partial ? `${start}–${end} / ${total}` : `${total} ${t("home.chars")}`,
+      partial,
+    };
+  }
+  return { label: null, partial };
+}
+
+function NumberedDisclosureText({
   text,
-  requested,
-  actual,
+  startLine,
 }: {
   text: string;
-  requested: JsonObject | null;
-  actual: JsonObject | null;
+  startLine: number | null;
 }) {
-  const actualStart = actual !== null ? asObject(actual.start) : null;
-  const actualLine = actualStart !== null ? asNumber(actualStart.line) : null;
-  const requestedLine = requested !== null ? asNumber(requested.start_line) : null;
-  const startLine = actualLine ?? requestedLine;
   if (startLine === null) return <Excerpt text={text} max={4000} />;
-  const boundedText = text.length > 4000 ? `${text.slice(0, 4000)}…` : text;
+  const normalized = text.replace(/\r\n/g, "\n");
+  const trimmed =
+    normalized.endsWith("\n") && normalized.length > 1
+      ? normalized.slice(0, -1)
+      : normalized;
+  const bounded = trimmed.length > 4000 ? `${trimmed.slice(0, 4000)}…` : trimmed;
   return (
-    <div className="overflow-hidden rounded-md border border-line/60 bg-bg-sunken">
-      {boundedText.split("\n").map((line, index) => (
-        <div key={index} className="grid grid-cols-[2.75rem_1fr]">
+    <div className="overflow-hidden rounded-md border border-line/70 bg-bg-sunken">
+      {bounded.split("\n").map((line, index) => (
+        <div key={index} className="grid grid-cols-[3rem_1fr]">
           <span
             data-line-number={startLine + index}
-            className="select-none border-r border-line/60 px-1.5 py-0.5 text-right font-mono text-[10px] leading-5 text-fg-faint"
+            className="select-none border-r border-line/60 px-1.5 py-0.5 text-right font-mono tabular-nums text-[10px] leading-5 text-fg-faint"
           >
             {startLine + index}
           </span>
-          <span className="whitespace-pre-wrap break-words px-2 py-0.5 font-mono text-[12px] leading-5 text-fg-muted">
+          <span className="whitespace-pre-wrap break-words px-2.5 py-0.5 font-mono text-[12px] leading-5 text-fg-muted">
             {line === "" ? "\u00a0" : line}
           </span>
         </div>
@@ -73,151 +101,308 @@ function ReadTextWithLines({
   );
 }
 
+function RecollectionView({
+  result,
+  onOpenReference,
+}: {
+  result: JsonObject;
+  onOpenReference?: (reference: string) => void;
+}) {
+  useI18n();
+  const link = asString(result.ref);
+  const title = asString(result.title);
+  const view = asString(result.view);
+  const query = asString(result.query);
+  const itemCount = asNumber(result.item_count);
+  const partialCount = asNumber(result.partial_count) ?? 0;
+  const hasMore = result.has_more === true;
+  const entries = Array.isArray(result.coverage)
+    ? result.coverage.map(asObject).filter((entry): entry is JsonObject => entry !== null)
+    : [];
+
+  return (
+    <div className="space-y-2">
+      <div className="rounded-lg border border-line bg-bg-sunken/70 px-3 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            {link !== null ? (
+              <ReferenceButton
+                reference={link}
+                label={title && title !== link ? `${title} · ${link}` : undefined}
+                onOpen={onOpenReference}
+              />
+            ) : (
+              title && <div className="truncate text-[12px] font-medium text-fg">{title}</div>
+            )}
+          </div>
+          {onOpenReference !== undefined && link !== null && (
+            <span className="shrink-0 text-[10.5px] text-fg-faint">
+              {t("trace.currentContentHint")}
+            </span>
+          )}
+        </div>
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
+          <Badge tone="gray">{t("trace.inspectRecollection")}</Badge>
+          {view !== null && view !== "content" && <Badge tone="blue">{view}</Badge>}
+          {itemCount !== null && (
+            <Badge tone="accent">{t("trace.itemCount", { count: itemCount })}</Badge>
+          )}
+          {partialCount > 0 && (
+            <Badge tone="yellow">
+              {t("trace.inspectPartialCount", { count: partialCount })}
+            </Badge>
+          )}
+          {hasMore && <Badge tone="yellow">{t("trace.inspectHasMore")}</Badge>}
+          {query !== null && query !== "" && (
+            <span className="rounded border border-line bg-bg-elev px-1.5 py-px font-mono text-[10.5px] text-fg-muted">
+              ? {query}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {entries.length > 0 && (
+        <div className="space-y-1">
+          {entries.map((entry, index) => {
+            const entryRef = asString(entry.ref);
+            const entryTitle = asString(entry.title);
+            const clue = asString(entry.clue);
+            const span = formatCoverageBadge(asObject(entry.coverage));
+            const iconMeta = entryRef !== null ? refTypeIcon(entryRef) : null;
+            const EntryIcon = iconMeta?.Icon;
+            return (
+              <div
+                key={`${entryRef ?? index}:${index}`}
+                className="flex items-start gap-2 rounded-md border border-line/60 bg-bg-elev px-2.5 py-1.5 text-[11.5px]"
+              >
+                {EntryIcon !== undefined && (
+                  <EntryIcon size={13} className={`mt-0.5 shrink-0 ${iconMeta?.className ?? ""}`} />
+                )}
+                <div className="min-w-0 flex-1">
+                  {entryRef !== null ? (
+                    <ReferenceButton
+                      reference={entryRef}
+                      label={
+                        entryTitle && entryTitle !== entryRef
+                          ? entryTitle
+                          : undefined
+                      }
+                      onOpen={onOpenReference}
+                    />
+                  ) : (
+                    entryTitle !== null && (
+                      <div className="truncate font-medium text-fg-muted">{entryTitle}</div>
+                    )
+                  )}
+                  {clue !== null && clue !== "" && (
+                    <div className="mt-0.5 line-clamp-2 text-[11px] text-fg-faint">
+                      {clue}
+                    </div>
+                  )}
+                </div>
+                {span.label !== null && (
+                  <Badge tone={span.partial ? "yellow" : "gray"} className="font-mono tabular-nums">
+                    {span.label}
+                  </Badge>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
- * Inspect/read: DisclosurePage-style {ref, items}, workspace.read text
- * ranges, directory listings. Shows what was read; "open" goes to the
- * owner's current content, labelled as such.
+ * Inspect: renders live/trace DisclosurePage payloads ({ref, view, items,
+ * next_continuation}) and compacted session recollections ({inspected: true}).
  */
 export function InspectView({ result, nav }: ResultViewProps) {
   const { t } = useI18n();
   if (result === null) return <EmptyResult />;
-  const text = asString(result.text);
+
+  if (result.inspected === true) {
+    return <RecollectionView result={result} onOpenReference={nav.openReference} />;
+  }
+
   const link = asString(result.ref);
-  const items = Array.isArray(result.items) ? result.items : null;
-  const resources = Array.isArray(result.resources) ? result.resources : null;
-  const truncated = result.truncated === true;
-  const complete = result.complete;
-  const requested = asObject(result.requested);
-  const actual = asObject(result.actual);
-  // workspace.trash_list: every entry carries the trash ref + original link.
-  const trashItems =
-    items !== null &&
-    items.length > 0 &&
-    items.every((entry) => {
-      const record = asObject(entry);
-      return (
-        record !== null &&
-        asString(record.ref) !== null &&
-        asString(record.target_ref) !== null
-      );
-    })
-      ? items
-      : null;
+  const view = asString(result.view);
+  const query = asString(result.query);
+  const text = asString(result.text);
+  const items = Array.isArray(result.items)
+    ? result.items.map(asObject).filter((entry): entry is JsonObject => entry !== null)
+    : null;
+  const hasMore =
+    typeof result.next_continuation === "string" &&
+    result.next_continuation !== "";
+
+  const contentUnits =
+    items !== null
+      ? items.filter((entry) => entry.kind !== "child" && entry.kind !== "source")
+      : [];
+  const childHints =
+    items !== null ? items.filter((entry) => entry.kind === "child") : [];
+  const sourceRefs =
+    items !== null ? items.filter((entry) => entry.kind === "source") : [];
+
   return (
-    <div className="space-y-2">
-      {link !== null && (
-        <div className="flex items-center gap-2">
-          <span className="min-w-0 flex-1">
-            <ReferenceButton reference={link} onOpen={nav.openReference} />
-          </span>
-          {nav.openReference !== undefined && (
+    <div className="space-y-2.5">
+      {(link !== null || query !== null || hasMore) && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+            {link !== null && (
+              <ReferenceButton reference={link} onOpen={nav.openReference} />
+            )}
+            {view !== null && view !== "content" && (
+              <Badge tone="gray">{view}</Badge>
+            )}
+            {query !== null && query !== "" && (
+              <span className="rounded border border-line bg-bg-sunken px-1.5 py-px font-mono text-[10.5px] text-fg-muted">
+                ? {query}
+              </span>
+            )}
+            {hasMore && <Badge tone="yellow">{t("trace.inspectHasMore")}</Badge>}
+          </div>
+          {nav.openReference !== undefined && link !== null && (
             <span className="shrink-0 text-[11px] text-fg-faint">
               {t("trace.currentContentHint")}
             </span>
           )}
         </div>
       )}
-      {requested !== null && (
-        <div className="text-[11px] text-fg-faint">
-          {readRangeLine(requested, actual)}
-        </div>
-      )}
-      {text !== null && (
-        <Collapsible title={t("trace.readTextChars", { count: text.length })} defaultOpen={text.length <= 1200}>
-          <ReadTextWithLines text={text} requested={requested} actual={actual} />
+
+      {contentUnits.map((unit, index) => {
+        const unitRef = asString(unit.ref);
+        const unitTitle = asString(unit.title);
+        const body = asString(unit.text) ?? asString(unit.narrative) ?? "";
+        const coverage = asObject(unit.coverage);
+        const startLine = coverage !== null ? asNumber(coverage.start_line) : null;
+        const badge = formatCoverageBadge(coverage);
+        const headingParts = [
+          unitTitle && unitTitle !== link ? unitTitle : null,
+          badge.label,
+          t("trace.charCount", { count: body.length }),
+        ].filter((part): part is string => part !== null && part !== "");
+        return (
+          <Collapsible
+            key={`${unitRef ?? "unit"}:${index}`}
+            title={headingParts.join(" · ")}
+            defaultOpen={body.length <= 2400 || index === 0}
+          >
+            <div className="space-y-1.5">
+              {unitRef !== null && unitRef !== link && (
+                <ReferenceButton reference={unitRef} onOpen={nav.openReference} />
+              )}
+              {badge.partial && (
+                <div className="text-[11px] text-warning">{t("trace.partialRead")}</div>
+              )}
+              <NumberedDisclosureText text={body} startLine={startLine} />
+            </div>
+          </Collapsible>
+        );
+      })}
+
+      {contentUnits.length === 0 && text !== null && (
+        <Collapsible
+          title={t("trace.readTextChars", { count: text.length })}
+          defaultOpen={text.length <= 1200}
+        >
+          <Excerpt text={text} max={4000} />
         </Collapsible>
       )}
-      {truncated && (
-        <div className="text-[11px] text-fg-faint">
-          {t("trace.boundedRead")}</div>
-      )}
-      {complete === false && (
-        <div className="text-[11px] text-warning">{t("trace.partialRead")}</div>
-      )}
-      {trashItems !== null && (
+
+      {childHints.length > 0 && (
         <div className="space-y-1">
           <div className="text-[11px] font-medium tracking-wide text-fg-faint uppercase">
-            {t("trace.trashItems")} ({trashItems.length}
-            {asNumber(result.total) !== null &&
-            asNumber(result.total) !== trashItems.length
-              ? t("trace.ofTotal", { total: asNumber(result.total) ?? 0 })
-              : ""}
-            )
+            {view === "children"
+              ? `${t("trace.directory")} (${childHints.length})`
+              : t("trace.pageItems", { count: childHints.length })}
           </div>
-          {trashItems.slice(0, 24).map((entry, index) => {
-            const record = asObject(entry);
-            if (record === null) return null;
-            const itemLink = asString(record.target_ref);
-            const itemRef = asString(record.ref);
-            const tags = asStringArray(record.tags);
-            return (
-              <div key={index} className="flex items-center gap-1.5">
-                <span className="min-w-0 flex-1">
-                  {itemLink !== null ? (
-                    <ReferenceButton
-                      reference={itemLink}
-                      onOpen={nav.openReference}
-                    />
-                  ) : null}
-                </span>
-                {tags.map((tag) => (
-                  <Badge key={tag} tone="gray">
-                    {tag}
-                  </Badge>
-                ))}
-                {itemRef !== null && (
-                  <span
-                    className="shrink-0 font-mono text-[10px] text-fg-faint"
-                    title={itemRef}
-                  >
-                    {itemRef}
-                  </span>
-                )}
-              </div>
-            );
-          })}
-          {trashItems.length > 24 && (
+          <div className="divide-y divide-line/50 overflow-hidden rounded-lg border border-line/70 bg-bg-elev">
+            {childHints.slice(0, 40).map((child, index) => {
+              const childRef = asString(child.ref);
+              const childTitle = asString(child.title);
+              const clue = asString(child.clue) ?? asString(child.text);
+              const iconMeta = childRef !== null ? refTypeIcon(childRef) : null;
+              const ChildIcon = iconMeta?.Icon;
+              return (
+                <div
+                  key={`${childRef ?? index}:${index}`}
+                  className="flex items-center gap-2 px-2.5 py-1.5 text-[12px]"
+                >
+                  {ChildIcon !== undefined && (
+                    <ChildIcon size={13} className={`shrink-0 ${iconMeta?.className ?? ""}`} />
+                  )}
+                  <div className="min-w-0 flex-1">
+                    {childRef !== null ? (
+                      <ReferenceButton
+                        reference={childRef}
+                        label={
+                          childTitle && childTitle !== childRef
+                            ? `${childTitle} (${childRef})`
+                            : undefined
+                        }
+                        onOpen={nav.openReference}
+                      />
+                    ) : (
+                      childTitle !== null && (
+                        <span className="truncate text-fg-muted">{childTitle}</span>
+                      )
+                    )}
+                  </div>
+                  {clue !== null && clue !== "" && (
+                    <span className="max-w-[45%] shrink-0 truncate font-mono text-[10.5px] text-fg-faint" title={clue}>
+                      {clue}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+          {childHints.length > 40 && (
             <div className="text-[11px] text-fg-faint">
-              … {trashItems.length - 24} {t("trace.moreTrash")}</div>
+              {t("trace.notShownCount", { count: childHints.length - 40 })}
+            </div>
           )}
         </div>
       )}
-      {resources !== null && (
-        <div className="space-y-0.5">
+
+      {sourceRefs.length > 0 && (
+        <div className="space-y-1">
           <div className="text-[11px] font-medium tracking-wide text-fg-faint uppercase">
-            {t("trace.directory")} ({resources.length}
-            {asNumber(result.total) !== null && asNumber(result.total) !== resources.length
-              ? t("trace.ofTotal", { total: asNumber(result.total) ?? 0 })
-              : ""}
-            )
+            {t("trace.sourceCount", { count: sourceRefs.length })}
           </div>
-          {resources.slice(0, 24).map((entry, index) => {
-            const record = asObject(entry);
-            const entryLink =
-              record !== null
-                ? (asString(record.ref) ?? asString(record.ref))
-                : null;
-            return entryLink !== null ? (
-              <ReferenceButton
-                key={index}
-                reference={entryLink}
-                onOpen={nav.openReference}
-              />
-            ) : null;
-          })}
+          <div className="flex flex-wrap gap-1">
+            {sourceRefs.map((source, index) => {
+              const sourceRef = asString(source.ref);
+              return sourceRef !== null ? (
+                <span
+                  key={`${sourceRef}:${index}`}
+                  className="rounded-md border border-line bg-bg-sunken px-1.5 py-0.5"
+                >
+                  <ReferenceButton reference={sourceRef} onOpen={nav.openReference} />
+                </span>
+              ) : null;
+            })}
+          </div>
         </div>
       )}
-      {items !== null && text === null && trashItems === null && (
-        <Collapsible title={t("trace.pageItems", { count: items.length })} defaultOpen={items.length <= 8}>
-          <JsonTree value={items} defaultExpanded={false} />
-        </Collapsible>
+
+      {hasMore && (
+        <div className="text-[11px] text-fg-faint">{t("trace.boundedRead")}</div>
       )}
-      {text === null && items === null && resources === null && (
+
+      {text === null && items === null && (
         <GenericView result={result} params={null} nav={nav} />
       )}
     </div>
   );
 }
+
+// ---------------------------------------------------------------------------
+// write
+// ---------------------------------------------------------------------------
 
 /**
  * Workspace/Home/Memory writes: the operation, its target and the settled
@@ -238,7 +423,7 @@ export function WriteView({ result, params, nav }: ResultViewProps) {
         ? [params]
         : [];
   const instruction = params !== null ? asString(params.instruction) : null;
-  // write/append carry full content rather than patches: show target + preview.
+  // create/append carry full content rather than patches: show target + preview.
   const writeText = params !== null ? asString(params.text) : null;
   const targetRef =
     params !== null
@@ -246,7 +431,6 @@ export function WriteView({ result, params, nav }: ResultViewProps) {
       : null;
   const sourceRef = params !== null ? asString(params.source_ref) : null;
   const trashRef = params !== null ? asString(params.trash_ref) : null;
-  const tags = params !== null ? asStringArray(params.tags) : [];
   const memorizeOps =
     params !== null && Array.isArray(params.operations)
       ? params.operations.map(asObject).filter((entry) => entry !== null)
@@ -256,13 +440,17 @@ export function WriteView({ result, params, nav }: ResultViewProps) {
     instruction !== null ||
     writeText !== null ||
     targetRef !== null ||
+    sourceRef !== null ||
+    trashRef !== null ||
     memorizeOps.length > 0;
+
   return (
     <div className="space-y-2">
       {hasPlanZone && (
         <div>
-          <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-accent">
-            {t("trace.planningInput")}</div>
+          <div className="mb-1 text-[10px] font-semibold tracking-wide text-accent uppercase">
+            {t("trace.planningInput")}
+          </div>
           {instruction !== null && (
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[12px]">
               <dt className="text-fg-faint">{t("trace.instruction")}</dt>
@@ -274,39 +462,37 @@ export function WriteView({ result, params, nav }: ResultViewProps) {
               {sourceRef !== null && (
                 <>
                   <dt className="text-fg-faint">{t("trace.source")}</dt>
-                  <dd className="min-w-0 break-words font-mono text-[11px] text-fg-muted">{sourceRef}</dd>
+                  <dd className="min-w-0 break-words font-mono text-[11px] text-fg-muted">
+                    {sourceRef}
+                  </dd>
                 </>
               )}
               {targetRef !== null && (
                 <>
                   <dt className="text-fg-faint">{t("trace.target")}</dt>
-                  <dd className="min-w-0 break-words font-mono text-[11px] text-fg-muted">{targetRef}</dd>
+                  <dd className="min-w-0 break-words font-mono text-[11px] text-fg-muted">
+                    {targetRef}
+                  </dd>
                 </>
               )}
               {trashRef !== null && (
                 <>
                   <dt className="text-fg-faint">{t("trace.trash")}</dt>
-                  <dd className="min-w-0 break-words font-mono text-[11px] text-fg-muted">{trashRef}</dd>
+                  <dd className="min-w-0 break-words font-mono text-[11px] text-fg-muted">
+                    {trashRef}
+                  </dd>
                 </>
               )}
             </dl>
           )}
-          {tags.length > 0 && (
-            <div className="mt-1 flex flex-wrap gap-1">
-              {tags.map((tag) => (
-                <span key={tag} className="rounded bg-hover px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">
-                  {tag}
-                </span>
-              ))}
-            </div>
-          )}
           {patches.length > 0 && (
-            <div className="mt-1 space-y-1">
+            <div className="mt-1.5 space-y-1.5">
               {patches.map((patch, index) => (
                 <DiffGlimpse
                   key={index}
                   oldText={asString(patch.old_text) ?? ""}
                   newText={asString(patch.new_text) ?? ""}
+                  position={asString(patch.position)}
                 />
               ))}
             </div>
@@ -347,16 +533,25 @@ export function WriteView({ result, params, nav }: ResultViewProps) {
         </div>
       )}
       <div className={hasPlanZone ? "border-t border-line/60 pt-2" : ""}>
-        <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-success">
-          {t("trace.executionResult")}</div>
+        <div className="mb-1 text-[10px] font-semibold tracking-wide text-success uppercase">
+          {t("trace.executionResult")}
+        </div>
         <FactGrid>
-          {operation !== null && <FactRow label={t("trace.operation")} value={operation} />}
-          {result.written === true && <FactRow label={t("chat.written")} value="yes" />}
+          {operation !== null && (
+            <FactRow label={t("trace.operation")} value={operation} />
+          )}
+          {result.written === true && (
+            <FactRow label={t("chat.written")} value="yes" />
+          )}
           {asNumber(result.chars) !== null && (
             <FactRow label={t("home.chars")} value={asNumber(result.chars)} />
           )}
-          {result.changed === true && <FactRow label={t("trace.changed")} value="yes" />}
-          {result.cleared === true && <FactRow label={t("trace.cleared")} value="yes" />}
+          {result.changed === true && (
+            <FactRow label={t("trace.changed")} value="yes" />
+          )}
+          {result.cleared === true && (
+            <FactRow label={t("trace.cleared")} value="yes" />
+          )}
         </FactGrid>
       </div>
       {links.length > 0 ? (
@@ -367,8 +562,9 @@ export function WriteView({ result, params, nav }: ResultViewProps) {
               <ReferenceButton reference={value} onOpen={nav.openReference} />
             </div>
           ))}
-          <div className="text-[11px] text-fg-faint">
-            {t("trace.noDiff")}</div>
+          {patches.length === 0 && (
+            <div className="text-[11px] text-fg-faint">{t("trace.noDiff")}</div>
+          )}
         </div>
       ) : (
         <GenericView result={result} params={null} nav={nav} />
@@ -376,5 +572,3 @@ export function WriteView({ result, params, nav }: ResultViewProps) {
     </div>
   );
 }
-
-// ---------------------------------------------------------------------------

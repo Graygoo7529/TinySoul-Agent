@@ -26,13 +26,12 @@ import {
   FolderInput,
   MessageSquareQuote,
   Replace,
-  Tags as TagsIcon,
   Trash2,
 } from "lucide-react";
 
 import type {
+  WorkspaceEditPosition,
   WorkspaceResourceRecord,
-  WorkspaceTag,
 } from "../../api/v2/types";
 import { Badge } from "../../components/ui/Badge";
 import { Button, IconButton } from "../../components/ui/Button";
@@ -43,12 +42,12 @@ import { copyReference, quoteReference } from "../resources/router";
 import { BlobView } from "./BlobView";
 import { TextFileView } from "./TextFileView";
 import { downloadWorkspaceBlob } from "./download";
-import { AppendModal, PathInputModal, ReplaceModal, TagsModal } from "./modals";
+import { AppendModal, PathInputModal, ReplaceModal } from "./modals";
 import type { WorkspaceMutations } from "./mutations";
 import { useWorkspacePage, workspaceDraftKey } from "./store";
-import { mediaTypeLabel, TAG_TONES, type DirectoryStats } from "./tree";
+import { mediaTypeLabel, type DirectoryStats } from "./tree";
 
-type PanelModal = "move" | "tags" | "append" | "replace" | "trash" | null;
+type PanelModal = "move" | "append" | "replace" | "trash" | null;
 
 export function FilePanel({
   viewDay,
@@ -123,10 +122,6 @@ export function FilePanel({
       select(`workspace:${moved}`);
     }
   };
-  const runTags = async (tags: WorkspaceTag[]): Promise<void> => {
-    const committed = await mutations.setTags(record.ref, tags);
-    if (committed !== null) closeModal();
-  };
   const runAppend = async (text: string): Promise<void> => {
     const committed = await mutations.append(record.ref, text);
     if (committed !== null) {
@@ -134,8 +129,17 @@ export function FilePanel({
       adoptRecord(committed);
     }
   };
-  const runReplace = async (oldText: string, newText: string): Promise<void> => {
-    const committed = await mutations.replaceText(record.ref, oldText, newText);
+  const runReplace = async (
+    oldText: string,
+    newText: string,
+    position: WorkspaceEditPosition,
+  ): Promise<void> => {
+    const committed = await mutations.replaceText(
+      record.ref,
+      oldText,
+      newText,
+      position,
+    );
     if (committed !== null) {
       closeModal();
       adoptRecord(committed);
@@ -165,11 +169,6 @@ export function FilePanel({
           </div>
           <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-fg-faint">
             {!isActive && <Badge tone="yellow">{t("workspace.archivedReadOnly")}</Badge>}
-            {record.tags.map((tag) => (
-              <Badge key={tag} tone={TAG_TONES[tag] ?? "gray"}>
-                {tag}
-              </Badge>
-            ))}
             <span>{record.kind}</span>
             {typeLabel !== null && (
               <>
@@ -182,18 +181,14 @@ export function FilePanel({
                 </span>
               </>
             )}
-            <span>·</span>
-            <span>{formatSize(record.size)}</span>
+            {record.kind !== "directory" && (
+              <>
+                <span>·</span>
+                <span className="font-mono tabular-nums">{formatSize(record.size)}</span>
+              </>
+            )}
             {dirty && <Badge tone="accent">{t("workspace.edited")}</Badge>}
           </div>
-          {record.description !== "" && (
-            <div
-              className="mt-1 truncate text-[11.5px] text-fg-muted"
-              title={record.description}
-            >
-              {record.description}
-            </div>
-          )}
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
           {isActive && isText && (
@@ -213,14 +208,9 @@ export function FilePanel({
             </>
           )}
           {isActive && (
-            <>
-              <IconButton label={t("workspace.moveRename")} onClick={() => setModal("move")}>
-                <FolderInput size={15} />
-              </IconButton>
-              <IconButton label={t("workspace.tags")} onClick={() => setModal("tags")}>
-                <TagsIcon size={15} />
-              </IconButton>
-            </>
+            <IconButton label={t("workspace.moveRename")} onClick={() => setModal("move")}>
+              <FolderInput size={15} />
+            </IconButton>
           )}
           {record.kind !== "directory" && (
             <IconButton
@@ -346,14 +336,6 @@ export function FilePanel({
           onClose={closeModal}
         />
       )}
-      {modal === "tags" && (
-        <TagsModal
-          tags={record.tags}
-          busy={mutations.busy}
-          onSubmit={(tags) => void runTags(tags)}
-          onClose={closeModal}
-        />
-      )}
       {modal === "append" && (
         <AppendModal
           busy={mutations.busy}
@@ -364,7 +346,9 @@ export function FilePanel({
       {modal === "replace" && (
         <ReplaceModal
           busy={mutations.busy}
-          onSubmit={(oldText, newText) => void runReplace(oldText, newText)}
+          onSubmit={(oldText, newText, position) =>
+            void runReplace(oldText, newText, position)
+          }
           onClose={closeModal}
         />
       )}

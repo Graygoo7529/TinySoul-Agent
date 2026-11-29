@@ -2,7 +2,8 @@
 import { t } from "../../../i18n";
 /**
  * Data & Knowledge page tests: the embedding_use reference picker (draft-aware,
- * embedding-kind only) and the Session page's owned-elsewhere budget row.
+ * embedding-kind only), Home two-layer budget controls, and SessionPage's
+ * SegmentBudgetControl (`pool_share` <-> `fixed` with default `max_tokens` staging).
  */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -34,8 +35,19 @@ function makeCatalog(): Record<string, unknown> {
     field_groups: [],
     collections: [],
     fields: [
+      field("home.max_skill_catalog_tokens", "integer"),
+      field("home.context.mode", "enum"),
+      field("home.context.pool_share", "number"),
+      field("home.context.target_ratio", "number"),
+      field("home.context.min_tokens", "integer"),
+      field("home.context.max_tokens", "integer"),
       field("home.search.embedding_use", "string"),
       field("home.search.scan_limit", "integer"),
+      field("session.context.mode", "enum"),
+      field("session.context.pool_share", "number"),
+      field("session.context.target_ratio", "number"),
+      field("session.context.min_tokens", "integer"),
+      field("session.context.max_tokens", "integer"),
       field("session.max_inspect_chars", "integer"),
     ],
     document_fields: [],
@@ -49,9 +61,13 @@ function makeSaved(): Configuration {
   ];
   const fields: Record<string, { value: JsonValue; source: string }> = {
     "infra.model_services.uses": { value: uses, source: MAIN_SOURCE },
+    "home.max_skill_catalog_tokens": { value: 4096, source: MAIN_SOURCE },
+    "home.context.mode": { value: "pool_share", source: MAIN_SOURCE },
+    "home.context.pool_share": { value: 0.15, source: MAIN_SOURCE },
     "home.search.scan_limit": { value: 1000, source: MAIN_SOURCE },
-    "session.max_background_chars": { value: 24000, source: MAIN_SOURCE },
-    "session.max_inspect_chars": { value: 8000, source: MAIN_SOURCE },
+    "session.context.mode": { value: "pool_share", source: MAIN_SOURCE },
+    "session.context.pool_share": { value: 0.25, source: MAIN_SOURCE },
+    "session.max_inspect_chars": { value: 8192, source: MAIN_SOURCE },
   };
   return {
     view: "saved",
@@ -67,9 +83,13 @@ function makeSaved(): Configuration {
         writable: true,
         values: {
           "infra.model_services.uses": uses,
+          "home.max_skill_catalog_tokens": 4096,
+          "home.context.mode": "pool_share",
+          "home.context.pool_share": 0.15,
           "home.search.scan_limit": 1000,
-          "session.max_background_chars": 24000,
-          "session.max_inspect_chars": 8000,
+          "session.context.mode": "pool_share",
+          "session.context.pool_share": 0.25,
+          "session.max_inspect_chars": 8192,
         },
       },
     ],
@@ -115,7 +135,7 @@ afterEach(async () => {
   container.remove();
 });
 
-describe("HomePage embedding_use picker", () => {
+describe("HomePage embedding_use picker & two-layer budget", () => {
   function useSelect(): HTMLSelectElement {
     const row = container.querySelector(
       '[data-field-path="home.search.embedding_use"]',
@@ -126,11 +146,18 @@ describe("HomePage embedding_use picker", () => {
     return select as HTMLSelectElement;
   }
 
-  it("lists only embedding-kind uses and commits the selected id", async () => {
+  it("renders two-layer Home budget and commits selected embedding_use id", async () => {
     await act(async () => {
       root.render(<HomePage />);
     });
     await flush();
+
+    expect(
+      container.querySelector('[data-field-path="home.max_skill_catalog_tokens"]'),
+    ).not.toBeNull();
+    expect(
+      container.querySelector('[data-field-path="home.context.mode"]'),
+    ).not.toBeNull();
 
     const select = useSelect();
     const labels = [...select.options].map((option) => option.textContent);
@@ -180,21 +207,53 @@ describe("HomePage embedding_use picker", () => {
   });
 });
 
-describe("SessionPage background budget", () => {
-  it("shows the saved value read-only and jumps to the owning Context page", async () => {
+describe("SessionPage SegmentBudgetControl", () => {
+  it("stages default max_tokens when switching to fixed mode and jumps to Context overview", async () => {
     await act(async () => {
       root.render(<SessionPage />);
     });
     await flush();
 
-    expect(container.textContent).toContain("session.max_background_chars");
-    expect(container.textContent).toContain("24000");
     expect(
-      container.querySelector('[data-field-path="session.max_background_chars"]'),
+      container.querySelector('[data-field-path="session.context.mode"]'),
+    ).not.toBeNull();
+    expect(
+      container.querySelector('[data-field-path="session.context.pool_share"]'),
+    ).not.toBeNull();
+
+    const fixedButton = [...container.querySelectorAll("button")].find((btn) =>
+      btn.textContent?.includes(t("settings.segmentBudget.mode.fixed")),
+    );
+    expect(fixedButton).toBeDefined();
+    await act(async () => {
+      fixedButton!.click();
+    });
+    await flush();
+
+    // Switching to fixed when max_tokens was unset stages both mode="fixed" and max_tokens=24576.
+    expect(draftOperations(store())).toEqual([
+      {
+        op: "set",
+        source_id: MAIN_SOURCE,
+        path: "session.context.max_tokens",
+        value: 24576,
+      },
+      {
+        op: "set",
+        source_id: MAIN_SOURCE,
+        path: "session.context.mode",
+        value: "fixed",
+      },
+    ]);
+    expect(
+      container.querySelector('[data-field-path="session.context.pool_share"]'),
     ).toBeNull();
+    expect(
+      container.querySelector('[data-field-path="session.context.max_tokens"]'),
+    ).not.toBeNull();
 
     const jump = [...container.querySelectorAll("button")].find((item) =>
-      item.textContent?.includes(t("settings.editInContext")) || item.textContent?.includes("前往 Context"),
+      item.textContent?.includes(t("settings.openContextWindow")),
     );
     expect(jump).toBeDefined();
     await act(async () => {
@@ -202,7 +261,7 @@ describe("SessionPage background budget", () => {
     });
     expect(useSettingsUiStore.getState().page).toBe("context");
     expect(useSettingsUiStore.getState().focusPath).toBe(
-      "session.max_background_chars",
+      "context.max_window_tokens",
     );
   });
 });

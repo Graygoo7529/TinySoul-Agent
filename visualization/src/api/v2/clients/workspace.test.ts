@@ -10,7 +10,7 @@ import {
 import { formatByteRange, WorkspaceClient } from "./workspace";
 
 const manifest: WorkspaceManifest = {
-  schema_version: 4,
+  schema_version: 5,
   day: "2026-09-29",
   resources: [],
 };
@@ -22,11 +22,9 @@ const mutation: WorkspaceMutationResult = {
     kind: "text",
     media_type: "text/markdown",
     suffix: ".md",
-    summary: "",
+    summary: "Markdown, 12 bytes",
     size: 12,
     mtime_ns: 1,
-    description: "",
-    tags: [],
   },
   manifest,
 };
@@ -47,7 +45,7 @@ describe("WorkspaceClient", () => {
     const result = await new WorkspaceClient(transport).manifest({
       day: "2026-09-28",
     });
-    expect(result.schema_version).toBe(4);
+    expect(result.schema_version).toBe(5);
     expect(new URL(requests[0]!.url).pathname).toBe("/v2/workspace/manifest");
     expect(queryOf(requests[0]!, "day")).toBe("2026-09-28");
   });
@@ -114,10 +112,9 @@ describe("WorkspaceClient", () => {
       source_ref: "workspace:notes/a.md",
       target_ref: "workspace:notes/b.md",
     });
-    await client.setTags({ ref: "workspace:notes/a.md", tags: ["pinned"] });
     await client.edit({
       ref: "workspace:notes/a.md",
-      edits: [{ old_text: "hi", new_text: "hello" }],
+      edits: [{ old_text: "hi", new_text: "hello", position: "after" }],
     });
     await client.append({ ref: "workspace:notes/a.md", text: "\nmore" });
 
@@ -126,7 +123,6 @@ describe("WorkspaceClient", () => {
       ["PUT", "/v2/workspace/blob"],
       ["POST", "/v2/workspace/directory"],
       ["POST", "/v2/workspace/move"],
-      ["PUT", "/v2/workspace/tags"],
       ["POST", "/v2/workspace/edit"],
       ["POST", "/v2/workspace/append"],
     ]);
@@ -139,11 +135,7 @@ describe("WorkspaceClient", () => {
     expect(queryOf(requests[1]!, "overwrite")).toBe("false");
     expect(bodyJson(requests[4]!)).toEqual({
       ref: "workspace:notes/a.md",
-      tags: ["pinned"],
-    });
-    expect(bodyJson(requests[5]!)).toEqual({
-      ref: "workspace:notes/a.md",
-      edits: [{ old_text: "hi", new_text: "hello" }],
+      edits: [{ old_text: "hi", new_text: "hello", position: "after" }],
     });
   });
 
@@ -173,16 +165,19 @@ describe("WorkspaceClient", () => {
 
     const trashed = await client.trash({ ref: "workspace:notes/a.md" });
     expect(trashed.trash.trash_id).toBe("abc");
-    expect(trashed.manifest.schema_version).toBe(4);
+    expect(trashed.manifest.schema_version).toBe(5);
 
     const restored = await client.restore({ trash_ref: "trash:workspace/abc" });
     expect(restored.record.ref).toBe("workspace:notes/a.md");
+    await client.restore({ ref: "workspace:notes/a.md" });
 
     expect(requests.map((r) => [r.method, new URL(r.url).pathname])).toEqual([
       ["GET", "/v2/workspace/trash"],
       ["POST", "/v2/workspace/trash"],
       ["POST", "/v2/workspace/restore"],
+      ["POST", "/v2/workspace/restore"],
     ]);
     expect(bodyJson(requests[2]!)).toEqual({ trash_ref: "trash:workspace/abc" });
+    expect(bodyJson(requests[3]!)).toEqual({ ref: "workspace:notes/a.md" });
   });
 });

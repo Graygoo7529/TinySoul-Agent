@@ -11,7 +11,6 @@ import { Crossfade } from "../../../components/ui/Crossfade";
 import { diffLines } from "../../../utils/diff";
 import { EASE_CALM } from "../../../utils/motion";
 import { actionFamily } from "../../trace/model/registry";
-import { analysisGist } from "../../trace/model/analysisModel";
 import { webPageStateLabel, webResult } from "../../trace/model/webModel";
 import { asObject, asString, asNumber } from "../../trace/model/facts";
 import { pushActionDetail } from "../../trace/entries";
@@ -55,7 +54,7 @@ export function glimpseBody(data: ActionGlimpseData) {
     : asString(params.old_text) !== null ? [params] : [];
   if (data.kind === "plan") {
     if (patches.length) return <div className="space-y-1">{patches.map((patch, i) =>
-      <DiffGlimpse key={i} oldText={asString(patch.old_text) ?? ""} newText={asString(patch.new_text) ?? ""} />)}</div>;
+      <DiffGlimpse key={i} oldText={asString(patch.old_text) ?? ""} newText={asString(patch.new_text) ?? ""} position={asString(patch.position)} />)}</div>;
     if (family === "execution") {
       const command = asString(params.command) ?? asString(params.source_ref);
       if (!command) return null;
@@ -107,13 +106,36 @@ export function glimpseBody(data: ActionGlimpseData) {
   const lowFrequency = lowFrequencyGist(data);
   if (lowFrequency !== undefined) return lowFrequency;
   if (family === "analysis") {
-    const gist = analysisGist(data.actionId, payload);
-    if (gist !== null) return <div className="min-w-0">
-      <div className="text-[10px] font-medium text-accent">
-        {gist.kind === "report" ? t("chat.analysisReport") : t("chat.resourceDescription")} · {gist.text.length.toLocaleString()} {t("chat.characters")}</div>
-      {gist.title !== null && <div className="mt-0.5 truncate text-[11px] font-medium text-fg">{gist.title}</div>}
-      {gist.summary !== null && <div className="line-clamp-2 break-words text-[11px] text-fg-muted">{gist.summary}</div>}
-    </div>;
+    const converter = asString(payload.converter);
+    const markdownRef = asString(payload.markdown_ref);
+    if (converter !== null || markdownRef !== null) {
+      const resourceCount = asNumber(payload.generated_resource_count);
+      return <div className="space-y-1">
+        <ChipRow items={[
+          { text: t("chat.converted"), tone: "green" },
+          ...(converter !== null ? [{ text: converter, tone: "accent" as const }] : []),
+          ...(resourceCount !== null && resourceCount > 0 ? [{ text: `+${resourceCount}` }] : []),
+        ]} />
+        {markdownRef !== null && <div className="truncate font-mono text-[11px] text-fg-muted">{markdownRef}</div>}
+      </div>;
+    }
+    const composeRef = asString(payload.ref);
+    const composeSummary = asString(payload.summary);
+    const fragment = asString(payload.fragment);
+    const mode = asString(payload.mode);
+    const generatedChars = asNumber(payload.generated_chars);
+    if (composeRef !== null || composeSummary !== null || generatedChars !== null) {
+      return <div className="space-y-0.5 text-[11px]">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Chip text={t("chat.composed")} tone="green" />
+          {mode !== null && <Chip text={mode} tone="accent" />}
+          {fragment !== null && <Chip text={`#${fragment}`} />}
+          {generatedChars !== null && <span className="font-mono text-[10px] text-fg-faint">{generatedChars.toLocaleString()} {t("chat.characters")}</span>}
+          {composeRef !== null && <span className="min-w-0 truncate font-mono text-fg-muted">{composeRef}</span>}
+        </div>
+        {composeSummary !== null && composeSummary !== "" && <div className="line-clamp-1 text-fg-muted">{composeSummary}</div>}
+      </div>;
+    }
   }
   if (data.actionId === "web.discover_pages") {
     const discovery = webResult(data.actionId, payload);
@@ -139,12 +161,25 @@ export function glimpseBody(data: ActionGlimpseData) {
       })}</div>;
     }
   }
+  if (payload.inspected === true) {
+    const ref = asString(payload.ref);
+    const count = asNumber(payload.item_count);
+    return (ref !== null || count !== null) ? <div className="flex min-w-0 items-center gap-1.5 text-[11px]">
+      {count !== null && <Chip text={t("trace.itemCount", { count })} tone="accent" />}
+      {ref !== null && <span className="truncate font-mono text-fg-muted">{ref}</span>}
+    </div> : null;
+  }
   const items = Array.isArray(payload.items) ? payload.items : Array.isArray(payload.results) ? payload.results : [];
   if (items.length) return <div className="space-y-0.5">{items.slice(0, SEARCH_GLIMPSE_ITEMS).map((raw, i) => {
     const item = asObject(raw);
-    const label = asString(item?.title) ?? asString(item?.ref) ?? asString(item?.ref) ?? asString(item?.url);
+    const label = asString(item?.title) ?? asString(item?.ref) ?? asString(item?.url);
     const evidence = Array.isArray(item?.evidence) ? item.evidence : [];
-    const preview = evidence.map((value) => asString(asObject(value)?.text)).find(Boolean) ?? asString(item?.snippet);
+    const preview =
+      evidence.map((value) => asString(asObject(value)?.text)).find(Boolean) ??
+      asString(item?.snippet) ??
+      asString(item?.text) ??
+      asString(item?.narrative) ??
+      asString(item?.clue);
     return label ? <div key={i} className="min-w-0 text-[11px]">
       <div className="truncate text-fg">{label}</div>
       {preview && <div className="line-clamp-1 text-fg-muted">{preview}</div>}
@@ -436,20 +471,75 @@ function TerminalGlimpse({ payload }: { payload: Record<string, unknown> }) {
 }
 
 /** Compact change list with a +N/−M stat; `statOnly` hides the line rows.
-    Beyond the preview cap the row list expands on demand. */
+    Anchor insertions (`before` / `after`) show the anchor as context rather than deleted lines. */
 export function DiffGlimpse({
   oldText,
   newText,
+  position = null,
   statOnly = false,
 }: {
   oldText: string;
   newText: string;
+  position?: string | null;
   statOnly?: boolean;
 }) {
   const { t } = useI18n();
   const [expanded, setExpanded] = useState(false);
   const holdFollow = useHoldChatFollow();
-  const rows = useMemo(() => diffLines(oldText, newText), [oldText, newText]);
+  const isAnchorInsert = position === "before" || position === "after";
+  const rows = useMemo(
+    () => (isAnchorInsert ? [] : diffLines(oldText, newText)),
+    [isAnchorInsert, oldText, newText],
+  );
+
+  if (isAnchorInsert) {
+    const addedLines = newText === "" ? [] : newText.replace(/\r\n/g, "\n").split("\n");
+    if (addedLines.length === 0) return null;
+    const anchorLine = oldText.replace(/\r\n/g, "\n").split("\n")[0] ?? "";
+    const cap = expanded ? DIFF_GLIMPSE_ROWS_EXPANDED : DIFF_GLIMPSE_ROWS;
+    const shown = statOnly ? [] : addedLines.slice(0, cap);
+    return (
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center gap-2 font-mono text-[10px]">
+          <span className="rounded bg-accent-soft px-1.5 py-px text-[9.5px] text-accent">
+            {position === "before"
+              ? t("chat.insertBeforeAnchor")
+              : t("chat.insertAfterAnchor")}
+          </span>
+          <span className="text-success">+{addedLines.length}</span>
+          {!statOnly && addedLines.length > DIFF_GLIMPSE_ROWS && (
+            <button
+              type="button"
+              onClick={() => { holdFollow(); setExpanded(!expanded); }}
+              className="text-fg-faint transition-colors hover:text-fg-muted"
+            >
+              {expanded ? t("chat.collapse") : t("chat.expand")}
+            </button>
+          )}
+        </div>
+        {anchorLine !== "" && !statOnly && (
+          <div className="mt-0.5 truncate rounded bg-hover/70 px-1.5 py-0.5 font-mono text-[10px] text-fg-faint">
+            @ {anchorLine}
+          </div>
+        )}
+        {shown.length > 0 && (
+          <div className="mt-0.5 font-mono text-[10.5px] leading-4.5">
+            {shown.map((line, i) => (
+              <div key={i} className="truncate text-success/85">
+                + {line}
+              </div>
+            ))}
+            {addedLines.length > shown.length && (
+              <div className="text-fg-faint">
+                … {addedLines.length - shown.length} {t("chat.moreChanges")}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   const changes = rows.filter((row) => row.type !== "same");
   if (changes.length === 0) return null;
   const adds = changes.filter((row) => row.type === "add").length;
@@ -464,6 +554,7 @@ export function DiffGlimpse({
         {statOnly && <span className="text-fg-faint">{t("chat.lineChanges")}</span>}
         {!statOnly && changes.length > DIFF_GLIMPSE_ROWS && (
           <button
+            type="button"
             onClick={() => { holdFollow(); setExpanded(!expanded); }}
             className="text-fg-faint transition-colors hover:text-fg-muted"
           >

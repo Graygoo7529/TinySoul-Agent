@@ -70,6 +70,7 @@ test("user conversation: answer, question reply and Session recovery", async ({ 
   const dock = questionDock(page);
   await expect(dock.getByText(QUESTION_TEXT, { exact: true })).toBeVisible({ timeout: BACKEND_WAIT });
   await expect(dock.locator('input[type="radio"]')).toHaveCount(2);
+  await dock.getByRole("button", { name: t("chat.collapseQuestion") }).click();
   const earlier = page.getByRole("button", { name: t("chat.allSteps") });
   if (await earlier.count()) await earlier.click();
   await expect(page.locator(".steps-viewport")).toContainText("home:top/skills/review", { timeout: BACKEND_WAIT });
@@ -79,7 +80,7 @@ test("user conversation: answer, question reply and Session recovery", async ({ 
     if (locale === "en-US") await switchLocale(page, "zh-CN", locale);
     const readResult = page.locator('[data-activity-gist="result"]').filter({ hasText: "baseline-output-ready" });
     await readResult.getByRole("button", { name: t("common.details", undefined, locale), exact: true }).click();
-    const detail = page.getByRole("dialog", { name: "workspace.read", exact: true });
+    const detail = page.getByRole("dialog", { name: "workspace.inspect", exact: true });
     await expect(detail.getByText(t("trace.processingStep", undefined, locale), { exact: true })).toBeVisible();
     await expect(detail.getByText(protocolText("action.stage.execute", locale)!, { exact: true })).toBeVisible();
     await detail.getByRole("button", { name: t("settings.callParams", undefined, locale), exact: true }).click();
@@ -90,6 +91,8 @@ test("user conversation: answer, question reply and Session recovery", async ({ 
     await page.setViewportSize({ width: 1280, height: 900 });
   }
   await switchLocale(page, "en-US", "zh-CN");
+  const expandBtn = dock.getByRole("button", { name: t("chat.expandQuestion") });
+  if (await expandBtn.count()) await expandBtn.click();
 
   await dock.locator("label", { hasText: "Option B" }).click();
   await dock.getByPlaceholder(t("chat.question.additionalThoughts")).fill(commentText);

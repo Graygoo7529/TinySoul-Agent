@@ -192,7 +192,7 @@ export function TextFileView({
                 onClick={() => setSourceView((value) => !value)}
               >
                 <Eye size={12} />
-                {sourceView ? t("workspace.rendered") : t("runtime.source")}
+                {sourceView ? t("workspace.rendered") : t("workspace.editorSource")}
               </Button>
             )}
             {targetLines !== null && (

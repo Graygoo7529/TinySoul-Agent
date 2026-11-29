@@ -177,6 +177,41 @@ describe("openReference routing", () => {
     expect(useAppStore.getState().activeTab).toBe("workspace");
   });
 
+  it("opens root workspace: as directory browsing without selecting a file", async () => {
+    useWorkspacePage.setState({ ref: "workspace:notes/a.md", fragment: "L2" });
+    const outcome = await openReference(epoch, "workspace:", {
+      day: "2026-09-28",
+    });
+    expect(outcome.status).toBe("resolved");
+    const page = useWorkspacePage.getState();
+    expect(page.day).toBe("2026-09-28");
+    expect(page.ref).toBeNull();
+    expect(page.fragment).toBeNull();
+    expect(useAppStore.getState().activeTab).toBe("workspace");
+  });
+
+  it("resolves workspace_archive: through API-18 into the target archived day", async () => {
+    endpoint.get("/v2/resources/resolve", () =>
+      jsonResponse({
+        kind: "workspace",
+        locator: { ref: "workspace:notes/a.md#L5", day: "2026-09-27" },
+        capabilities: ["read"],
+      }),
+    );
+    const outcome = await openReference(
+      epoch,
+      "workspace_archive:2026-09-27/notes/a.md#L5",
+      { day: ACTIVE_DAY },
+    );
+    expect(outcome.status).toBe("resolved");
+    expect(endpoint.calls("/v2/resources/resolve")).toHaveLength(1);
+    const page = useWorkspacePage.getState();
+    expect(page.day).toBe("2026-09-27");
+    expect(page.ref).toBe("workspace:notes/a.md");
+    expect(page.fragment).toBe("L5");
+    expect(useAppStore.getState().activeTab).toBe("workspace");
+  });
+
   it("records a home target for the home page", async () => {
     const outcome = await openReference(epoch, "home:top/agent/identity.md", {});
     expect(outcome.status).toBe("resolved");
@@ -283,5 +318,12 @@ describe("quoteReference", () => {
       homeView: "actual",
     });
     expect(text).toContain("Home, actual view");
+  });
+
+  it("preserves the embedded day when quoting workspace_archive:", () => {
+    const text = buildQuoteText("workspace_archive:2026-09-27/notes/a.md", {
+      day: ACTIVE_DAY,
+    });
+    expect(text).toContain("from the archived workspace of 2026-09-27");
   });
 });

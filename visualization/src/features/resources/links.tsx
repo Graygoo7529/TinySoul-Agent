@@ -249,14 +249,17 @@ async function resolveImageSource(
   if (kind === "external") return { kind: "external", url: src };
   if (kind === "workspace") {
     const { resource } = splitFragment(src);
+    if (resource === "workspace:") {
+      return { kind: "reference", reference: src };
+    }
     return { kind: "workspace", ref: resource, day: origin.day ?? null };
   }
   if (kind === "home" || kind === "memory" || kind === "memory-dynamic") {
     // Home/Memory expose no blob route; keep the reference visible.
     return { kind: "reference", reference: src };
   }
-  if (kind === "relative") {
-    if (!origin.ref) {
+  if (kind === "relative" || kind === "workspace-archive") {
+    if (kind === "relative" && !origin.ref) {
       return {
         kind: "invalid",
         reason: message("resources.relativeImageOrigin"),
@@ -269,7 +272,7 @@ async function resolveImageSource(
     try {
       const resolved = await clients.resources.resolve({
         ref: src,
-        origin_ref: origin.ref,
+        origin_ref: kind === "relative" ? origin.ref : undefined,
         day: origin.day,
         turn_id: origin.turnId,
         view: origin.homeView,
@@ -278,6 +281,9 @@ async function resolveImageSource(
         typeof resolved.locator.ref === "string" ? resolved.locator.ref : null;
       if (link !== null && link.startsWith("workspace:")) {
         const { resource } = splitFragment(link);
+        if (resource === "workspace:") {
+          return { kind: "reference", reference: src };
+        }
         const day =
           typeof resolved.locator.day === "string" && resolved.locator.day !== ""
             ? resolved.locator.day

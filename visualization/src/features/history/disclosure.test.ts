@@ -43,10 +43,10 @@ describe("parseDisclosureItems", () => {
   it("keeps interpretation edges as content (they carry no kind field)", () => {
     const edge = {
       basis: "interpretation",
-      ref: "session:edge/e1",
-      source: "session:node/n1",
-      target: "session:turn/t1",
-      relation: "covers",
+      ref: "session:edge/2026-09-29/1",
+      source: "session:node/2026-09-29/1",
+      target: "session:node/2026-09-29/2",
+      relation: "continues",
       body: "",
       source_refs: [],
       status: "active",
@@ -72,42 +72,49 @@ describe("parseDisclosureItems", () => {
 });
 
 describe("parseAnnotation", () => {
-  it("parses a thread node with status and evidence refs", () => {
+  it("parses a thread node with turn_refs, status and evidence refs", () => {
     const view = parseAnnotation({
       basis: "interpretation",
-      ref: "session:node/n1",
+      ref: "session:node/2026-09-29/1",
       kind: "thread",
+      turn_refs: ["session:turn/2026-09-29/1", "session:turn/2026-09-29/2"],
       title: "Release plan",
       body: "Discussed the rollout",
-      source_refs: ["session:turn/t1#output"],
+      source_refs: ["session:turn/2026-09-29/1#output"],
       status: "active",
     });
     expect(view).toEqual({
       family: "node",
-      ref: "session:node/n1",
+      ref: "session:node/2026-09-29/1",
       kind: "thread",
+      turnRefs: ["session:turn/2026-09-29/1", "session:turn/2026-09-29/2"],
       title: "Release plan",
       body: "Discussed the rollout",
       status: "active",
-      sourceRefs: ["session:turn/t1#output"],
+      sourceRefs: ["session:turn/2026-09-29/1#output"],
     });
   });
 
-  it("parses an edge (source/target/relation, no title)", () => {
+  it("parses an edge with empty body and empty source_refs", () => {
     const view = parseAnnotation({
       basis: "interpretation",
-      ref: "session:edge/e1",
-      source: "session:node/n1",
-      target: "session:turn/t1",
-      relation: "covers",
+      ref: "session:edge/2026-09-29/1",
+      source: "session:node/2026-09-29/1",
+      target: "session:node/2026-09-29/2",
+      relation: "branches_from",
       body: "",
       source_refs: [],
       status: "retracted",
     });
-    expect(view).toMatchObject({
+    expect(view).toEqual({
       family: "edge",
-      relation: "covers",
+      ref: "session:edge/2026-09-29/1",
+      source: "session:node/2026-09-29/1",
+      target: "session:node/2026-09-29/2",
+      relation: "branches_from",
+      body: "",
       status: "retracted",
+      sourceRefs: [],
     });
   });
 
@@ -124,10 +131,14 @@ describe("parseAnnotation", () => {
 });
 
 describe("splitAnnotationClue", () => {
-  it("strips the known status prefix of annotation hints", () => {
+  it("strips the known status prefix of annotation hints, including empty edge bodies", () => {
     expect(splitAnnotationClue("active: Discussed the plan")).toEqual({
       status: "active",
       text: "Discussed the plan",
+    });
+    expect(splitAnnotationClue("active:")).toEqual({
+      status: "active",
+      text: "",
     });
     expect(splitAnnotationClue("retracted: superseded")).toEqual({
       status: "retracted",

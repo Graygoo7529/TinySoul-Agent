@@ -30,7 +30,9 @@ export function refTypeIcon(reference: string): { Icon: LucideIcon; className: s
     return { Icon: Brain, className: "text-domain-memory opacity-75" };
   }
   if (kind === "home") return { Icon: House, className: "text-domain-home opacity-75" };
-  if (kind === "workspace") return { Icon: FolderTree, className: "text-domain-workspace opacity-75" };
+  if (kind === "workspace" || kind === "workspace-archive") {
+    return { Icon: FolderTree, className: "text-domain-workspace opacity-75" };
+  }
   if (kind === "external") return { Icon: Globe, className: "text-fg-faint" };
   if (kind === "session") return { Icon: MessageSquareText, className: "text-fg-faint" };
   if (kind === "trace") return { Icon: Activity, className: "text-fg-faint" };

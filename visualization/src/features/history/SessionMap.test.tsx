@@ -126,7 +126,7 @@ const HISTORY_HINT = child(
 );
 const RETRACTED_HINT = child(
   "session:edge/e1",
-  "covers → Summarize the release plan",
+  "elaborates → Summarize the release plan",
   "retracted: superseded by a newer note",
 );
 
@@ -172,7 +172,7 @@ describe("SessionMapPanel", () => {
     });
     expect(seenRefs()).toContain("session:annotations");
     // A retracted annotation hint keeps its status visible.
-    const row = buttonByText("covers → Summarize the release plan");
+    const row = buttonByText("elaborates → Summarize the release plan");
     expect(row.querySelector(".line-through")).not.toBeNull();
     expect(row.textContent).toContain(t("history.retracted"));
     expect(row.textContent).toContain("superseded by a newer note");
@@ -331,6 +331,7 @@ const NODE_PAGE: JsonObject = {
       kind: "thread",
       title: "Release plan",
       body: "Discussed the rollout",
+      turn_refs: ["session:turn/2026-09-28/1"],
       source_refs: ["session:turn/2026-09-28/1#output"],
       status: "active",
     },
@@ -338,19 +339,17 @@ const NODE_PAGE: JsonObject = {
       basis: "interpretation",
       ref: "session:edge/e1",
       source: "session:node/n1",
-      target: "session:turn/2026-09-28/1",
-      relation: "covers",
-      body: "",
-      source_refs: [],
+      target: "session:node/n2",
+      relation: "elaborates",
       status: "active",
     },
-    child("session:turn/2026-09-28/1", "History fact", "Summarize the release plan"),
+    child("session:turn/2026-09-28/1", "Member Turn", ""),
     { kind: "source", ref: "session:turn/2026-09-28/1#output" },
   ],
 };
 
 describe("SessionRefPanel", () => {
-  it("renders a topic page: interpretation, related edge and evidence", async () => {
+  it("renders a topic page: interpretation, member turns, related edge and evidence", async () => {
     inspectRoute({ "session:node/n1": NODE_PAGE });
     await renderAndSettle(
       <SessionRefPanel epoch={epoch} day={DAY} targetRef="session:node/n1" />,
@@ -361,9 +360,12 @@ describe("SessionRefPanel", () => {
     expect(text).toContain("Discussed the rollout");
     expect(text).toContain("thread");
     expect(text).toContain(t("history.interpretation"));
-    expect(text).toContain("covers");
+    expect(text).toContain(t("history.memberTurns"));
+    expect(text).toContain(t("history.relations"));
+    expect(text).toContain("elaborates");
     expect(text).toContain(t("trace.content"));
-    expect(text).toContain("History fact");
+    expect(text).toContain("Member Turn");
+    expect(text).toContain("2026-09-28/1");
     expect(text).toContain(t("history.evidence"));
     // The evidence chip carries the compact ref and opens its own page.
     await act(async () => {

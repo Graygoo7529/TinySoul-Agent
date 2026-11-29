@@ -12,7 +12,7 @@ let host: HTMLDivElement;
 let root: Root;
 beforeEach(() => { host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
 afterEach(() => { act(() => root.unmount()); host.remove(); });
-const result = (patch: Partial<ActionGlimpseData>): ActionGlimpseData => ({ actionId: "workspace.read", domain: "workspace", kind: "result", result: { status: "success" }, ...patch });
+const result = (patch: Partial<ActionGlimpseData>): ActionGlimpseData => ({ actionId: "workspace.inspect", domain: "workspace", kind: "result", result: { status: "success" }, ...patch });
 
 it("keeps terminal output compact and reveals the earlier lines on request", () => {
   act(() => root.render(glimpseBody(result({ actionId: "execution.run", payload: { exit_code: 0, stdout: "one\ntwo\nthree\nfour\n" } }))));
@@ -31,10 +31,21 @@ it("shows actual search previews and bounds the live inset to three hits", () =>
   expect(host.textContent).not.toContain("Skill 4");
 });
 
-it("adapts ordered v2 edits to the original diff rows and retains failure feedback", () => {
+it("adapts ordered v2 edits and anchor insertions without fake deletions, retaining failure feedback", () => {
   act(() => root.render(glimpseBody(result({ actionId: "workspace.edit", kind: "plan", params: { edits: [{ old_text: "old", new_text: "new" }] } }))));
   expect(host.textContent).toContain("− old");
   expect(host.textContent).toContain("+ new");
+
+  act(() => root.render(glimpseBody(result({
+    actionId: "workspace.edit",
+    kind: "plan",
+    params: { edits: [{ old_text: "## Heading", new_text: "Inserted paragraph", position: "after" }] },
+  }))));
+  expect(host.textContent).toContain(t("chat.insertAfterAnchor"));
+  expect(host.textContent).toContain("@ ## Heading");
+  expect(host.textContent).toContain("+ Inserted paragraph");
+  expect(host.textContent).not.toContain("− ## Heading");
+
   act(() => root.render(glimpseBody(result({ result: { status: "failure" }, failure: {
     reason: "resource_missing", scope: "workspace", disposition: "change_request", feedback: "Resource missing",
   } }))));
@@ -70,39 +81,45 @@ it("labels Memory character counts and Home resource sizes with their actual uni
   expect(host.textContent).not.toContain(`240 ${t("common.bytes")}`);
 });
 
-it("summarizes analysis reports and descriptions from their actual fields", () => {
-  act(() => root.render(glimpseBody(result({
-    actionId: "workspace.analyze",
-    payload: { answer: "# 容量恢复分析\n\n先检查 Context，再决定是否重建。\n\n## 细节" },
-  }))));
-  expect(host.textContent).toContain(t("chat.analysisReport"));
-  expect(host.textContent).toContain("容量恢复分析");
-  expect(host.textContent).toContain("先检查 Context，再决定是否重建。");
-  expect(host.textContent).not.toContain("# 容量恢复分析");
-
-  act(() => root.render(glimpseBody(result({
-    actionId: "workspace.describe",
-    payload: { description: "记录 Context 段组合与容量恢复边界。" },
-  }))));
-  expect(host.textContent).toContain(t("chat.resourceDescription"));
-  expect(host.textContent).toContain("记录 Context 段组合与容量恢复边界。");
-
+it("summarizes compose, document conversion and DisclosurePage inspect items from their actual fields", () => {
   act(() => root.render(glimpseBody(result({
     actionId: "workspace.compose",
-    payload: { summary: "已有文件摘要", description: "不能被当成生成正文的元数据" },
+    payload: {
+      ref: "workspace:reports/weekly.md",
+      fragment: "summary",
+      mode: "after",
+      generated_chars: 640,
+      summary: "Markdown, 8420 bytes",
+    },
   }))));
-  expect(host.textContent).toContain("已有文件摘要");
-  expect(host.textContent).not.toContain("不能被当成生成正文的元数据");
-  expect(host.textContent).not.toContain(t("chat.resourceDescription"));
-});
+  expect(host.textContent).toContain(t("chat.composed"));
+  expect(host.textContent).toContain("#summary");
+  expect(host.textContent).toContain("workspace:reports/weekly.md");
+  expect(host.textContent).toContain("Markdown, 8420 bytes");
 
-it("uses the first content line when an analysis report has no heading", () => {
   act(() => root.render(glimpseBody(result({
-    actionId: "workspace.analyze",
-    payload: { answer: "\n- 第一条结论\n- 第二条结论" },
+    actionId: "workspace.convert_with_pypdf",
+    payload: {
+      source_ref: "workspace:raw/paper.pdf",
+      markdown_ref: "workspace:parsed/paper.md",
+      converter: "pypdf",
+      generated_resource_count: 3,
+    },
   }))));
-  expect(host.textContent).toContain("第一条结论");
-  expect(host.textContent).not.toContain("- 第一条结论");
+  expect(host.textContent).toContain(t("chat.converted"));
+  expect(host.textContent).toContain("pypdf");
+  expect(host.textContent).toContain("workspace:parsed/paper.md");
+
+  act(() => root.render(glimpseBody(result({
+    actionId: "workspace.inspect",
+    payload: {
+      ref: "workspace:notes.md",
+      view: "content",
+      items: [{ ref: "workspace:notes.md", title: "notes.md", narrative: "单页完整披露正文" }],
+    },
+  }))));
+  expect(host.textContent).toContain("notes.md");
+  expect(host.textContent).toContain("单页完整披露正文");
 });
 
 it("keeps web gists focused on primary content and adds only discovery states", () => {

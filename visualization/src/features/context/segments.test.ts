@@ -4,9 +4,11 @@ import { describe, expect, it } from "vitest";
 import type { ContextOverview, SegmentView } from "../../api/v2/types";
 import overviewFixture from "../../../test/fixtures/contracts/context-overview.json";
 import {
+  budgetModeLabel,
   canInspect,
   canQuery,
   classifyRef,
+  formatCompactTokens,
   groupBySlot,
   partitionHeapRefs,
   segmentStatusLine,
@@ -81,12 +83,13 @@ describe("partitionHeapRefs", () => {
 });
 
 describe("classifyRef", () => {
-  it("routes by owner prefix", () => {
+  it("routes by owner prefix, including archived workspaces", () => {
     expect(classifyRef("home:top/agent/AGENT")).toBe("home");
     expect(classifyRef("memory:current")).toBe("memory");
     expect(classifyRef("session:map")).toBe("session");
     expect(classifyRef("turn:trace/contract-turn")).toBe("trace");
     expect(classifyRef("workspace:job.py")).toBe("workspace");
+    expect(classifyRef("workspace_archive:2026-09-28/job.py")).toBe("workspace");
     expect(classifyRef("https://example.com")).toBe("web");
     expect(classifyRef("something-else")).toBe("other");
   });
@@ -104,22 +107,25 @@ describe("capabilities", () => {
   });
 });
 
-describe("usageLine", () => {
-  it("reports characters, never tokens", () => {
-    expect(usageLine(segment("home"))).toBe(t("context.characterUsage", { count: "11,317" }));
-    expect(usageLine(segment("identity"))).toBe(t("context.characterUsage", { count: "17" }));
-  });
-
-  it("adds image bytes when present", () => {
-    expect(usageLine({ ...segment("identity"), image_bytes: 2048 })).toBe(
-      `${t("context.characterUsage", { count: "17" })} · ${t("context.imageUsage", { size: "2.0 KB" })}`,
+describe("usageLine and budget helpers", () => {
+  it("reports estimated tokens alongside characters and image bytes", () => {
+    expect(usageLine(segment("home"))).toBe(
+      `${t("context.tokenUsage", { count: "2,539" })} · ${t("context.characterUsage", { count: "11,317" })}`,
     );
+    expect(usageLine({ ...segment("identity"), image_bytes: 2048 })).toBe(
+      `${t("context.tokenUsage", { count: "25" })} · ${t("context.characterUsage", { count: "17" })} · ${t("context.imageUsage", { size: "2.0 KB" })}`,
+    );
+    expect(formatCompactTokens(2539)).toBe("2.5k");
+    expect(formatCompactTokens(140_200)).toBe("140k");
+    expect(formatCompactTokens(1_000_000)).toBe("1M");
+    expect(budgetModeLabel(segment("trace").budget)).toContain("60%");
   });
 });
 
 describe("segmentStatusLine", () => {
-  it("summarizes heap segments by installed/available counts", () => {
+  it("summarizes heap and loaded state segments cleanly", () => {
     expect(segmentStatusLine(segment("home"))).toBe(t("context.heapStatus", { installed: 7, available: 3 }));
+    expect(segmentStatusLine(segment("memory"))).toBe(t("context.loadedCount", { count: 1 }));
   });
 
   it("summarizes stack/map segments by root refs", () => {

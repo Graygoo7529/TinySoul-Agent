@@ -20,6 +20,7 @@ import { requestIdForTurn } from "../../store/turnStore";
  */
 
 import { useCallback, useState, type ReactElement } from "react";
+import { SlidersHorizontal } from "lucide-react";
 
 import type {
   ContextMessage,
@@ -38,6 +39,7 @@ import { Collapsible } from "../../components/ui/Collapsible";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { usePagedSequence } from "../history/usePagedSequence";
 import { openHistoryBrowser } from "../history/entries";
+import { openSettingsPath } from "../settings/uiStore";
 import { useTurnActivity } from "./activity";
 import { pushContextInspect, pushOwnerResource } from "./entries";
 import { MessageList } from "./messages";
@@ -50,10 +52,13 @@ import {
   RefreshNotice,
 } from "./panelShared";
 import {
+  budgetModeLabel,
   canInspect,
   canQuery,
   classifyRef,
+  formatCompactTokens,
   partitionHeapRefs,
+  segmentColorClass,
   shapeLabel,
   slotLabel,
   usageLine,
@@ -133,6 +138,8 @@ export function SegmentPanel({
         )
       )}
 
+      <SegmentBudgetSummary segment={segment} />
+
       <ShapeSection
         epoch={epoch}
         turnId={turnId}
@@ -167,6 +174,80 @@ export function SegmentPanel({
       <SegmentDetails segment={segment} />
 
       <WorkingJump segment={segment} />
+    </div>
+  );
+}
+
+function SegmentBudgetSummary({
+  segment,
+}: {
+  segment: SegmentView;
+}): ReactElement {
+  const { t } = useI18n();
+  const effectiveMax = segment.budget.effective_max_tokens;
+  const hasBaselineSplit =
+    segment.compaction.baseline_tokens !== null &&
+    segment.compaction.baseline_tokens > 0;
+
+  return (
+    <div className="rounded-xl border border-line bg-bg-elev px-3 py-2.5 text-[12px]">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`h-5 w-[3px] shrink-0 rounded-full ${segmentColorClass(segment)}`}
+          />
+          <span className="font-mono text-[13px] font-semibold text-fg tabular-nums">
+            {effectiveMax !== null && !hasBaselineSplit
+              ? `${formatCompactTokens(segment.tokens)} / ${formatCompactTokens(effectiveMax)}`
+              : formatCompactTokens(segment.tokens)}
+          </span>
+          <span className="text-[11px] text-fg-faint">tokens</span>
+          <span className="font-mono text-[11px] text-fg-faint tabular-nums">
+            · {t("context.characterUsage", { count: segment.chars.toLocaleString() })}
+          </span>
+          <Badge
+            tone={
+              segment.budget.mode === "pool_share"
+                ? "accent"
+                : segment.budget.mode === "fixed"
+                  ? "blue"
+                  : "gray"
+            }
+          >
+            {budgetModeLabel(segment.budget)}
+          </Badge>
+          {segment.compaction.summary !== "" && (
+            <Badge tone="teal">{segment.compaction.summary}</Badge>
+          )}
+        </div>
+
+        {segment.budget.config_path !== null && (
+          <button
+            type="button"
+            onClick={() => openSettingsPath(segment.budget.config_path!)}
+            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11.5px] font-medium text-accent transition-colors hover:bg-accent-soft"
+          >
+            <SlidersHorizontal size={12} />
+            {t("context.configureBudget")}
+          </button>
+        )}
+      </div>
+
+      {hasBaselineSplit && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-fg-faint font-mono tabular-nums">
+          <span>
+            {t("context.baselineShort", {
+              tokens: formatCompactTokens(segment.compaction.baseline_tokens ?? 0),
+            })}
+          </span>
+          <span>·</span>
+          <span>
+            {effectiveMax !== null
+              ? `${formatCompactTokens(segment.compaction.dynamic_tokens ?? 0)} / ${formatCompactTokens(effectiveMax)}`
+              : formatCompactTokens(segment.compaction.dynamic_tokens ?? 0)}
+          </span>
+        </div>
+      )}
     </div>
   );
 }
@@ -207,6 +288,17 @@ function ShapeSection({
         />
       );
     default:
+      if (segment.loaded_refs.length > 0 || segment.available_refs.length > 0) {
+        return (
+          <HeapRefs
+            epoch={epoch}
+            turnId={turnId}
+            segment={segment}
+            context={context}
+            closed={closed}
+          />
+        );
+      }
       return segment.root_refs.length > 0 ? (
         <RootRefs
           epoch={epoch}
@@ -349,6 +441,7 @@ function RootRefs({
 
 function SegmentDetails({ segment }: { segment: SegmentView }): ReactElement {
   useI18n();
+  const effectiveMax = segment.budget.effective_max_tokens;
   return (
     <Collapsible title={t("common.details")} tone="sunken">
       <DetailGrid
@@ -359,6 +452,19 @@ function SegmentDetails({ segment }: { segment: SegmentView }): ReactElement {
           ["shape", shapeLabel(segment.shape)],
           ["order", String(segment.order)],
           ["usage", usageLine(segment)],
+          ["budget mode", budgetModeLabel(segment.budget)],
+          [
+            "effective max",
+            effectiveMax !== null
+              ? `${effectiveMax.toLocaleString()} tokens`
+              : t("context.unbounded"),
+          ],
+          [
+            "compaction",
+            segment.compaction.summary !== ""
+              ? segment.compaction.summary
+              : t("context.compactionNone"),
+          ],
           [
             "capabilities",
             segment.capabilities.length > 0

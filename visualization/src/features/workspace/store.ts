@@ -58,9 +58,20 @@ export const useWorkspacePage = create<WorkspacePageState>()((set) => ({
       ref: state.day === day ? state.ref : null,
       fragment: null,
     })),
-  select: (ref, fragment = null) => set({ ref, fragment }),
+  select: (ref, fragment = null) =>
+    set(
+      ref === null || ref === "workspace:"
+        ? { ref: null, fragment: null }
+        : { ref, fragment },
+    ),
   openFile: ({ ref, day, fragment }) =>
-    set({ day, ref, fragment, panel: "files", searchOpen: false }),
+    set({
+      day,
+      ref: ref === "workspace:" ? null : ref,
+      fragment: ref === "workspace:" ? null : fragment,
+      panel: "files",
+      searchOpen: false,
+    }),
   setPanel: (panel) => set({ panel }),
   setSearchOpen: (searchOpen) => set({ searchOpen }),
   setDraft: (key, text) =>

@@ -235,7 +235,7 @@ class ScriptedLLM:
             if turn_id not in self._scripted_read:
                 self._scripted_read.add(turn_id)
                 return _tool_result(
-                    "workspace.read",
+                    "workspace.inspect",
                     {"ref": "workspace:baseline.md"},
                     ToolKind.ACTION,
                 )

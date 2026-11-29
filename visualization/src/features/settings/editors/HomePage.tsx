@@ -1,24 +1,60 @@
 import { useI18n } from "../../../i18n";
 /**
- * Home settings (config-coverage §5.3): actual Home and the cross-day runtime
- * overlay roots, read/write limits, search bounds and the embedding use.
+ * Home settings (config-coverage §5.3): actual Home and cross-day runtime
+ * overlay roots, two-layer Context budget (`home.max_skill_catalog_tokens` +
+ * `home.context.*`), read/write limits, search bounds, and embedding use.
  */
 
 import { ArrowRight } from "lucide-react";
-import { Badge } from "../../../components/ui/Badge";
 import { SectionCard } from "../../../components/ui/Card";
-import { activeValue, savedValue } from "../draft/model";
-import { useConfigDraftStore } from "../draft/store";
 import { useSettingsUiStore } from "../uiStore";
-import { valuePreview } from "./draftControls";
-import { FieldSection, SettingsPageBody, EmbeddingUseControl } from "./draftCompositeControls";
+import {
+  EmbeddingUseControl,
+  FieldSection,
+  SettingsField,
+  SettingsPageBody,
+} from "./draftCompositeControls";
+import { SegmentBudgetControl } from "./SegmentBudgetControl";
 
 export function HomePage() {
   const { t } = useI18n();
+  const navigateTo = useSettingsUiStore((s) => s.navigateTo);
   return (
     <SettingsPageBody>
-      <div className="rounded-lg border border-line bg-bg-elev px-3.5 py-2.5 text-[12px] leading-5 text-fg-muted">{t("settings.homeHoldsTheIdentityRulesPreferencesAndGuidanceRegular")}</div>
-      <SkillCatalogRow />
+      <div className="rounded-lg border border-line bg-bg-elev px-3.5 py-2.5 text-[12px] leading-5 text-fg-muted">
+        {t("settings.homeHoldsTheIdentityRulesPreferencesAndGuidanceRegular")}
+      </div>
+
+      <SectionCard
+        title={t("settings.homeContextBudget")}
+        description={t("settings.homeContextBudgetDescription")}
+        actions={
+          <button
+            type="button"
+            onClick={() => navigateTo("context", "context.max_window_tokens")}
+            className="inline-flex items-center gap-1 text-[12px] font-medium text-accent hover:underline"
+          >
+            {t("settings.openContextWindow")}
+            <ArrowRight size={12} />
+          </button>
+        }
+      >
+        <div className="divide-y divide-line">
+          <SettingsField
+            path="home.max_skill_catalog_tokens"
+            override={{
+              min: 1,
+              slider: { min: 512, max: 16384, step: 512 },
+            }}
+          />
+          <SegmentBudgetControl
+            prefix="home.context"
+            defaultMaxTokens={16384}
+            defaultPoolShare={0.15}
+          />
+        </div>
+      </SectionCard>
+
       <FieldSection
         title={t("settings.locationLimits")}
         description={t("settings.theActualHomeRootAndTheCrossDayRuntime")}
@@ -35,7 +71,9 @@ export function HomePage() {
       />
       <FieldSection
         title={t("settings.search")}
-        description={t("settings.discoveryBoundsAndTheLogicalEmbeddingUseSharedBy")}
+        description={t(
+          "settings.discoveryBoundsAndTheLogicalEmbeddingUseSharedBy",
+        )}
         paths={[
           "home.search.scan_limit",
           "home.search.max_resource_chars",
@@ -52,26 +90,5 @@ export function HomePage() {
         }}
       />
     </SettingsPageBody>
-  );
-}
-
-function SkillCatalogRow() {
-  const { t } = useI18n();
-  const saved = useConfigDraftStore((s) => s.saved);
-  const active = useConfigDraftStore((s) => s.active);
-  const navigateTo = useSettingsUiStore((s) => s.navigateTo);
-  return (
-    <SectionCard title={t("settings.skillCatalogBudget")} description={t("settings.theContextPageOwnsTheCatalogProjectionBudgetHome")}>
-      <div className="flex items-center gap-3">
-        <span className="font-mono text-[12px] text-fg">home.max_skill_catalog_chars</span>
-        <Badge tone="gray">{t("settings.managedByContext")}</Badge>
-        <span className="ml-auto flex items-center gap-3">
-          <span className="font-mono text-[12px] text-fg-muted">{t("settings.savedBadge")}{valuePreview(savedValue(saved, "home.max_skill_catalog_chars"))}{" · "}{t("common.running")}{valuePreview(activeValue(active, "home.max_skill_catalog_chars"))}</span>
-          <button type="button" className="flex items-center gap-1 text-[12px] font-medium text-accent hover:underline" onClick={() => navigateTo("context", "home.max_skill_catalog_chars")}>
-            {t("settings.editInContext")}<ArrowRight size={12} />
-          </button>
-        </span>
-      </div>
-    </SectionCard>
   );
 }

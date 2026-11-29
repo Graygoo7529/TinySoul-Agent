@@ -1,5 +1,9 @@
 import { t, useI18n, tStatus } from "../../i18n";
-import { directReferences, isReferenceItem } from "../resources/ChunkedMarkdown";
+import {
+  decodeContentChunk,
+  directReferences,
+  isReferenceItem,
+} from "../resources/ChunkedMarkdown";
 /**
  * Owner-side reading of a Home/Memory resource opened from the Context
  * drawer (plan §8 reading routes).
@@ -19,6 +23,7 @@ import type {
   HomeContentItem,
   HomeContentPage,
   HomeView,
+  JsonValue,
   MemoryDocumentPage,
   ResourceLocator,
 } from "../../api/v2/types";
@@ -178,6 +183,32 @@ function OwnerContentReader({
   const fetchPage = useCallback(
     async (token: string | null, signal: AbortSignal) => {
       const clients = contextClients(epoch);
+      if (target.owner === "memory" && target.ref === "memory:current") {
+        const boundDay =
+          typeof target.locator.day === "string" && target.locator.day !== ""
+            ? target.locator.day
+            : day;
+        const envelope = await clients.memory.active(
+          {
+            day: boundDay ?? undefined,
+            continuation: token ?? undefined,
+          },
+          { signal },
+        );
+        setMemoryMeta({
+          kind: "active",
+          status: "active",
+          resolutionChain: [],
+        });
+        return {
+          items: envelope.items
+            .map((item: JsonValue) => decodeContentChunk(item))
+            .filter((item): item is HomeContentItem => item !== null),
+          next_continuation: envelope.next_continuation ?? null,
+          content_fragment: envelope.content_fragment ?? null,
+          metadata: envelope.metadata as HomeContentPage["metadata"],
+        };
+      }
       const page: HomeContentPage | MemoryDocumentPage =
         target.owner === "home"
           ? await clients.home.content(
@@ -207,7 +238,7 @@ function OwnerContentReader({
       }
       return page;
     },
-    [epoch, target],
+    [epoch, target, day],
   );
 
   const seq = usePagedSequence<

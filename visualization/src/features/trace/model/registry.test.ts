@@ -69,22 +69,16 @@ const CANONICAL_ACTION_IDS = [
   "web.discover_pages",
   // workspace
   "workspace.search",
-  "workspace.read",
-  "workspace.list",
-  "workspace.trash_list",
-  "workspace.analyze",
-  "workspace.describe",
+  "workspace.inspect",
   "workspace.compose",
   "workspace.convert_with_pypdf",
   "workspace.convert_with_markitdown",
-  "workspace.write",
+  "workspace.create",
   "workspace.append",
   "workspace.edit",
-  "workspace.inspect",
   "workspace.mkdir",
   "workspace.move",
   "workspace.delete",
-  "workspace.tag",
   "workspace.restore",
 ];
 
@@ -93,7 +87,7 @@ describe("ACTION_FAMILY registration", () => {
     expect(Object.keys(ACTION_FAMILY).sort()).toEqual(
       [...CANONICAL_ACTION_IDS].sort(),
     );
-    expect(CANONICAL_ACTION_IDS).toHaveLength(62);
+    expect(CANONICAL_ACTION_IDS).toHaveLength(56);
   });
 
   it("maps every canonical ID to a family with a real view", () => {
@@ -107,15 +101,16 @@ describe("ACTION_FAMILY registration", () => {
 
   it("keeps the plan-mandated family assignments", () => {
     // §9.1 explicit checks: web fetch/search stay distinct from internal
-    // Search; analysis/compose/convert are the analysis family; job control
+    // Search; compose/convert are the analysis family; job control
     // is its own family; organize is not an edit; reflection writes are
     // reflection-write.
     expect(actionFamily("web.search_by_kimi")).toBe("web");
     expect(actionFamily("web.fetch_with_trafilatura")).toBe("web");
     expect(actionFamily("web.discover_pages")).toBe("web");
     expect(actionFamily("workspace.search")).toBe("search");
+    expect(actionFamily("workspace.inspect")).toBe("inspect");
+    expect(actionFamily("workspace.create")).toBe("write");
     expect(actionFamily("core.context.search")).toBe("search");
-    expect(actionFamily("workspace.analyze")).toBe("analysis");
     expect(actionFamily("workspace.compose")).toBe("analysis");
     expect(actionFamily("workspace.convert_with_pypdf")).toBe("analysis");
     expect(actionFamily("core.wait")).toBe("job-control");

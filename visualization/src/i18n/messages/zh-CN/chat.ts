@@ -183,5 +183,9 @@ export const chatMessages = {
   "chat.updated": "已更新",
   "chat.questionTitle": "问题",
   "chat.optionCount": "{count} 个选项",
-  "chat.cycleCount": "{count} 轮"
+  "chat.cycleCount": "{count} 轮",
+  "chat.insertBeforeAnchor": "锚点前插入",
+  "chat.insertAfterAnchor": "锚点后插入",
+  "chat.composed": "生成长文",
+  "chat.converted": "文档转换"
 } as const;

@@ -14,9 +14,9 @@ import { useCallback, useRef, useState } from "react";
 
 import type { V2Clients } from "../../api/v2/clients";
 import type {
+  WorkspaceEditPosition,
   WorkspaceManifest,
   WorkspaceResourceRecord,
-  WorkspaceTag,
 } from "../../api/v2/types";
 import { useAppStore } from "../../store/appStore";
 import { useConnectionStore } from "../../store/connectionStore";
@@ -29,12 +29,12 @@ export interface WorkspaceMutations {
   createFile: (path: string) => Promise<string | null>;
   createDirectory: (path: string) => Promise<string | null>;
   move: (ref: string, targetPath: string) => Promise<string | null>;
-  setTags: (ref: string, tags: WorkspaceTag[]) => Promise<WorkspaceResourceRecord | null>;
   append: (ref: string, text: string) => Promise<WorkspaceResourceRecord | null>;
   replaceText: (
     ref: string,
     oldText: string,
     newText: string,
+    position?: WorkspaceEditPosition,
   ) => Promise<WorkspaceResourceRecord | null>;
   trash: (ref: string) => Promise<boolean>;
   restore: (trashRef: string) => Promise<boolean>;
@@ -174,18 +174,6 @@ export function useWorkspaceMutations(
     [execute, checkedPath],
   );
 
-  const setTags = useCallback(
-    (ref: string, tags: WorkspaceTag[]) =>
-      execute(
-        async (clients) => {
-          const result = await clients.workspace.setTags({ ref, tags });
-          return { manifest: result.manifest, value: result.record };
-        },
-        "workspace.tagsFailed",
-      ),
-    [execute],
-  );
-
   const append = useCallback(
     (ref: string, text: string) =>
       execute(
@@ -199,12 +187,21 @@ export function useWorkspaceMutations(
   );
 
   const replaceText = useCallback(
-    (ref: string, oldText: string, newText: string) =>
+    (
+      ref: string,
+      oldText: string,
+      newText: string,
+      position: WorkspaceEditPosition = "replace",
+    ) =>
       execute(
         async (clients) => {
           const result = await clients.workspace.edit({
             ref,
-            edits: [{ old_text: oldText, new_text: newText }],
+            edits: [
+              position === "replace"
+                ? { old_text: oldText, new_text: newText }
+                : { old_text: oldText, new_text: newText, position },
+            ],
           });
           return { manifest: result.manifest, value: result.record };
         },
@@ -297,7 +294,6 @@ export function useWorkspaceMutations(
     createFile,
     createDirectory,
     move,
-    setTags,
     append,
     replaceText,
     trash,

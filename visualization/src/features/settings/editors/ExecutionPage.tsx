@@ -63,10 +63,21 @@ export function ExecutionPage() {
       <FieldSection
         title={t("settings.jobs")}
         description={t("settings.backgroundWorkSupervisedInsideATurnLiveJobsNever")}
-        paths={["jobs.retained_capacity", "jobs.per_turn_live_capacity"]}
+        paths={[
+          "jobs.retained_capacity",
+          "jobs.per_turn_live_capacity",
+          "jobs.max_context_tokens",
+          "jobs.context_target_ratio",
+        ]}
         overrides={{
           "jobs.retained_capacity": { min: 1 },
           "jobs.per_turn_live_capacity": { min: 1 },
+          "jobs.max_context_tokens": { min: 1 },
+          "jobs.context_target_ratio": {
+            min: 0.01,
+            max: 1,
+            slider: { min: 0.2, max: 1, step: 0.05 },
+          },
         }}
       />
     </SettingsPageBody>

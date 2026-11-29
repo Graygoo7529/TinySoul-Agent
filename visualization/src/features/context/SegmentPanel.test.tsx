@@ -331,6 +331,27 @@ describe("SegmentPanel shapes", () => {
     expect(container.querySelector("input")).toBeNull();
   });
 
+  it("state: exposes loaded memory:current ref and reads it via /v2/memory/active", async () => {
+    endpoint.get("/v2/memory/active", () =>
+      jsonResponse({
+        items: [{ ref: "memory:current@2026-09-29", text: "Active daily memory line" }],
+        metadata: { day: "2026-09-29", locator: { ref: "memory:current", day: "2026-09-29" } },
+      }),
+    );
+    await renderSegment("memory");
+    expect(container.textContent).toContain("memory:current");
+    clickText("memory:current");
+    const pushedEntries = useInspectorStore.getState().entries;
+    const top = pushedEntries[pushedEntries.length - 1]!;
+    act(() => {
+      root.render(<>{top.render()}</>);
+    });
+    await flush();
+    expect(endpoint.calls("/v2/memory/active")).toHaveLength(1);
+    expect(endpoint.calls("/v2/memory/document")).toHaveLength(0);
+    expect(container.textContent).toContain("Active daily memory line");
+  });
+
   it("state: the technical descriptor lives in the Details section", async () => {
     await renderSegment("inputs");
     expect(container.textContent).not.toContain("capabilities");

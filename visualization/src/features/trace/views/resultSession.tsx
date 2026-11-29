@@ -2,6 +2,7 @@
  * Session-organize, reflection-write and core-dialog result views.
  */
 
+import { ArrowRight } from "lucide-react";
 import { useI18n } from "../../../i18n";
 import { Badge } from "../../../components/ui/Badge";
 import { Collapsible } from "../../../components/ui/Collapsible";
@@ -20,22 +21,196 @@ import {
 // session organize / reflection writes / core dialog
 // ---------------------------------------------------------------------------
 
-export function SessionOrganizeView({ result, nav }: ResultViewProps) {
+export function SessionOrganizeView({ result, params, nav }: ResultViewProps) {
   const { t } = useI18n();
   if (result === null) return <EmptyResult />;
   const changed = asStringArray(result.changed_refs);
   const created = asObject(result.created_refs);
+
+  const upsertNodes = Array.isArray(params?.upsert_nodes)
+    ? params.upsert_nodes.map(asObject).filter((n) => n !== null)
+    : [];
+  const upsertEdges = Array.isArray(params?.upsert_edges)
+    ? params.upsert_edges.map(asObject).filter((e) => e !== null)
+    : [];
+  const retractIds = params !== null ? asStringArray(params.retract_ids) : [];
+
+  const resolveLocalRef = (idOrRef: string | null): string | null => {
+    if (idOrRef === null) return null;
+    if (created !== null && typeof created[idOrRef] === "string") {
+      return created[idOrRef] as string;
+    }
+    return idOrRef;
+  };
+
+  const hasStructuredChanges =
+    upsertNodes.length > 0 ||
+    upsertEdges.length > 0 ||
+    retractIds.length > 0 ||
+    changed.length > 0 ||
+    (created !== null && Object.keys(created).length > 0);
+
   return (
-    <div className="space-y-2">
+    <div className="space-y-2.5">
       <div className="text-[11px] text-fg-faint">
-        {t("trace.interpretationHint")}</div>
+        {t("trace.interpretationHint")}
+      </div>
+
+      {upsertNodes.length > 0 && (
+        <div className="space-y-1.5">
+          <div className="text-[11px] font-medium tracking-wide text-fg-faint uppercase">
+            {t("trace.upsertedNodes")}
+          </div>
+          {upsertNodes.map((node, index) => {
+            const rawId = asString(node.id) ?? asString(node.ref);
+            const resolved = resolveLocalRef(rawId);
+            const kind = asString(node.kind) ?? "node";
+            const title = asString(node.title) ?? rawId ?? `#${index + 1}`;
+            const body = asString(node.body);
+            const turnRefs = asStringArray(node.turn_refs);
+            const sourceRefs = asStringArray(node.source_refs);
+            return (
+              <div
+                key={rawId ?? index}
+                className="space-y-1.5 rounded-lg border border-line/70 bg-bg-elev px-3 py-2"
+              >
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <Badge tone={kind === "thread" ? "accent" : "blue"}>
+                    {kind}
+                  </Badge>
+                  <span className="text-[12.5px] font-medium text-fg">
+                    {title}
+                  </span>
+                  {resolved !== null && (
+                    <span className="ml-auto">
+                      <ReferenceButton
+                        reference={resolved}
+                        onOpen={nav.openReference}
+                      />
+                    </span>
+                  )}
+                </div>
+                {body !== null && body.trim() !== "" && (
+                  <Excerpt text={body} max={360} />
+                )}
+                {turnRefs.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    {turnRefs.map((ref) => (
+                      <ReferenceButton
+                        key={ref}
+                        reference={ref}
+                        onOpen={nav.openReference}
+                      />
+                    ))}
+                  </div>
+                )}
+                {sourceRefs.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {sourceRefs.map((ref) => (
+                      <ReferenceButton
+                        key={ref}
+                        reference={ref}
+                        onOpen={nav.openReference}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {upsertEdges.length > 0 && (
+        <div className="space-y-1">
+          <div className="text-[11px] font-medium tracking-wide text-fg-faint uppercase">
+            {t("trace.upsertedEdges")}
+          </div>
+          {upsertEdges.map((edge, index) => {
+            const rawId = asString(edge.id) ?? asString(edge.ref);
+            const resolved = resolveLocalRef(rawId);
+            const source = resolveLocalRef(asString(edge.source));
+            const target = resolveLocalRef(asString(edge.target));
+            const relation = asString(edge.relation) ?? "related";
+            const body = asString(edge.body);
+            const sourceRefs = asStringArray(edge.source_refs);
+            return (
+              <div
+                key={rawId ?? index}
+                className="space-y-1 rounded-lg border border-line/70 bg-bg-elev px-3 py-2"
+              >
+                <div className="flex flex-wrap items-center gap-1.5 text-[12px]">
+                  {source !== null && (
+                    <ReferenceButton
+                      reference={source}
+                      onOpen={nav.openReference}
+                    />
+                  )}
+                  <ArrowRight size={11} className="shrink-0 text-fg-faint" />
+                  <Badge tone="purple">{relation}</Badge>
+                  <ArrowRight size={11} className="shrink-0 text-fg-faint" />
+                  {target !== null && (
+                    <ReferenceButton
+                      reference={target}
+                      onOpen={nav.openReference}
+                    />
+                  )}
+                  {resolved !== null && (
+                    <span className="ml-auto">
+                      <ReferenceButton
+                        reference={resolved}
+                        onOpen={nav.openReference}
+                      />
+                    </span>
+                  )}
+                </div>
+                {body !== null && body.trim() !== "" && (
+                  <Excerpt text={body} max={240} />
+                )}
+                {sourceRefs.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {sourceRefs.map((ref) => (
+                      <ReferenceButton
+                        key={ref}
+                        reference={ref}
+                        onOpen={nav.openReference}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {retractIds.length > 0 && (
+        <div className="space-y-1">
+          <div className="text-[11px] font-medium tracking-wide text-fg-faint uppercase">
+            {t("trace.retractedRefs")}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {retractIds.map((ref) => (
+              <ReferenceButton
+                key={ref}
+                reference={ref}
+                onOpen={nav.openReference}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
       {created !== null && Object.keys(created).length > 0 && (
         <div className="space-y-0.5">
           <div className="text-[11px] font-medium tracking-wide text-fg-faint uppercase">
-            {t("trace.createdInterpretations")}</div>
+            {t("trace.createdInterpretations")}
+          </div>
           {Object.entries(created).map(([name, ref]) => (
             <div key={name} className="flex items-baseline gap-2">
-              <span className="shrink-0 text-[11px] text-fg-faint">{name}</span>
+              <span className="shrink-0 font-mono text-[11px] text-fg-faint">
+                {name}
+              </span>
               {typeof ref === "string" && (
                 <ReferenceButton reference={ref} onOpen={nav.openReference} />
               )}
@@ -43,16 +218,25 @@ export function SessionOrganizeView({ result, nav }: ResultViewProps) {
           ))}
         </div>
       )}
+
       {changed.length > 0 && (
         <div className="space-y-0.5">
           <div className="text-[11px] font-medium tracking-wide text-fg-faint uppercase">
-            {t("trace.changedRefs")}</div>
-          {changed.map((ref) => (
-            <ReferenceButton key={ref} reference={ref} onOpen={nav.openReference} />
-          ))}
+            {t("trace.changedRefs")}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {changed.map((ref) => (
+              <ReferenceButton
+                key={ref}
+                reference={ref}
+                onOpen={nav.openReference}
+              />
+            ))}
+          </div>
         </div>
       )}
-      {changed.length === 0 && (created === null || Object.keys(created).length === 0) && (
+
+      {!hasStructuredChanges && (
         <GenericView result={result} params={null} nav={nav} />
       )}
     </div>
@@ -189,5 +373,3 @@ export function CoreDialogView({ result, nav }: ResultViewProps) {
     </div>
   );
 }
-
-// ---------------------------------------------------------------------------

@@ -26,6 +26,7 @@ export interface ResourceOrigin {
 export type ReferenceKind =
   | "external"
   | "workspace"
+  | "workspace-archive"
   | "home"
   | "memory"
   | "memory-dynamic"
@@ -94,13 +95,48 @@ function isTraceReference(resource: string): boolean {
   return /^turn:trace\/\d{4}-\d{2}-\d{2}\/[1-9]\d*$/.test(resource);
 }
 
-/** Classify one reference string; the fragment never affects the kind. */
+function isCalendarDay(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (match === null) return false;
+  const year = Number.parseInt(match[1]!, 10);
+  const month = Number.parseInt(match[2]!, 10);
+  const day = Number.parseInt(match[3]!, 10);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+  return (
+    parsed.getUTCFullYear() === year &&
+    parsed.getUTCMonth() === month - 1 &&
+    parsed.getUTCDate() === day
+  );
+}
+
+function isWorkspaceArchiveReference(
+  resource: string,
+  hasFragment: boolean,
+): boolean {
+  const address = resource.slice("workspace_archive:".length);
+  const slash = address.indexOf("/");
+  if (slash < 0) {
+    return !hasFragment && isCalendarDay(address);
+  }
+  const day = address.slice(0, slash);
+  const relative = address.slice(slash + 1);
+  return isCalendarDay(day) && isWorkspacePath(relative);
+}
+
+/** Classify one reference string; root workspace identities forbid fragments. */
 export function classifyReference(reference: string): ReferenceKind {
-  const { resource } = splitFragment(reference);
+  const { resource, fragment } = splitFragment(reference);
   if (/^https?:\/\//i.test(resource)) return "external";
   if (resource.startsWith("workspace:")) {
-    return isWorkspacePath(resource.slice("workspace:".length))
-      ? "workspace"
+    const relative = resource.slice("workspace:".length);
+    if (relative === "") {
+      return fragment === null ? "workspace" : "other";
+    }
+    return isWorkspacePath(relative) ? "workspace" : "other";
+  }
+  if (resource.startsWith("workspace_archive:")) {
+    return isWorkspaceArchiveReference(resource, fragment !== null)
+      ? "workspace-archive"
       : "other";
   }
   if (
@@ -122,6 +158,15 @@ export function classifyReference(reference: string): ReferenceKind {
   }
   if (!resource.includes(":")) return "relative";
   return "other";
+}
+
+/** Extract the archived day from a valid `workspace_archive:` reference, or null. */
+export function archiveWorkspaceDay(reference: string): string | null {
+  if (classifyReference(reference) !== "workspace-archive") return null;
+  const { resource } = splitFragment(reference);
+  const address = resource.slice("workspace_archive:".length);
+  const slash = address.indexOf("/");
+  return slash < 0 ? address : address.slice(0, slash);
 }
 
 /** `true` when the reference can become a ref control. */
