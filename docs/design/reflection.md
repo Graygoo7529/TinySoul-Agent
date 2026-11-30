@@ -1,9 +1,8 @@
 # Reflection 与日切设计
 
-
 ## 内部组织与配置
 
-home、memory 子包分别准备情景与来源，turn 子包封装共享 Reflection 内核接入；根 Engine 只编排请求和候选投影。实际审核/写入执行器归 Home/Memory。配置使用 reflection section，终端 `/reflection` 与 Endpoint `/v2/reflection` 提交同一种请求；情景可见性统一在 domain/action TOML 中声明，没有 Reflection 专属 catalog。
+home、memory 子包分别准备情景与来源，turn 子包封装共享 Reflection 内核接入；根 Engine 只编排请求和候选投影。实际审核/写入执行器归 Home/Memory。配置使用 `reflection` section，Endpoint `/v2/reflection` 与 SDK 提交同一种类型化请求；情景可见性统一在 domain/action TOML 中声明，没有 Reflection 专属 catalog。
 
 ## 所有权
 
@@ -23,7 +22,7 @@ Agent 启动和每项 work 前运行日切，随后刷新 Reflection availabilit
 
 ## 请求与 availability
 
-手动入口表示用户明确允许本次指定整理：`/reflection home [整理要求]` 或 `/reflection memory YYYY-MM-DD [整理要求]`，HTTP/SDK 传递同义 typed request 与 instructions。每次授权产生一个独立排队 Turn，不抢占活动根、不形成持续许可；受理回执与完成结果分别报告。daily 只供自动策略，在 Agent 边界拆成独立 Home 与前一日 Memory 请求；按触发日/profile 去重。手动与自动 Memory 均允许更新已有 daily，触发去重与文档存在是两个事实。定时源不执行任务、不保存业务 cursor，启动晚于计划时刻不追补。
+手动入口表示用户明确允许本次指定整理（按 Home 或带明确 `YYYY-MM-DD` 的 Memory 选择，并可附带整理要求），HTTP/SDK 传递同一类型化请求与 `instructions`。每次授权产生一个独立排队 Turn，不抢占活动根、不形成持续许可；受理回执与完成结果分别报告。daily 只供自动策略，在 Agent 边界拆成独立 Home 与前一日 Memory 请求；按触发日/profile 去重。手动与自动 Memory 均允许更新已有 daily，触发去重与文档存在是两个事实。定时源不执行任务、不保存业务 cursor，启动晚于计划时刻不追补。
 
 availability 是运行内存投影，不再写 availability.json。候选来自 Archive 日期目录、Memory daily 目录和当前日，重启重新查询 owner；每页最多检查 64 个日期，并返回 next_before 与扫描覆盖数量。memory_days 表示可再次整理的日期，missing_daily_days 只表示其中尚无 daily 的子集，不表示冻结或已完成状态。来源和既有 daily 均缺失或为空时 skipped，既有资料损坏是模块失败。自动策略不会遍历所有历史候选。
 
@@ -43,7 +42,7 @@ core.ask 可以在确有信息缺口时暂停同一 Reflection Turn，回复、�
 
 ## Home Reflection
 
-Home owner 提供 diff snapshot 与基于 token/version 的接受/拒绝，其 actions/review 只按稳定 Home 引用 选择条目并返回逐项结果。home.diff 无选择时给目录，明确选择时展开差异；home.review 接受或拒绝选项。
+Home owner 提供 diff snapshot 与基于 token/version 的接受/拒绝，其 actions/review 只按稳定 Home 引用选择条目并返回逐项结果。`home.diff` 无选择时给目录，明确选择时展开差异；`home.review` 接受或拒绝选项。
 
 改写通过通用 home actions 修改 effective overlay，再重新 diff/review。只有 SKILL_MEMORY 的条目不能直接 accept，需要先把经验落实到有效 skill 修改，或拒绝该条。批量 review 逐项提交，失败不撤销已经成功的条目。Turn 结束时报告剩余计数，仅在 owner 确认全部解决后清除空 overlay；core.answer 不伪称所有 diff 已解决。
 

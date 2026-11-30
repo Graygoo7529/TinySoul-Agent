@@ -2,7 +2,7 @@
 
 ## 定位
 
-`tinysoul.plugins.capabilities.web` 是无独立持久状态的只读外部 Web 能力。它不拥有 引用 namespace、缓存、索引或 Runtime/Trap 生命周期；搜索的交互结果进入 TurnTrace，需保留的长结果和网页正文写入现有 `workspace:` 资源。
+`tinysoul.plugins.capabilities.web` 是无独立持久状态的只读外部 Web 能力。它不拥有引用 namespace、缓存、索引或 Runtime/Trap 生命周期；搜索的交互结果进入 TurnTrace，需保留的长结果和网页正文写入现有 `workspace:` 资源。
 
 Web domain 当前暴露四个独立 action：
 
@@ -81,7 +81,7 @@ HTML 规范化共用于两个 Fetch 与 Discovery，只将已知解析异常归�
 
 ## 后续边界
 
-Playwright/browser rendering、跨域 discovery、sitemap loader、持久 RequestQueue、缓存、跨重启 resume、WARC 和自动整站正文提交不属于首版 Page Discovery。它们不能通过扩大 `web.discover_pages` 参数隐式加入，也不要求新增 backend kind；出现真实场景时应增加清晰 action 或独立设计长期状态边界。
+Playwright/browser rendering、跨域 discovery、sitemap loader、持久 RequestQueue、缓存、跨重启 resume、WARC 和自动整站正文提交不属于当前 Page Discovery 边界。它们不能通过扩大 `web.discover_pages` 参数隐式加入，也不要求新增 backend kind；出现真实场景时应增加清晰 action 或独立设计长期状态边界。
 
 ## 内部组织
 

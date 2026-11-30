@@ -4,7 +4,7 @@
 
 Workspace 是当前 CalendarDay 的文件、目录、索引与 Trash owner。磁盘是内容事实；manifest 保存活动日和可重建的资源分类、大小与时间。Working 段准备时从一次索引快照生成有界目录树；目录显示子项计数和引用，不保存文件正文。
 
-对外装配入口是 WorkspaceEngineBuilder/WorkspaceEngine；Action、SDK 与 Endpoint 通过 WorkspaceService 调用同一个 owner。服务由 Agent 注入世代与日级准入作用域，切换后旧对象失效。归档访问使用 WorkspaceArchiveView，只读目标日快照，旧日 引用 不解析到新日同名文件。
+对外装配入口是 WorkspaceEngineBuilder/WorkspaceEngine；Action、SDK 与 Endpoint 通过 WorkspaceService 调用同一个 owner。服务由 Agent 注入世代与日级准入作用域，切换后旧对象失效。归档访问使用 WorkspaceArchiveView，只读目标日快照，旧日引用不解析到新日同名文件。
 
 内部 storage 封装 manifest、reconcile、文件变更与 Trash，inspection 提供有界文本/图像/文档读取和搜索。Engine 组合这些职责并拥有同一进程内锁、日期与变更发布。actions 按显式操作、LLM 生成/分析和结果投影划分，不建立第二份文件或索引状态。
 
@@ -35,7 +35,7 @@ move 与 restore 在 owner 锁内移动内容，再由 reconcile 重新索引；
 
 Resource/Web 通过 write_bundle 预检全部目标、覆盖策略及待删旧资产，在同一锁内依次提交并刷新索引。每个文件原子替换，多个文件不构成断电事务。后续文件或索引失败时，WorkspaceIOError 保留 committed_refs；已发生的副作用不回滚，也不伪称整个操作未执行。
 
-批次的唯一性、写删冲突、父子冲突与结果匹配都基于 owner 解析后的 Path，不能仅比较输入 引用 字符串；Windows 大小写等价路径不能成为同一批中的两个目标。reconcile 按同一平台路径身份保留元数据。包装内部删除或索引失败时，外层合并内层已经确认的 committed_refs，准确保留全部已提交内容变化；这些事实沿既有 bridge、SDK 与 Endpoint 协议传播。
+批次的唯一性、写删冲突、父子冲突与结果匹配都基于 owner 解析后的 Path，不能仅比较输入引用字符串；Windows 大小写等价路径不能成为同一批中的两个目标。reconcile 按同一平台路径身份保留元数据。包装内部删除或索引失败时，外层合并内层已经确认的 committed_refs，准确保留全部已提交内容变化；这些事实沿既有 bridge、SDK 与 Endpoint 协议传播。
 
 Trash 条目保存原身份、日期、子项记录和内容。内容存在是可恢复事实，没有多阶段 marker 或恢复 Trap。移动未发生或恢复已完成的仅元数据条目不列为可恢复内容；损坏或丢失元数据作为边界失败，原内容保留。恢复目标存在时返回局部冲突。Archive 的日切 journal 是不同的确定性存储协议，继续由 Archive owner 维护。
 
@@ -69,7 +69,7 @@ Turn preparation、必要查询以及受控进程结束后进行 reconcile。exe
 
 Workspace 段接收刷新意图，在 prepare 中读取 owner 已提交的最新快照，在 install 中替换本轮投影。Action、SDK、Endpoint 和 execution 不再各自传递整份快照；事件适配进入同一 Context 批次。Context 压力只收缩模型投影，不移动或删除文件。
 
-正式写入的成功结果提供实际写入 引用，与前后 manifest 差异共同形成同一变更投影；文件大小和时间戳相同也不能抹去已提交写入。Observation 与待发布环境事件共用此事实，合并待发布变化时保留写入 引用；这些关联只存在于当前发布批次，不增加内容哈希、存储版本或操作日志。外部监听仍通过 reconcile 识别变化。
+正式写入的成功结果提供实际写入引用，与前后 manifest 差异共同形成同一变更投影；文件大小和时间戳相同也不能抹去已提交写入。Observation 与待发布环境事件共用此事实，合并待发布变化时保留写入引用；这些关联只存在于当前发布批次，不增加内容哈希、存储版本或操作日志。外部监听仍通过 reconcile 识别变化。
 
 WorkspaceRuntime 绑定当前世代的 owner 发布端和可选文件监听。environment 的单一 watchfiles 后端只交付变化线索；owner 按现有规则过滤内部索引、Trash、原子写临时文件和 ignore_dirs，完成 reconcile 后发布领域变化。监听建立后先执行基线扫描，自身写入的原生回声若没有新 manifest 事实就不重复发布。外部重命名按旧路径消失与新路径出现处理，不猜测身份或迁移人工元数据。
 
@@ -77,13 +77,13 @@ WorkspaceRuntime 绑定当前世代的 owner 发布端和可选文件监听。en
 
 ## 失败与观察
 
-链接不存在、范围无效、编辑歧义、覆盖冲突或模型输出无效属于可修正局部结果。根不可用、索引/Trash 损坏和持久提交失败停在 Workspace 边界，经所属 runtime_bridge 转换，不伪装成参数反馈。Runtime payload 只保留 module/kind、错误类型和已提交 引用 等有限事实，不包含原始异常、绝对路径、traceback 或正文。
+链接不存在、范围无效、编辑歧义、覆盖冲突或模型输出无效属于可修正局部结果。根不可用、索引/Trash 损坏和持久提交失败停在 Workspace 边界，经所属 runtime_bridge 转换，不伪装成参数反馈。Runtime payload 只保留 module/kind、错误类型和已提交引用等有限事实，不包含原始异常、绝对路径、traceback 或正文。
 
 短 owner 操作开始后必须 join，再传播取消；长模型/进程工作使用各自执行生命周期。已提交文件与后续索引失败、取消或观察失败分别表达。
 
 WorkspaceContractError 可以携带 owner 明确整理的短 feedback；Action 和 Endpoint 使用该反馈，否则沿用通用请求错误。诊断 message 不自动成为模型叙事，原始 IO 异常仍由 Workspace bridge 处理。
 
-Engine 在同一提交锁内形成 WorkspaceChange，锁外分别投影为业务事件和 Observation。业务事件 topic 为 `workspace.changed`，source 区分 `workspace.owner` 与 `workspace.fswatch`，只携带日期、操作、数量和有界 引用/摘要；每个来源的未发布变化合并为一个待刷新状态。Service 在返回正式写入结果前等待发布受理。无活动订阅时只更新 owner，下一 Turn 从现态开始。
+Engine 在同一提交锁内形成 WorkspaceChange，锁外分别投影为业务事件和 Observation。业务事件 topic 为 `workspace.changed`，source 区分 `workspace.owner` 与 `workspace.fswatch`，只携带日期、操作、数量和有界引用/摘要；每个来源的未发布变化合并为一个待刷新状态。Service 在返回正式写入结果前等待发布受理。无活动订阅时只更新 owner，下一 Turn 从现态开始。
 
 普通文件通知可在 Inbox 合并，不占用输入、回复或 Job 终态预留；被捕获的批次不变。它刷新状态但不强迫已完成回答再运行一轮模型。原生监听失败停止该来源，SDK/Observation 报告有限诊断，相关 EVENT 等待收到来源不可用反馈；正式操作和显式扫描继续。重新激活使用 reload/restart，不设置自动恢复循环。owner 扫描/存储失败保留 owner 归属，通过插件事件适配进入合法 Turn bridge，不伪称成功刷新或普通监听降级。
 

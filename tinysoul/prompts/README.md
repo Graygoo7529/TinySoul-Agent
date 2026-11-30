@@ -25,7 +25,7 @@
 | [plugins/capabilities/resource.py](plugins/capabilities/resource.py) | Resource Action 的局部反馈 | `plugins/capabilities/resource/actions.py` |
 | [plugins/capabilities/subagent.py](plugins/capabilities/subagent.py) | ACP 委派引用包装和本地请求反馈 | `plugins/capabilities/subagent/engine.py`、`actions.py`、`acp/connection.py`、`jobs/backend.py` |
 | [plugins/capabilities/expand.py](plugins/capabilities/expand.py) | MCP expand 本地请求、连接和能力范围反馈 | `plugins/capabilities/expand/actions.py`、`engine.py`、`mcp/client.py` |
-| [llm.py](llm.py) | 输出解释的可修正反馈；禁用原生工具时的工具结果 user context 包装 | `llm/protocol/responses.py`、`execution/task.py`、`provider/openai_sdk/payloads.py` |
+| [llm.py](llm.py) | 输出解释的可修正反馈；无法原生回放或禁用工具时的调用意图与结果包装 | `llm/protocol/responses.py`、`llm/execution/task.py`、`llm/adapter/history.py` |
 
 TaskPrompt 的 guide/input/output 使用既有 user role；角色和实际消息由消费端设置。retrieval/decision model、Web worker、ACP 委派和 provider 包装各有真实出口，不都经过 TaskPrompt。
 

@@ -8,11 +8,7 @@ Action 不负责构造基础语境，不负责模型供应商适配，不负责�
 
 Action 的核心职责是把“可选择的域”和“可执行的动作”组织成稳定的 catalog，并把 Phase1 / Phase2 / Phase3 的行为切成清晰的边界。
 
-Memory domain 通过 `register_memory_actions` 接入 `memory.memorize`、`memory.search`、`memory.inspect`：活动记忆 patch、候选发现/反链查询和精确文档披露是三个不同 Action 边界。持久写使用同域内的 `memory.write_daily`、`memory.write`，只向 Memory Reflection 授权。domain 决定规划分组，不赋予服务权限。
-
 ## 设计目标
-
-core.session.organize 是 Session-owned Action：只在 User 情景获得写服务，接收有界节点/关系 upsert 和撤回，在 owner 原子提交后发段刷新 Signal。它不调用额外 LLM，不修改原始事实；core.context.inspect 继续负责统一只读导航。普通 schema 校验与 Session 的来源/关系校验分属各自边界。
 
 1. Phase1 只选择域，不暴露全部 action 细节。
 2. Phase2 只在已选域内选择动作并生成参数。
@@ -23,7 +19,11 @@ core.session.organize 是 Session-owned Action：只在 User 情景获得写服�
 7. 内置 Action Catalog 随 TinySoul 包版本发布为 init/reset 模板；运行实例只使用项目中物化的 catalog。
 8. ActionResult 的 trace 生命周期由 Catalog 声明，业务 executor 只提供结果内容及必要的 compact projection 数据。
 
-当前外部能力也沿用这套 Action 边界：`subagent.agents/connect/delegate/respond/collect/disconnect` 使用共享 JobControl 监督 ACP 外部 Agent，`expand.describe_servers/describe_tools/search/call` 使用单一 MCP 目录 owner。远端协议对象不会成为内核 Action；它们的结果先归一化为有限 ActionResult，长内容通过 Workspace 引用 继续读取。
+各插件与外部能力统一沿用这套 Action 边界：
+
+- `memory` 域通过 `register_memory_actions` 接入 `memory.memorize`、`memory.search`、`memory.inspect`，分别对应活动记忆 patch、候选发现/反链查询和精确文档披露；持久写使用同域内的 `memory.write_daily`、`memory.write`，只向 Memory Reflection 授权——domain 决定规划分组，不赋予服务权限。
+- `core.session.organize` 是 Session-owned Action，只在 User 情景获得写服务，接收有界节点/关系 upsert 和撤回，在 owner 原子提交后发段刷新 Signal，不调用额外 LLM、不修改原始事实；`core.context.inspect` 继续负责统一只读导航。
+- `subagent.agents/connect/delegate/respond/collect/disconnect` 使用共享 JobControl 监督 ACP 外部 Agent，`expand.describe_servers/describe_tools/search/call` 使用单一 MCP 目录 owner；远端协议对象不会成为内核 Action，结果先归一化为有限 ActionResult，长内容通过 Workspace 引用继续读取。
 
 ## 分层模型
 
@@ -211,7 +211,7 @@ Renderer 不是失败事实源，不从业务 payload 或 frame data 推断失�
 
 Context 模块决定渲染结果如何进入 TurnTraceHeap；Action 模块不直接维护 MessageStack。Catalog 的 `[runtime.result] trace_mode` 只支持 `standard` 和 `foldable`：standard 的 visible/canonical message 相同；foldable 只允许成功结果提供非空 `canonical_payload` 和有界、去重的 `origin_refs`。可读文字与折叠能力独立：例如 ask 使用 standard 结果，问题、完整选项和说明通过 model_text 直接可见，payload 继续保存类型化事实。foldable 的实际内容和精简投影分别可提供自己的文字；未提供文字时，Renderer 使用相应 payload 构造 envelope。ToolResult 的调用关联和成功/失败状态始终保留，不从文字反向解析事实。
 
-完整返回内容作为当前 Turn visible overlay。它进入一次取得响应的 Phase1/Phase2 请求后，Context 才允许按容量移除该展示层，不立即折叠，也不修改 canonical message。Turn 结束时 Session 直接从已验证 call/result 的精简事实投影不可变记录，与活动展示层是否已消费、是否曾压缩无关；不保存 ToolResultMessage 或完整 Context trace。standard action 返回 projection、foldable action 缺少 projection 或 failed/timeout 携带 projection，均由 runner 收敛为局部 trace-policy mismatch。
+完整返回内容作为当前 Turn visible overlay。它进入一次取得响应的 Phase1/Phase2 请求后，Context 才允许按容量移除该展示层，不立即折叠，也不修改 canonical message。Turn 结束时 Session 直接从已验证 call/result 的精简事实投影不可变记录，与活动展示层是否已消费、是否曾压缩无关；不保存 ToolResultMessage 或完整 Context trace。standard action 返回 projection、foldable 成功结果缺少 projection 或 failed/timeout 携带 projection，均属于模块内部不变量违背（`ActionInvariantError`），记录未知执行事实并经 Action bridge 进入 Runtime，而不伪装成局部模型反馈。
 
 Catalog 只声明生命周期策略，不能从任意 JSON 自动推断 canonical 字段。业务 payload 的投影选择属于 executor；Loop 只把已验证的完整 visible/canonical message 转成 Context signal。`core.context.inspect` 和各 owner 的 Inspect/Search 共用该框架生命周期；`workspace.inspect` 保留资源解释、目标和实际覆盖范围，不持久保存旧正文。读取另一个 Action 的 Inspect 产生自己的结果，不删改目标 Action 的原结果。
 
@@ -219,11 +219,11 @@ Phase-level result 没有模型侧 tool call id，因此不渲染为 ToolResultM
 
 ### 失败与异常边界
 
-Action 模块的正常执行流不应把可反馈失败暴露为普通异常。能够绑定到具体 action tool call 的问题应收敛为 action result，例如参数无法归一化、normalize hook 拒绝、batch prepare 阶段某个 call 无法装配、execution hook 拒绝、executor 失败、executor 返回错配结果和超时。
+Action 模块的正常执行流不应把可反馈失败暴露为普通异常。能够绑定到具体 action tool call 的可修正问题应收敛为 action result，例如参数无法归一化、normalize hook 拒绝、batch prepare 阶段某个 call 无法装配、execution hook 拒绝、executor 返回的局部业务失败以及执行超时。
 
 无法绑定到具体 action tool call、但仍属于当前 Action phase 局部流程的问题，应收敛为 phase-level result，例如 Phase2 无法准备可用 action scope，或 Phase3 的批次准备出现无法归因到单个 call 的问题。Context 模块可以把这类结果记录为当前 cycle phase 的执行反馈，并在后续 message stack 中按需呈现给模型。
 
-防御性不变量异常和模块调用契约错误不属于可继续的 action flow。它们表示 Action 模块内部对象关系、catalog、执行输入或公共边界被破坏，应在模块公共边界通过 Runtime bridge 映射为 Runtime 语义异常，由 Trap 决定结束当前 Turn 或采取其他运行转移。Action bridge 位于自身 runtime_bridge.py，区分调用契约与内部不变量。Runtime payload 只携带模块名、稳定失败类型和必要摘要，不携带原始异常文本、大块上下文或完整消息栈。
+防御性不变量异常和模块调用契约错误（包括 executor 返回非法结果对象、结果标识与当前调用错配或违反 `trace_mode` 投影契约）不属于可继续的 action flow。它们表示 Action 模块内部对象关系、catalog、执行输入或公共边界被破坏，应在模块公共边界记录未知执行状态并通过 Runtime bridge 映射为 Runtime 语义异常，由 Trap 决定结束当前 Turn 或采取其他运行转移。Action bridge 位于自身 `runtime_bridge.py`，区分调用契约与内部不变量。Runtime payload 只携带模块名、稳定失败类型和必要摘要，不携带原始异常文本、大块上下文或完整消息栈。
 
 因此 Action 失败处理分为三层：action call 级局部结果、phase 级局部结果、Runtime 语义异常。前两者服务于 Context 记录和模型反馈，后者服务于运行控制流。
 
@@ -255,7 +255,7 @@ Home、Memory、Context、MCP 和 Workspace 的 Search executor 调用公共 Sea
 
 `home.search` 覆盖 effective Home 的 agent/skills，`home.inspect` 读取已知 Home ref；局部 prompt mounts 不进入这些来源。`memory.search` 负责 query/directory/refs/backlinks 及候选管道；`memory.inspect` 只读取内容/direct refs。`core.context.search` 使用 Trace/Session 原始可读事实，`core.context.inspect` 继续确定性披露。辅助模型不会解除决策请求的 Inspect 展示保护。
 
-可选 rank 的有限瞬态或输出失败保留原候选并明确 coverage 缺失；必需 selector 失败返回局部失败，来源全部不可用不能伪装成功空页。配置、认证或内部契约异常经所属模块 bridge 进入 Runtime；取消原样传播。SDK 使用同一服务和模型协议，但无活动 Turn 的 Trap 权限。
+`query` 来源中可选召回通道（如 Embedding）发生可恢复失败时保留已完成通道并在 `coverage.missing_stages` 中明确标注缺失；显式请求的 `select` 或 `rerank` 步骤失败则返回局部 `SearchFailure`，不会静默退回未评估候选；来源全部不可用也不能伪装成成功空页。配置、认证或内部契约异常经所属模块 bridge 进入 Runtime；取消原样传播。SDK 使用同一服务和模型协议，但无活动 Turn 的 Trap 权限。
 
 ## 组装入口
 
@@ -284,10 +284,12 @@ Action tool schema 使用 TinySoul 支持的 JSON Schema 子集。加载 TOML �
 当前支持的 keyword：
 
 - `type`
+- `oneOf`
 - `description`
 - `properties`
 - `required`
 - `additionalProperties`
+- `minProperties` / `maxProperties`
 - `items`
 - `enum`
 - `minimum`

@@ -26,9 +26,9 @@ Prompt cache 意图由当前 MessageStack 的 provenance 派生：Context 为实
 
 ## Background 与 Working
 
-Session provider 在段 open 时读取固定的历史事实集合；模型投影按段水位与真实请求的全局压力折叠，保留地图入口与全部事实引用，Context 不能任意削减它。通用 Background 每 Turn 重建；默认 Home 条目、按需加载的 Top 引用 和 Memory 动态投影都属于当前 Turn。User/Home Reflection 装配不可逐出的 `memory:current + optional memory:latest`，Memory Reflection 装配不可逐出的 `memory:target + optional memory:latest`；latest 是严格早于 Context 活动日期的最近 daily，缺失时省略。Background catalog 只提供有界 引用、title 和 description，不等同于已加载正文。
+Session provider 在段 open 时读取固定的历史事实集合；模型投影按段水位与真实请求的全局压力折叠，保留地图入口与全部事实引用，Context 不能任意削减它。通用 Background 每 Turn 重建；默认 Home 条目、按需加载的 Top 引用和 Memory 动态投影都属于当前 Turn。User/Home Reflection 装配不可逐出的 `memory:current + optional memory:latest`，Memory Reflection 装配不可逐出的 `memory:target + optional memory:latest`；latest 是严格早于 Context 活动日期的最近 daily，缺失时省略。Background catalog 只提供有界引用、title 和 description，不等同于已加载正文。
 
-WorkingContext 维护 plan，只向模型呈现 milestones 与 todos，不持有 Workspace 快照。Milestone 是少量、可复用的事实寄存器：可以记录有价值的完成、尝试、失败、阻塞、测量值、决定、来源 引用、版本/digest 或局部成果，供后续 Cycle 防止遗忘；它不是 todo 的镜像、进度徽章或对模型的自我确认。失败或仅尝试过的工作必须明确记录其状态，不能登记为完成事实。Workspace 段只呈现 resource 引用/summary；Workspace 不保存 revision 或内容 CAS；Session 的 continuation 等有消费者的独立协议仍由各自 owner 解释。
+WorkingContext 维护 plan，只向模型呈现 milestones 与 todos，不持有 Workspace 快照。Milestone 是少量、可复用的事实寄存器：可以记录有价值的完成、尝试、失败、阻塞、测量值、决定、来源引用、版本/digest 或局部成果，供后续 Cycle 防止遗忘；它不是 todo 的镜像、进度徽章或对模型的自我确认。失败或仅尝试过的工作必须明确记录其状态，不能登记为完成事实。Workspace 段只呈现 resource 引用/summary；Workspace 不保存 revision 或内容 CAS；Session 的 continuation 等有消费者的独立协议仍由各自 owner 解释。
 
 Context 更新从 SignalBus 捕获当前 Turn 的固定批次；解析、候选校验、背景读取和注册段的 prepare 全部结束后才安装。准备入口和批次消费均为 async；短背景读取使用 joined owner 操作，取消时等待读取结束且不安装候选。默认背景的 catalog、provider 索引和正文也先完整准备，再一起安装，不在加载失败前暴露部分新目录。恢复信号以独立固定批次由内核提交，不从 Trap handler 直接修改视图。Home 顶层变更和活动 Memory 写入先提交 owner，再通知本轮段刷新；刷新只替换本轮目录与已加载内容，不自动内联新资源。
 
@@ -48,14 +48,9 @@ Inputs 的初始文本、追加和回答在可见边界生成独立输入 Entry�
 
 引用格式由[引用设计](references.md)统一说明。Trace 的根、input/action/entry/node 共用正式 Turn 身份；hot Entry、压缩节点和目录同时给出真实语义线索与引用。Background catalog、已加载资源头和 Workspace Working 使用可读文本，保留具体说明与定位入口；内部机器快照继续供 SDK、owner 和持久化使用。
 
-### Owner navigation and reference identity
+### 段导航入口与引用校验
 
-`SegmentDescriptor.ref_prefixes` is a routing scope only. Each opened owner
-may expose `navigation_refs()` for roots that can be passed directly to
-`core.context.inspect`; the Context overview projects those owner roots as
-`segments[].root_refs`. The kernel does not construct Session, Trace, or Home
-identities. Trace additionally owns validation of head, compact node, entry,
-action, and input references before Resource resolve returns a locator.
+`SegmentDescriptor.ref_prefixes` 仅声明引用路由前缀。每个已打开的段 owner 可通过 `navigation_refs()` 暴露可直接交给 `core.context.inspect` 的根入口，Context 概览将其投影为 `segments[].root_refs`。Kernel 不自行拼接 Session、Trace 或 Home 的引用身份；Trace 另外负责在资源定位返回前校验 head、压缩节点、entry、action 与 input 引用的合法性。
 
 TurnTraceHeap 是当前 Turn 的 append-only 运行事实：
 

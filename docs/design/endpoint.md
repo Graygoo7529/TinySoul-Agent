@@ -11,12 +11,13 @@ endpoint.engine.runtime
 endpoint.engine.reflection
 endpoint.engine.events
 endpoint.engine.configuration
+endpoint.engine.network
 endpoint.engine.workspace
 endpoint.engine.resources
 endpoint.engine.presentation
 ```
 
-Protocol v2 uses AgentCommands for structured Turn requests. New, append, reply, grant, and cancel operations carry an explicit request identity; there is no terminal command parser in the Endpoint. init/reset/start remain CLI commands, while HTTP restart asks the host to rebuild a generation without replacing the EndpointHost, event buffer, journal, or instance identity.
+v2 协议通过 `AgentCommands` 处理结构化 Turn 请求：新建、追加、问题回复、预算补额和取消均携带显式请求身份，Endpoint 内不设终端命令解析器。`init`/`reset`/`start` 仍为 CLI 进程命令；HTTP `restart` 请求宿主重建运行世代，不替换 `EndpointHost`、事件缓冲、日志索引或实例身份。
 
 presentation engine 直接接收独立的 [PresentationService](presentation.md)，服务由 Host 绑定项目目录并跨 generation 保留。其配置保存与资产读取不通过 Agent 可用性门禁，也不激活 generation；接口见 [presentation](../endpoint/presentation.md)。其它领域仍遵循上述 Context 与 lease 边界。
 
@@ -52,16 +53,17 @@ Turn 目录同样经 SDK 投影已保留句柄，向界面提供生命周期、�
 
 ```text
 tinysoul/gateway/endpoint/
-  config.py, errors.py, failures.py, host.py
+  auth.py, config.py, errors.py, failures.py, host.py, runtime_bridge.py
   engine/
     contracts.py, context.py, runtime.py, reflection.py
-    events.py, configuration.py, workspace.py, resources.py
+    events.py, configuration.py, network.py, workspace.py
+    resources.py, presentation.py
   events/
     models.py, buffer.py, journal.py
   http/
     app.py, auth.py, errors.py, server.py
-    schemas/{runtime,turns,reflection,configuration,workspace}.py
-    routes/{health,runtime,turns,reflection,events,configuration,workspace,inspection,resources}.py
+    schemas/{turns,reflection,configuration,workspace,presentation,responses}.py
+    routes/{health,runtime,turns,reflection,events,configuration,workspace,inspection,resources,presentation}.py
 ```
 
 HTTP route 只做路径参数/schema 转换和 engine 调用，不直接访问业务私有状态。`http/app.py` 集中注册 middleware、认证、统一错误处理和 routes；`http/server.py` 在 Agent 的事件循环上运行 uvicorn task，异步等待启动与停止，不创建独立服务器线程，也不接管宿主信号处理。

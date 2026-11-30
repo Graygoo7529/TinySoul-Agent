@@ -2,7 +2,7 @@
 
 ## 定位
 
-`capabilities.resource` 负责 Workspace 资源之间的本地转换和提取。它不拥有新的 引用 namespace，不维护独立索引，不把转换正文放入 Context，也不调用 LLM 识别文档。
+`capabilities.resource` 负责 Workspace 资源之间的本地转换和提取。它不拥有新的引用 namespace，不维护独立索引，不把转换正文放入 Context，也不调用 LLM 识别文档。
 
 Resource capability 不建立独立 Action Domain。转换属于对 Workspace 资源的操作，因此并入宽泛的 `workspace` Domain，并提供：
 
@@ -42,7 +42,7 @@ workspace:converted/report.assets/attachment-001.xlsx
 workspace:converted/report.assets/page-003.png
 ```
 
-图片、渲染页面和附件统一进入 Markdown 末尾的 `Extracted Resources`，使用 canonical Workspace 引用；资源 label 保留可确定的页面或原文件名信息。无有效文本但页面可渲染时，Markdown 对每页给出有界占位，并在资源段列出页面图片 引用，结果状态为 `visual_only` 或 `partial`，不是 OCR 失败。
+图片、渲染页面和附件统一进入 Markdown 末尾的 `Extracted Resources`，使用 canonical Workspace 引用；资源 label 保留可确定的页面或原文件名信息。无有效文本但页面可渲染时，Markdown 对每页给出有界占位，并在资源段列出页面图片引用，结果状态为 `visual_only` 或 `partial`，不是 OCR 失败。
 
 转换过程不产生 `ImagePart` 或 base64。Workspace 自己的 compose 模型任务读取图片参考资源时，由 Workspace 的提示资源解析器构造 ImagePart，再由 LLM provider adapter 编码供应商传输格式。core.answer/core.reason 使用已组装 Context，不通过 references 参数加载图片；workspace.inspect 对图片只提供元数据，不等价于视觉读取。
 
@@ -51,12 +51,12 @@ workspace:converted/report.assets/page-003.png
 Resource 不能直接通过 `WorkspaceEngine.path_for()` 绕过资源边界。Workspace 提供：
 
 - bounded document read/stage，校验种类、编码与大小；
-- bytes/text bundle write，预检全部 引用、显式覆盖与旧资产范围；
-- 同一 owner 锁内逐文件原子替换并刷新索引，后续失败保留已提交 引用；
+- bytes/text bundle write，预检全部引用、显式覆盖与旧资产范围；
+- 同一 owner 锁内逐文件原子替换并刷新索引，后续失败保留已提交引用；
 - 标签与说明归 Workspace，无 retention 或内容 CAS；
 - 完成后返回当前 records/manifest，多文件不承诺整体回滚。
 
-转换 executor 在成功提交 bundle 后发送一次 `context.workspace.sync`。WorkingContext 因而在同一 Phase3 信号消费边界获得 Markdown、图片和附件摘要；ActionResult 仍只返回执行摘要。
+`WorkspaceService.write_bundle()` 成功提交后由 Workspace owner 发布 `workspace.changed` 事件；Workspace 插件订阅将其转换为 `context.workspace.sync` 信号，使 Working 段在下一固定 Inbox 信号消费批次获得 Markdown、图片和附件摘要，而 ActionResult 仍只返回精简执行摘要。
 
 覆盖转换使用 target 对应的 `.assets/` 前缀作为该转换产物范围。提交前计算新资源集合；旧产物中不再存在的文件由同一个 bundle mutation 删除，避免重复转换留下失效图片。
 
@@ -124,8 +124,8 @@ extract_attachments = true
 
 ## 失败与限制
 
-以下为局部 ActionResult：不支持的 suffix、source/target 引用 无效、source 过大、加密或损坏文档、输出/资源数量超限、目标冲突、worker 失败、无文本且无可提交图片、bundle 写入冲突。
+以下为局部 ActionResult：不支持的 suffix、source/target 引用无效、source 过大、加密或损坏文档、输出/资源数量超限、目标冲突、worker 失败、无文本且无可提交图片、bundle 写入冲突。
 
-如果部分页面或嵌入资源无法提取，但仍有安全、可用输出，则提交完整 bundle，状态为 `partial` 并返回稳定 warning。只有完整输出通过 UTF-8、非空、字符上限、asset count/bytes 与 引用 范围校验后才允许提交。
+如果部分页面或嵌入资源无法提取，但仍有安全、可用输出，则提交完整 bundle，状态为 `partial` 并返回稳定 warning。只有完整输出通过 UTF-8、非空、字符上限、asset count/bytes 与引用范围校验后才允许提交。
 
 配置非法、启用 action 缺少依赖以及 Catalog/registrar 装配矛盾属于启动或模块边界失败。worker 非零结果和 staged output/manifest 协议错误属于当前调用的局部 ActionResult，后者使用稳定 `worker_protocol_invalid` reason，不能泄露绝对路径或原始 traceback。Runtime transfer 原样传播；受控进程超时或 commit point 前的取消收敛为 Action timeout 并清理临时目录，不留下半成品 Workspace 资源。

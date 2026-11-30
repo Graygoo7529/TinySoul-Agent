@@ -4,7 +4,7 @@ Gateway 的 PresentationService 拥有项目共享界面配置和展示资产读
 
 ## 来源与生命周期
 
-`tinysoul/assets/common/presentation/` 是项目模板。init/reset 通过既有物化流程将它复制到项目的 `presentation/`，运行期间读取和修改项目副本。reset 沿用仅保留 `.env` 的项目重建语义。
+`tinysoul/assets/common/presentation/` 是项目模板。init/reset 通过既有物化流程将它复制到项目的 `presentation/`，运行期间读取和修改项目副本。`reset` 沿用保留 `.env` 与 `.auth` 的项目重建语义。
 
 `presentation/configs/` 保存受支持的 typed 配置文档，`presentation/assets/` 保存可分目录组织的真实展示文件。展示配置不进入 Agent include/document_sets、运行方案、Context、Home、Workspace 或按日归档。
 

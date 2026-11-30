@@ -36,9 +36,9 @@ Agent.wait_for_exit 等待根调度运行最终退出，跨越 generation restar
 
 User Session 插件同时取得只读服务和窄 SessionOrganizeService，后者仅供 core.session.organize 及段刷新；SDK SessionService 和 Reflection 继续只读。整理提交不增加根 work、隐藏模型任务或另一条完成管线，当前 Turn 仍由唯一 recorder 在收尾保存。
 
-Environment provides file watching and scheduled waits; Reflection scheduling enters the root queue through typed ports. The Agent exposes typed SDK and Endpoint request paths; it no longer parses terminal text or owns a terminal input source.
+Environment 提供文件监听与定时等待，Reflection 定时调度通过类型化端口进入根队列。Agent 对外提供类型化的 SDK 与 Endpoint 请求入口，不再解析终端文本命令，也不持有终端输入来源。
 
-Structured requests create User or Reflection Turns and can append, reply, grant, or cancel through the Endpoint; each request carries its own identity and is routed into the owning TurnInbox.
+结构化请求用于发起 User 或 Reflection Turn，并可通过 Endpoint 执行追加输入、问题回复、预算补额或取消；每条请求携带独立身份，由路由进入所属 TurnInbox。
 
 Runtime EventBus 只校验 envelope、保存有界幂等回执并投递。Agent EventRouter 将定向事件送到指定身份，过期目标不会回退给其他 Turn；无目标事件仅送声明订阅或当前等待匹配的 Turn，按 Turn 身份去重。topic/source 参与过滤，SDK publish 只使用 host 来源，不能冒充 owner 提交、reply、预算决定或 Job 终态。普通事件不隐式创建根 work。
 
@@ -58,7 +58,7 @@ daily 触发在 Agent 边界拆为 Home 与触发日前一日 Memory 两个独�
 
 ## 配置候选与世代激活
 
-组成定义在配置解析与 owner 创建前校验配置所有权。AgentBuilder 将 Harness 自有的 config、agent、action、loop、llm、context、infra、reflection 范围传给 PluginDefinitions；插件范围与保留范围之间、插件彼此之间均不得相等或形成 dotted 父子重叠。capabilities 是公共容器，各 capabilities 子范围仍由插件拥有。配置范围使用 dotted lower_snake_case，配置 settings 类型在插件之间也只有一个 owner。Kernel 只做通用声明校验，不硬编码 Harness 的业务配置名称。generation 获得已解析的 settings 集合，构建服务则严格按插件 requires 筛选。
+组成定义在配置解析与 owner 创建前校验配置所有权。AgentBuilder 将 Harness 自有的 `config`、`agent`、`action`、`loop`、`llm`、`context`、`infra`、`reflection`、`endpoint` 范围传给 PluginDefinitions；插件范围与保留范围之间、插件彼此之间均不得相等或形成 dotted 父子重叠。`capabilities` 是公共容器，各 `capabilities` 子范围仍由对应插件拥有。配置范围使用 dotted lower_snake_case，配置 settings 类型在插件之间也只有一个 owner。Kernel 只做通用声明校验，不硬编码 Harness 的业务配置名称。generation 获得已解析的 settings 集合，构建服务则严格按插件 requires 筛选。
 
 静态装配与运行就绪分开。Web/Resource 的依赖、凭据和 service 在每个候选世代准备一次，各 profile 只绑定已准备的服务，不重新探测环境。全部关闭的能力不构造 service；profile Context 与单次执行资源不随服务共享。依赖诊断沿所属配置命名空间归属，无附加配置范围别名。Profile 装配不将任意 ConfigError 转成 Action 失败：冷启动由外层 owner 映射，热激活保留配置错误，真正的 Action/Registration/Context 边界失败仍维持原分类。
 
@@ -76,7 +76,7 @@ SDK 的 TurnSnapshot 与 HTTP 使用同一投影，直接读取保留句柄及�
 
 ObservationRouter 按 normal/verbose/model 扇出到显式 sink，并提供有界 SDK 订阅。慢订阅得到 gap，不阻塞业务；单一 sink 或订阅编码失败关闭对应观察路径，记录有限错误类型。Observation 不参与提交、Trap 或控制流。
 
-CLI in gateway mounts Console and EndpointHost. Console is the backend runtime monitor: quiet/detail select terminal summaries independently from the normal/verbose/model Observation routes. HTTP and Agent share the event loop, and the host retains signal ownership. CLI exposes only init, long-running start, and reset; user input enters through typed SDK or Endpoint requests.
+gateway 的 CLI 挂载 Console 与 EndpointHost。Console 作为后端运行监视器，`quiet`/`detail` 档位独立于 `normal`/`verbose`/`model` 观察路由筛选终端摘要。HTTP 服务与 Agent 共用同一事件循环，信号所有权仍归宿主持有。CLI 只暴露 `init`、常驻 `start` 和 `reset` 三类进程命令；业务输入统一经类型化 SDK 或 Endpoint 请求进入。
 
 normal 输出正式回答与重要运行边界；verbose 增加执行过程；model 展示真实模型输入和归一化输出。Console 有字符上限，Endpoint MODEL replay 面向可信客户端；图片字节和供应商私有推理不作为原始诊断输出。
 
@@ -86,6 +86,6 @@ gateway 的 ProjectInitializer/ProjectResetter 使用 package-owned 模板。共
 
 所有 domain/action 在公共 assets 中各有独立 TOML，初始化按普通资源复制到 configs/action/catalog。运行期三情景共用同一 ConfigDocumentSet、候选校验与显式 reload；没有 owner fragments 拼接或 Reflection 包资源装载旁路。Action owner 按 visibility 编译情景视图，grants 与受约束 Service 决定真实权限；SDK/Endpoint 可按情景查询有效集合。配置命名使用 agent/reflection，进程能力使用 execution，公共容量使用 jobs。
 
-init 只安装到不存在或空目录；reset 是显式开发命令，持项目排他 lease，在同级 staging 生成并只保留普通 .env，再以可回滚替换安装。reset 不由 SDK 启动或重构自动执行。start 在创建业务 Engine 前持有 ProjectInstanceLease；HTTP 就绪后发布本机连接描述，退出时清理。
+`init` 只安装到不存在或空目录；`reset` 是显式开发命令，持有项目排他 lease，在同级 staging 目录重新生成项目并原样保留已有的 `.env` 与 `.auth`，再以可回滚替换完成安装，不由 SDK 启动或重载隐式触发。`start` 在创建业务 Engine 前获取排他 `ProjectInstanceLease` 防止重复运行，退出时释放实例锁，不再写入含凭据的本机连接描述文件。
 
 发布验证覆盖 wheel package data、隔离安装和 init，以及本地 fake-provider CLI 的真实配置/provider/Phase/Action 链。真实供应商测试通过独立 external 开关运行。

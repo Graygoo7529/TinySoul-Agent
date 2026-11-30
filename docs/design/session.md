@@ -8,7 +8,7 @@ Session Map 的事实列表、语义解释和话题森林是同一组内容的�
 
 ## 不可变事实与完成
 
-唯一 Turn completion 管线从 typed Trace 保存原始输入、追加与回复、plan 终态、来源 引用、段快照、正式输出、执行状态和必要反馈。时间线记录输入安装/可见、Action 请求/开始/结算及交付事件的 owner 观察顺序；受理顺序单独保留，不把并行结算顺序当作请求顺序或外部因果时间。
+唯一 Turn completion 管线从 typed Trace 保存原始输入、追加与回复、plan 终态、来源引用、段快照、正式输出、执行状态和必要反馈。时间线记录输入安装/可见、Action 请求/开始/结算及交付事件的 owner 观察顺序；受理顺序单独保留，不把并行结算顺序当作请求顺序或外部因果时间。
 
 输入身份与 reply_to 可精确连回成功的 core.ask；行动使用请求登记次序的 occurrence ref。success/failed/timeout 保存 canonical result，cancelled/not_executed/unknown 保留实际执行事实，不伪造结果。正文只存一处，时间线只引用输入、行动和必要 note；Session 段 seal 只保存历史来源，不递归复制 prior-Turn 正文。
 
