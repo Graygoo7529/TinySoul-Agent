@@ -1049,6 +1049,30 @@ describe("BudgetsPage", () => {
     });
     await flush();
     expect(container.querySelector('[data-segment-id="workspace_archive"]')).not.toBeNull();
+
+    // Reconnecting bumps connection epoch, invalidating cached layouts even for the same generation id.
+    const refetchedScenarios: string[] = [];
+    endpoint.get("/v2/config/context", (request) => {
+      const scenario = queryOf(request, "scenario") ?? "user";
+      refetchedScenarios.push(scenario);
+      return jsonResponse({
+        ...configContext,
+        scenario,
+        window: {
+          ...configContext.window,
+          reference_window_tokens: 65536,
+          model_limit_tokens: 65536,
+          trigger_tokens: 52428,
+        },
+      });
+    });
+    await act(async () => {
+      wireConnectedStores(endpoint, makeStatus());
+    });
+    await flush();
+    // Both the selected Memory Reflection card and the owner budget sections' User plan refetch once.
+    expect(refetchedScenarios.sort()).toEqual(["memory_reflection", "user"]);
+    expect(container.textContent).toContain("65.5k");
   });
 
   it("offers live Turn overview when a Turn is active", async () => {

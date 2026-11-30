@@ -1,14 +1,16 @@
 /**
  * Fetch hook for the activated static Context layout
  * (`GET /v2/config/context?scenario=`). The layout belongs to the running
- * generation, so results are cached per (generation id, scenario); a reload
- * that publishes a new generation naturally refetches. Errors are not cached.
+ * generation of the current connection, so results are cached per
+ * (epoch, generation id, scenario); a reload or reconnect naturally refetches.
+ * Errors are not cached.
  */
 
 import { useEffect, useState } from "react";
 
 import type { ConfigScenario, ContextLayout } from "../../api/v2/types";
 import { selectGenerationId, useConnectionStore } from "../../store/connectionStore";
+import { useConfigDraftStore } from "../settings/draft/store";
 
 interface CacheEntry {
   layout: ContextLayout | null;
@@ -53,9 +55,12 @@ export function resetContextLayoutCache(): void {
 }
 
 export function useContextLayout(scenario: ConfigScenario): ContextLayoutState {
+  const epoch = useConnectionStore((s) => s.epoch);
   const clients = useConnectionStore((s) => s.clients);
-  const generationId = useConnectionStore(selectGenerationId);
-  const key = `${generationId ?? "none"}:${scenario}`;
+  const activeGenerationId = useConfigDraftStore((s) => s.active?.generation_id ?? null);
+  const statusGenerationId = useConnectionStore(selectGenerationId);
+  const generationId = activeGenerationId ?? statusGenerationId;
+  const key = `${epoch}:${generationId ?? "none"}:${scenario}`;
   const [state, setState] = useState<ContextLayoutState>(() => {
     const hit = cache.get(key);
     return hit !== undefined
@@ -93,14 +98,16 @@ export function useContextLayout(scenario: ConfigScenario): ContextLayoutState {
     }
     void request.then((entry) => {
       pending.delete(key);
-      if (entry.error === null) cache.set(key, entry);
+      if (entry.error === null && useConnectionStore.getState().epoch === epoch) {
+        cache.set(key, entry);
+      }
       if (!cancelled) setState({ layout: entry.layout, loading: false, error: entry.error });
     });
     return () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clients, key]);
+  }, [clients, epoch, key]);
 
   return state;
 }

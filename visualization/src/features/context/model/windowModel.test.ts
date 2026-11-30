@@ -117,6 +117,41 @@ describe("plannedWindowModel", () => {
     expect(model.notes).toContain("pendingApply");
   });
 
+  it("treats deleting max_tokens on a switchable segment as uncapped (or missingCap in fixed mode) while keeping fixed-only defaults", () => {
+    const missingFixedCap = plannedWindowModel(
+      layout,
+      reader({
+        "session.context.mode": "fixed",
+        "session.context.max_tokens": null,
+        "workspace.max_context_tokens": null,
+      }),
+    );
+    const fixedSession = row(missingFixedCap, "session");
+    expect(fixedSession.kind).toBe("fixed");
+    expect(fixedSession.allocation).toBeNull();
+    expect(fixedSession.missingCap).toBe(true);
+    expect(missingFixedCap.notes).toContain("missingCap");
+    expect(row(missingFixedCap, "workspace").allocation).toBe(3000);
+    expect(row(missingFixedCap, "workspace").missingCap).toBe(false);
+
+    const wideLayout: ContextLayout = {
+      ...layout,
+      window: {
+        ...layout.window,
+        reference_window_tokens: 200_000,
+        config_limit_tokens: 200_000,
+        model_limit_tokens: 200_000,
+      },
+    };
+    const uncappedPool = plannedWindowModel(
+      wideLayout,
+      reader({ "session.context.max_tokens": null }),
+    );
+    const poolSession = row(uncappedPool, "session");
+    expect(poolSession.allocation).toBeGreaterThan(24_576);
+    expect(poolSession.bound).toBeNull();
+  });
+
   it("lists every path it reads", () => {
     const paths = plannedConfigPaths(layout);
     expect(paths).toContain("context.max_window_tokens");

@@ -314,6 +314,18 @@ function readNumber(read: ConfigReader, path: string | undefined, fallback: numb
   return fallback;
 }
 
+function readOptionalCap(
+  read: ConfigReader,
+  path: string | undefined,
+  deletable: boolean,
+  fallback: number | null,
+): number | null {
+  if (path === undefined) return fallback;
+  const value = read(path);
+  if (deletable && value.kind === "deleted") return null;
+  return readNumber(read, path, fallback);
+}
+
 function readMode(read: ConfigReader, path: string | undefined, fallback: SegmentBudgetMode): SegmentBudgetMode {
   if (path === undefined) return fallback;
   const value = read(path);
@@ -338,7 +350,7 @@ function plannedSpec(segment: ContextLayoutSegment, read: ConfigReader): Planned
   return {
     segment,
     mode,
-    max: readNumber(read, config.max_tokens, spec.max_tokens),
+    max: readOptionalCap(read, config.max_tokens, config.mode !== undefined, spec.max_tokens),
     share: readNumber(read, config.pool_share, spec.pool_share) ?? 0,
     min: readNumber(read, config.min_tokens, spec.min_tokens) ?? 0,
     ratio: mode === "exempt_unbounded" ? null : readNumber(read, config.target_ratio, spec.target_ratio),
