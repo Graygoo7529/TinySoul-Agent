@@ -58,5 +58,22 @@ export const historyMessages = {
   "history.unknownLink": "(unknown link)",
   "history.lineCoverage": "Lines {start}–{end}; ",
   "history.characterCoverage": "Characters {start}–{end} of {total} ({coverage})",
-  "history.memberTurns": "Member turns"
+  "history.memberTurns": "Member turns",
+  "history.groupTopics": "Topics",
+  "history.groupTopicsClue": "Semantic branches and their history references",
+  "history.groupAnnotations": "All annotations",
+  "history.groupAnnotationsClue": "Including retracted explanations and relations",
+  "history.groupUnclassified": "Unclassified turns",
+  "history.groupHistory": "All history",
+  "history.turnGroup": "Turn group",
+  "history.turnRange": "Turns {start}–{end}",
+  "history.relatedInterpretation": "Related interpretation",
+  "history.historyFact": "History fact",
+  "history.memberTurn": "Member turn",
+  "history.actions": "Actions",
+  "history.observedOrder": "Observed order",
+  "history.observedOrderClue": "Input visibility, actions and events",
+  "history.eventOrDecision": "Event or decision",
+  "history.userAppend": "User append",
+  "history.userReplyPrefix": "Your reply: {rest}"
 } as const;

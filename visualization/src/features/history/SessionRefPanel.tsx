@@ -71,15 +71,23 @@ export function SessionRefPanel({
     [day, targetRef, query],
   );
   const parsed = useMemo(() => parseDisclosureItems(seq.items), [seq.items]);
+  const coveredSources = useMemo(() => new Set(parsed.sources), [parsed.sources]);
   const { primaryContent, adjacentEdges } = useMemo(() => {
     const primary: JsonObject[] = [];
     const edges: AnnotationEdgeView[] = [];
     for (const item of parsed.content) {
       const annotation = parseAnnotation(item);
+      // DisclosurePage.render stamps `self.ref` onto `related` slices, so an
+      // incident edge on a node page arrives with `ref === targetRef`. Treat
+      // every edge on a non-edge page — or any edge touching `targetRef` — as
+      // an adjacent relation row rather than a primary interpretation card.
       if (
         annotation !== null &&
         annotation.family === "edge" &&
-        annotation.ref !== targetRef
+        (!targetRef.startsWith("session:edge/") ||
+          annotation.ref !== targetRef ||
+          annotation.source === targetRef ||
+          annotation.target === targetRef)
       ) {
         edges.push(annotation);
       } else {
@@ -143,16 +151,23 @@ export function SessionRefPanel({
       )}
 
       {primaryContent.map((item, index) => (
-        <ContentCard key={contentKey(item, index)} epoch={epoch} day={day} item={item} />
+        <ContentCard
+          key={contentKey(item, index)}
+          epoch={epoch}
+          day={day}
+          item={item}
+          coveredSources={coveredSources}
+        />
       ))}
 
       {(adjacentEdges.length > 0 || parsed.relations.length > 0) && (
         <PanelSection title={t("history.relations")}>
-          {adjacentEdges.map((edge) => (
+          {adjacentEdges.map((edge, index) => (
             <AdjacentEdgeRow
-              key={edge.ref}
+              key={`${edge.ref}:${edge.source}:${edge.relation}:${edge.target}:${index}`}
               epoch={epoch}
               day={day}
+              targetRef={targetRef}
               edge={edge}
             />
           ))}
@@ -255,15 +270,24 @@ function ContentCard({
   epoch,
   day,
   item,
+  coveredSources,
 }: {
   epoch: number;
   day: string;
   item: JsonObject;
+  coveredSources: ReadonlySet<string>;
 }): ReactElement {
   useI18n();
   const annotation = parseAnnotation(item);
   if (annotation !== null) {
-    return <AnnotationCard epoch={epoch} day={day} item={annotation} />;
+    return (
+      <AnnotationCard
+        epoch={epoch}
+        day={day}
+        item={annotation}
+        coveredSources={coveredSources}
+      />
+    );
   }
   if (item.source_state === "unavailable") {
     return (
@@ -515,13 +539,16 @@ function AnnotationCard({
   epoch,
   day,
   item,
+  coveredSources,
 }: {
   epoch: number;
   day: string;
   item: AnnotationView;
+  coveredSources: ReadonlySet<string>;
 }) {
   const { t } = useI18n();
   const retracted = item.status === "retracted";
+  const inlineSources = item.sourceRefs.filter((ref) => !coveredSources.has(ref));
   return (
     <div
       className={`rounded-lg border border-accent/30 border-l-2 border-l-accent bg-accent-soft/20 px-3 py-2.5 ${
@@ -576,11 +603,16 @@ function AnnotationCard({
           <Markdown density="compact">{item.body}</Markdown>
         </div>
       )}
-      {item.sourceRefs.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {item.sourceRefs.map((ref) => (
-            <RefChip key={ref} epoch={epoch} day={day} ref_={ref} />
-          ))}
+      {inlineSources.length > 0 && (
+        <div className="mt-2 space-y-1">
+          <div className="text-[10px] font-medium tracking-wide text-fg-faint uppercase">
+            {t("history.evidence")}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {inlineSources.map((ref) => (
+              <RefChip key={ref} epoch={epoch} day={day} ref_={ref} />
+            ))}
+          </div>
         </div>
       )}
     </div>
@@ -616,14 +648,17 @@ function EndpointChip({
 function AdjacentEdgeRow({
   epoch,
   day,
+  targetRef,
   edge,
 }: {
   epoch: number;
   day: string;
+  targetRef: string;
   edge: AnnotationEdgeView;
 }) {
   const { t } = useI18n();
   const retracted = edge.status === "retracted";
+  const drillableEdge = edge.ref.startsWith("session:edge/") && edge.ref !== targetRef;
   return (
     <div
       className={`rounded-lg border border-line bg-bg-elev px-3 py-2 text-[12px] ${
@@ -632,15 +667,22 @@ function AdjacentEdgeRow({
     >
       <div className="flex flex-wrap items-center gap-1.5">
         <EndpointChip epoch={epoch} day={day} ref_={edge.source} />
-        <button
-          type="button"
-          title={edge.ref}
-          onClick={() => pushSessionRef(epoch, day, edge.ref)}
-          className="inline-flex shrink-0 items-center gap-1 rounded px-1 py-0.5 transition-colors hover:bg-hover"
-        >
-          <ArrowRight size={10} className="text-fg-faint" />
-          <Badge tone="purple">{edge.relation}</Badge>
-        </button>
+        {drillableEdge ? (
+          <button
+            type="button"
+            title={edge.ref}
+            onClick={() => pushSessionRef(epoch, day, edge.ref)}
+            className="inline-flex shrink-0 items-center gap-1 rounded px-1 py-0.5 transition-colors hover:bg-hover"
+          >
+            <ArrowRight size={10} className="text-fg-faint" />
+            <Badge tone="purple">{edge.relation}</Badge>
+          </button>
+        ) : (
+          <span className="inline-flex shrink-0 items-center gap-1 px-1 py-0.5">
+            <ArrowRight size={10} className="text-fg-faint" />
+            <Badge tone="purple">{edge.relation}</Badge>
+          </span>
+        )}
         <EndpointChip epoch={epoch} day={day} ref_={edge.target} />
         {retracted && <Badge tone="yellow">{t("history.retracted")}</Badge>}
         <Badge tone="accent" className="ml-auto">
@@ -653,7 +695,10 @@ function AdjacentEdgeRow({
         </div>
       )}
       {edge.sourceRefs.length > 0 && (
-        <div className="mt-1.5 flex flex-wrap gap-1.5">
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+          <span className="text-[10px] font-medium tracking-wide text-fg-faint uppercase">
+            {t("history.evidence")}
+          </span>
           {edge.sourceRefs.map((ref) => (
             <RefChip key={ref} epoch={epoch} day={day} ref_={ref} />
           ))}

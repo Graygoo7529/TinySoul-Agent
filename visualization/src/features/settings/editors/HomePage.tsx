@@ -5,55 +5,37 @@ import { useI18n } from "../../../i18n";
  * `home.context.*`), read/write limits, search bounds, and embedding use.
  */
 
-import { ArrowRight } from "lucide-react";
-import { SectionCard } from "../../../components/ui/Card";
-import { useSettingsUiStore } from "../uiStore";
 import {
   EmbeddingUseControl,
   FieldSection,
   SettingsField,
   SettingsPageBody,
 } from "./draftCompositeControls";
+import { ContextBudgetSection } from "./ContextBudgetSection";
 import { SegmentBudgetControl } from "./SegmentBudgetControl";
 
 export function HomePage() {
   const { t } = useI18n();
-  const navigateTo = useSettingsUiStore((s) => s.navigateTo);
   return (
     <SettingsPageBody>
       <div className="rounded-lg border border-line bg-bg-elev px-3.5 py-2.5 text-[12px] leading-5 text-fg-muted">
         {t("settings.homeHoldsTheIdentityRulesPreferencesAndGuidanceRegular")}
       </div>
 
-      <SectionCard
-        title={t("settings.homeContextBudget")}
+      <ContextBudgetSection
+        segmentId="home"
+        title={t("settings.contextBudget.title", { segment: t("context.segmentName.home") })}
         description={t("settings.homeContextBudgetDescription")}
-        actions={
-          <button
-            type="button"
-            onClick={() => navigateTo("context", "context.max_window_tokens")}
-            className="inline-flex items-center gap-1 text-[12px] font-medium text-accent hover:underline"
-          >
-            {t("settings.openContextWindow")}
-            <ArrowRight size={12} />
-          </button>
-        }
       >
-        <div className="divide-y divide-line">
-          <SettingsField
-            path="home.max_skill_catalog_tokens"
-            override={{
-              min: 1,
-              slider: { min: 512, max: 16384, step: 512 },
-            }}
-          />
-          <SegmentBudgetControl
-            prefix="home.context"
-            defaultMaxTokens={16384}
-            defaultPoolShare={0.15}
-          />
-        </div>
-      </SectionCard>
+        <SettingsField
+          path="home.max_skill_catalog_tokens"
+          override={{
+            min: 1,
+            slider: { min: 512, max: 16384, step: 512 },
+          }}
+        />
+        <SegmentBudgetControl prefix="home.context" segmentId="home" />
+      </ContextBudgetSection>
 
       <FieldSection
         title={t("settings.locationLimits")}

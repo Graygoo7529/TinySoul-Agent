@@ -192,7 +192,7 @@ catalog value_kind = object，**整张 map 原子提交**；source_id 为 `proje
 | `context.system_text` | string | "You are TinySoul." | 数据与知识 → Context（稳定身份文本） |
 | `context.journal` | string | ""（advanced） | 同上 |
 
-窗口上限可直接编辑或清空，不提供任意范围滑条。模型页展示标称窗口并跳转至 Context；有效窗口由后端取模型窗口与全局上限的较小值，输入及预留输出共用该预算。Trace、Session、Home 共用 `SegmentBudgetControl` 编辑 `pool_share` / `fixed` 模式，各段预算留在所属 owner 页面并在 Context 页通过预算分配蓝图汇总跳转。方案内容与 diff 显示真实声明的预算键，未声明保留、显式 null 清除。
+窗口上限可直接编辑或清空，不提供任意范围滑条。模型页展示标称窗口并跳转至 Context；有效窗口由后端取模型窗口与全局上限的较小值，输入及预留输出共用该预算。Context 页顶部语境窗口卡读取 `GET /v2/config/context?scenario=` 与各段的 `budget.config` 映射展示情景配额估算并提供跨模块跳转；Trace、Session、Home 共用 `SegmentBudgetControl` 编辑 `pool_share` / `fixed` 模式，各固定预算段共用 `ContextBudgetSection` 留归所属 owner 页面编辑。方案内容与 diff 显示真实声明的预算键，未声明保留、显式 null 清除。
 
 ## 4. 工具与连接（计划 §18 / P13 前半）
 
@@ -397,7 +397,7 @@ Endpoint：`GET/POST /v2/config/presets`、`GET/PUT/DELETE /v2/config/presets/{i
 | MCP servers / ACP agents | 工具与连接 → MCP / ACP（§4.5/§4.6） | 运行观察只读实际连接/目录 |
 | 凭据值 | 模型与服务 → 凭据（§2.5），统一 dotenv 草稿 | Provider/工具页引用同一编辑流程 |
 | Cycle 与 Reflection 键 | 行为与调用 → Budgets/Reflection（§3.4） | 概览/方案显示摘要 |
-| Context 组合与窗口键 | 数据与知识 → Context | 预算分配蓝图汇总各模块段预算并提供定位跳转 |
+| Context 组合与窗口键 | 数据与知识 → Context | 语境窗口卡按情景布局与 `budget.config` 汇总各段配额并提供定位跳转 |
 | Workspace/Session/Home/Memory owner 键 | 数据与知识各页（§5） | 各模块自行维护所属段预算并提供跳转回 Context 总览 |
 | Action catalog 文档字段 | 行为与调用 → Actions 协议详情（§6） | 契约字段只读展示 |
 | 进程独有只读项 | 系统与诊断（§7） | 显示只读归属 |

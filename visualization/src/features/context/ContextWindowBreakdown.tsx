@@ -1,474 +1,693 @@
+import { useState, type CSSProperties, type ReactElement } from "react";
+import { AlertTriangle, ChevronRight, Info, Layers, SlidersHorizontal, Sparkles } from "lucide-react";
+
 import { useI18n } from "../../i18n";
-/**
- * Luminous × Delta Context Window Breakdown (`reference/design/delta-context.png`).
- *
- * Shared between the Context Drawer (`OverviewPanel`) and `Settings -> ContextPage`.
- * Renders:
- * 1. Dual-anchor telemetry header (`used / window` + `Compact at X (80%)`)
- * 2. Multi-segment horizontal proportion bar with diagonal-hatched Reserved
- *    zone and crisp vertical compaction trigger tick
- * 3. Slot-grouped segment breakdown rows with 3px vertical color bars, budget
- *    mode pills, calm compaction summaries, expandable protected-baseline vs
- *    dynamic sub-rows (for `Home`), and optional owner settings jump buttons.
- *
- * Layout note: the top summary card uses `<div role="region">` while slot
- * groups use `<section>` with the segment row button first in DOM order so
- * inspector navigation and Playwright selectors target segments deterministically.
- */
-
-import { useState, type ReactElement } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import {
-  ChevronDown,
-  ChevronRight,
-  Layers,
-  SlidersHorizontal,
-  Sparkles,
-} from "lucide-react";
-
-import type { ContextOverview, SegmentView } from "../../api/v2/types";
 import { Badge } from "../../components/ui/Badge";
 import { EmptyState } from "../../components/ui/EmptyState";
 import {
-  budgetModeLabel,
   formatCompactTokens,
-  formatWindowShare,
-  groupBySlot,
-  segmentColorClass,
-  segmentStatusLine,
-  shapeLabel,
-} from "./segments";
+  formatRatio,
+  modelRows,
+  type PlannedNote,
+  type SegmentRowModel,
+  type SlotGroupModel,
+  type WindowModel,
+} from "./model/windowModel";
+import { formatBytes, segmentStatusLine } from "./segments";
 
+/**
+ * Context window breakdown (`reference/design/delta-context.png`), shared by
+ * the Context drawer, the segment panel header and Settings → Context.
+ *
+ * It renders one `WindowModel` — live usage or a planned allocation — in one
+ * visual language:
+ * 1. A true-scale window bar: content on the left, hatched reserved overhead
+ *    right after it, and the compaction trigger tick. Content plus reserved
+ *    reaching the tick is what triggers compaction, in both views. Planned
+ *    fixed caps are outlined (capacities), pool allocations are solid.
+ * 2. Live only: a relative "used composition" strip (used = 100%, every
+ *    non-empty segment at least 3px) so small segments stay readable without
+ *    distorting the window bar.
+ * 3. Slot-grouped rows: localized name + id, budget badge, a dual-watermark
+ *    meter (fill = current, end = allocation, tick = reclaim target) and the
+ *    share of used content. Settings jumps sit left of the drill-down chevron.
+ */
 export function ContextWindowBreakdown({
-  overview,
+  model,
   onSelectSegment,
   onOpenConfigPath,
 }: {
-  overview: ContextOverview;
+  model: WindowModel;
   /** Primary row action (e.g. push SegmentPanel in the Context drawer). */
-  onSelectSegment?: (segment: SegmentView) => void;
-  /** Optional jump to the owning Settings page for `segment.budget.config_path`. */
+  onSelectSegment?: (row: SegmentRowModel) => void;
+  /** Jump to the owning Settings page for a row's `anchor`. */
   onOpenConfigPath?: (configPath: string) => void;
 }): ReactElement {
   const { t } = useI18n();
   const [hoveredId, setHoveredId] = useState<string | null>(null);
-  const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(
-    () => new Set(["home"]),
-  );
-
-  const win = overview.window;
-  const refTokens = Math.max(1, win.reference_window_tokens);
-  const usedPct = Math.min(100, (win.used_message_tokens / refTokens) * 100);
-  const triggerPct = Math.min(100, Math.max(0, win.trigger_ratio * 100));
-  const reservedPct = Math.max(
-    0,
-    Math.min(100 - usedPct, (win.reserved_overhead_tokens / refTokens) * 100),
-  );
-  const nearTrigger =
-    win.used_message_tokens + win.reserved_overhead_tokens >= win.trigger_tokens;
-
-  const groups = groupBySlot(overview.segments);
-
-  const toggleExpand = (id: string) => {
-    setExpandedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  };
+  const rows = modelRows(model);
 
   return (
-    <div className="space-y-3.5">
-      {/* Top Window Telemetry Card (div, never section, so slot sections stay first) */}
-      <div
-        role="region"
-        aria-label={t("context.windowHeading")}
-        className="rounded-xl border border-line bg-bg-elev p-3.5 shadow-xs"
-      >
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <div className="flex flex-wrap items-baseline gap-2">
-            <span className="font-mono text-[18px] font-semibold tracking-tight text-fg tabular-nums">
-              {formatCompactTokens(win.used_message_tokens)}
-            </span>
-            <span className="font-mono text-[12.5px] text-fg-faint tabular-nums">
-              / {formatCompactTokens(win.reference_window_tokens)}
-            </span>
-            <Badge tone={nearTrigger ? "yellow" : "accent"} className="font-mono tabular-nums">
-              {formatWindowShare(win.used_message_tokens, refTokens)}
-            </Badge>
-            <span
-              className="text-[11px] text-fg-faint"
-              title={`${win.used_message_tokens.toLocaleString()} / ${win.reference_window_tokens.toLocaleString()} (${overview.measurement})`}
-            >
-              {t("context.estimatedTokensHint")}
-            </span>
-          </div>
-
-          <div
-            className={`font-mono text-[11.5px] font-medium tabular-nums ${
-              nearTrigger ? "text-warning" : "text-fg-muted"
-            }`}
-            title={`${win.trigger_tokens.toLocaleString()} tokens`}
-          >
-            {t("context.compactAt", {
-              tokens: formatCompactTokens(win.trigger_tokens),
-              percent: Math.round(win.trigger_ratio * 100),
-            })}
-          </div>
-        </div>
-
-        {/* Multi-segment Horizontal Window Bar + Hatched Reserved + Trigger Tick */}
-        <div className="relative mt-2.5">
-          <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-bg-sunken ring-1 ring-inset ring-line/70">
-            {overview.segments.map((segment) => {
-              if (segment.tokens <= 0) return null;
-              const widthPct = Math.max(0.4, (segment.tokens / refTokens) * 100);
-              const active = hoveredId === segment.id;
-              const dimmed = hoveredId !== null && !active;
-              return (
-                <div
-                  key={segment.id}
-                  onMouseEnter={() => setHoveredId(segment.id)}
-                  onMouseLeave={() => setHoveredId(null)}
-                  style={{ width: `${widthPct}%` }}
-                  title={`${segment.id}: ${segment.tokens.toLocaleString()} tokens (${formatWindowShare(segment.tokens, refTokens)})`}
-                  className={`h-full shrink-0 border-r border-bg-elev/40 transition-[width,opacity,filter] duration-300 ease-[var(--ease-calm)] last:border-r-0 ${segmentColorClass(segment)} ${
-                    dimmed
-                      ? "opacity-35"
-                      : active
-                        ? "opacity-100 brightness-110"
-                        : "opacity-90"
-                  }`}
-                />
-              );
-            })}
-            {reservedPct > 0 && (
-              <div
-                style={{
-                  width: `${reservedPct}%`,
-                  backgroundImage:
-                    "repeating-linear-gradient(135deg, var(--line-strong) 0px, var(--line-strong) 2px, transparent 2px, transparent 6px)",
-                }}
-                title={`${t("context.reservedShort", { tokens: win.reserved_overhead_tokens.toLocaleString() })}`}
-                className="h-full shrink-0 opacity-65 transition-opacity duration-200"
-              />
-            )}
-          </div>
-
-          {/* Crisp vertical compaction threshold tick */}
-          <div
-            style={{ left: `${triggerPct}%` }}
-            title={t("context.compactAt", {
-              tokens: win.trigger_tokens.toLocaleString(),
-              percent: Math.round(win.trigger_ratio * 100),
-            })}
-            className="pointer-events-none absolute -top-1 -bottom-1 w-[2px] -translate-x-1/2 rounded-full bg-fg/80 shadow-xs"
-          />
-        </div>
-
-        {/* Window Ledger Subline */}
-        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-fg-faint">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono tabular-nums">
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                className="inline-block h-2 w-2 rounded-xs border border-line-strong"
-                style={{
-                  backgroundImage:
-                    "repeating-linear-gradient(135deg, var(--line-strong) 0px, var(--line-strong) 1.5px, transparent 1.5px, transparent 4px)",
-                }}
-              />
-              {t("context.reservedShort", {
-                tokens: formatCompactTokens(win.reserved_overhead_tokens),
-              })}
-            </span>
-            <span>·</span>
-            <span>
-              {t("context.baselineShort", {
-                tokens: formatCompactTokens(win.fixed_baseline_tokens),
-              })}
-            </span>
-            <span>·</span>
-            <span className="text-fg-muted">
-              {t("context.elasticPoolShort", {
-                tokens: formatCompactTokens(win.elastic_pool_tokens),
-              })}
-            </span>
-          </div>
-          {overview.day && (
-            <span className="font-mono text-[10.5px]">
-              {overview.day}
-            </span>
-          )}
-        </div>
-      </div>
-
-      {/* Slot-grouped Segment Breakdown */}
-      {groups.length === 0 ? (
+    <div className="space-y-4">
+      <WindowTelemetry model={model} hoveredId={hoveredId} onHover={setHoveredId} />
+      {rows.length === 0 ? (
         <EmptyState
           icon={<Layers size={26} />}
           title={t("context.segmentsInstalled")}
           description={t("context.turnInstalledAnyContextSegmentsYet")}
         />
       ) : (
-        groups.map((group) => (
-          <section key={group.slot} className="space-y-1.5">
-            <div className="flex items-center justify-between px-1">
-              <h3 className="text-[11px] font-semibold tracking-wide text-fg-faint uppercase">
-                {group.label}
-              </h3>
-              <span className="font-mono text-[11px] text-fg-faint tabular-nums">
-                {formatCompactTokens(group.totalTokens)} ·{" "}
-                {formatWindowShare(group.totalTokens, refTokens)}
-              </span>
-            </div>
-
-            <div className="space-y-1.5">
-              {group.segments.map((segment) => (
-                <SegmentBreakdownRow
-                  key={segment.id}
-                  segment={segment}
-                  windowTokens={refTokens}
-                  highlighted={hoveredId === segment.id}
-                  expanded={expandedIds.has(segment.id)}
-                  onHover={(active) => setHoveredId(active ? segment.id : null)}
-                  onToggleExpand={() => toggleExpand(segment.id)}
-                  onSelect={
-                    onSelectSegment !== undefined
-                      ? () => onSelectSegment(segment)
-                      : undefined
-                  }
-                  onOpenConfig={
-                    onOpenConfigPath !== undefined &&
-                    segment.budget.config_path !== null
-                      ? () => onOpenConfigPath(segment.budget.config_path!)
-                      : undefined
-                  }
-                />
-              ))}
-            </div>
-          </section>
+        model.groups.map((group) => (
+          <SlotGroup
+            key={group.slot}
+            group={group}
+            model={model}
+            hoveredId={hoveredId}
+            onHover={setHoveredId}
+            onSelectSegment={onSelectSegment}
+            onOpenConfigPath={onOpenConfigPath}
+          />
         ))
+      )}
+      {model.notes.length > 0 && <PlannedNotes model={model} />}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// window telemetry
+// ---------------------------------------------------------------------------
+
+function WindowTelemetry({
+  model,
+  hoveredId,
+  onHover,
+}: {
+  model: WindowModel;
+  hoveredId: string | null;
+  onHover: (id: string | null) => void;
+}): ReactElement {
+  const { t } = useI18n();
+  const win = model.window;
+  const live = model.source === "live";
+  const used = win.used ?? 0;
+  const reference = Math.max(1, win.reference);
+  const atTrigger = live && used + win.reserved >= win.trigger;
+
+  return (
+    <div
+      role="region"
+      aria-label={t("context.windowHeading")}
+      className="rounded-xl border border-line bg-bg-elev p-4 shadow-card"
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1.5">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+          {live ? (
+            <>
+              <span className="font-mono text-[20px] leading-none font-semibold tracking-tight text-fg tabular-nums">
+                {formatCompactTokens(used)}
+              </span>
+              <span className="font-mono text-[12.5px] text-fg-faint tabular-nums">
+                / {formatCompactTokens(win.reference)}
+              </span>
+              <Badge tone={atTrigger ? "yellow" : "accent"} className="font-mono tabular-nums">
+                {formatRatio(used / reference)}
+              </Badge>
+              <span
+                className="text-[11px] text-fg-faint"
+                title={`${used.toLocaleString()} / ${win.reference.toLocaleString()} tokens`}
+              >
+                {t("context.estimatedTokensHint")}
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="font-mono text-[20px] leading-none font-semibold tracking-tight text-fg tabular-nums">
+                {formatCompactTokens(win.reference)}
+              </span>
+              <span className="text-[11.5px] text-fg-muted">{t("context.referenceWindow")}</span>
+              <WindowSourceChip model={model} />
+            </>
+          )}
+        </div>
+        <div
+          className={`font-mono text-[11.5px] font-medium tabular-nums ${
+            atTrigger ? "text-warning" : "text-fg-muted"
+          }`}
+          title={`${win.trigger.toLocaleString()} tokens`}
+        >
+          {t("context.compactAt", {
+            tokens: formatCompactTokens(win.trigger),
+            percent: Math.round(win.triggerRatio * 100),
+          })}
+        </div>
+      </div>
+
+      <WindowBar model={model} hoveredId={hoveredId} onHover={onHover} />
+
+      <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-fg-faint tabular-nums">
+        <span className="inline-flex items-center gap-1.5">
+          <span className="ctx-reserved inline-block h-2 w-2 rounded-[2px] ring-1 ring-line-strong" />
+          {t("context.reservedShort", { tokens: formatCompactTokens(win.reserved) })}
+        </span>
+        {live ? (
+          <>
+            <span aria-hidden>·</span>
+            <span>
+              {t("context.baselineShort", { tokens: formatCompactTokens(win.fixedBaseline ?? 0) })}
+            </span>
+            <span aria-hidden>·</span>
+            <span className="text-fg-muted">
+              {t("context.elasticPoolShort", { tokens: formatCompactTokens(win.elasticPool ?? 0) })}
+            </span>
+          </>
+        ) : (
+          model.pool !== null && (
+            <>
+              <span aria-hidden>·</span>
+              <span>{t("context.fixedCapsShort", { tokens: formatCompactTokens(model.pool.fixedCaps) })}</span>
+              <span aria-hidden>·</span>
+              <span className="text-fg-muted">
+                {t("context.poolEstimateShort", { tokens: formatCompactTokens(model.pool.estimate) })}
+              </span>
+              {model.pool.overcommit > 0 && (
+                <Badge tone="yellow" className="font-mono">
+                  <AlertTriangle size={10} />
+                  {t("context.overcommitShort", {
+                    tokens: formatCompactTokens(model.pool.overcommit),
+                  })}
+                </Badge>
+              )}
+            </>
+          )
+        )}
+      </div>
+
+      {live && used > 0 && (
+        <div className="mt-3.5">
+          <div className="mb-1.5 text-[10.5px] font-medium tracking-wide text-fg-faint uppercase">
+            {t("context.usedComposition")}
+          </div>
+          <CompositionStrip model={model} hoveredId={hoveredId} onHover={onHover} />
+        </div>
       )}
     </div>
   );
 }
 
-function SegmentBreakdownRow({
-  segment,
-  windowTokens,
-  highlighted,
-  expanded,
+function WindowSourceChip({ model }: { model: WindowModel }): ReactElement | null {
+  const { t } = useI18n();
+  const { configLimit, modelLimit } = model.window;
+  if (modelLimit !== null && configLimit !== null) {
+    if (modelLimit < configLimit) {
+      return (
+        <Badge tone="yellow" className="font-mono">
+          {t("context.windowLimitedByModel", { tokens: formatCompactTokens(configLimit) })}
+        </Badge>
+      );
+    }
+    if (configLimit < modelLimit) {
+      return (
+        <Badge className="font-mono">
+          {t("context.windowLimitedByConfig", { tokens: formatCompactTokens(modelLimit) })}
+        </Badge>
+      );
+    }
+    return null;
+  }
+  if (modelLimit !== null) {
+    return <Badge className="font-mono">{t("context.windowFromModel")}</Badge>;
+  }
+  return null;
+}
+
+/** Lane width in percent of the reference window. */
+function pct(tokens: number, reference: number): number {
+  return Math.max(0, (tokens / Math.max(1, reference)) * 100);
+}
+
+function laneStyle(row: SegmentRowModel, width: number): CSSProperties {
+  return { width: `${width}%`, "--c": row.presentation.color } as CSSProperties;
+}
+
+function laneClass(row: SegmentRowModel, source: WindowModel["source"]): string {
+  if (row.presentation.texture === "hatch") return "ctx-lane-hatch";
+  if (source === "planned" && row.kind === "fixed") return "ctx-lane-outline";
+  return "ctx-lane-solid";
+}
+
+function WindowBar({
+  model,
+  hoveredId,
   onHover,
-  onToggleExpand,
+}: {
+  model: WindowModel;
+  hoveredId: string | null;
+  onHover: (id: string | null) => void;
+}): ReactElement {
+  const { t } = useI18n();
+  const reference = model.window.reference;
+  const live = model.source === "live";
+  const lanes = modelRows(model)
+    .map((row) => ({ row, tokens: live ? (row.tokens ?? 0) : (row.allocation ?? 0) }))
+    .filter((lane) => lane.tokens > 0);
+  const content = lanes.reduce((sum, lane) => sum + lane.tokens, 0);
+  const totalTokens = content + model.window.reserved;
+  const barScale = Math.max(1, reference, totalTokens);
+  const contentPct = Math.min(100, pct(content, barScale));
+  const reservedPct = Math.min(100 - contentPct, pct(model.window.reserved, barScale));
+  const triggerPct = Math.min(100, Math.max(0, model.window.triggerRatio * 100));
+  const loadPct = pct(totalTokens, reference);
+  const overflowPct = Math.max(0, Math.min(100, loadPct) - triggerPct);
+
+  return (
+    <div className="relative mt-3.5">
+      <div className="ctx-track relative flex h-3 w-full overflow-hidden rounded-full">
+        {lanes.map(({ row, tokens }) => {
+          const active = hoveredId === row.id;
+          const dimmed = hoveredId !== null && !active;
+          return (
+            <div
+              key={row.id}
+              onMouseEnter={() => onHover(row.id)}
+              onMouseLeave={() => onHover(null)}
+              style={laneStyle(row, Math.max(0.35, pct(tokens, barScale)))}
+              title={`${row.presentation.label} · ${tokens.toLocaleString()} tokens (${formatRatio(tokens / Math.max(1, reference))})`}
+              className={`ctx-lane h-full shrink-0 border-r border-bg-elev/50 last:border-r-0 ${laneClass(row, model.source)} ${
+                dimmed ? "opacity-35" : active ? "ctx-lane-active" : ""
+              }`}
+            />
+          );
+        })}
+        {reservedPct > 0 && (
+          <div
+            style={{ width: `${reservedPct}%` }}
+            title={t("context.reservedShort", { tokens: model.window.reserved.toLocaleString() })}
+            className="ctx-lane ctx-reserved h-full shrink-0 opacity-70"
+          />
+        )}
+        {overflowPct > 0 && (
+          <div
+            aria-hidden
+            style={{ left: `${triggerPct}%`, width: `${overflowPct}%` }}
+            className="ctx-overflow pointer-events-none absolute inset-y-0 opacity-90"
+          />
+        )}
+      </div>
+      <div
+        style={{ left: `${triggerPct}%` }}
+        title={t("context.compactAt", {
+          tokens: model.window.trigger.toLocaleString(),
+          percent: Math.round(model.window.triggerRatio * 100),
+        })}
+        className="ctx-tick pointer-events-none absolute -top-1 -bottom-1 w-[2px] -translate-x-1/2 rounded-full"
+      />
+    </div>
+  );
+}
+
+function CompositionStrip({
+  model,
+  hoveredId,
+  onHover,
+}: {
+  model: WindowModel;
+  hoveredId: string | null;
+  onHover: (id: string | null) => void;
+}): ReactElement {
+  const parts = modelRows(model).filter((row) => (row.tokens ?? 0) > 0);
+  return (
+    <div className="flex h-2 w-full gap-[2px]" data-testid="context-composition">
+      {parts.map((row) => {
+        const active = hoveredId === row.id;
+        const dimmed = hoveredId !== null && !active;
+        return (
+          <div
+            key={row.id}
+            onMouseEnter={() => onHover(row.id)}
+            onMouseLeave={() => onHover(null)}
+            title={`${row.presentation.label} · ${formatRatio(row.share ?? 0)}`}
+            style={
+              {
+                flexGrow: row.tokens ?? 0,
+                flexBasis: 0,
+                minWidth: 3,
+                "--c": row.presentation.color,
+              } as CSSProperties
+            }
+            className={`ctx-lane rounded-[3px] first:rounded-l-full last:rounded-r-full ${laneClass(row, "live")} ${
+              dimmed ? "opacity-35" : active ? "ctx-lane-active" : ""
+            }`}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// slot groups and rows
+// ---------------------------------------------------------------------------
+
+function SlotGroup({
+  group,
+  model,
+  hoveredId,
+  onHover,
+  onSelectSegment,
+  onOpenConfigPath,
+}: {
+  group: SlotGroupModel;
+  model: WindowModel;
+  hoveredId: string | null;
+  onHover: (id: string | null) => void;
+  onSelectSegment?: (row: SegmentRowModel) => void;
+  onOpenConfigPath?: (configPath: string) => void;
+}): ReactElement {
+  const { t } = useI18n();
+  const live = model.source === "live";
+  const visible = group.rows.filter((row) => !row.empty);
+  const empty = group.rows.filter((row) => row.empty);
+  const used = model.window.used ?? 0;
+  return (
+    <section className="space-y-1.5">
+      <div className="flex items-center justify-between px-1">
+        <h3 className="text-[11px] font-semibold tracking-wide text-fg-faint uppercase">
+          {group.label}
+        </h3>
+        <span className="font-mono text-[11px] text-fg-faint tabular-nums">
+          {live
+            ? `${formatCompactTokens(group.total)} · ${formatRatio(used > 0 ? group.total / used : 0)}`
+            : group.total > 0
+              ? `≈ ${formatCompactTokens(group.total)}`
+              : ""}
+        </span>
+      </div>
+      <div className="space-y-1.5">
+        {visible.map((row) => (
+          <SegmentRow
+            key={row.id}
+            row={row}
+            model={model}
+            highlighted={hoveredId === row.id}
+            onHover={onHover}
+            reserveConfigSlot={onOpenConfigPath !== undefined}
+            onSelect={onSelectSegment !== undefined ? () => onSelectSegment(row) : undefined}
+            onOpenConfig={
+              onOpenConfigPath !== undefined && row.anchor !== null
+                ? () => onOpenConfigPath(row.anchor!)
+                : undefined
+            }
+          />
+        ))}
+      </div>
+      {empty.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 px-1 text-[11px] text-fg-faint">
+          <span>{t("context.emptySegments")}</span>
+          {empty.map((row) => (
+            <button
+              key={row.id}
+              type="button"
+              disabled={onSelectSegment === undefined}
+              onClick={() => onSelectSegment?.(row)}
+              className="rounded-md border border-dashed border-line px-1.5 py-px font-mono text-[10.5px] transition-colors enabled:hover:border-line-strong enabled:hover:text-fg-muted"
+            >
+              {row.presentation.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+export function SegmentRow({
+  row,
+  model,
+  highlighted,
+  onHover,
+  reserveConfigSlot = false,
   onSelect,
   onOpenConfig,
 }: {
-  segment: SegmentView;
-  windowTokens: number;
+  row: SegmentRowModel;
+  model: WindowModel;
   highlighted: boolean;
-  expanded: boolean;
-  onHover: (active: boolean) => void;
-  onToggleExpand: () => void;
+  onHover: (id: string | null) => void;
+  reserveConfigSlot?: boolean;
   onSelect?: () => void;
   onOpenConfig?: () => void;
 }): ReactElement {
   const { t } = useI18n();
-  const reducedMotion = useReducedMotion();
-  const status = segmentStatusLine(segment);
-  const empty =
-    segment.tokens === 0 &&
-    segment.chars === 0 &&
-    segment.root_refs.length === 0 &&
-    segment.loaded_refs.length === 0;
-
-  const hasBaselineSplit =
-    segment.compaction.baseline_tokens !== null &&
-    segment.compaction.baseline_tokens > 0 &&
-    segment.compaction.dynamic_tokens !== null;
-
-  const effectiveMax = segment.budget.effective_max_tokens;
-  const comparableTokens = hasBaselineSplit
-    ? (segment.compaction.dynamic_tokens ?? segment.tokens)
-    : segment.tokens;
-  const nearCap =
-    effectiveMax !== null &&
-    effectiveMax > 0 &&
-    comparableTokens / effectiveMax >= 0.85;
-
-  const content = (
-    <>
-      <span
-        className={`h-7 w-[3px] shrink-0 rounded-full ${segmentColorClass(segment)} ${
-          empty ? "opacity-35" : "opacity-90"
-        }`}
-      />
-      <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-center gap-1.5">
-          <span className="truncate text-[12.5px] font-medium text-fg">
-            {segment.id}
-          </span>
-          <Badge>{shapeLabel(segment.shape)}</Badge>
-          <Badge
-            tone={
-              segment.budget.mode === "pool_share"
-                ? "accent"
-                : segment.budget.mode === "fixed"
-                  ? "blue"
-                  : "gray"
-            }
-          >
-            {budgetModeLabel(segment.budget)}
-          </Badge>
-          {segment.compaction.summary !== "" && (
-            <Badge tone="teal" className="max-w-full truncate">
-              <Sparkles size={10} className="shrink-0" />
-              <span className="truncate">{segment.compaction.summary}</span>
-            </Badge>
-          )}
-          {empty && <Badge tone="gray">{t("common.empty")}</Badge>}
-        </span>
-        <span className="mt-0.5 block truncate text-[11px] text-fg-faint">
-          {status !== null && !empty ? `${status} · ` : ""}
-          {t("context.characterUsage", {
-            count: segment.chars.toLocaleString(),
-          })}
-          {segment.image_bytes > 0
-            ? ` · ${(segment.image_bytes / 1024).toFixed(1)} KB`
-            : ""}
-        </span>
+  const numbers = rowNumbers(row, model, t);
+  const titleGroup = (
+    <span className="inline-flex min-w-0 items-baseline gap-1.5 truncate">
+      <span className="truncate text-[12.5px] font-medium text-fg">{row.presentation.label}</span>
+      <span className="shrink-0 font-mono text-[10.5px] text-fg-faint">
+        {row.id} · {row.shape}
       </span>
-      <span className="shrink-0 text-right font-mono tabular-nums">
-        <span
-          className={`block text-[12px] font-medium ${
-            nearCap ? "text-warning" : empty ? "text-fg-faint" : "text-fg"
-          }`}
-          title={
-            effectiveMax !== null
-              ? `${segment.tokens.toLocaleString()} / ${effectiveMax.toLocaleString()} tokens`
-              : `${segment.tokens.toLocaleString()} tokens`
-          }
-        >
-          {effectiveMax !== null && !hasBaselineSplit
-            ? `${formatCompactTokens(segment.tokens)} / ${formatCompactTokens(effectiveMax)}`
-            : formatCompactTokens(segment.tokens)}
-        </span>
-        <span className="block text-[10.5px] text-fg-faint">
-          {formatWindowShare(segment.tokens, windowTokens)}
-        </span>
-      </span>
-      {onSelect !== undefined && (
-        <ChevronRight size={14} className="shrink-0 text-fg-faint" />
-      )}
-    </>
+    </span>
   );
 
   return (
     <div
-      onMouseEnter={() => onHover(true)}
-      onMouseLeave={() => onHover(false)}
-      className={`rounded-xl border bg-bg-elev transition-colors ${
-        highlighted
-          ? "border-accent/60 bg-hover/60"
-          : "border-line hover:border-line-strong"
-      }`}
+      onMouseEnter={() => onHover(row.id)}
+      onMouseLeave={() => onHover(null)}
+      style={{ "--c": row.presentation.color } as CSSProperties}
+      className={`group relative rounded-xl border bg-bg-elev transition-[border-color,box-shadow] duration-150 ${
+        highlighted ? "ctx-row-glow border-transparent" : "border-line hover:border-line-strong"
+      } ${onSelect !== undefined ? "hover:bg-hover/40" : ""}`}
+      data-segment-id={row.id}
     >
-      <div className="flex items-center gap-1 pr-2">
-        {onSelect !== undefined ? (
-          <button
-            type="button"
-            onClick={onSelect}
-            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl py-2 pl-2.5 pr-1 text-left transition-colors hover:bg-hover/60"
-          >
-            {content}
-          </button>
-        ) : (
-          <div className="flex min-w-0 flex-1 items-center gap-2.5 py-2 pl-2.5 pr-1">
-            {content}
-          </div>
-        )}
+      <div className="flex items-center gap-3 py-2 pr-2 pl-3">
+        <span
+          aria-hidden
+          className={`h-8 w-[3px] shrink-0 rounded-full ${row.presentation.texture === "hatch" ? "ctx-lane-hatch" : "ctx-lane-solid"}`}
+        />
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            {onSelect !== undefined ? (
+              <button
+                type="button"
+                onClick={onSelect}
+                className="min-w-0 truncate text-left outline-none after:absolute after:inset-0 after:rounded-xl focus-visible:after:shadow-focus-glow"
+              >
+                {titleGroup}
+              </button>
+            ) : (
+              titleGroup
+            )}
+            <Badge tone={row.badge.tone}>{row.badge.text}</Badge>
+            {row.summary !== "" && (
+              <Badge tone="teal" className="max-w-full truncate" title={row.summary}>
+                <Sparkles size={10} className="shrink-0" />
+                <span className="truncate">{row.summary}</span>
+              </Badge>
+            )}
+          </span>
+          <span className="mt-0.5 block truncate text-[11px] text-fg-faint">{detailLine(row, model, t)}</span>
+        </span>
 
-        {hasBaselineSplit && (
-          <button
-            type="button"
-            aria-label={segment.id}
-            aria-expanded={expanded}
-            onClick={onToggleExpand}
-            className="inline-flex h-6 shrink-0 items-center gap-0.5 rounded-md border border-line/70 bg-bg-sunken/70 px-1.5 font-mono text-[10.5px] text-fg-muted transition-colors hover:border-line-strong hover:bg-hover hover:text-fg"
-          >
-            <Layers size={10} className="text-domain-home" />
-            <span>2</span>
-            <ChevronDown
-              size={11}
-              className={`transition-transform duration-200 ${expanded ? "rotate-0" : "-rotate-90"}`}
-            />
-          </button>
-        )}
+        <BudgetMeter row={row} live={model.source === "live"} />
 
-        {onOpenConfig !== undefined && (
-          <button
-            type="button"
-            title={`${t("context.configureBudget")} (${segment.budget.config_path})`}
-            aria-label={`${t("context.configureBudget")} ${segment.id}`}
-            onClick={onOpenConfig}
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-fg-faint transition-colors hover:bg-accent-soft hover:text-accent"
-          >
-            <SlidersHorizontal size={12} />
-          </button>
+        <span className="shrink-0 text-right font-mono whitespace-nowrap tabular-nums" title={numbers.title}>
+          <span className={`block text-[12px] font-medium ${numbers.tone}`}>
+            {numbers.prefix !== null && (
+              <span className="font-normal text-fg-muted">{numbers.prefix}</span>
+            )}
+            {numbers.primary}
+          </span>
+          <span className="block text-[10.5px] text-fg-faint">{numbers.secondary}</span>
+        </span>
+
+        {(reserveConfigSlot || onOpenConfig !== undefined || onSelect !== undefined) && (
+          <span className="relative z-10 flex shrink-0 items-center">
+            {onOpenConfig !== undefined ? (
+              <button
+                type="button"
+                title={`${t("context.configureBudget")} (${row.anchor})`}
+                aria-label={`${t("context.configureBudget")} · ${row.presentation.label}`}
+                onClick={onOpenConfig}
+                className="flex h-6 w-6 items-center justify-center rounded-md text-fg-faint opacity-60 transition-[opacity,color,background-color] group-hover:opacity-100 hover:bg-accent-soft hover:text-accent focus-visible:opacity-100"
+              >
+                <SlidersHorizontal size={12} />
+              </button>
+            ) : (
+              reserveConfigSlot && <span aria-hidden className="inline-block h-6 w-6" />
+            )}
+            {onSelect !== undefined && (
+              <ChevronRight
+                aria-hidden
+                size={14}
+                className="ml-0.5 text-fg-faint transition-transform group-hover:translate-x-0.5 group-hover:text-fg-muted"
+              />
+            )}
+          </span>
         )}
       </div>
-
-      <AnimatePresence initial={false}>
-        {hasBaselineSplit && expanded && (
-          <motion.div
-            initial={reducedMotion ? false : { height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={reducedMotion ? undefined : { height: 0, opacity: 0 }}
-            transition={{
-              duration: reducedMotion ? 0 : 0.22,
-              ease: [0.22, 0.9, 0.3, 1],
-            }}
-            className="overflow-hidden"
-          >
-            <div className="space-y-1 border-t border-line/60 bg-bg-sunken/50 px-3 py-2 text-[11.5px]">
-              <div className="flex items-center justify-between gap-2 pl-2">
-                <span className="flex min-w-0 items-center gap-1.5 text-fg-muted">
-                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-fg-faint" />
-                  <span className="truncate">
-                    {t("context.protectedBaselineSubrow")}
-                  </span>
-                  <Badge tone="gray">{t("context.protectedBadge")}</Badge>
-                </span>
-                <span className="shrink-0 font-mono text-[11px] text-fg-muted tabular-nums">
-                  {formatCompactTokens(segment.compaction.baseline_tokens ?? 0)}
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-2 pl-2">
-                <span className="flex min-w-0 items-center gap-1.5 text-fg-muted">
-                  <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-domain-home" />
-                  <span className="truncate">
-                    {t("context.dynamicTopsSubrow")}
-                  </span>
-                  {segment.budget.target_ratio !== null && (
-                    <span className="shrink-0 text-[10.5px] text-fg-faint">
-                      ({t("context.targetRatioHint", {
-                        percent: Math.round(segment.budget.target_ratio * 100),
-                      })})
-                    </span>
-                  )}
-                </span>
-                <span className="shrink-0 font-mono text-[11px] text-fg-muted tabular-nums">
-                  {effectiveMax !== null
-                    ? `${formatCompactTokens(segment.compaction.dynamic_tokens ?? 0)} / ${formatCompactTokens(effectiveMax)}`
-                    : formatCompactTokens(
-                        segment.compaction.dynamic_tokens ?? 0,
-                      )}
-                </span>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
     </div>
+  );
+}
+
+type Translate = ReturnType<typeof useI18n>["t"];
+
+function detailLine(row: SegmentRowModel, model: WindowModel, t: Translate): string {
+  if (model.source === "live") {
+    const parts: string[] = [];
+    if (row.segment !== null) {
+      const status = segmentStatusLine(row.segment);
+      if (status !== null && !row.empty) parts.push(status);
+    }
+    if (row.baseline !== null) {
+      parts.push(t("context.baselinePlus", { tokens: formatCompactTokens(row.baseline) }));
+    }
+    if (row.chars !== null) {
+      parts.push(t("context.characterUsage", { count: row.chars.toLocaleString() }));
+    }
+    if (row.imageBytes !== null && row.imageBytes > 0) parts.push(formatBytes(row.imageBytes));
+    return parts.join(" · ");
+  }
+  const ratio = row.targetRatio !== null ? Math.round(row.targetRatio * 100) : null;
+  switch (row.kind) {
+    case "pool":
+      if (row.bound === "floor") {
+        return t("context.plan.floor", { share: formatCompactTokens(row.poolShare ?? 0) });
+      }
+      if (row.bound === "cap") {
+        return t("context.plan.cap", { share: formatCompactTokens(row.poolShare ?? 0) });
+      }
+      return ratio !== null ? t("context.plan.pool", { percent: ratio }) : "";
+    case "fixed":
+      if (row.missingCap) return t("context.plan.missingCap");
+      return ratio !== null ? t("context.plan.fixed", { percent: ratio }) : "";
+    default:
+      return t("context.plan.actual");
+  }
+}
+
+function rowNumbers(
+  row: SegmentRowModel,
+  model: WindowModel,
+  t: Translate,
+): { prefix: string | null; primary: string; secondary: string; tone: string; title: string } {
+  const reference = Math.max(1, model.window.reference);
+  if (model.source === "live") {
+    const tokens = row.tokens ?? 0;
+    const value = row.meterValue ?? tokens;
+    const nearCap = row.allocation !== null && row.allocation > 0 && value / row.allocation >= 0.85;
+    return {
+      prefix:
+        row.allocation !== null && row.baseline !== null
+          ? `${formatCompactTokens(row.baseline)} + `
+          : null,
+      primary:
+        row.allocation !== null
+          ? `${formatCompactTokens(value)} / ${formatCompactTokens(row.allocation)}`
+          : formatCompactTokens(tokens),
+      secondary: row.share !== null ? formatRatio(row.share) : "",
+      tone: nearCap ? "text-warning" : row.empty ? "text-fg-faint" : "text-fg",
+      title: `${tokens.toLocaleString()} tokens · ${t("context.windowShareTitle", {
+        percent: formatRatio(tokens / reference),
+      })}`,
+    };
+  }
+  if (row.allocation === null) {
+    return {
+      prefix: null,
+      primary: row.missingCap ? "—" : t("context.plan.actualShort"),
+      secondary: "",
+      tone: row.missingCap ? "text-warning" : "text-fg-faint",
+      title: "",
+    };
+  }
+  return {
+    prefix: null,
+    primary: `${row.kind === "pool" ? "≈ " : ""}${formatCompactTokens(row.allocation)}`,
+    secondary: formatRatio(row.allocation / reference),
+    tone: row.bound === "floor" ? "text-warning" : "text-fg",
+    title: `${row.allocation.toLocaleString()} tokens · ${t("context.windowShareTitle", {
+      percent: formatRatio(row.allocation / reference),
+    })}`,
+  };
+}
+
+/** Dual-watermark meter: fill = current, end = allocation, tick = reclaim target. */
+export function BudgetMeter({ row, live }: { row: SegmentRowModel; live: boolean }): ReactElement {
+  const { t } = useI18n();
+  if (row.allocation === null || row.allocation <= 0) {
+    return <span aria-hidden className="hidden w-20 shrink-0 sm:block" />;
+  }
+  const baseline = live ? (row.baseline ?? 0) : 0;
+  const scale = baseline + row.allocation;
+  const value = live ? (row.meterValue ?? 0) : row.allocation;
+  const over = live && value > row.allocation;
+  const baselinePct = (baseline / scale) * 100;
+  const fillPct = Math.min(100 - baselinePct, (Math.min(value, row.allocation) / scale) * 100);
+  const targetPct = row.target !== null ? ((baseline + row.target) / scale) * 100 : null;
+  return (
+    <span
+      className="relative hidden h-1.5 w-20 shrink-0 sm:block"
+      title={t("context.meterTitle", {
+        value: formatCompactTokens(value),
+        max: formatCompactTokens(row.allocation),
+        target: row.target !== null ? formatCompactTokens(row.target) : "—",
+      })}
+    >
+      <span className="ctx-track absolute inset-0 flex overflow-hidden rounded-full">
+        {baselinePct > 0 && (
+          <span style={{ width: `${baselinePct}%` }} className="h-full shrink-0 bg-fg-faint/45" />
+        )}
+        <span
+          style={{ width: `${fillPct}%` }}
+          className={`ctx-lane h-full shrink-0 ${
+            over ? "bg-warning" : live ? "ctx-lane-solid" : row.kind === "fixed" ? "ctx-lane-outline" : "ctx-lane-solid opacity-80"
+          }`}
+        />
+      </span>
+      {targetPct !== null && (
+        <span
+          aria-hidden
+          style={{ left: `${targetPct}%` }}
+          className="absolute -top-[3px] -bottom-[3px] w-px -translate-x-1/2 bg-fg/60"
+        />
+      )}
+    </span>
+  );
+}
+
+function PlannedNotes({ model }: { model: WindowModel }): ReactElement {
+  const { t } = useI18n();
+  const text = (note: PlannedNote): string => {
+    switch (note) {
+      case "estimate":
+        return t("context.note.estimate");
+      case "overcommit":
+        return t("context.note.overcommit", {
+          tokens: formatCompactTokens(model.pool?.overcommit ?? 0),
+        });
+      case "missingCap":
+        return t("context.note.missingCap");
+      case "pendingApply":
+        return t("context.note.pendingApply");
+      case "routingDrafted":
+        return t("context.note.routingDrafted");
+    }
+  };
+  return (
+    <ul className="space-y-1 rounded-xl border border-dashed border-line px-3 py-2.5 text-[11.5px] leading-5 text-fg-muted">
+      {model.notes.map((note) => {
+        const warn = note === "overcommit" || note === "missingCap";
+        return (
+          <li key={note} className={`flex gap-2 ${warn ? "text-warning" : ""}`}>
+            {warn ? (
+              <AlertTriangle size={12} className="mt-1 shrink-0" />
+            ) : (
+              <Info size={12} className="mt-1 shrink-0 text-fg-faint" />
+            )}
+            <span>{text(note)}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

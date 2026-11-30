@@ -5,12 +5,13 @@ The active frontend work is governed by the current execution plan in
 
 ## Active demands
 
-- `20261129-context-layout-projection.md`（pending，owner: kernel/context + agent services + gateway/endpoint）：
-  提供不依赖活动 Turn 的情景语境布局投影（有效参考窗口、段声明与预算 spec），并以
-  `budget.config` 字段映射替换单一 `config_path`，供 Settings → Context 的配置视图与草稿预览使用。
+None.
 
 ## Implemented demands
 
+- `archived/20261129-done-context-layout-projection.md`（implemented，owner: kernel/context + agent services + gateway/endpoint）：
+  提供不依赖活动 Turn 的情景语境布局投影（`GET /v2/config/context?scenario=`）、Overview `scenario`
+  及 `budget.config` 字段映射，前端已统一实时与配置窗口视图并接入草稿预览与各 owner 页预算区块。
 - `archived/20261030-done-endpoint-stable-token-remote-bind.md`（implemented，owner: gateway/endpoint）：
   endpoint 使用项目 `.auth` 中的稳定 token、`.env` 中的 bind host/port，并让本机与
   A/B 部署统一为「address + token 一次输入 + 持久化自动登录」；前端已删除实例发现链路。

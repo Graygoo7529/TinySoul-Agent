@@ -9,7 +9,16 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import configContext from "../../../../test/fixtures/contracts/config-context.json";
 import type { Configuration, JsonValue } from "../../../api/v2/types";
+import {
+  errorResponse,
+  FakeEndpoint,
+  jsonResponse,
+  makeStatus,
+  resetAppStores,
+  wireConnectedStores,
+} from "../../../app/testing";
 import { draftOperations, useConfigDraftStore } from "../draft/store";
 import { useSettingsUiStore } from "../uiStore";
 import { HomePage } from "./HomePage";
@@ -106,6 +115,7 @@ const store = () => useConfigDraftStore.getState();
 
 let container: HTMLDivElement;
 let root: Root;
+let endpoint: FakeEndpoint;
 
 async function flush(): Promise<void> {
   await act(async () => {
@@ -115,6 +125,7 @@ async function flush(): Promise<void> {
 }
 
 beforeEach(() => {
+  resetAppStores();
   store().reset();
   store().applySnapshots({
     saved: makeSaved(),
@@ -122,6 +133,9 @@ beforeEach(() => {
     catalogRaw: makeCatalog() as never,
     presets: [],
   });
+  endpoint = new FakeEndpoint();
+  endpoint.get("/v2/config/context", () => jsonResponse(configContext));
+  wireConnectedStores(endpoint, makeStatus({ generationId: "generation_1" }));
   useSettingsUiStore.setState({ page: "home", focusPath: null });
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -133,6 +147,7 @@ afterEach(async () => {
     root.unmount();
   });
   container.remove();
+  resetAppStores();
 });
 
 describe("HomePage embedding_use picker & two-layer budget", () => {
@@ -208,7 +223,7 @@ describe("HomePage embedding_use picker & two-layer budget", () => {
 });
 
 describe("SessionPage SegmentBudgetControl", () => {
-  it("stages default max_tokens when switching to fixed mode and jumps to Context overview", async () => {
+  it("seeds max_tokens from the activated layout when switching to fixed mode and jumps to Context overview", async () => {
     await act(async () => {
       root.render(<SessionPage />);
     });
@@ -220,6 +235,7 @@ describe("SessionPage SegmentBudgetControl", () => {
     expect(
       container.querySelector('[data-field-path="session.context.pool_share"]'),
     ).not.toBeNull();
+    expect(container.textContent).toContain(t("settings.derivedBudget.lead"));
 
     const fixedButton = [...container.querySelectorAll("button")].find((btn) =>
       btn.textContent?.includes(t("settings.segmentBudget.mode.fixed")),
@@ -230,7 +246,7 @@ describe("SessionPage SegmentBudgetControl", () => {
     });
     await flush();
 
-    // Switching to fixed when max_tokens was unset stages both mode="fixed" and max_tokens=24576.
+    // Switching to fixed when max_tokens was unset seeds 24576 from the activated layout's declared spec.
     expect(draftOperations(store())).toEqual([
       {
         op: "set",
@@ -260,8 +276,34 @@ describe("SessionPage SegmentBudgetControl", () => {
       jump!.click();
     });
     expect(useSettingsUiStore.getState().page).toBe("context");
-    expect(useSettingsUiStore.getState().focusPath).toBe(
-      "context.max_window_tokens",
+    expect(useSettingsUiStore.getState().focusPath).toBeNull();
+  });
+
+  it("keeps max_tokens empty and warns honestly when the layout is unavailable", async () => {
+    endpoint.get("/v2/config/context", () =>
+      errorResponse(409, "service.unavailable"),
     );
+    await act(async () => {
+      root.render(<SessionPage />);
+    });
+    await flush();
+
+    const fixedButton = [...container.querySelectorAll("button")].find((btn) =>
+      btn.textContent?.includes(t("settings.segmentBudget.mode.fixed")),
+    );
+    await act(async () => {
+      fixedButton!.click();
+    });
+    await flush();
+
+    expect(draftOperations(store())).toEqual([
+      {
+        op: "set",
+        source_id: MAIN_SOURCE,
+        path: "session.context.mode",
+        value: "fixed",
+      },
+    ]);
+    expect(container.textContent).toContain(t("context.note.missingCap"));
   });
 });

@@ -12,6 +12,7 @@ import { InlineDisclosure } from "../../../components/ui/Collapsible";
 import { activeValue } from "../draft/model";
 import { useConfigDraftStore } from "../draft/store";
 import { FieldSection, SettingsPageBody } from "./draftCompositeControls";
+import { ContextBudgetSection, FixedBudgetFields } from "./ContextBudgetSection";
 
 const INTERPRETERS = ["python", "bash", "powershell", "cmd"] as const;
 
@@ -63,23 +64,19 @@ export function ExecutionPage() {
       <FieldSection
         title={t("settings.jobs")}
         description={t("settings.backgroundWorkSupervisedInsideATurnLiveJobsNever")}
-        paths={[
-          "jobs.retained_capacity",
-          "jobs.per_turn_live_capacity",
-          "jobs.max_context_tokens",
-          "jobs.context_target_ratio",
-        ]}
+        paths={["jobs.retained_capacity", "jobs.per_turn_live_capacity"]}
         overrides={{
           "jobs.retained_capacity": { min: 1 },
           "jobs.per_turn_live_capacity": { min: 1 },
-          "jobs.max_context_tokens": { min: 1 },
-          "jobs.context_target_ratio": {
-            min: 0.01,
-            max: 1,
-            slider: { min: 0.2, max: 1, step: 0.05 },
-          },
         }}
       />
+      <ContextBudgetSection
+        segmentId="jobs"
+        title={t("settings.contextBudget.title", { segment: t("context.segmentName.jobs") })}
+        description={t("settings.jobsContextBudgetDescription")}
+      >
+        <FixedBudgetFields maxPath="jobs.max_context_tokens" ratioPath="jobs.context_target_ratio" />
+      </ContextBudgetSection>
     </SettingsPageBody>
   );
 }

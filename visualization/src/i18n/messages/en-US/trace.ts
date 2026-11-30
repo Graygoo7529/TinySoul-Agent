@@ -268,5 +268,11 @@ export const traceMessages = {
   "trace.generatedChars": "Generated chars",
   "trace.upsertedNodes": "Upserted nodes",
   "trace.upsertedEdges": "Upserted edges",
-  "trace.retractedRefs": "Retracted"
+  "trace.retractedRefs": "Retracted",
+  "trace.organizeMemberTurns": "Member turns",
+  "trace.organizeEvidence": "Evidence",
+  "trace.organizeCreated": "New",
+  "trace.organizeRevised": "Revised",
+  "trace.recollectionOmitted": "{count} more not listed",
+  "trace.characters": "Chars"
 } as const;

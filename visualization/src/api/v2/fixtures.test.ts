@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import capabilities from "../../../test/fixtures/contracts/capabilities.json";
 import configApply from "../../../test/fixtures/contracts/config-apply.json";
+import configContext from "../../../test/fixtures/contracts/config-context.json";
 import configViews from "../../../test/fixtures/contracts/config-views.json";
 import contextMessages from "../../../test/fixtures/contracts/context-messages.json";
 import contextOverview from "../../../test/fixtures/contracts/context-overview.json";
@@ -33,7 +34,7 @@ import turnWaiting from "../../../test/fixtures/contracts/turn-waiting.json";
 
 import type { PageEnvelope } from "./common";
 import type { Configuration, ConfigMutationResult, Preset } from "./config";
-import type { ContextMessagesPage, ContextOverview } from "./context";
+import type { ContextLayout, ContextMessagesPage, ContextOverview } from "./context";
 import type { ObservationEvent } from "./events";
 import type { HomeContentPage, HomeDiffPage } from "./home";
 import type { JobDetail, JobOutputPage } from "./job";
@@ -125,9 +126,10 @@ describe("contract fixtures: turn family", () => {
 });
 
 describe("contract fixtures: context family", () => {
-  it("context-overview lists window telemetry, segments with budget/compaction and resolved refs", () => {
+  it("context-overview lists window telemetry, scenario, budget.config maps and resolved refs", () => {
     const overview = contextOverview as ContextOverview;
     expect(overview.generation_id).toBe("generation_1");
+    expect(overview.scenario).toBe("user");
     expect(overview.measurement).toBe("estimated_tokens");
     expect(overview.window.reference_window_tokens).toBeGreaterThan(0);
     expect(overview.window.used_message_tokens).toBeGreaterThan(0);
@@ -139,12 +141,30 @@ describe("contract fixtures: context family", () => {
       expect(typeof segment.shape).toBe("string");
       expect(typeof segment.tokens).toBe("number");
       expect(typeof segment.budget.mode).toBe("string");
+      expect("config_path" in segment.budget).toBe(false);
       expect(typeof segment.compaction.compressed).toBe("boolean");
       expect(Array.isArray(segment.root_refs)).toBe(true);
     }
     expect(overview.resolved_references["memory:current"]?.ref).toBe(
       "memory:current",
     );
+  });
+
+  it("config-context exposes activated scenario window sources and declared segment budgets", () => {
+    const layout = configContext as ContextLayout;
+    expect(layout.generation_id).toBe("generation_1");
+    expect(layout.scenario).toBe("user");
+    expect(layout.window.reference_window_tokens).toBe(32768);
+    expect(layout.window.config_limit_tokens).toBe(262144);
+    expect(layout.window.model_limit_tokens).toBe(32768);
+    const session = layout.segments.find((item) => item.id === "session");
+    expect(session?.budget.config?.mode).toBe("session.context.mode");
+    const workspace = layout.segments.find((item) => item.id === "workspace");
+    expect(workspace?.budget.config).toEqual({
+      max_tokens: "workspace.max_context_tokens",
+    });
+    const identity = layout.segments.find((item) => item.id === "identity");
+    expect(identity?.budget.config).toBeNull();
   });
 
   it("context-messages uses messages[{message_index,message}], not items", () => {

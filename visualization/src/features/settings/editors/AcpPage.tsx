@@ -15,6 +15,7 @@ import { SectionCard } from "../../../components/ui/Card";
 import { useAppStore } from "../../../store/appStore";
 import { useConnectionStore } from "../../../store/connectionStore";
 import { FieldSection } from "./draftCompositeControls";
+import { ContextBudgetSection, FixedBudgetFields } from "./ContextBudgetSection";
 import {
   CollectionObjectEditor,
   ObjBoolean,
@@ -47,22 +48,24 @@ export function AcpPage() {
             "capabilities.subagent.max_output_chars",
             "capabilities.subagent.max_collect_chars",
             "capabilities.subagent.max_brief_chars",
-            "capabilities.subagent.max_connections_tokens",
-            "capabilities.subagent.connections_target_ratio",
           ]}
           overrides={{
             "capabilities.subagent.max_connections": { min: 1 },
             "capabilities.subagent.connect_timeout_seconds": { min: 1 },
             "capabilities.subagent.max_runtime_seconds": { min: 1 },
             "capabilities.subagent.stop_timeout_seconds": { min: 1 },
-            "capabilities.subagent.max_connections_tokens": { min: 1 },
-            "capabilities.subagent.connections_target_ratio": {
-              min: 0.01,
-              max: 1,
-              slider: { min: 0.2, max: 1, step: 0.05 },
-            },
           }}
         />
+        <ContextBudgetSection
+          segmentId="connections"
+          title={t("settings.contextBudget.title", { segment: t("context.segmentName.connections") })}
+          description={t("settings.connectionsContextBudgetDescription")}
+        >
+          <FixedBudgetFields
+            maxPath="capabilities.subagent.max_connections_tokens"
+            ratioPath="capabilities.subagent.connections_target_ratio"
+          />
+        </ContextBudgetSection>
       </>}
     />
   );

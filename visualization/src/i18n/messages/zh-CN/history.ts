@@ -58,5 +58,22 @@ export const historyMessages = {
   "history.unknownLink": "（未知链接）",
   "history.lineCoverage": "第 {start}–{end} 行；",
   "history.characterCoverage": "字符 {start}–{end} / {total}（{coverage}）",
-  "history.memberTurns": "成员轮次"
+  "history.memberTurns": "成员轮次",
+  "history.groupTopics": "话题",
+  "history.groupTopicsClue": "语义分支及其历史引用",
+  "history.groupAnnotations": "全部整理说明",
+  "history.groupAnnotationsClue": "包括已撤回的说明与关系",
+  "history.groupUnclassified": "未归类的轮次",
+  "history.groupHistory": "全部历史",
+  "history.turnGroup": "轮次分组",
+  "history.turnRange": "第 {start}–{end} 轮",
+  "history.relatedInterpretation": "相关解释",
+  "history.historyFact": "历史事实",
+  "history.memberTurn": "成员轮次",
+  "history.actions": "行动列表",
+  "history.observedOrder": "观察顺序",
+  "history.observedOrderClue": "输入可见时机、行动与事件",
+  "history.eventOrDecision": "事件或决策",
+  "history.userAppend": "追加输入",
+  "history.userReplyPrefix": "你的回复：{rest}"
 } as const;

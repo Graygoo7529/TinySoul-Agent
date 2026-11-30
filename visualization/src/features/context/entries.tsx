@@ -15,7 +15,14 @@ import { ContextInspectPanel } from "./ContextInspectPanel";
 import { ContextInspectorPanel } from "./ContextInspectorPanel";
 import { OwnerResourcePanel } from "./OwnerResourcePanel";
 import { SegmentPanel, type SegmentContext } from "./SegmentPanel";
-import { LocalizedText, message } from "../../i18n";
+import { segmentPresentation } from "./model/segmentPresentation";
+import { LocalizedText, message, useI18n } from "../../i18n";
+
+/** Localized segment name for the drawer header (re-renders on locale change). */
+function SegmentTitle({ segment }: { segment: SegmentView }) {
+  const { locale } = useI18n();
+  return <>{segmentPresentation(segment, locale).label}</>;
+}
 
 /** Entry into the Context drawer: the active turn's installed context. */
 export function openContextDrawer(epoch: number): void {
@@ -40,8 +47,8 @@ export function pushSegment(
   detailCounter += 1;
   useInspectorStore.getState().push({
     key: `context:segment:${turnId}:${segment.id}:${detailCounter}`,
-    title: segment.id,
-    subtitle: <LocalizedText value={message("context.segmentSubtitle", { slot: segment.slot, shape: segment.shape, owner: segment.owner })} />,
+    title: <SegmentTitle segment={segment} />,
+    subtitle: <LocalizedText value={message("context.segmentSubtitle", { id: segment.id, slot: segment.slot, shape: segment.shape, owner: segment.owner })} />,
     render: () => (
       <SegmentPanel
         epoch={epoch}

@@ -30,16 +30,19 @@ describe("ConfigClient", () => {
     expect(queryOf(requests[1]!, "view")).toBe("active");
   });
 
-  it("catalog and actions hit their routes; actions carries the scenario", async () => {
+  it("catalog, actions and context hit their routes and carry the scenario", async () => {
     const { transport, requests } = createTestTransport(() =>
       jsonResponse({ surfaces: [], fields: [] }),
     );
     const client = new ConfigClient(transport);
     await client.catalog();
     await client.actions("memory_reflection");
+    await client.context("home_reflection");
     expect(new URL(requests[0]!.url).pathname).toBe("/v2/config/catalog");
     expect(new URL(requests[1]!.url).pathname).toBe("/v2/config/actions");
     expect(queryOf(requests[1]!, "scenario")).toBe("memory_reflection");
+    expect(new URL(requests[2]!.url).pathname).toBe("/v2/config/context");
+    expect(queryOf(requests[2]!, "scenario")).toBe("home_reflection");
   });
 
   it("reads the network route projection without adding a second mutation path", async () => {

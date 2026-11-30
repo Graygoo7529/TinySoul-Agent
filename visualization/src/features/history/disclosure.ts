@@ -1,4 +1,4 @@
-import { t } from "../../i18n";
+import { t, tStatus, type MessageId } from "../../i18n";
 /**
  * Session map / inspect DisclosurePage reading (plan §7, API-08).
  *
@@ -218,6 +218,104 @@ export function shortRef(ref: string): string {
   if (node !== null) return `${node[1]} ${node[2]}`;
   if (ref.startsWith("session:turn/")) return ref.slice("session:turn/".length);
   return ref;
+}
+
+/**
+ * Pill form of a dated Session ref inside one day's view: the day is already
+ * shown, so only the per-day sequence remains (`#3`, `node #2`, `edge #5`).
+ * Other refs fall back to {@link shortRef}.
+ */
+export function daySequenceRef(ref: string): string {
+  const match = /^session:(turn|node|edge)\/\d{4}-\d{2}-\d{2}\/([1-9]\d*)(?:#.*)?$/.exec(ref);
+  if (match === null) return shortRef(ref);
+  return match[1] === "turn" ? `#${match[2]}` : `${match[1]} #${match[2]}`;
+}
+
+/** Localized titles/clues of the owner's stable Session map group refs. */
+const GROUP_HINTS: Record<string, { title: MessageId; clue?: MessageId }> = {
+  "session:topics": { title: "history.groupTopics", clue: "history.groupTopicsClue" },
+  "session:annotations": {
+    title: "history.groupAnnotations",
+    clue: "history.groupAnnotationsClue",
+  },
+  "session:unclassified": { title: "history.groupUnclassified" },
+  "session:history": { title: "history.groupHistory" },
+};
+
+/**
+ * Display form of a navigation hint. The Session owner titles its stable
+ * group refs, annotation target hints and turn leaf hints in English; known
+ * owner-emitted titles get their localized equivalent, while user/model-authored
+ * topic titles and clues stay untouched.
+ */
+export function localizeHint(child: DisclosureChild): DisclosureChild {
+  const group = GROUP_HINTS[child.ref];
+  if (group !== undefined) {
+    return {
+      ...child,
+      title: t(group.title),
+      clue: group.clue !== undefined ? t(group.clue) : child.clue,
+    };
+  }
+  if (/^session:history\/\d+$/.test(child.ref)) {
+    const range = /^Turns (\d+)–(\d+)$/.exec(child.clue);
+    return {
+      ...child,
+      title: t("history.turnGroup"),
+      clue:
+        range !== null
+          ? t("history.turnRange", { start: range[1]!, end: range[2]! })
+          : child.clue,
+    };
+  }
+  if (child.ref.startsWith("session:node/") && child.title === "Related interpretation") {
+    return { ...child, title: t("history.relatedInterpretation") };
+  }
+  if (child.ref.startsWith("session:turn/")) {
+    if (child.title === "History fact") {
+      return { ...child, title: t("history.historyFact") };
+    }
+    if (child.title === "Member Turn") {
+      return { ...child, title: t("history.memberTurn") };
+    }
+    const turnHeader = /^(\d{4}-\d{2}-\d{2}) · ([a-z_]+)$/.exec(child.title);
+    if (turnHeader !== null && sessionTurnId(child.ref) !== null) {
+      return { ...child, title: `${turnHeader[1]} · ${tStatus(turnHeader[2]!)}` };
+    }
+    if (child.ref.endsWith("#actions") && child.title === "Actions") {
+      return { ...child, title: t("history.actions") };
+    }
+    if (child.ref.endsWith("#timeline") && child.title === "Observed order") {
+      return {
+        ...child,
+        title: t("history.observedOrder"),
+        clue:
+          child.clue === "Input visibility, actions and events"
+            ? t("history.observedOrderClue")
+            : child.clue,
+      };
+    }
+    if (/#note\/\d+$/.test(child.ref) && child.title === "Event or decision") {
+      return { ...child, title: t("history.eventOrDecision") };
+    }
+    if (child.ref.endsWith("#output") && child.title === "Answer") {
+      return { ...child, title: t("history.answer") };
+    }
+    if (child.ref.endsWith("#working") && child.title === "Final working state") {
+      return { ...child, title: t("history.finalWorkingState") };
+    }
+    if (/#input\/\d+$/.test(child.ref)) {
+      if (child.title === "User input") return { ...child, title: t("history.userInput") };
+      if (child.title === "User append") return { ...child, title: t("history.userAppend") };
+      if (child.title.startsWith("User reply: ")) {
+        return {
+          ...child,
+          title: t("history.userReplyPrefix", { rest: child.title.slice("User reply: ".length) }),
+        };
+      }
+    }
+  }
+  return child;
 }
 
 function isRecord(value: JsonValue): value is JsonObject {

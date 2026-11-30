@@ -43,10 +43,38 @@ export function SessionOrganizeView({ result, params, nav }: ResultViewProps) {
     return idOrRef;
   };
 
+  // The call's own upserts/retractions carry the change; the result's
+  // created/changed lists become card badges and render as separate lists
+  // only when the call params are unavailable.
+  const hasParamChanges =
+    upsertNodes.length > 0 || upsertEdges.length > 0 || retractIds.length > 0;
+  const changedSet = new Set(changed);
+  const statusOf = (rawId: string | null, resolved: string | null) => {
+    if (
+      rawId !== null &&
+      rawId.startsWith("local:") &&
+      created !== null &&
+      typeof created[rawId] === "string"
+    ) {
+      return <Badge tone="green">{t("trace.organizeCreated")}</Badge>;
+    }
+    if (resolved !== null && changedSet.has(resolved)) {
+      return <Badge tone="yellow">{t("trace.organizeRevised")}</Badge>;
+    }
+    return null;
+  };
+  const refRow = (label: string, refs: string[]) =>
+    refs.length > 0 && (
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className="shrink-0 text-[11px] text-fg-faint">{label}</span>
+        {refs.map((ref) => (
+          <ReferenceButton key={ref} reference={ref} onOpen={nav.openReference} />
+        ))}
+      </div>
+    );
+
   const hasStructuredChanges =
-    upsertNodes.length > 0 ||
-    upsertEdges.length > 0 ||
-    retractIds.length > 0 ||
+    hasParamChanges ||
     changed.length > 0 ||
     (created !== null && Object.keys(created).length > 0);
 
@@ -81,6 +109,7 @@ export function SessionOrganizeView({ result, params, nav }: ResultViewProps) {
                   <span className="text-[12.5px] font-medium text-fg">
                     {title}
                   </span>
+                  {statusOf(rawId, resolved)}
                   {resolved !== null && (
                     <span className="ml-auto">
                       <ReferenceButton
@@ -93,28 +122,8 @@ export function SessionOrganizeView({ result, params, nav }: ResultViewProps) {
                 {body !== null && body.trim() !== "" && (
                   <Excerpt text={body} max={360} />
                 )}
-                {turnRefs.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                    {turnRefs.map((ref) => (
-                      <ReferenceButton
-                        key={ref}
-                        reference={ref}
-                        onOpen={nav.openReference}
-                      />
-                    ))}
-                  </div>
-                )}
-                {sourceRefs.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {sourceRefs.map((ref) => (
-                      <ReferenceButton
-                        key={ref}
-                        reference={ref}
-                        onOpen={nav.openReference}
-                      />
-                    ))}
-                  </div>
-                )}
+                {refRow(t("trace.organizeMemberTurns"), turnRefs)}
+                {refRow(t("trace.organizeEvidence"), sourceRefs)}
               </div>
             );
           })}
@@ -155,6 +164,7 @@ export function SessionOrganizeView({ result, params, nav }: ResultViewProps) {
                       onOpen={nav.openReference}
                     />
                   )}
+                  {statusOf(rawId, resolved)}
                   {resolved !== null && (
                     <span className="ml-auto">
                       <ReferenceButton
@@ -167,17 +177,7 @@ export function SessionOrganizeView({ result, params, nav }: ResultViewProps) {
                 {body !== null && body.trim() !== "" && (
                   <Excerpt text={body} max={240} />
                 )}
-                {sourceRefs.length > 0 && (
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {sourceRefs.map((ref) => (
-                      <ReferenceButton
-                        key={ref}
-                        reference={ref}
-                        onOpen={nav.openReference}
-                      />
-                    ))}
-                  </div>
-                )}
+                {refRow(t("trace.organizeEvidence"), sourceRefs)}
               </div>
             );
           })}
@@ -201,7 +201,7 @@ export function SessionOrganizeView({ result, params, nav }: ResultViewProps) {
         </div>
       )}
 
-      {created !== null && Object.keys(created).length > 0 && (
+      {!hasParamChanges && created !== null && Object.keys(created).length > 0 && (
         <div className="space-y-0.5">
           <div className="text-[11px] font-medium tracking-wide text-fg-faint uppercase">
             {t("trace.createdInterpretations")}
@@ -219,7 +219,7 @@ export function SessionOrganizeView({ result, params, nav }: ResultViewProps) {
         </div>
       )}
 
-      {changed.length > 0 && (
+      {!hasParamChanges && changed.length > 0 && (
         <div className="space-y-0.5">
           <div className="text-[11px] font-medium tracking-wide text-fg-faint uppercase">
             {t("trace.changedRefs")}

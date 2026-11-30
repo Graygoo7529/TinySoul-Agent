@@ -52,12 +52,15 @@ function child(ref: string, title: string, clue = ""): JsonObject {
   return { kind: "child", ref, title, clue };
 }
 
-/** The map root hints, deliberately unordered — the panel sorts sections. */
+/**
+ * The map root hints with the owner's English titles, deliberately
+ * unordered — the panel sorts sections and localizes the stable group refs.
+ */
 const MAP_ITEMS: JsonValue[] = [
-  child("session:annotations", "Interpretations"),
-  child("session:history", "All conversations"),
+  child("session:annotations", "All annotations"),
+  child("session:history", "All history", "1"),
   child("session:topics", "Topics"),
-  child("session:unclassified", "Unclassified conversations"),
+  child("session:unclassified", "Unclassified Turns"),
 ];
 
 function mapRoute(items: JsonValue[] = MAP_ITEMS) {
@@ -126,7 +129,7 @@ const HISTORY_HINT = child(
 );
 const RETRACTED_HINT = child(
   "session:edge/e1",
-  "elaborates → Summarize the release plan",
+  "clarifies → Summarize the release plan",
   "retracted: superseded by a newer note",
 );
 
@@ -143,17 +146,18 @@ describe("SessionMapPanel", () => {
     });
     await renderAndSettle(<SessionMapPanel epoch={epoch} day={DAY} />);
 
-    // Section order: topics → unclassified → history → annotations.
+    // Section order: topics → unclassified → history → annotations, each
+    // under its localized group title.
     const text = container.textContent ?? "";
-    expect(text.indexOf("Topics")).toBeLessThan(
-      text.indexOf("Unclassified conversations"),
-    );
-    expect(text.indexOf("Unclassified conversations")).toBeLessThan(
-      text.indexOf("All conversations"),
-    );
-    expect(text.indexOf("All conversations")).toBeLessThan(
-      text.indexOf("Interpretations"),
-    );
+    const topics = t("history.groupTopics");
+    const unclassified = t("history.groupUnclassified");
+    const history = t("history.groupHistory");
+    const annotations = t("history.groupAnnotations");
+    expect(text).not.toContain("Unclassified Turns");
+    expect(text.indexOf(topics)).toBeGreaterThanOrEqual(0);
+    expect(text.indexOf(topics)).toBeLessThan(text.indexOf(unclassified));
+    expect(text.indexOf(unclassified)).toBeLessThan(text.indexOf(history));
+    expect(text.indexOf(history)).toBeLessThan(text.indexOf(annotations));
     // Topics open eagerly; the unclassified empty line is its own message.
     expect(text).toContain("Release plan");
     expect(text).toContain(
@@ -168,11 +172,11 @@ describe("SessionMapPanel", () => {
     expect(seenRefs()).not.toContain("session:annotations");
 
     await act(async () => {
-      buttonByText("Interpretations").click();
+      buttonByText(t("history.groupAnnotations")).click();
     });
     expect(seenRefs()).toContain("session:annotations");
     // A retracted annotation hint keeps its status visible.
-    const row = buttonByText("elaborates → Summarize the release plan");
+    const row = buttonByText("clarifies → Summarize the release plan");
     expect(row.querySelector(".line-through")).not.toBeNull();
     expect(row.textContent).toContain(t("history.retracted"));
     expect(row.textContent).toContain("superseded by a newer note");
@@ -247,6 +251,33 @@ describe("SessionMapPanel", () => {
     expect(inspect).not.toBeNull();
     expect(inspect!.querySelector("svg.lucide-panel-right-open")).not.toBeNull();
     expect(inspect!.querySelector("svg.lucide-chevron-right")).toBeNull();
+  });
+
+  it("localizes owner turn groups and shows only the per-day sequence in ref pills", async () => {
+    mapRoute();
+    inspectRoute({
+      "session:unclassified": {
+        ref: "session:unclassified",
+        items: [child("session:turn/2026-09-28/3", `${DAY} · answered`, "hello")],
+      },
+      "session:history": {
+        ref: "session:history",
+        items: [
+          child("session:history/0", "Turn group", "Turns 1–16"),
+          child("session:history/16", "Turn group", "Turns 17–20"),
+        ],
+      },
+    });
+    await renderAndSettle(<SessionMapPanel epoch={epoch} day={DAY} />);
+
+    const text = container.textContent ?? "";
+    expect(text).not.toContain("Turn group");
+    expect(text).toContain(t("history.turnGroup"));
+    expect(text).toContain(t("history.turnRange", { start: 1, end: 16 }));
+    expect(text).toContain(t("history.turnRange", { start: 17, end: 20 }));
+    const pills = Array.from(container.querySelectorAll("code"));
+    const turnPill = pills.find((pill) => pill.title === "session:turn/2026-09-28/3");
+    expect(turnPill?.textContent).toBe("#3");
   });
 
   it("opens a history conversation from its hint", async () => {
@@ -336,11 +367,12 @@ const NODE_PAGE: JsonObject = {
       status: "active",
     },
     {
+      // Kernel DisclosurePage.render stamps the page `ref` onto `related` slices.
       basis: "interpretation",
-      ref: "session:edge/e1",
+      ref: "session:node/n1",
       source: "session:node/n1",
       target: "session:node/n2",
-      relation: "elaborates",
+      relation: "clarifies",
       status: "active",
     },
     child("session:turn/2026-09-28/1", "Member Turn", ""),
@@ -362,11 +394,16 @@ describe("SessionRefPanel", () => {
     expect(text).toContain(t("history.interpretation"));
     expect(text).toContain(t("history.memberTurns"));
     expect(text).toContain(t("history.relations"));
-    expect(text).toContain("elaborates");
+    expect(text).toContain("clarifies");
     expect(text).toContain(t("trace.content"));
-    expect(text).toContain("Member Turn");
+    expect(text).toContain(t("history.memberTurn"));
     expect(text).toContain("2026-09-28/1");
     expect(text).toContain(t("history.evidence"));
+    // Covered source_refs appear once under the page-level Evidence section.
+    const evidenceChips = Array.from(container.querySelectorAll("button")).filter(
+      (candidate) => candidate.textContent?.includes("2026-09-28/1#output"),
+    );
+    expect(evidenceChips).toHaveLength(1);
     // The evidence chip carries the compact ref and opens its own page.
     await act(async () => {
       buttonByText("2026-09-28/1#output").click();

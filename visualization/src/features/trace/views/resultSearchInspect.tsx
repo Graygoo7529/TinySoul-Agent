@@ -61,7 +61,7 @@ function formatCoverageBadge(coverage: JsonObject | null): {
   }
   if (start !== null && end !== null && total !== null && total > 0) {
     return {
-      label: partial ? `${start}–${end} / ${total}` : `${total} ${t("home.chars")}`,
+      label: partial ? `${start}–${end} / ${total}` : t("trace.charCount", { count: total }),
       partial,
     };
   }
@@ -119,6 +119,8 @@ function RecollectionView({
   const entries = Array.isArray(result.coverage)
     ? result.coverage.map(asObject).filter((entry): entry is JsonObject => entry !== null)
     : [];
+  // Same count as the backend recollection (item_count − listed coverage).
+  const omittedCount = itemCount !== null ? itemCount - entries.length : 0;
 
   return (
     <div className="space-y-2">
@@ -208,6 +210,11 @@ function RecollectionView({
               </div>
             );
           })}
+        </div>
+      )}
+      {omittedCount > 0 && (
+        <div className="text-[11px] text-fg-faint">
+          {t("trace.recollectionOmitted", { count: omittedCount })}
         </div>
       )}
     </div>
@@ -541,16 +548,16 @@ export function WriteView({ result, params, nav }: ResultViewProps) {
             <FactRow label={t("trace.operation")} value={operation} />
           )}
           {result.written === true && (
-            <FactRow label={t("chat.written")} value="yes" />
+            <FactRow label={t("chat.written")} value={t("common.yes")} />
           )}
           {asNumber(result.chars) !== null && (
-            <FactRow label={t("home.chars")} value={asNumber(result.chars)} />
+            <FactRow label={t("trace.characters")} value={asNumber(result.chars)} />
           )}
           {result.changed === true && (
-            <FactRow label={t("trace.changed")} value="yes" />
+            <FactRow label={t("trace.changed")} value={t("common.yes")} />
           )}
           {result.cleared === true && (
-            <FactRow label={t("trace.cleared")} value="yes" />
+            <FactRow label={t("trace.cleared")} value={t("common.yes")} />
           )}
         </FactGrid>
       </div>

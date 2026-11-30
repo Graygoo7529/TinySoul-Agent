@@ -1,60 +1,15 @@
 import { t, effectiveLocale, type Locale } from "../../i18n";
 /**
- * Pure view-model helpers of the Context drawer and window breakdown (plan §8/P04).
+ * Pure helpers of the Context drawer panels (plan §8/P04).
  *
- * Renderers are driven by the segment `shape`/`capabilities`/`budget`
- * descriptors — never guessed from the segment id or owner name. Ref routing
- * follows the ref owner prefix (`home:`/`memory:`/`session:`/`turn:`/`workspace:`/
- * `workspace_archive:`), matching the reading-route contract.
+ * Renderers are driven by the segment `shape`/`capabilities` descriptors —
+ * never guessed from the segment id or owner name. Ref routing follows the ref
+ * owner prefix (`home:`/`memory:`/`session:`/`turn:`/`workspace:`/
+ * `workspace_archive:`), matching the reading-route contract. Window and
+ * budget presentation lives in `model/windowModel.ts`.
  */
 
-import type { SegmentBudgetView, SegmentView } from "../../api/v2/types";
-
-export type ContextSlot = "background" | "trace" | "working";
-
-const SLOT_ORDER: ContextSlot[] = ["background", "trace", "working"];
-
-export interface SlotGroup {
-  slot: string;
-  label: string;
-  segments: SegmentView[];
-  totalTokens: number;
-}
-
-/** Group segments into Background/Trace/Working buckets, preserving order. */
-export function groupBySlot(
-  segments: SegmentView[],
-  locale: Locale = effectiveLocale(),
-): SlotGroup[] {
-  const groups = new Map<string, SegmentView[]>();
-  for (const segment of segments) {
-    const list = groups.get(segment.slot) ?? [];
-    list.push(segment);
-    groups.set(segment.slot, list);
-  }
-  const ordered: SlotGroup[] = [];
-  for (const slot of SLOT_ORDER) {
-    const list = groups.get(slot);
-    if (list !== undefined) {
-      ordered.push({
-        slot,
-        label: slotLabel(slot, locale),
-        segments: list,
-        totalTokens: list.reduce((sum, item) => sum + item.tokens, 0),
-      });
-      groups.delete(slot);
-    }
-  }
-  for (const [slot, list] of groups) {
-    ordered.push({
-      slot,
-      label: slotLabel(slot, locale),
-      segments: list,
-      totalTokens: list.reduce((sum, item) => sum + item.tokens, 0),
-    });
-  }
-  return ordered;
-}
+import type { SegmentView } from "../../api/v2/types";
 
 export function slotLabel(slot: string, locale: Locale = effectiveLocale()): string {
   switch (slot) {
@@ -82,66 +37,6 @@ export function shapeLabel(shape: string): string {
     default:
       return shape;
   }
-}
-
-/** Compact human-readable token count (`140.2k`, `1M`, `699`). */
-export function formatCompactTokens(tokens: number): string {
-  if (!Number.isFinite(tokens) || tokens <= 0) return "0";
-  if (tokens >= 1_000_000) {
-    const millions = tokens / 1_000_000;
-    return Number.isInteger(millions) ? `${millions}M` : `${millions.toFixed(1)}M`;
-  }
-  if (tokens >= 1_000) {
-    const thousands = tokens / 1_000;
-    return thousands >= 100
-      ? `${Math.round(thousands)}k`
-      : `${thousands.toFixed(1).replace(/\.0$/, "")}k`;
-  }
-  return String(Math.round(tokens));
-}
-
-/** Format a window ratio (`0.334` → `"33.4%"`, tiny positive → `"<0.1%"`). */
-export function formatWindowShare(tokens: number, windowTokens: number): string {
-  if (tokens <= 0 || windowTokens <= 0) return "0%";
-  const pct = (tokens / windowTokens) * 100;
-  if (pct < 0.1) return "<0.1%";
-  if (pct >= 10) return `${pct.toFixed(1).replace(/\.0$/, "")}%`;
-  return `${pct.toFixed(1)}%`;
-}
-
-export function budgetModeLabel(
-  budget: SegmentBudgetView,
-  locale: Locale = effectiveLocale(),
-): string {
-  switch (budget.mode) {
-    case "pool_share":
-      return t(
-        "context.budgetPool",
-        { percent: Math.round((budget.pool_share ?? 0) * 100) },
-        locale,
-      );
-    case "fixed":
-      return budget.global_reclaim
-        ? t("context.budgetFixed", undefined, locale)
-        : t("context.budgetFixedExempt", undefined, locale);
-    case "exempt_unbounded":
-      return t("context.budgetExempt", undefined, locale);
-    default:
-      return budget.mode;
-  }
-}
-
-/** Semantic Luminous color bar class for a segment slice and row pill. */
-export function segmentColorClass(segment: SegmentView): string {
-  if (segment.owner === "home") return "bg-domain-home";
-  if (segment.owner === "memory") return "bg-domain-memory";
-  if (segment.owner === "workspace") return "bg-domain-workspace";
-  if (segment.owner === "session") return "bg-info";
-  if (segment.slot === "trace") return "bg-accent";
-  if (segment.owner === "jobs") return "bg-domain-execution";
-  if (segment.owner === "subagent") return "bg-domain-maintenance";
-  if (segment.slot === "working") return "bg-success";
-  return "bg-fg-faint";
 }
 
 /** The segment declares the inspect read route (context/inspect). */
@@ -213,13 +108,13 @@ export function usageLine(
   return parts.join(" · ");
 }
 
-function formatBytes(bytes: number): string {
+export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-/** One-line shape-aware status for the overview row. */
+/** One-line shape-aware status for the overview row (null when nothing to add). */
 export function segmentStatusLine(
   segment: SegmentView,
   locale: Locale = effectiveLocale(),

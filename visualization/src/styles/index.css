@@ -78,6 +78,15 @@
   --domain-memory-soft: rgba(219, 39, 119, 0.1);
   --domain-maintenance: #64748b;
   --domain-maintenance-soft: rgba(100, 116, 139, 0.12);
+  /* Context segment hues (features/context/model/segmentPresentation.ts):
+     fixed-text segments share one neutral family; owners with an action
+     domain keep their domain hue; the rest get distinct non-domain hues */
+  --seg-neutral-1: #94a3b8;
+  --seg-neutral-2: #64748b;
+  --seg-neutral-3: #cbd5e1;
+  --seg-session: #14b8a6;
+  --seg-plan: #10b981;
+  --seg-connections: #e0a106;
   /* elevation: contact shadow + ambient shadow + top gloss highlight */
   --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.65),
     0 1px 2px rgba(15, 23, 42, 0.05), 0 6px 16px rgba(15, 23, 42, 0.05);
@@ -146,6 +155,12 @@
   --domain-memory-soft: rgba(244, 114, 182, 0.13);
   --domain-maintenance: #94a3b8;
   --domain-maintenance-soft: rgba(148, 163, 184, 0.14);
+  --seg-neutral-1: #8b97a8;
+  --seg-neutral-2: #6b7789;
+  --seg-neutral-3: #4b5565;
+  --seg-session: #2dd4bf;
+  --seg-plan: #34d399;
+  --seg-connections: #f5c542;
   --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.4),
     0 6px 16px rgba(0, 0, 0, 0.32);
   --shadow-pop: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 12px 40px rgba(0, 0, 0, 0.55);
@@ -1752,4 +1767,70 @@ body {
   float: left;
   height: 0;
   pointer-events: none;
+}
+
+/* ---------------------------------------------------------------------------
+ * Context window lanes (features/context/ContextWindowBreakdown.tsx).
+ * A lane receives its segment hue through the inline `--c` variable.
+ * - solid:   actual usage (live) or an elastic-pool allocation (planned)
+ * - outline: a fixed upper bound — a capacity, never an occupancy
+ * - hatch:   reserved overhead, or the archived workspace texture
+ * ------------------------------------------------------------------------- */
+.ctx-track {
+  background: var(--bg-sunken);
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08), inset 0 0 0 1px var(--line);
+}
+.dark .ctx-track {
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45), inset 0 0 0 1px var(--line);
+}
+.ctx-lane {
+  transition: width 0.5s var(--ease-calm), flex-grow 0.5s var(--ease-calm),
+    opacity 0.2s var(--ease-calm), filter 0.2s var(--ease-calm);
+}
+.ctx-lane-solid {
+  background-color: var(--c);
+  background-image: linear-gradient(to bottom, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 65%);
+}
+.ctx-lane-outline {
+  background-color: color-mix(in srgb, var(--c) 18%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 75%, transparent);
+}
+.ctx-lane-hatch {
+  background-color: color-mix(in srgb, var(--c) 22%, transparent);
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--c) 85%, transparent) 0 2px,
+    transparent 2px 5px
+  );
+}
+.ctx-reserved {
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--line-strong) 0 2px,
+    transparent 2px 6px
+  );
+}
+.ctx-overflow {
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--warning) 70%, transparent) 0 3px,
+    color-mix(in srgb, var(--warning) 18%, transparent) 3px 7px
+  );
+}
+.ctx-tick {
+  background: var(--fg);
+  box-shadow: 0 0 0 2px var(--bg-elev),
+    0 0 12px color-mix(in srgb, var(--fg) 28%, transparent);
+}
+.ctx-lane-active {
+  filter: brightness(1.12) saturate(1.1);
+}
+.ctx-row-glow {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent),
+    0 4px 18px color-mix(in srgb, var(--c) 14%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .ctx-lane {
+    transition: none;
+  }
 }

@@ -19,7 +19,7 @@ import { requestIdForTurn } from "../../store/turnStore";
  * view. UI reading never triggers the model-side inspect/load/evict.
  */
 
-import { useCallback, useState, type ReactElement } from "react";
+import { useCallback, useState, type CSSProperties, type ReactElement } from "react";
 import { SlidersHorizontal } from "lucide-react";
 
 import type {
@@ -51,14 +51,13 @@ import {
   RefRow,
   RefreshNotice,
 } from "./panelShared";
+import { BudgetMeter } from "./ContextWindowBreakdown";
+import { formatCompactTokens, liveSegmentRow } from "./model/windowModel";
 import {
-  budgetModeLabel,
   canInspect,
   canQuery,
   classifyRef,
-  formatCompactTokens,
   partitionHeapRefs,
-  segmentColorClass,
   shapeLabel,
   slotLabel,
   usageLine,
@@ -184,68 +183,63 @@ function SegmentBudgetSummary({
   segment: SegmentView;
 }): ReactElement {
   const { t } = useI18n();
-  const effectiveMax = segment.budget.effective_max_tokens;
-  const hasBaselineSplit =
-    segment.compaction.baseline_tokens !== null &&
-    segment.compaction.baseline_tokens > 0;
+  const row = liveSegmentRow(segment, { used: null, weightTotal: null });
+  const value = row.meterValue ?? segment.tokens;
+  const nearCap =
+    row.allocation !== null && row.allocation > 0 && value / row.allocation >= 0.85;
 
   return (
-    <div className="rounded-xl border border-line bg-bg-elev px-3 py-2.5 text-[12px]">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span
-            className={`h-5 w-[3px] shrink-0 rounded-full ${segmentColorClass(segment)}`}
-          />
-          <span className="font-mono text-[13px] font-semibold text-fg tabular-nums">
-            {effectiveMax !== null && !hasBaselineSplit
-              ? `${formatCompactTokens(segment.tokens)} / ${formatCompactTokens(effectiveMax)}`
+    <div
+      style={{ "--c": row.presentation.color } as CSSProperties}
+      className="rounded-xl border border-line bg-bg-elev px-3.5 py-3 shadow-card"
+    >
+      <div className="flex items-center gap-3">
+        <span
+          aria-hidden
+          className={`h-9 w-[3px] shrink-0 rounded-full ${
+            row.presentation.texture === "hatch" ? "ctx-lane-hatch" : "ctx-lane-solid"
+          }`}
+        />
+        <span className="min-w-0 flex-1">
+          <span className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[13px] font-semibold text-fg">{row.presentation.label}</span>
+            <Badge tone={row.badge.tone}>{row.badge.text}</Badge>
+            {row.summary !== "" && <Badge tone="teal">{row.summary}</Badge>}
+          </span>
+          <span className="mt-0.5 block truncate font-mono text-[11px] text-fg-faint tabular-nums">
+            {usageLine(segment)}
+            {row.baseline !== null &&
+              ` · ${t("context.baselinePlus", { tokens: formatCompactTokens(row.baseline) })}`}
+          </span>
+        </span>
+        <BudgetMeter row={row} live />
+        <span className="shrink-0 text-right font-mono whitespace-nowrap tabular-nums">
+          <span className={`block text-[13px] font-semibold ${nearCap ? "text-warning" : "text-fg"}`}>
+            {row.allocation !== null && row.baseline !== null && (
+              <span className="font-normal text-fg-muted">{formatCompactTokens(row.baseline)} + </span>
+            )}
+            {row.allocation !== null
+              ? `${formatCompactTokens(value)} / ${formatCompactTokens(row.allocation)}`
               : formatCompactTokens(segment.tokens)}
           </span>
-          <span className="text-[11px] text-fg-faint">tokens</span>
-          <span className="font-mono text-[11px] text-fg-faint tabular-nums">
-            · {t("context.characterUsage", { count: segment.chars.toLocaleString() })}
-          </span>
-          <Badge
-            tone={
-              segment.budget.mode === "pool_share"
-                ? "accent"
-                : segment.budget.mode === "fixed"
-                  ? "blue"
-                  : "gray"
-            }
-          >
-            {budgetModeLabel(segment.budget)}
-          </Badge>
-          {segment.compaction.summary !== "" && (
-            <Badge tone="teal">{segment.compaction.summary}</Badge>
+          {row.target !== null && (
+            <span className="block text-[10.5px] text-fg-faint">
+              {t("context.reclaimTarget", { tokens: formatCompactTokens(row.target) })}
+            </span>
           )}
-        </div>
+        </span>
+      </div>
 
-        {segment.budget.config_path !== null && (
+      {row.anchor !== null && (
+        <div className="mt-2 flex justify-end border-t border-line/60 pt-2">
           <button
             type="button"
-            onClick={() => openSettingsPath(segment.budget.config_path!)}
+            onClick={() => openSettingsPath(row.anchor!)}
             className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11.5px] font-medium text-accent transition-colors hover:bg-accent-soft"
           >
             <SlidersHorizontal size={12} />
             {t("context.configureBudget")}
           </button>
-        )}
-      </div>
-
-      {hasBaselineSplit && (
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-fg-faint font-mono tabular-nums">
-          <span>
-            {t("context.baselineShort", {
-              tokens: formatCompactTokens(segment.compaction.baseline_tokens ?? 0),
-            })}
-          </span>
-          <span>·</span>
-          <span>
-            {effectiveMax !== null
-              ? `${formatCompactTokens(segment.compaction.dynamic_tokens ?? 0)} / ${formatCompactTokens(effectiveMax)}`
-              : formatCompactTokens(segment.compaction.dynamic_tokens ?? 0)}
-          </span>
         </div>
       )}
     </div>
@@ -441,7 +435,6 @@ function RootRefs({
 
 function SegmentDetails({ segment }: { segment: SegmentView }): ReactElement {
   useI18n();
-  const effectiveMax = segment.budget.effective_max_tokens;
   return (
     <Collapsible title={t("common.details")} tone="sunken">
       <DetailGrid
@@ -452,19 +445,6 @@ function SegmentDetails({ segment }: { segment: SegmentView }): ReactElement {
           ["shape", shapeLabel(segment.shape)],
           ["order", String(segment.order)],
           ["usage", usageLine(segment)],
-          ["budget mode", budgetModeLabel(segment.budget)],
-          [
-            "effective max",
-            effectiveMax !== null
-              ? `${effectiveMax.toLocaleString()} tokens`
-              : t("context.unbounded"),
-          ],
-          [
-            "compaction",
-            segment.compaction.summary !== ""
-              ? segment.compaction.summary
-              : t("context.compactionNone"),
-          ],
           [
             "capabilities",
             segment.capabilities.length > 0

@@ -591,7 +591,7 @@ describe("ActionDetailPanel", () => {
           ref: "workspace:src/context.ts",
           title: "src/context.ts",
           view: "content",
-          item_count: 1,
+          item_count: 3,
           partial_count: 0,
           has_more: false,
           coverage: [
@@ -611,6 +611,8 @@ describe("ActionDetailPanel", () => {
     await flush();
     expect(container.textContent).toContain(t("trace.inspectRecollection"));
     expect(container.textContent).toContain("L1–L18");
+    // Matches the backend recollection: item_count − listed coverage entries.
+    expect(container.textContent).toContain(t("trace.recollectionOmitted", { count: 2 }));
 
     serveEvents([
       event("action.call", 50, {
@@ -631,6 +633,76 @@ describe("ActionDetailPanel", () => {
     await flush();
     expect(container.querySelectorAll("[data-line-number]")).toHaveLength(0);
     expect(container.textContent).toContain("plain text");
+  });
+
+  it("labels organize card refs and marks created and revised interpretations", async () => {
+    serveEvents([
+      event("action.call", 10, {
+        call_id: "c1", action: "core.session.organize", domain: "core", sequence: 1,
+        params: {
+          upsert_nodes: [
+            {
+              id: "local:release", kind: "thread", title: "Release plan",
+              turn_refs: ["session:turn/2026-09-29/1"],
+              source_refs: ["session:turn/2026-09-29/1#output"],
+            },
+            { id: "session:node/2026-09-29/2", kind: "note", title: "Older note" },
+          ],
+          upsert_edges: [
+            {
+              id: "local:link", source: "local:release", target: "session:node/2026-09-29/2",
+              relation: "clarifies", source_refs: ["session:turn/2026-09-29/1#input/0"],
+            },
+          ],
+        },
+      }, [TURN, CYCLE, PHASE2]),
+      event("action.result", 20, {
+        result_id: "r1", call_id: "c1", action: "core.session.organize",
+        status: "success", stage: "execute", sequence: 1, domain: "core",
+        invoke_id: "invoke_c1", batch_id: "b1", failure: null,
+        payload: {
+          changed_refs: ["session:node/2026-09-29/3", "session:node/2026-09-29/2", "session:edge/2026-09-29/1"],
+          created_refs: { "local:release": "session:node/2026-09-29/3", "local:link": "session:edge/2026-09-29/1" },
+        },
+      }, [TURN, CYCLE, PHASE3]),
+    ]);
+    render(
+      <ActionDetailPanel epoch={epoch} turnId={TURN_ID} day="2026-09-29"
+        selector={{ callId: "c1", action: "core.session.organize", ordinal: 0 }} />,
+    );
+    await flush();
+    const text = container.textContent ?? "";
+    expect(text).toContain(t("trace.organizeMemberTurns"));
+    expect(text.split(t("trace.organizeEvidence")).length - 1).toBe(2);
+    const badges = (label: string) =>
+      Array.from(container.querySelectorAll("span")).filter((node) => node.textContent === label);
+    expect(badges(t("trace.organizeCreated"))).toHaveLength(2);
+    expect(badges(t("trace.organizeRevised"))).toHaveLength(1);
+    // With call params present, the result lists become badges only.
+    expect(text).not.toContain(t("trace.createdInterpretations"));
+    expect(text).not.toContain(t("trace.changedRefs"));
+
+    serveEvents([
+      event("action.call", 30, {
+        call_id: "c2", action: "core.session.organize", domain: "core", sequence: 1, params: {},
+      }, [TURN, CYCLE, PHASE2]),
+      event("action.result", 40, {
+        result_id: "r2", call_id: "c2", action: "core.session.organize",
+        status: "success", stage: "execute", sequence: 1, domain: "core",
+        invoke_id: "invoke_c2", batch_id: "b1", failure: null,
+        payload: {
+          changed_refs: ["session:node/2026-09-29/3"],
+          created_refs: { "local:release": "session:node/2026-09-29/3" },
+        },
+      }, [TURN, CYCLE, PHASE3]),
+    ]);
+    render(
+      <ActionDetailPanel epoch={epoch} turnId={TURN_ID} day="2026-09-29"
+        selector={{ callId: "c2", action: "core.session.organize", ordinal: 0 }} />,
+    );
+    await flush();
+    expect(container.textContent).toContain(t("trace.createdInterpretations"));
+    expect(container.textContent).toContain(t("trace.changedRefs"));
   });
 
   it("renders job summaries, submitted Memory Markdown and Home text diffs in detail views", async () => {

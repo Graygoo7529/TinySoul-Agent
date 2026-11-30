@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 
+import { t } from "../../i18n";
 import type { JsonObject, JsonValue } from "../../api/v2/json";
 import {
+  daySequenceRef,
   isAnnotationRef,
+  localizeHint,
   parseAnnotation,
   parseDisclosureItems,
   sessionTurnId,
@@ -175,5 +178,64 @@ describe("ref identities", () => {
     );
     expect(shortRef("session:node/2026-09-29/1")).toBe("node 2026-09-29/1");
     expect(shortRef("session:map")).toBe("session:map");
+  });
+
+  it("daySequenceRef keeps only the per-day sequence of dated refs", () => {
+    expect(daySequenceRef("session:turn/2026-09-29/3")).toBe("#3");
+    expect(daySequenceRef("session:node/2026-09-29/2")).toBe("node #2");
+    expect(daySequenceRef("session:edge/2026-09-29/5#body")).toBe("edge #5");
+    expect(daySequenceRef("session:node/n1")).toBe("session:node/n1");
+    expect(daySequenceRef("session:map")).toBe("session:map");
+  });
+});
+
+describe("localizeHint", () => {
+  it("localizes the owner's stable group refs and keeps unknown hints", () => {
+    expect(localizeHint({ ref: "session:unclassified", title: "Unclassified Turns", clue: "" }))
+      .toEqual({ ref: "session:unclassified", title: t("history.groupUnclassified"), clue: "" });
+    expect(localizeHint({ ref: "session:history", title: "All history", clue: "4" }))
+      .toEqual({ ref: "session:history", title: t("history.groupHistory"), clue: "4" });
+    expect(localizeHint({ ref: "session:topics", title: "Topics", clue: "x" }).clue)
+      .toBe(t("history.groupTopicsClue"));
+    expect(localizeHint({ ref: "session:history/16", title: "Turn group", clue: "Turns 17–20" }))
+      .toEqual({
+        ref: "session:history/16",
+        title: t("history.turnGroup"),
+        clue: t("history.turnRange", { start: 17, end: 20 }),
+      });
+    expect(
+      localizeHint({ ref: "session:node/2026-09-29/2", title: "Related interpretation", clue: "" }),
+    ).toEqual({
+      ref: "session:node/2026-09-29/2",
+      title: t("history.relatedInterpretation"),
+      clue: "",
+    });
+    expect(
+      localizeHint({ ref: "session:turn/2026-09-29/1", title: "Member Turn", clue: "" }),
+    ).toEqual({
+      ref: "session:turn/2026-09-29/1",
+      title: t("history.memberTurn"),
+      clue: "",
+    });
+    expect(
+      localizeHint({ ref: "session:turn/2026-09-29/2", title: "History fact", clue: "" }),
+    ).toEqual({
+      ref: "session:turn/2026-09-29/2",
+      title: t("history.historyFact"),
+      clue: "",
+    });
+    expect(
+      localizeHint({
+        ref: "session:turn/2026-09-29/1#timeline",
+        title: "Observed order",
+        clue: "Input visibility, actions and events",
+      }),
+    ).toEqual({
+      ref: "session:turn/2026-09-29/1#timeline",
+      title: t("history.observedOrder"),
+      clue: t("history.observedOrderClue"),
+    });
+    const unknown = { ref: "session:future", title: "Future group", clue: "c" };
+    expect(localizeHint(unknown)).toEqual(unknown);
   });
 });

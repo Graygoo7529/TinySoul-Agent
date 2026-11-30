@@ -1,40 +1,24 @@
 import { useI18n } from "../../../i18n";
 /**
- * Session settings (config-coverage §5.2): daily session root, inspect bounds,
- * and the Session Background segment budget (`session.context.*`).
+ * Session settings (config-coverage §5.2): the Session Background segment
+ * budget (`session.context.*`), daily session root and inspect bounds.
  */
 
-import { ArrowRight } from "lucide-react";
-import { SectionCard } from "../../../components/ui/Card";
-import { useSettingsUiStore } from "../uiStore";
 import { FieldSection, SettingsPageBody } from "./draftCompositeControls";
+import { ContextBudgetSection } from "./ContextBudgetSection";
 import { SegmentBudgetControl } from "./SegmentBudgetControl";
 
 export function SessionPage() {
   const { t } = useI18n();
-  const navigateTo = useSettingsUiStore((s) => s.navigateTo);
   return (
     <SettingsPageBody>
-      <SectionCard
-        title={t("settings.sessionContextBudget")}
+      <ContextBudgetSection
+        segmentId="session"
+        title={t("settings.contextBudget.title", { segment: t("context.segmentName.session") })}
         description={t("settings.sessionContextBudgetDescription")}
-        actions={
-          <button
-            type="button"
-            onClick={() => navigateTo("context", "context.max_window_tokens")}
-            className="inline-flex items-center gap-1 text-[12px] font-medium text-accent hover:underline"
-          >
-            {t("settings.openContextWindow")}
-            <ArrowRight size={12} />
-          </button>
-        }
       >
-        <SegmentBudgetControl
-          prefix="session.context"
-          defaultMaxTokens={24576}
-          defaultPoolShare={0.25}
-        />
-      </SectionCard>
+        <SegmentBudgetControl prefix="session.context" segmentId="session" />
+      </ContextBudgetSection>
 
       <FieldSection
         title={t("settings.page.session.title")}

@@ -84,5 +84,6 @@ export const commonMessages = {
   "connection.restartFailed": "重启失败：{detail}",
   "common.copyValue": "复制 {value}",
   "common.readFailedDetail": "读取失败：{detail}",
-  "connection.unreachableDetail": "无法连接后端：{detail}"
+  "connection.unreachableDetail": "无法连接后端：{detail}",
+  "common.yes": "是"
 } as const;

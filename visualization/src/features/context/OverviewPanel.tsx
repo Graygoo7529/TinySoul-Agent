@@ -21,11 +21,14 @@ import type { ContextOverview } from "../../api/v2/types";
 import { isContextUnavailable } from "../../api/v2/errors";
 import { selectActiveTurnId, useConnectionStore } from "../../store/connectionStore";
 import { Button } from "../../components/ui/Button";
+import { Badge } from "../../components/ui/Badge";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { openHistoryBrowser } from "../history/entries";
 import { openSettingsPath } from "../settings/uiStore";
 import { useTurnActivity } from "./activity";
 import { ContextWindowBreakdown } from "./ContextWindowBreakdown";
+import { liveWindowModel } from "./model/windowModel";
+import { scenarioLabel } from "./model/segmentPresentation";
 import { pushSegment, openContextDrawer } from "./entries";
 import {
   ClosedBanner,
@@ -151,16 +154,20 @@ export function ContextOverviewPanel({
                 {formatCapturedAt(state.overview.captured_at)}
               </span>
             </span>
+            {state.overview.scenario !== undefined && state.overview.scenario !== "user" && (
+              <Badge tone="purple">{scenarioLabel(state.overview.scenario)}</Badge>
+            )}
           </div>
           <ContextWindowBreakdown
-            overview={state.overview}
-            onSelectSegment={(segment) =>
-              pushSegment(epoch, state.overview.turn_id, segment, {
+            model={liveWindowModel(state.overview)}
+            onSelectSegment={(row) => {
+              if (row.segment === null) return;
+              pushSegment(epoch, state.overview.turn_id, row.segment, {
                 day: state.overview.day ?? null,
                 resolvedReferences: state.overview.resolved_references,
                 closed,
-              })
-            }
+              });
+            }}
             onOpenConfigPath={(configPath) => {
               openSettingsPath(configPath);
             }}

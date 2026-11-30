@@ -12,6 +12,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import configContext from "../../../../test/fixtures/contracts/config-context.json";
+import contextOverview from "../../../../test/fixtures/contracts/context-overview.json";
 import type {
   ConfigCatalog,
   Configuration,
@@ -983,6 +985,90 @@ describe("BudgetsPage", () => {
     ) as HTMLElement;
     expect(unbounded.querySelector('input[type="range"]')).toBeNull();
     expect(unbounded.querySelector('input[type="number"]')).not.toBeNull();
+  });
+
+  it("renders planned scenario layout on idle, switches scenarios, and previews drafts", async () => {
+    endpoint.get("/v2/config/context", (request) => {
+      const scenario = queryOf(request, "scenario") ?? "user";
+      if (scenario === "memory_reflection") {
+        return jsonResponse({
+          ...configContext,
+          scenario: "memory_reflection",
+          segments: [
+            ...configContext.segments,
+            {
+              id: "workspace_archive",
+              owner: "workspace",
+              slot: "working",
+              shape: "state",
+              order: 25,
+              capabilities: ["inspect"],
+              budget: {
+                mode: "fixed",
+                max_tokens: 3000,
+                pool_share: null,
+                min_tokens: 0,
+                target_ratio: 1,
+                global_reclaim: false,
+                config: { max_tokens: "workspace.max_context_tokens" },
+              },
+            },
+          ],
+        });
+      }
+      return jsonResponse(configContext);
+    });
+
+    await act(async () => {
+      root.render(<ContextPage />);
+    });
+    await flush();
+
+    // Idle defaults to planned/user; saved max_window_tokens (100k) > model window (32.8k) -> 32.8k.
+    expect(container.textContent).toContain("32.8k");
+    expect(container.querySelector('[data-segment-id="workspace_archive"]')).toBeNull();
+
+    // Lowering max_window_tokens below the model window updates the planned reference immediately.
+    const input = container.querySelector<HTMLInputElement>(
+      '[data-field-path="context.max_window_tokens"] input[type="number"]',
+    )!;
+    await act(async () => {
+      setInputValue(input, "20000");
+      pressEnter(input);
+    });
+    await flush();
+    expect(container.textContent).toContain("20k");
+    expect(container.textContent).toContain(t("settings.contextDraftPreview"));
+
+    // Switching to Memory Reflection fetches that scenario's layout and shows workspace_archive.
+    const memoryBtn = [...container.querySelectorAll("button")].find(
+      (btn) => btn.textContent === t("context.scenario.memory_reflection"),
+    )!;
+    await act(async () => {
+      memoryBtn.click();
+    });
+    await flush();
+    expect(container.querySelector('[data-segment-id="workspace_archive"]')).not.toBeNull();
+  });
+
+  it("offers live Turn overview when a Turn is active", async () => {
+    endpoint.get("/v2/config/context", () => jsonResponse(configContext));
+    endpoint.get("/v2/requests/contract-turn/context", () =>
+      jsonResponse(contextOverview),
+    );
+    wireConnectedStores(
+      endpoint,
+      makeStatus({ activity: "user_turn", activeTurnId: "contract-turn" }),
+    );
+
+    await act(async () => {
+      root.render(<ContextPage />);
+    });
+    await flush();
+
+    // Defaults to Live when an active Turn exists and renders the Turn's used composition.
+    expect(container.textContent).toContain("3.7k");
+    expect(container.querySelector('[data-testid="context-composition"]')).not.toBeNull();
   });
 });
 

@@ -84,5 +84,6 @@ export const commonMessages = {
   "connection.restartFailed": "Restart failed: {detail}",
   "common.copyValue": "Copy {value}",
   "common.readFailedDetail": "Read failed: {detail}",
-  "connection.unreachableDetail": "Cannot reach the endpoint: {detail}"
+  "connection.unreachableDetail": "Cannot reach the endpoint: {detail}",
+  "common.yes": "Yes"
 } as const;

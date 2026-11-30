@@ -76,6 +76,7 @@ from tinysoul.plugins.workspace.services import WorkspaceService
 # part of the e2e protocol between this harness and chat-flow.pw.ts.
 PLAIN_MARKER = "e2e-plain"
 ASK_TRIGGER = "e2e-ask"
+ORGANIZE_TRIGGER = "e2e-organize"
 REFLECTION_TRIGGER = "e2e-reflection"
 REPLY_MARKER = "e2e-reply-comment"
 
@@ -141,6 +142,7 @@ class ScriptedLLM:
         self._events = events
         self._scripted_read: set[str] = set()
         self._scripted_questions: set[str] = set()
+        self._scripted_organize: set[str] = set()
         self._reflection_questions: set[str] = set()
 
     def _emit(
@@ -202,6 +204,8 @@ class ScriptedLLM:
         if profile == TaskProfile.FRAME_PHASE1.value:
             if REFLECTION_TRIGGER in text:
                 return _tool_result("select_action_domains", {"domains": ["core"], "intent": "Review the source and ask before concluding this reflection."}, ToolKind.CONTROL)
+            if ORGANIZE_TRIGGER in text:
+                return _tool_result("select_action_domains", {"domains": ["core"], "intent": "Organize today's session topics and relations."}, ToolKind.CONTROL)
             if ASK_TRIGGER in text:
                 controls = (
                     ToolCallRecord("select", "select_action_domains", {"domains": ["core", "workspace"], "intent": "Inspect the working copy before asking for a choice."}, ToolKind.CONTROL),
@@ -231,6 +235,63 @@ class ScriptedLLM:
                 self._reflection_questions.add(turn_id)
                 return _tool_result("core.ask", to_json_object({"question": "Continue this reflection?", "options": list(QUESTION_OPTIONS), "allow_other": True}), ToolKind.ACTION)
             return _answer_action("Reflection reviewed with your reply.")
+        if ORGANIZE_TRIGGER in text:
+            if turn_id not in self._scripted_organize:
+                self._scripted_organize.add(turn_id)
+                day = turn_id.split("/", 1)[0]
+                t1 = f"session:turn/{day}/1"
+                t2 = f"session:turn/{day}/2"
+                return _tool_result(
+                    "core.session.organize",
+                    to_json_object(
+                        {
+                            "scope_refs": [t1, t2],
+                            "upsert_nodes": [
+                                {
+                                    "ref": "local:topic_initial",
+                                    "kind": "thread",
+                                    "title": "初始问候与连通核验",
+                                    "body": "完成首轮对话连通确认。",
+                                    "turn_refs": [t1],
+                                    "source_refs": [t1],
+                                },
+                                {
+                                    "ref": "local:topic_review",
+                                    "kind": "thread",
+                                    "title": "基线巡检与方案确认",
+                                    "body": "核对工作区基线文档并确认采用 Option B 推进。",
+                                    "turn_refs": [t2],
+                                    "source_refs": [t2],
+                                },
+                                {
+                                    "ref": "local:note_rationale",
+                                    "kind": "note",
+                                    "title": "选择依据备忘",
+                                    "body": "保留当前阅读位置并以真实文件事实为准。",
+                                    "source_refs": [t2],
+                                },
+                            ],
+                            "upsert_edges": [
+                                {
+                                    "ref": "local:edge_continues",
+                                    "source": "local:topic_review",
+                                    "target": "local:topic_initial",
+                                    "relation": "continues",
+                                },
+                                {
+                                    "ref": "local:edge_clarifies",
+                                    "source": "local:note_rationale",
+                                    "target": "local:topic_review",
+                                    "relation": "clarifies",
+                                    "body": "记录 Option B 的确认说明",
+                                    "source_refs": [t2],
+                                },
+                            ],
+                        }
+                    ),
+                    ToolKind.ACTION,
+                )
+            return _answer_action("Session organized with topics and relations.")
         if ASK_TRIGGER in text:
             if turn_id not in self._scripted_read:
                 self._scripted_read.add(turn_id)

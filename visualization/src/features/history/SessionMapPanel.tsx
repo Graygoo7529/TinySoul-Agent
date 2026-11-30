@@ -25,7 +25,7 @@ import {
   openHistoryConversation,
   pushSessionQuery,
 } from "./entries";
-import { parseDisclosureItems } from "./disclosure";
+import { localizeHint, parseDisclosureItems } from "./disclosure";
 import {
   HintRow,
   historyClients,
@@ -135,7 +135,7 @@ export function SessionMapPanel({ epoch, day }: { epoch: number; day: string }) 
             epoch={epoch}
             day={day}
             hintRef={child.ref}
-            title={child.title}
+            title={localizeHint(child).title}
             role={roleOf(child.ref)}
             onEmptiness={
               child.ref === "session:history" ? setHistoryEmpty : undefined

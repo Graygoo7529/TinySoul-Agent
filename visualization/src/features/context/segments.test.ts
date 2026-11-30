@@ -4,12 +4,9 @@ import { describe, expect, it } from "vitest";
 import type { ContextOverview, SegmentView } from "../../api/v2/types";
 import overviewFixture from "../../../test/fixtures/contracts/context-overview.json";
 import {
-  budgetModeLabel,
   canInspect,
   canQuery,
   classifyRef,
-  formatCompactTokens,
-  groupBySlot,
   partitionHeapRefs,
   segmentStatusLine,
   shapeLabel,
@@ -24,50 +21,6 @@ function segment(id: string): SegmentView {
   if (found === undefined) throw new Error(`fixture segment ${id} missing`);
   return found;
 }
-
-describe("groupBySlot", () => {
-  it("groups the fixture segments into Background/Trace/Working in order", () => {
-    const groups = groupBySlot(overview.segments);
-    expect(groups.map((group) => group.slot)).toEqual([
-      "background",
-      "trace",
-      "working",
-    ]);
-    expect(groups.map((group) => group.label)).toEqual([
-      t("context.slot.background"),
-      t("context.slot.trace"),
-      t("context.slot.working"),
-    ]);
-    expect(groups[0]!.segments.map((entry) => entry.id)).toEqual([
-      "identity",
-      "session",
-      "inputs",
-      "journal",
-      "home",
-      "memory",
-    ]);
-    expect(groups[1]!.segments.map((entry) => entry.id)).toEqual(["trace"]);
-    expect(groups[2]!.segments.map((entry) => entry.id)).toEqual([
-      "plan",
-      "workspace",
-      "jobs",
-      "connections",
-    ]);
-  });
-
-  it("keeps unknown slots after the known three, labeled by the raw slot", () => {
-    const custom: SegmentView = {
-      ...segment("plan"),
-      id: "custom",
-      slot: "taskprompt",
-    };
-    const groups = groupBySlot([...overview.segments, custom]);
-    expect(groups[groups.length - 1]).toMatchObject({
-      slot: "taskprompt",
-      label: "taskprompt",
-    });
-  });
-});
 
 describe("partitionHeapRefs", () => {
   it("splits installed from available without duplication", () => {
@@ -107,7 +60,7 @@ describe("capabilities", () => {
   });
 });
 
-describe("usageLine and budget helpers", () => {
+describe("usageLine", () => {
   it("reports estimated tokens alongside characters and image bytes", () => {
     expect(usageLine(segment("home"))).toBe(
       `${t("context.tokenUsage", { count: "2,539" })} · ${t("context.characterUsage", { count: "11,317" })}`,
@@ -115,10 +68,6 @@ describe("usageLine and budget helpers", () => {
     expect(usageLine({ ...segment("identity"), image_bytes: 2048 })).toBe(
       `${t("context.tokenUsage", { count: "25" })} · ${t("context.characterUsage", { count: "17" })} · ${t("context.imageUsage", { size: "2.0 KB" })}`,
     );
-    expect(formatCompactTokens(2539)).toBe("2.5k");
-    expect(formatCompactTokens(140_200)).toBe("140k");
-    expect(formatCompactTokens(1_000_000)).toBe("1M");
-    expect(budgetModeLabel(segment("trace").budget)).toContain("60%");
   });
 });
 

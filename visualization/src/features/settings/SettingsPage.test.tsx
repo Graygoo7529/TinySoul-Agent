@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import configContext from "../../../test/fixtures/contracts/config-context.json";
 import configViews from "../../../test/fixtures/contracts/config-views.json";
 import presetFixture from "../../../test/fixtures/contracts/preset.json";
 import {
@@ -73,6 +74,7 @@ beforeEach(() => {
   });
   endpoint = new FakeEndpoint();
   endpoint.get("/v2/config/catalog", () => jsonResponse(CATALOG));
+  endpoint.get("/v2/config/context", () => jsonResponse(configContext));
   endpoint.get("/v2/config/presets", () =>
     jsonResponse({ presets: [presetFixture] }),
   );

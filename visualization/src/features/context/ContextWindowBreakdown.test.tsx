@@ -4,12 +4,15 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import contextOverviewFixture from "../../../test/fixtures/contracts/context-overview.json";
-import type { ContextOverview } from "../../api/v2/types";
+import contextLayoutFixture from "../../../test/fixtures/contracts/config-context.json";
+import type { ContextLayout, ContextOverview } from "../../api/v2/types";
+import { t } from "../../i18n";
 import { resetAppStores } from "../../app/testing";
 import { useAppStore } from "../../store/appStore";
 import { useInspectorStore } from "../../store/inspectorStore";
 import { openSettingsPath, useSettingsUiStore } from "../settings/uiStore";
 import { ContextWindowBreakdown } from "./ContextWindowBreakdown";
+import { liveWindowModel, plannedWindowModel } from "./model/windowModel";
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -34,41 +37,75 @@ afterEach(() => {
 });
 
 describe("ContextWindowBreakdown", () => {
-  it("renders dual-anchor window telemetry, Home two-layer split, compaction badges, and cross-module settings jumps", async () => {
-    const overview = contextOverviewFixture as unknown as ContextOverview;
+  it("live: true-scale telemetry, used composition, share of used and settings jumps", async () => {
+    const model = liveWindowModel(contextOverviewFixture as unknown as ContextOverview);
     await act(async () => {
-      root.render(
-        <ContextWindowBreakdown
-          overview={overview}
-          onOpenConfigPath={openSettingsPath}
-        />,
-      );
+      root.render(<ContextWindowBreakdown model={model} onOpenConfigPath={openSettingsPath} />);
     });
 
     const text = container.textContent ?? "";
-    // Used message tokens (3,697 -> 3.7k) and reference window (32,768 -> 32.8k), never adding reserved (16.4k) into used.
+    // Used (3,697) over the reference window (32,768); reserved is never added to used.
     expect(text).toContain("3.7k");
     expect(text).toContain("32.8k");
     expect(text).toContain("26.2k");
-    expect(text).toContain("80%");
-    // Workspace compaction summary rendered verbatim.
     expect(text).toContain("1 dir collapsed");
-    // Home two-layer baseline vs dynamic sub-rows expanded by default.
-    expect(text).toContain("2.5k");
+    // Rows show localized names, ids and the share of used content.
+    expect(text).toContain(t("context.segmentName.home"));
+    expect(text).toContain("68.7%");
+    // Home's protected baseline reads as a meter prefix, not a Home-only sub-row.
+    expect(text).toContain(t("context.baselinePlus", { tokens: "2.5k" }));
     expect(text).toContain("0 / 4.1k");
+    // Every non-empty segment is part of the composition strip.
+    const strip = container.querySelector('[data-testid="context-composition"]');
+    expect(strip?.children.length).toBe(9);
+    // Empty segments collapse to the slot footer.
+    expect(text).toContain(t("context.emptySegments"));
+    expect(container.querySelector('[data-segment-id="journal"]')).toBeNull();
+    // Exempt segments have no jump target.
+    const identity = container.querySelector('[data-segment-id="identity"]');
+    expect(identity?.querySelector("button")).toBeNull();
 
-    // Clicking the Session config button closes Inspector, switches AppStore to "settings", and focuses "session.context.mode".
-    const sessionConfigBtn = container.querySelector<HTMLButtonElement>(
+    const sessionConfig = container.querySelector<HTMLButtonElement>(
       'button[title*="session.context.mode"]',
     );
-    expect(sessionConfigBtn).not.toBeNull();
+    expect(sessionConfig).not.toBeNull();
     await act(async () => {
-      sessionConfigBtn!.click();
+      sessionConfig!.click();
     });
     expect(useAppStore.getState().activeTab).toBe("settings");
     expect(useSettingsUiStore.getState().page).toBe("session");
-    expect(useSettingsUiStore.getState().focusPath).toBe(
-      "session.context.mode",
-    );
+    expect(useSettingsUiStore.getState().focusPath).toBe("session.context.mode");
+  });
+
+  it("live: selecting a row hands the segment back", async () => {
+    const model = liveWindowModel(contextOverviewFixture as unknown as ContextOverview);
+    const selected: string[] = [];
+    await act(async () => {
+      root.render(
+        <ContextWindowBreakdown model={model} onSelectSegment={(row) => selected.push(row.id)} />,
+      );
+    });
+    const trace = container.querySelector('[data-segment-id="trace"] button');
+    await act(async () => {
+      (trace as HTMLButtonElement).click();
+    });
+    expect(selected).toEqual(["trace"]);
+  });
+
+  it("planned: names the model-limited window, the pool estimate and the floor overcommit", async () => {
+    const model = plannedWindowModel(contextLayoutFixture as unknown as ContextLayout, () => ({
+      kind: "absent",
+    }));
+    await act(async () => {
+      root.render(<ContextWindowBreakdown model={model} onOpenConfigPath={openSettingsPath} />);
+    });
+    const text = container.textContent ?? "";
+    expect(text).toContain(t("context.windowLimitedByModel", { tokens: "262k" }));
+    expect(text).toContain(t("context.poolEstimateShort", { tokens: "2.2k" }));
+    expect(text).toContain(t("context.overcommitShort", { tokens: "14.2k" }));
+    expect(text).toContain(t("context.plan.floor", { share: "1.3k" }));
+    expect(text).toContain(t("context.plan.actualShort"));
+    expect(text).toContain(t("context.note.estimate"));
+    expect(container.querySelector('[data-testid="context-composition"]')).toBeNull();
   });
 });

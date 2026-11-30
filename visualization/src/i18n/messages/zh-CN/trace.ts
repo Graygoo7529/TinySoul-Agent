@@ -268,5 +268,11 @@ export const traceMessages = {
   "trace.generatedChars": "生成字符",
   "trace.upsertedNodes": "新增 / 更新节点",
   "trace.upsertedEdges": "新增 / 更新关系",
-  "trace.retractedRefs": "撤回解释"
+  "trace.retractedRefs": "撤回解释",
+  "trace.organizeMemberTurns": "成员轮次",
+  "trace.organizeEvidence": "依据",
+  "trace.organizeCreated": "新建",
+  "trace.organizeRevised": "修订",
+  "trace.recollectionOmitted": "另有 {count} 项未列出",
+  "trace.characters": "字符"
 } as const;

@@ -76,7 +76,7 @@ test("shared interface edits persist to project TOML and assets use authenticate
     }
     await page.setViewportSize({ width: 420, height: 900 });
     await openSettingsPage(page, "context", locale);
-    await expect(page.getByText(t("settings.currentContextUsage", undefined, locale), { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: t("context.windowHeading", undefined, locale) })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(`context-${locale}-narrow.png`), fullPage: true, animations: "disabled" });
     await openSettingsPage(page, "phase-bindings", locale);
     await expect(page.locator("select").first()).toBeEnabled();

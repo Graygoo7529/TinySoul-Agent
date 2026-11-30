@@ -41,6 +41,13 @@ async function shot(page: Page, name: string, ready: Locator, waitForIdle = true
     }
     await page.evaluate(async () => {
       await document.fonts.ready;
+      const finite = document
+        .getAnimations()
+        .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity);
+      await Promise.race([
+        Promise.allSettled(finite.map((animation) => animation.finished)),
+        new Promise<void>((resolve) => setTimeout(resolve, 800)),
+      ]);
       await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
     });
     const file = path.join(shotsDir, `${name}.png`);
@@ -67,6 +74,7 @@ test("representative page visual review", async ({ page }) => {
   const plainText = `e2e-plain visual review ${runId}`;
   const askText = `e2e-ask visual review ${runId}`;
   const commentText = `e2e-reply-comment visual ${runId}`;
+  const organizeText = `e2e-organize visual review ${runId}`;
   const pageErrors: string[] = [];
   page.on("pageerror", (error) => pageErrors.push(error.message));
 
@@ -106,6 +114,18 @@ test("representative page visual review", async ({ page }) => {
   await expect(darkDrawer).toHaveCount(0);
   await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();
 
+  await dock.getByRole("button", { name: t("chat.collapseQuestion") }).click();
+  const earlierSteps = page.getByRole("button", { name: t("chat.allSteps") });
+  if (await earlierSteps.count()) await earlierSteps.click();
+  const inspectResult = page.locator('[data-activity-gist="result"]').filter({ hasText: "baseline-output-ready" });
+  await expect(inspectResult).toBeVisible({ timeout: BACKEND_WAIT });
+  await inspectResult.getByRole("button", { name: t("common.details"), exact: true }).click();
+  const inspectDialog = page.getByRole("dialog", { name: "workspace.inspect", exact: true });
+  await shot(page, "05b-trace-inspect-disclosure-light", inspectDialog.getByText("baseline-output-ready"), false);
+  await inspectDialog.getByRole("button", { name: t("common.close"), exact: true }).click();
+  const expandQuestion = dock.getByRole("button", { name: t("chat.expandQuestion") });
+  if (await expandQuestion.count()) await expandQuestion.click();
+
   await dock.locator("label", { hasText: "Option B" }).click();
   await dock.getByPlaceholder(t("chat.question.additionalThoughts")).fill(commentText);
   await dock.getByRole("button", { name: t("chat.question.reply"), exact: true }).click();
@@ -119,29 +139,52 @@ test("representative page visual review", async ({ page }) => {
   await shot(page, "06-chat-conversation-dark", finalAnswer);
   await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();
 
+  // Organize today's Session so both SessionOrganizeView and SessionMap v2 are visually verified.
+  await composer.fill(organizeText);
+  await composer.press("Enter");
+  const organizeAnswer = page.locator(".answer-card", { hasText: "Session organized with topics and relations." });
+  await expect(organizeAnswer).toHaveCount(1, { timeout: BACKEND_WAIT });
+  await expect(page.locator(".answer-streaming, .answer-settling")).toHaveCount(0, { timeout: BACKEND_WAIT });
+  await page.locator("main").getByRole("button", { name: t("common.details"), exact: true }).last().click();
+  const traceDrawer = page.locator('aside[role="dialog"]').first();
+  await traceDrawer.getByRole("button", { name: /core\.session\.organize/ }).first().click();
+  const organizeDialog = page.getByRole("dialog", { name: "core.session.organize", exact: true });
+  await shot(page, "07-trace-session-organize-light", organizeDialog.getByText("基线巡检与方案确认"));
+  await organizeDialog.getByRole("button", { name: t("common.close"), exact: true }).click();
+  await expect(organizeDialog).toHaveCount(0);
+
   await page.getByRole("button", { name: t("shell.history"), exact: true }).click();
   const history = page.getByRole("dialog", { name: t("history.title"), exact: true });
   await shot(page, "08-history-days-light", history.getByRole("button", { name: t("history.sessionMapDay") }).first());
   await history.getByRole("button", { name: t("history.sessionMapDay") }).first().click();
   const sessionMap = page.getByRole("dialog", { name: t("history.sessionMap"), exact: true });
-  await shot(page, "09-history-session-map-light", sessionMap.getByRole("heading", { name: t("history.sessionMap") }));
-  await sessionMap.getByRole("button", { name: t("common.close"), exact: true }).click();
+  await shot(page, "09-history-session-map-light", sessionMap.getByText("基线巡检与方案确认"));
+  await sessionMap.getByRole("button", { name: /基线巡检与方案确认/ }).first().click();
+  const topicPanel = page.locator('aside[role="dialog"]').first();
+  await shot(page, "09b-history-topic-detail-light", topicPanel.getByText(t("history.memberTurns")).first());
+  await topicPanel.getByRole("button", { name: t("common.close"), exact: true }).click();
 
   await page.getByTitle(t("shell.settings"), { exact: true }).click();
   await shot(page, "10-settings-overview-light", page.locator("h1", { hasText: t("settings.page.overview.title") }));
 
   const settingsNav = page.locator("main nav").first();
   await settingsNav.getByRole("button", { name: t("settings.page.context.title"), exact: true }).click();
-  await shot(page, "10b-settings-context-light", page.locator("h1", { hasText: t("settings.page.context.title") }));
+  await shot(page, "10b-settings-context-light", page.locator('[data-segment-id="trace"]'));
+  await page.getByRole("button", { name: t("context.scenario.memory_reflection"), exact: true }).click();
+  await shot(page, "10b2-settings-context-memory-light", page.locator('[data-segment-id="workspace_archive"]'));
+  await page.getByTitle(t("shell.switchToDark"), { exact: true }).click();
+  await shot(page, "10b3-settings-context-dark", page.locator('[data-segment-id="workspace_archive"]'));
+  await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();
+  await page.getByRole("button", { name: t("context.scenario.user"), exact: true }).click();
 
   await settingsNav.getByRole("button", { name: t("settings.page.session.title"), exact: true }).click();
-  await shot(page, "10c-settings-session-light", page.locator("h1", { hasText: t("settings.page.session.title") }));
+  await shot(page, "10c-settings-session-light", page.getByRole("button", { name: t("settings.openContextWindow") }));
 
   await settingsNav.getByRole("button", { name: t("settings.page.home.title"), exact: true }).click();
-  await shot(page, "10d-settings-home-light", page.locator("h1", { hasText: t("settings.page.home.title") }));
+  await shot(page, "10d-settings-home-light", page.getByRole("button", { name: t("settings.openContextWindow") }));
 
   await settingsNav.getByRole("button", { name: t("settings.page.workspace.title"), exact: true }).click();
-  await shot(page, "10e-settings-workspace-light", page.locator("h1", { hasText: t("settings.page.workspace.title") }));
+  await shot(page, "10e-settings-workspace-light", page.getByRole("button", { name: t("settings.openContextWindow") }));
 
   await settingsNav.getByRole("button", { name: t("settings.page.llm-models.title"), exact: true }).click();
   await shot(page, "11-settings-llm-models-light", page.locator("h1", { hasText: t("settings.page.llm-models.title") }));
@@ -188,8 +231,8 @@ test("representative page visual review", async ({ page }) => {
 
   await page.setViewportSize({ width: 800, height: 900 });
   await page.getByTitle(t("shell.chat"), { exact: true }).click();
-  await expect(page.locator(".answer-card")).toHaveCount(2, { timeout: BACKEND_WAIT });
-  await shot(page, "21-chat-narrow-800-light", finalAnswer);
+  await expect(page.locator(".answer-card")).toHaveCount(3, { timeout: BACKEND_WAIT });
+  await shot(page, "21-chat-narrow-800-light", organizeAnswer);
   await page.getByTitle(t("shell.settings"), { exact: true }).click();
   await page.getByRole("button", { name: t("settings.nav.label"), exact: true }).click();
   await page.getByRole("button", { name: t("settings.page.overview.title"), exact: true }).click();

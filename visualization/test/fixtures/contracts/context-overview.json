@@ -10,6 +10,7 @@
     "used_message_tokens": 3697
   },
   "generation_id": "generation_1",
+  "scenario": "user",
   "captured_at": "2026-09-29T08:00:00+00:00",
   "turn_id": "contract-turn",
   "measurement": "estimated_tokens",
@@ -24,7 +25,7 @@
         "pool_share": null,
         "target_ratio": null,
         "global_reclaim": false,
-        "config_path": null
+        "config": null
       },
       "compaction": {
         "compressed": false,
@@ -54,7 +55,13 @@
         "pool_share": 0.25,
         "target_ratio": 0.65,
         "global_reclaim": true,
-        "config_path": "session.context.mode"
+        "config": {
+          "mode": "session.context.mode",
+          "pool_share": "session.context.pool_share",
+          "min_tokens": "session.context.min_tokens",
+          "max_tokens": "session.context.max_tokens",
+          "target_ratio": "session.context.target_ratio"
+        }
       },
       "compaction": {
         "compressed": false,
@@ -91,7 +98,7 @@
         "pool_share": null,
         "target_ratio": null,
         "global_reclaim": false,
-        "config_path": null
+        "config": null
       },
       "compaction": {
         "compressed": false,
@@ -121,7 +128,7 @@
         "pool_share": null,
         "target_ratio": null,
         "global_reclaim": false,
-        "config_path": null
+        "config": null
       },
       "compaction": {
         "compressed": false,
@@ -151,7 +158,13 @@
         "pool_share": 0.15,
         "target_ratio": 0.65,
         "global_reclaim": true,
-        "config_path": "home.context.mode"
+        "config": {
+          "mode": "home.context.mode",
+          "pool_share": "home.context.pool_share",
+          "min_tokens": "home.context.min_tokens",
+          "max_tokens": "home.context.max_tokens",
+          "target_ratio": "home.context.target_ratio"
+        }
       },
       "compaction": {
         "compressed": false,
@@ -211,7 +224,7 @@
         "pool_share": null,
         "target_ratio": null,
         "global_reclaim": false,
-        "config_path": null
+        "config": null
       },
       "compaction": {
         "compressed": false,
@@ -245,7 +258,13 @@
         "pool_share": 0.6,
         "target_ratio": 0.6,
         "global_reclaim": true,
-        "config_path": "context.trace.mode"
+        "config": {
+          "mode": "context.trace.mode",
+          "pool_share": "context.trace.pool_share",
+          "min_tokens": "context.trace.min_tokens",
+          "max_tokens": "context.trace.max_tokens",
+          "target_ratio": "context.trace.target_ratio"
+        }
       },
       "compaction": {
         "compressed": false,
@@ -282,7 +301,10 @@
         "pool_share": null,
         "target_ratio": 0.7,
         "global_reclaim": false,
-        "config_path": "context.plan_max_tokens"
+        "config": {
+          "max_tokens": "context.plan_max_tokens",
+          "target_ratio": "context.plan_target_ratio"
+        }
       },
       "compaction": {
         "compressed": false,
@@ -310,9 +332,11 @@
         "effective_max_tokens": 3000,
         "target_tokens": 3000,
         "pool_share": null,
-        "target_ratio": 1.0,
+        "target_ratio": 1,
         "global_reclaim": false,
-        "config_path": "workspace.max_context_tokens"
+        "config": {
+          "max_tokens": "workspace.max_context_tokens"
+        }
       },
       "compaction": {
         "compressed": true,
@@ -342,7 +366,10 @@
         "pool_share": null,
         "target_ratio": 0.65,
         "global_reclaim": false,
-        "config_path": "jobs.max_context_tokens"
+        "config": {
+          "max_tokens": "jobs.max_context_tokens",
+          "target_ratio": "jobs.context_target_ratio"
+        }
       },
       "compaction": {
         "compressed": false,
@@ -372,7 +399,10 @@
         "pool_share": null,
         "target_ratio": 0.7,
         "global_reclaim": false,
-        "config_path": "capabilities.subagent.max_connections_tokens"
+        "config": {
+          "max_tokens": "capabilities.subagent.max_connections_tokens",
+          "target_ratio": "capabilities.subagent.connections_target_ratio"
+        }
       },
       "compaction": {
         "compressed": false,

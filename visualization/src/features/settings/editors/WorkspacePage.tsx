@@ -5,36 +5,27 @@ import { useI18n } from "../../../i18n";
  * and document compose bounds.
  */
 
-import { ArrowUpRight } from "lucide-react";
-
-import { useSettingsUiStore } from "../uiStore";
 import { FieldSection, SettingsPageBody } from "./draftCompositeControls";
+import { ContextBudgetSection, FixedBudgetFields } from "./ContextBudgetSection";
 
 export function WorkspacePage() {
   const { t } = useI18n();
-  const navigateTo = useSettingsUiStore((s) => s.navigateTo);
 
   return (
     <SettingsPageBody>
-      <div className="flex items-center justify-between gap-3 rounded-xl border border-line bg-bg-elev px-4 py-2.5 text-[12px] text-fg-muted">
-        <span>{t("settings.workspaceContextLinkHint")}</span>
-        <button
-          type="button"
-          onClick={() => navigateTo("context", "context.max_window_tokens")}
-          className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 font-medium text-accent transition-colors hover:bg-accent-soft"
-        >
-          {t("settings.openContextWindow")}
-          <ArrowUpRight size={13} />
-        </button>
-      </div>
-
+      <ContextBudgetSection
+        segmentId="workspace"
+        title={t("settings.contextBudget.title", { segment: t("context.segmentName.workspace") })}
+        description={t("settings.workspaceContextBudgetDescription")}
+      >
+        <FixedBudgetFields maxPath="workspace.max_context_tokens" minTokens={128} />
+      </ContextBudgetSection>
       <FieldSection
         title={t("settings.locationCapacity")}
         description={t("settings.theDailyWorkspaceRootAndHowManyResourcesIt")}
         paths={[
           "workspace.root",
           "workspace.max_files",
-          "workspace.max_context_tokens",
           "workspace.default_expand_depth",
           "workspace.max_inspect_chars",
           "workspace.max_create_chars",
@@ -44,7 +35,6 @@ export function WorkspacePage() {
         ]}
         overrides={{
           "workspace.max_files": { min: 1 },
-          "workspace.max_context_tokens": { min: 128 },
           "workspace.default_expand_depth": { min: 1 },
           "workspace.max_inspect_chars": { min: 1024 },
           "workspace.max_create_chars": { min: 1 },

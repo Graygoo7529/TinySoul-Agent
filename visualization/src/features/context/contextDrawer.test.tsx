@@ -166,7 +166,7 @@ describe("openContextDrawer", () => {
     expect(container.textContent).toContain("32.8k");
     expect(container.textContent).toContain("1 dir collapsed");
     expect(container.textContent).toContain(t("context.characterUsage", { count: "11,317" }));
-    expect(container.textContent).toContain(t("context.protectedBaselineSubrow"));
+    expect(container.textContent).toContain(t("context.baselinePlus", { tokens: "2.5k" }));
     // Heap rows summarize installed/available.
     expect(container.textContent).toContain(t("context.heapStatus", { installed: 7, available: 3 }));
     // Only the overview was fetched — segment bodies wait for selection.

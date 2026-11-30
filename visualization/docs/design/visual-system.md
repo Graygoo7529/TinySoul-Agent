@@ -41,6 +41,10 @@
 
 Badge 十色调全部经 token：gray/green/red/yellow/blue/accent 用语义变量，purple/teal/orange/pink 映射到 home/web/execution/memory 域色。组件侧经 `domainHueClasses(domain)`（`components/trace/semantic.tsx`）取静态类名。
 
+### 语境段色（Context segment hues）
+
+Context 窗口条、已用构成细条与段预算行由前端 `segmentPresentation` 表统一映射色相与纹理：有对应行动域的 owner 直接复用域色（`home`、`memory`、`workspace`、`jobs`→`execution`、`trace`→`accent`）；归档工作区（`workspace_archive`）复用 `workspace` 色并叠加斜纹纹理；无行动域的段使用独立 `--seg-*` token（`session` 为 teal、`plan` 为 emerald、`connections` 为 amber，固定文本段 `identity/inputs/journal` 共用 `--seg-neutral-1..3` 中性灰阶），保证同槽相邻段色相清晰可辨且中性灰只用于固定文本段。配置视图的固定上限使用 `.ctx-lane-outline` 轮廓块表达“容量上限而非实占”，弹性池份额与实时已用使用 `.ctx-lane-solid` 实色块。
+
 ### 语义色
 
 `--danger/--success/--warning/--info` 各配 `--*-soft`；状态语义（成功绿、失败红、超时/警示黄、信息蓝）与域色正交——域色表达"谁在行动"，语义色表达"结果如何"。

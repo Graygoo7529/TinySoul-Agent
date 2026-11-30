@@ -14,6 +14,7 @@ import type {
   ConfigScenario,
   Configuration,
   ConfigView,
+  ContextLayout,
   ModelCapabilityLookup,
   NetworkStatus,
   Preset,
@@ -66,6 +67,17 @@ export class ConfigClient {
     options?: RequestOptions,
   ): Promise<ConfigActionsView> {
     return this.transport.get<ConfigActionsView>("/config/actions", {
+      ...options,
+      query: { scenario },
+    });
+  }
+
+  /** GET /v2/config/context?scenario= — activated static Context layout. */
+  context(
+    scenario: ConfigScenario = "user",
+    options?: RequestOptions,
+  ): Promise<ContextLayout> {
+    return this.transport.get<ContextLayout>("/config/context", {
       ...options,
       query: { scenario },
     });

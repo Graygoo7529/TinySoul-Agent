@@ -405,6 +405,12 @@ export function AdvancedFields({ children, paths = [] }: { children: ReactNode; 
 }
 
 export interface FieldOverride {
+  /**
+   * In-context row title (e.g. inside an owner budget card where the catalog
+   * title's owner prefix is redundant). The catalog title stays the label of
+   * search results and diffs.
+   */
+  label?: string;
   /** Fully custom row content (replaces the dispatched control). */
   render?: (api: DraftFieldApi) => ReactNode;
   /** Enum choices override (e.g. code-constrained values the catalog lacks). */
@@ -496,7 +502,7 @@ export function SettingsField({
     }
   }
   return (
-    <FieldRow path={path} api={api}>
+    <FieldRow path={path} api={api} titleOverride={override?.label}>
       {control}
     </FieldRow>
   );

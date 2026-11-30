@@ -15,9 +15,10 @@ import { IconButton } from "../../components/ui/Button";
 import { Badge } from "../../components/ui/Badge";
 import { pushSessionRef } from "./entries";
 import {
+  daySequenceRef,
   flattenClue,
+  localizeHint,
   sessionTurnId,
-  shortRef,
   splitAnnotationClue,
   type DisclosureChild,
 } from "./disclosure";
@@ -99,11 +100,12 @@ export function HintRow({
   onOpenTurn?: (turnId: string) => void;
 }): ReactElement {
   useI18n();
+  const hint = localizeHint(child);
   const turnId = sessionTurnId(child.ref);
-  const clue = splitAnnotationClue(child.clue);
+  const clue = splitAnnotationClue(hint.clue);
   const retracted = clue.status === "retracted";
-  const openDetail = () => pushSessionRef(epoch, day, child.ref, child.title);
-  const compactRef = shortRef(child.ref);
+  const openDetail = () => pushSessionRef(epoch, day, child.ref, hint.title);
+  const compactRef = daySequenceRef(child.ref);
   const showRefPill =
     turnId !== null ||
     child.ref.startsWith("session:node/") ||
@@ -127,10 +129,13 @@ export function HintRow({
               retracted ? "line-through" : ""
             }`}
           >
-            {child.title}
+            {hint.title}
           </span>
           {showRefPill && (
-            <code className="shrink-0 rounded bg-bg-sunken px-1.5 py-0.5 font-mono text-[10.5px] text-fg-faint">
+            <code
+              title={child.ref}
+              className="shrink-0 rounded bg-bg-sunken px-1.5 py-0.5 font-mono text-[10.5px] text-fg-faint"
+            >
               {compactRef}
             </code>
           )}
