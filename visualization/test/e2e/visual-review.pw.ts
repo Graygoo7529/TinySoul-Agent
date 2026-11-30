@@ -265,6 +265,8 @@ test("representative page visual review", async ({ page }) => {
   await page.getByRole("button", { name: t("settings.nav.label"), exact: true }).click();
   await page.getByRole("button", { name: t("settings.page.overview.title"), exact: true }).click();
   await shot(page, "22-settings-narrow-800-light", page.locator("h1", { hasText: t("settings.page.overview.title") }));
+  const footerBox = await page.locator("footer.settings-footer").boundingBox();
+  expect(footerBox?.width ?? 0).toBeGreaterThan(700);
 
   expect(pageErrors, pageErrors.join("\n")).toEqual([]);
 });

@@ -112,6 +112,7 @@ describe("SettingsPage shell", () => {
     expect(text()).toContain(t("settings.overview.running"));
     expect(text()).toContain("Balanced"); // preset summary
     expect(text()).toContain(t("settings.bottom.noChanges"));
+    expect(container.querySelector(".settings-shell > .contents > .settings-footer-area")).not.toBeNull();
   });
 
   it("renders the run-plans page from the overview group", async () => {

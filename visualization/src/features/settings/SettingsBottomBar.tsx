@@ -92,7 +92,7 @@ export function SettingsBottomBar() {
   };
 
   return (
-    <div className="flex min-w-0 flex-col">
+    <div className="settings-footer-area flex min-w-0 flex-col">
       {detailsOpen && draftCount > 0 && (
         <div className="glass-panel animate-glass-in max-h-72 overflow-y-auto border border-b-0 border-line">
           {staleKeys.length > 0 && (

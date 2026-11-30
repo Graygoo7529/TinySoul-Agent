@@ -10,7 +10,7 @@
 }
 .settings-header { grid-area: header; }
 .settings-content { grid-area: content; }
-.settings-footer { grid-area: footer; }
+.settings-footer-area { grid-area: footer; }
 .settings-picker[data-kind="pages"] { grid-area: nav; }
 .settings-picker { min-width: 0; min-height: 0; }
 .settings-picker-panel { display: flex; flex-direction: column; height: 100%; min-height: 0; }

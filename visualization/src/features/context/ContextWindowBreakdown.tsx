@@ -106,13 +106,13 @@ function WindowTelemetry({
   const hoveredRow =
     hoveredId !== null ? (modelRows(model).find((row) => row.id === hoveredId) ?? null) : null;
 
-  return (
+  const card = (
     <div
       role="region"
       aria-label={t("context.windowHeading")}
       data-sticky={sticky || undefined}
-      className={`ui-card rounded-xl border border-line p-4 shadow-card ${
-        sticky ? "glass-elev sticky top-2 z-20" : "bg-bg-elev"
+      className={`ui-card relative rounded-xl border border-line p-4 shadow-card ${
+        sticky ? "glass-elev" : "bg-bg-elev"
       }`}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1.5">
@@ -209,6 +209,12 @@ function WindowTelemetry({
           <CompositionStrip model={model} hoveredId={hoveredId} onHover={onHover} />
         </div>
       )}
+    </div>
+  );
+  if (!sticky) return card;
+  return (
+    <div className="sticky top-0 z-20 -mt-2 pt-2 before:pointer-events-none before:absolute before:-inset-x-1 before:top-0 before:h-3 before:bg-bg-elev">
+      {card}
     </div>
   );
 }
