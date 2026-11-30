@@ -136,5 +136,9 @@ export const contextMessages = {
   "context.note.overcommit": "比例段的保底额度合计超出弹性池 {tokens}：压缩后占用仍可能高于阈值，建议降低保底或增大窗口。",
   "context.note.missingCap": "有段处于固定模式但没有设置上限，应用时会被拒绝。",
   "context.note.pendingApply": "已保存的配置尚未应用，图中按保存值与草稿计算。",
-  "context.note.routingDrafted": "草稿修改了模型或任务链，参考窗口仍按当前运行代的模型窗口计算。"
+  "context.note.routingDrafted": "草稿修改了模型或任务链，参考窗口仍按当前运行代的模型窗口计算。",
+  "context.baselineBadge": "基线 {tokens}",
+  "context.plannedActualGroup": "按实际计入",
+  "context.hoverWindowShare": "占窗口 {percent}",
+  "context.hoverUsedShare": "占已用 {percent}"
 } as const;

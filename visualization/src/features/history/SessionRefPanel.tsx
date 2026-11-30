@@ -31,11 +31,11 @@ import {
   pushSessionRef,
 } from "./entries";
 import {
+  displaySessionRef,
   isAnnotationRef,
   parseAnnotation,
   parseDisclosureItems,
   sessionTurnId,
-  shortRef,
   type AnnotationEdgeView,
   type AnnotationView,
 } from "./disclosure";
@@ -72,6 +72,10 @@ export function SessionRefPanel({
   );
   const parsed = useMemo(() => parseDisclosureItems(seq.items), [seq.items]);
   const coveredSources = useMemo(() => new Set(parsed.sources), [parsed.sources]);
+  const coveredChildRefs = useMemo(
+    () => new Set(parsed.children.map((child) => child.ref)),
+    [parsed.children],
+  );
   const { primaryContent, adjacentEdges } = useMemo(() => {
     const primary: JsonObject[] = [];
     const edges: AnnotationEdgeView[] = [];
@@ -157,6 +161,7 @@ export function SessionRefPanel({
           day={day}
           item={item}
           coveredSources={coveredSources}
+          coveredChildRefs={coveredChildRefs}
         />
       ))}
 
@@ -256,7 +261,7 @@ function RefChip({
       onClick={() => pushSessionRef(epoch, day, ref_)}
       className="inline-flex max-w-full items-center gap-1 rounded-md border border-line bg-bg-elev px-2 py-0.5 font-mono text-[11px] text-fg-muted transition-colors hover:border-line-strong hover:text-fg"
     >
-      <span className="truncate">{shortRef(ref_)}</span>
+      <span className="truncate">{displaySessionRef(ref_, day)}</span>
       <ChevronRight size={10} className="shrink-0 text-fg-faint" />
     </button>
   );
@@ -271,11 +276,13 @@ function ContentCard({
   day,
   item,
   coveredSources,
+  coveredChildRefs,
 }: {
   epoch: number;
   day: string;
   item: JsonObject;
   coveredSources: ReadonlySet<string>;
+  coveredChildRefs: ReadonlySet<string>;
 }): ReactElement {
   useI18n();
   const annotation = parseAnnotation(item);
@@ -286,6 +293,7 @@ function ContentCard({
         day={day}
         item={annotation}
         coveredSources={coveredSources}
+        coveredChildRefs={coveredChildRefs}
       />
     );
   }
@@ -540,15 +548,21 @@ function AnnotationCard({
   day,
   item,
   coveredSources,
+  coveredChildRefs,
 }: {
   epoch: number;
   day: string;
   item: AnnotationView;
   coveredSources: ReadonlySet<string>;
+  coveredChildRefs: ReadonlySet<string>;
 }) {
   const { t } = useI18n();
   const retracted = item.status === "retracted";
   const inlineSources = item.sourceRefs.filter((ref) => !coveredSources.has(ref));
+  const inlineTurns =
+    item.family === "node"
+      ? item.turnRefs.filter((ref) => !coveredChildRefs.has(ref))
+      : [];
   return (
     <div
       className={`rounded-lg border border-accent/30 border-l-2 border-l-accent bg-accent-soft/20 px-3 py-2.5 ${
@@ -570,13 +584,13 @@ function AnnotationCard({
           >
             {item.title}
           </div>
-          {item.turnRefs.length > 0 && (
+          {inlineTurns.length > 0 && (
             <div className="mt-2 space-y-1">
               <div className="text-[10px] font-medium tracking-wide text-fg-faint uppercase">
                 {t("history.memberTurns")}
               </div>
               <div className="flex flex-wrap gap-1.5">
-                {item.turnRefs.map((turnRef) => (
+                {inlineTurns.map((turnRef) => (
                   <RefChip key={turnRef} epoch={epoch} day={day} ref_={turnRef} />
                 ))}
               </div>
@@ -640,7 +654,7 @@ function EndpointChip({
           : "border-line text-fg-muted hover:border-line-strong hover:text-fg"
       }`}
     >
-      <span className="truncate">{shortRef(ref_)}</span>
+      <span className="truncate">{displaySessionRef(ref_, day)}</span>
     </button>
   );
 }

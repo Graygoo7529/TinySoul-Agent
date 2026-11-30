@@ -39,6 +39,8 @@ test("shared interface edits persist to project TOML and assets use authenticate
   await expect(page.getByRole("button", { name: t("settings.theme.dark"), exact: true })).toBeEnabled();
   await page.getByRole("button", { name: t("settings.theme.dark"), exact: true }).click();
   await expect(page.locator("html")).toHaveClass(/dark/);
+  await page.locator('[data-style-option="luminous"]').click();
+  await expect(page.locator("html")).toHaveAttribute("data-ui-style", "luminous");
   await page.locator("select").first().selectOption("serif");
   await page.getByRole("spinbutton").first().fill("16");
   await page.getByRole("spinbutton").first().press("Enter");
@@ -47,6 +49,7 @@ test("shared interface edits persist to project TOML and assets use authenticate
   await expect.poll(() => readFileSync(configPath, "utf-8")).toMatch(/font_size\s*=\s*16/);
   expect(readFileSync(configPath, "utf-8")).toMatch(/font_sans\s*=\s*"serif"/);
   expect(readFileSync(configPath, "utf-8")).toMatch(/theme\s*=\s*"dark"/);
+  expect(readFileSync(configPath, "utf-8")).toMatch(/component_style\s*=\s*"luminous"/);
 
   await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();
   await expect.poll(() => readFileSync(configPath, "utf-8")).toMatch(/theme\s*=\s*"light"/);
@@ -97,6 +100,7 @@ test("shared interface edits persist to project TOML and assets use authenticate
     await second.goto("/");
     await expect(second.locator("html")).toHaveClass(/dark/);
     await expect(second.locator("html")).toHaveAttribute("lang", "en-US");
+    await expect(second.locator("html")).toHaveAttribute("data-ui-style", "luminous");
     await expect.poll(() => second.locator("html").evaluate((element) => (element as HTMLElement).style.getPropertyValue("--ui-font-size"))).toBe("16px");
   } finally {
     await other.close();
@@ -104,6 +108,7 @@ test("shared interface edits persist to project TOML and assets use authenticate
   await page.reload();
   await expect(page.locator("html")).toHaveClass(/dark/);
   await expect(page.locator("html")).toHaveAttribute("lang", "en-US");
+  await expect(page.locator("html")).toHaveAttribute("data-ui-style", "luminous");
   const after = await (await request.get(`${base}/status`, { headers })).json();
   expect(after.runtime.generation_id).toBe(before.runtime.generation_id);
   expect(activations).toEqual([]);

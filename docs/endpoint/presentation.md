@@ -18,6 +18,7 @@ GET 返回：
 | --- | --- |
 | `locale` | `zh-CN` / `en-US`（默认 `zh-CN`） |
 | `theme` | `light` / `dark` |
+| `component_style` | `etched` / `luminous` / `minimal`（默认 `etched`） |
 | `font_sans` | `inter` / `system` / `serif` |
 | `font_mono` | `jetbrains` / `system` / `cascadia` |
 | `font_size` | 整数 12–18 |

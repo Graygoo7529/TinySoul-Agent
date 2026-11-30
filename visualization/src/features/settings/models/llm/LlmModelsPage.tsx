@@ -1,4 +1,4 @@
-import { useI18n } from "../../../../i18n";
+import { localizeCollection, useI18n } from "../../../../i18n";
 import { ModelSelectionList } from "../ModelPicker";
 import {
   useEffect,
@@ -43,7 +43,7 @@ import { NewModelModal } from "./NewModelModal";
 export const ROOT = "llm.models";
 
 export function LlmModelsPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const state = useConfigDraftStore();
   const objects = useMemo(
     () => projectCollection(state, ROOT),
@@ -60,7 +60,8 @@ export function LlmModelsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [state.saved, state.drafts],
   );
-  const collection = state.catalog?.collections.find((item) => item.root === ROOT);
+  const rawCollection = state.catalog?.collections.find((item) => item.root === ROOT);
+  const collection = rawCollection ? localizeCollection(rawCollection, locale) : undefined;
   const tasksCollection = state.catalog?.collections.find(
     (item) => item.root === "llm.tasks",
   );
@@ -100,14 +101,19 @@ export function LlmModelsPage() {
   const currentDeletable = objectDeletable(current, deletePolicy) && writeSource !== null;
   const families = [...new Set(objects.map((item) => stringField(item.value, "family")).filter(Boolean))].sort();
 
-  const items = objects.map((item) => ({ id: item.id, dirty: item.dirty, isNew: item.isNew }));
+  const items = objects.map((item) => ({
+    id: item.id,
+    dirty: item.dirty,
+    isNew: item.isNew,
+    group: stringField(item.value, "family") || undefined,
+  }));
 
   return (
     <>
       <ObjectEditorLayout
         title={t("settings.models")}
         description={
-          collection?.description ??
+          collection?.description ||
           t("settings.providerModelsWithCapabilitiesAndRequestOptions")
         }
         items={items}

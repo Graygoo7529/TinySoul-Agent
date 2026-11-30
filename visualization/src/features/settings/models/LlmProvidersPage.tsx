@@ -1,4 +1,4 @@
-import { t, useI18n, translatedField as matchField } from "../../../i18n";
+import { localizeCollection, t, useI18n, translatedField as matchField } from "../../../i18n";
 import { NetworkPolicyEditor } from "../editors/NetworkPolicyEditor";
 /**
  * LLM Providers settings page (plan §16.1): the provider collection with the
@@ -55,7 +55,7 @@ import {
 const ROOT = "llm.providers";
 
 export function LlmProvidersPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const state = useConfigDraftStore();
   const objects = useMemo(
     () => projectCollection(state, ROOT),
@@ -71,9 +71,10 @@ export function LlmProvidersPage() {
     () => providerCredentialStates(state),
     [state.active, state.saved],
   );
-  const collection = state.catalog?.collections.find(
+  const rawCollection = state.catalog?.collections.find(
     (item) => item.root === ROOT,
   );
+  const collection = rawCollection ? localizeCollection(rawCollection, locale) : undefined;
   const createSource = collection?.createSource ?? "";
   const createSourceAvailable =
     createSource !== "" &&
@@ -111,7 +112,7 @@ export function LlmProvidersPage() {
         colorizeIds
         title={t("settings.providers")}
         description={
-          collection?.description ??
+          collection?.description ||
           t("settings.providersDescription")
         }
         items={objects.map((item) => ({

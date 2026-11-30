@@ -27,16 +27,19 @@ it("serializes saves while keeping newer edits visible and sending only changed 
   endpoint.on("PATCH", route, () => (++writes === 1 ? first.promise : second.promise));
   await refreshInterface();
   updateInterface({ theme: "dark" });
-  updateInterface({ theme: "light", fontSize: 16 });
+  updateInterface({ theme: "light", componentStyle: "minimal", fontSize: 16 });
   expect(writes).toBe(1);
   first.resolve(jsonResponse({ ...config, values: { ...config.values, theme: "dark" } }));
   await vi.waitFor(() => expect(writes).toBe(2));
-  expect(useUiPrefsStore.getState().pending).toEqual({ theme: "light", fontSize: 16 });
-  expect(JSON.parse(endpoint.calls(route, "PATCH")[1].bodyText!)).toEqual({ changes: { theme: "light", font_size: 16 } });
-  second.resolve(jsonResponse({ ...config, values: { ...config.values, font_size: 16 } }));
+  expect(useUiPrefsStore.getState().pending).toEqual({ theme: "light", componentStyle: "minimal", fontSize: 16 });
+  expect(JSON.parse(endpoint.calls(route, "PATCH")[1].bodyText!)).toEqual({
+    changes: { theme: "light", component_style: "minimal", font_size: 16 },
+  });
+  second.resolve(jsonResponse({ ...config, values: { ...config.values, component_style: "minimal", font_size: 16 } }));
   await vi.waitFor(() => expect(useUiPrefsStore.getState().saving).toBe(false));
   expect(useUiPrefsStore.getState().pending).toEqual({});
   expect(useUiPrefsStore.getState().saved.fontSize).toBe(16);
+  expect(useUiPrefsStore.getState().saved.componentStyle).toBe("minimal");
 });
 
 it("retains failed edits until explicit retry or discard; ordinary refresh cannot overwrite them", async () => {

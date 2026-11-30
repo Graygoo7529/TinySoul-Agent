@@ -81,9 +81,9 @@
   /* Context segment hues (features/context/model/segmentPresentation.ts):
      fixed-text segments share one neutral family; owners with an action
      domain keep their domain hue; the rest get distinct non-domain hues */
-  --seg-neutral-1: #94a3b8;
+  --seg-neutral-1: #475569;
   --seg-neutral-2: #64748b;
-  --seg-neutral-3: #cbd5e1;
+  --seg-neutral-3: #94a3b8;
   --seg-session: #14b8a6;
   --seg-plan: #10b981;
   --seg-connections: #e0a106;
@@ -155,7 +155,7 @@
   --domain-memory-soft: rgba(244, 114, 182, 0.13);
   --domain-maintenance: #94a3b8;
   --domain-maintenance-soft: rgba(148, 163, 184, 0.14);
-  --seg-neutral-1: #8b97a8;
+  --seg-neutral-1: #94a3b8;
   --seg-neutral-2: #6b7789;
   --seg-neutral-3: #4b5565;
   --seg-session: #2dd4bf;
@@ -267,16 +267,8 @@ body {
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
-}
-
-/* Glass floating layers: translucent + blurred backdrop over content.
-   Content cards stay solid — glass is reserved for overlays/floaters. */
-.glass-panel {
-  background: var(--glass-bg);
-  backdrop-filter: blur(20px) saturate(115%);
-  -webkit-backdrop-filter: blur(20px) saturate(115%);
 }
 
 /* Calm entrance for floating layers and settings page switches. */
@@ -315,14 +307,6 @@ body {
     0 0 32px rgba(var(--accent-rgb), 0.12);
 }
 
-@keyframes spin-slow {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
-}
-
-.animate-spin-slow {
-  animation: spin-slow 2s linear infinite;
-}
 .animate-fade-in {
   animation: fade-in 0.18s ease-out;
 }
@@ -473,8 +457,11 @@ body {
 .answer-card {
   position: relative;
   overflow: hidden;
-  --etch: color-mix(in srgb, var(--term-green) 22%, var(--line-strong));
-  --frame: color-mix(in srgb, var(--line-strong) 42%, transparent);
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--line-strong) 55%, transparent);
+  padding: 20px 24px;
+  --etch: color-mix(in srgb, var(--term-green) 24%, var(--line-strong));
+  --frame: color-mix(in srgb, var(--line-strong) 34%, transparent);
   background:
     /* L corner marks */
     linear-gradient(var(--etch), var(--etch)) left 7px top 7px / 12px 1px,
@@ -491,14 +478,13 @@ body {
     linear-gradient(var(--frame), var(--frame)) left 4px top 24px / 1px calc(100% - 48px),
     linear-gradient(var(--frame), var(--frame)) right 4px top 24px / 1px calc(100% - 48px),
     /* scanline residue */
-    repeating-linear-gradient(180deg, rgba(15, 23, 42, 0.014) 0 1px, transparent 1px 3px),
-    linear-gradient(180deg, #e8ebf0 0%, #eef0f3 22%);
+    repeating-linear-gradient(180deg, rgba(15, 23, 42, 0.012) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #eaeef3 0%, #f0f2f6 24%);
   background-repeat: no-repeat;
-  border-color: color-mix(in srgb, var(--line-strong) 55%, transparent);
   box-shadow:
-    inset 0 1px 2px rgba(15, 23, 42, 0.07),
-    inset 0 3px 8px rgba(15, 23, 42, 0.045),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.65);
+    inset 0 1px 2px rgba(15, 23, 42, 0.065),
+    inset 0 3px 8px rgba(15, 23, 42, 0.04),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.68);
   transition:
     box-shadow 0.9s ease,
     border-color 0.9s ease;
@@ -1824,13 +1810,400 @@ body {
 }
 .ctx-lane-active {
   filter: brightness(1.12) saturate(1.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
 }
 .ctx-row-glow {
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--c) 45%, transparent),
     0 4px 18px color-mix(in srgb, var(--c) 14%, transparent);
 }
+
+/* ---------------------------------------------------------------------------
+ * Component Style miniatures (Settings → Interface) & global surface presets:
+ * - etched   (default): blueprint grid, recessed L-bracket plate, terminal wipe
+ * - luminous:           aurora wash, specular-rimmed levitation, shimmer ribbon
+ * - minimal:            matte ground, tapered left guide rail, pure ink flow
+ * ------------------------------------------------------------------------- */
+.style-mini-etched {
+  background-image:
+    linear-gradient(rgba(13, 148, 136, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(13, 148, 136, 0.06) 1px, transparent 1px);
+  background-size: 8px 8px;
+}
+.dark .style-mini-etched {
+  background-image:
+    linear-gradient(rgba(45, 212, 191, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(45, 212, 191, 0.06) 1px, transparent 1px);
+  background-size: 8px 8px;
+}
+.style-mini-etched-plate {
+  --mini-etch: color-mix(in srgb, var(--term-green) 42%, var(--line-strong));
+  background-image:
+    linear-gradient(var(--mini-etch), var(--mini-etch)) left 3px top 3px / 6px 1px,
+    linear-gradient(var(--mini-etch), var(--mini-etch)) left 3px top 3px / 1px 6px,
+    linear-gradient(var(--mini-etch), var(--mini-etch)) right 3px top 3px / 6px 1px,
+    linear-gradient(var(--mini-etch), var(--mini-etch)) right 3px top 3px / 1px 6px,
+    linear-gradient(var(--mini-etch), var(--mini-etch)) left 3px bottom 3px / 6px 1px,
+    linear-gradient(var(--mini-etch), var(--mini-etch)) left 3px bottom 3px / 1px 6px,
+    linear-gradient(var(--mini-etch), var(--mini-etch)) right 3px bottom 3px / 6px 1px,
+    linear-gradient(var(--mini-etch), var(--mini-etch)) right 3px bottom 3px / 1px 6px;
+  background-repeat: no-repeat;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+.dark .style-mini-etched-plate {
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+.style-mini-luminous {
+  background-image: radial-gradient(
+    110% 70% at 50% 0%,
+    color-mix(in srgb, var(--accent) 14%, transparent),
+    color-mix(in srgb, var(--info) 6%, transparent) 55%,
+    transparent 85%
+  );
+}
+.style-mini-luminous-card {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 3px 10px rgba(15, 23, 42, 0.08);
+}
+.dark .style-mini-luminous-card {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 4px 12px rgba(0, 0, 0, 0.45);
+}
+.style-mini-aurora-rim {
+  background: linear-gradient(90deg, transparent, var(--accent), var(--hue-violet), var(--info), transparent);
+}
+
+@keyframes aurora-ribbon {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* ---- LUMINOUS component style ---- */
+html[data-ui-style="luminous"] {
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 2px 5px rgba(15, 23, 42, 0.045),
+    0 10px 26px -6px rgba(15, 23, 42, 0.075);
+  --shadow-pop: inset 0 1px 0 rgba(255, 255, 255, 0.82),
+    0 16px 44px -8px rgba(15, 23, 42, 0.18);
+}
+html[data-ui-style="luminous"].dark {
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.11),
+    0 2px 6px rgba(0, 0, 0, 0.42),
+    0 12px 28px -6px rgba(0, 0, 0, 0.48);
+  --shadow-pop: inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 18px 48px -8px rgba(0, 0, 0, 0.65);
+}
+html[data-ui-style="luminous"] .seg-pill {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.85),
+    0 1px 4px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+html[data-ui-style="luminous"].dark .seg-pill {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 2px 8px rgba(0, 0, 0, 0.45);
+}
+html[data-ui-style="luminous"] .chat-grid {
+  background-image: radial-gradient(
+    90% 42% at 50% 0%,
+    rgba(99, 102, 241, 0.065),
+    rgba(14, 165, 233, 0.028) 50%,
+    transparent 82%
+  );
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+html[data-ui-style="luminous"].dark .chat-grid {
+  background-image: radial-gradient(
+    90% 42% at 50% 0%,
+    rgba(129, 140, 248, 0.095),
+    rgba(56, 189, 248, 0.038) 50%,
+    transparent 82%
+  );
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+html[data-ui-style="luminous"] .bubble-user {
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent) 7%, #ffffff),
+    color-mix(in srgb, var(--accent) 11%, var(--bg-elev))
+  );
+  border-color: color-mix(in srgb, var(--accent) 24%, transparent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.88),
+    0 4px 14px -2px rgba(79, 70, 229, 0.1);
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+}
+html[data-ui-style="luminous"].dark .bubble-user {
+  background: linear-gradient(
+    180deg,
+    rgba(129, 140, 248, 0.2),
+    rgba(99, 102, 241, 0.13)
+  );
+  border-color: rgba(129, 140, 248, 0.32);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 6px 18px rgba(0, 0, 0, 0.4),
+    0 0 18px rgba(129, 140, 248, 0.12);
+}
+html[data-ui-style="luminous"] .composer-box:focus-within .composer-prompt {
+  color: var(--accent);
+  text-shadow: 0 0 10px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+html[data-ui-style="luminous"] .composer-input::placeholder {
+  font-family: var(--font-sans);
+  font-size: 13px;
+}
+html[data-ui-style="luminous"] .answer-card {
+  border-radius: 14px;
+  border-color: color-mix(in srgb, var(--accent) 14%, var(--line));
+  background: linear-gradient(180deg, #ffffff 0%, #fafbff 100%);
+  box-shadow: var(--shadow-card);
+  transition:
+    box-shadow 0.45s var(--ease-calm),
+    border-color 0.45s var(--ease-calm);
+}
+html[data-ui-style="luminous"].dark .answer-card {
+  border-color: color-mix(in srgb, var(--accent) 18%, var(--line));
+  background: linear-gradient(180deg, #19202e 0%, #141923 100%);
+  box-shadow: var(--shadow-card);
+}
+html[data-ui-style="luminous"] .answer-card::after {
+  opacity: 0 !important;
+  clip-path: inset(100% 0 0 0) !important;
+  animation: none !important;
+}
+html[data-ui-style="luminous"] .answer-card::before {
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--accent) 28%,
+    var(--hue-violet) 50%,
+    var(--info) 72%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  filter: none;
+  transform: none;
+  opacity: 0;
+  transition: opacity 0.45s var(--ease-calm);
+}
+html[data-ui-style="luminous"] .answer-card.answer-streaming {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+  box-shadow:
+    var(--shadow-card),
+    0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent),
+    0 0 26px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+html[data-ui-style="luminous"] .answer-card.answer-streaming::before {
+  opacity: 1;
+  animation: aurora-ribbon 2.2s linear infinite;
+}
+html[data-ui-style="luminous"] .answer-card.answer-settling::before {
+  opacity: 0;
+  transform: none;
+  animation: none;
+}
+html[data-ui-style="luminous"] .answer-card .md-body pre,
+html[data-ui-style="luminous"] .answer-card .md-body th,
+html[data-ui-style="luminous"] .answer-card .md-body :not(pre) > code {
+  background: var(--code-bg);
+}
+html[data-ui-style="luminous"] .answer-streaming .md-body {
+  color: var(--fg);
+}
+html[data-ui-style="luminous"] .answer-streaming .md-body strong {
+  color: var(--fg);
+}
+html[data-ui-style="luminous"] .answer-streaming .md-body a {
+  color: var(--accent);
+}
+html[data-ui-style="luminous"] .answer-streaming .md-body blockquote {
+  border-left-color: var(--line-strong);
+  color: var(--fg-muted);
+}
+html[data-ui-style="luminous"] .answer-streaming .md-body pre {
+  background: var(--code-bg);
+  border-color: var(--line);
+}
+html[data-ui-style="luminous"] .answer-streaming .md-body pre code {
+  color: var(--fg);
+}
+html[data-ui-style="luminous"] .answer-streaming .md-body :not(pre) > code {
+  background: var(--code-bg);
+  color: var(--accent-strong);
+}
+html[data-ui-style="luminous"].dark .answer-streaming .md-body :not(pre) > code {
+  color: var(--accent);
+}
+html[data-ui-style="luminous"] .answer-streaming .md-body > :last-child::after,
+html[data-ui-style="luminous"] .answer-settling .md-body > :last-child::after {
+  width: 2.5px;
+  height: 1.02em;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--accent), var(--info));
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+html[data-ui-style="luminous"] .answer-streaming .md-body > :last-child::after {
+  animation: caret-blink 1s ease-in-out infinite;
+}
+
+/* ---- MINIMAL component style ---- */
+html[data-ui-style="minimal"] {
+  --shadow-card: none;
+  --focus-glow: 0 0 0 2px var(--accent-soft);
+  --selection-glow: 0 0 0 1px var(--accent);
+}
+html[data-ui-style="minimal"].dark {
+  --shadow-card: none;
+  --focus-glow: 0 0 0 2px var(--accent-soft);
+  --selection-glow: 0 0 0 1px var(--accent);
+}
+html[data-ui-style="minimal"] .seg-pill {
+  box-shadow: none;
+}
+html[data-ui-style="minimal"] .glow-hover:hover {
+  box-shadow: none;
+}
+html[data-ui-style="minimal"] .ctx-track {
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+html[data-ui-style="minimal"] .chat-grid {
+  background-image: none;
+}
+html[data-ui-style="minimal"] .bubble-user {
+  background: var(--bg-sunken);
+  border: 1px solid var(--line);
+  color: var(--fg);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+html[data-ui-style="minimal"].dark .bubble-user {
+  background: var(--bg-elev);
+  border-color: var(--line-strong);
+  color: var(--fg);
+  box-shadow: none;
+}
+html[data-ui-style="minimal"] .composer-box:focus-within .composer-prompt {
+  color: var(--fg-muted);
+  text-shadow: none;
+}
+html[data-ui-style="minimal"] .composer-input::placeholder {
+  font-family: var(--font-sans);
+  font-size: 13px;
+}
+html[data-ui-style="minimal"] .answer-card,
+html[data-ui-style="minimal"].dark .answer-card {
+  overflow: visible;
+  border-radius: 0;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  padding: 2px 4px 2px 18px;
+  transition: none;
+}
+html[data-ui-style="minimal"] .answer-card::after {
+  opacity: 0 !important;
+  clip-path: inset(100% 0 0 0) !important;
+  animation: none !important;
+}
+html[data-ui-style="minimal"] .answer-card::before {
+  inset: 3px auto 3px 0;
+  width: 2px;
+  border-radius: 2px;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--accent) 55%, var(--line-strong)),
+    color-mix(in srgb, var(--line-strong) 35%, transparent)
+  );
+  filter: none;
+  transform: none;
+  opacity: 1;
+  animation: none;
+  transition: background-color 0.25s ease;
+}
+html[data-ui-style="minimal"] .answer-card.answer-streaming {
+  border-color: transparent;
+  box-shadow: none;
+}
+html[data-ui-style="minimal"] .answer-card.answer-streaming::before {
+  background: var(--accent);
+}
+html[data-ui-style="minimal"] .answer-card.answer-settling::before {
+  transform: none;
+  animation: none;
+  opacity: 1;
+}
+html[data-ui-style="minimal"] .answer-card .md-body pre,
+html[data-ui-style="minimal"] .answer-card .md-body th,
+html[data-ui-style="minimal"] .answer-card .md-body :not(pre) > code {
+  background: var(--code-bg);
+}
+html[data-ui-style="minimal"] .answer-card .md-body,
+html[data-ui-style="minimal"] .answer-card .md-body strong,
+html[data-ui-style="minimal"] .answer-card .md-body a,
+html[data-ui-style="minimal"] .answer-card .md-body blockquote,
+html[data-ui-style="minimal"] .answer-card .md-body pre,
+html[data-ui-style="minimal"] .answer-card .md-body pre code,
+html[data-ui-style="minimal"] .answer-card .md-body :not(pre) > code {
+  transition: none;
+}
+html[data-ui-style="minimal"] .answer-streaming .md-body {
+  color: var(--fg);
+}
+html[data-ui-style="minimal"] .answer-streaming .md-body strong {
+  color: var(--fg);
+}
+html[data-ui-style="minimal"] .answer-streaming .md-body a {
+  color: var(--accent);
+}
+html[data-ui-style="minimal"] .answer-streaming .md-body blockquote {
+  border-left-color: var(--line-strong);
+  color: var(--fg-muted);
+}
+html[data-ui-style="minimal"] .answer-streaming .md-body pre {
+  background: var(--code-bg);
+  border-color: var(--line);
+}
+html[data-ui-style="minimal"] .answer-streaming .md-body pre code {
+  color: var(--fg);
+}
+html[data-ui-style="minimal"] .answer-streaming .md-body :not(pre) > code {
+  background: var(--code-bg);
+  color: var(--accent-strong);
+}
+html[data-ui-style="minimal"].dark .answer-streaming .md-body :not(pre) > code {
+  color: var(--accent);
+}
+html[data-ui-style="minimal"] .answer-streaming .md-body > :last-child::after,
+html[data-ui-style="minimal"] .answer-settling .md-body > :last-child::after {
+  width: 1.5px;
+  height: 1.05em;
+  margin-left: 3px;
+  border-radius: 1px;
+  background: var(--accent);
+  box-shadow: none;
+}
+html[data-ui-style="minimal"] .answer-streaming .md-body > :last-child::after {
+  animation: caret-blink 1s step-end infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ctx-lane {
     transition: none;
+  }
+  html[data-ui-style="luminous"] .answer-card.answer-streaming::before,
+  .answer-streaming .md-body > :last-child::after {
+    animation: none;
   }
 }

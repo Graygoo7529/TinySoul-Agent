@@ -41,6 +41,12 @@ class ThemeMode(StrEnum):
     DARK = "dark"
 
 
+class ComponentStyle(StrEnum):
+    ETCHED = "etched"
+    LUMINOUS = "luminous"
+    MINIMAL = "minimal"
+
+
 class InterfaceLocale(StrEnum):
     ZH_CN = "zh-CN"
     EN_US = "en-US"
@@ -85,6 +91,7 @@ def _enum[E: StrEnum](kind: type[E], value: object, field: str) -> E:
 class InterfaceSettings:
     locale: InterfaceLocale = InterfaceLocale.ZH_CN
     theme: ThemeMode = ThemeMode.LIGHT
+    component_style: ComponentStyle = ComponentStyle.ETCHED
     font_sans: SansFont = SansFont.INTER
     font_mono: MonoFont = MonoFont.JETBRAINS
     font_size: int = 14
@@ -96,6 +103,7 @@ class InterfaceSettings:
         for name, kind in (
             ("locale", InterfaceLocale),
             ("theme", ThemeMode),
+            ("component_style", ComponentStyle),
             ("font_sans", SansFont),
             ("font_mono", MonoFont),
             ("density", InterfaceDensity),
@@ -131,6 +139,11 @@ class InterfaceSettings:
         return cls(
             locale=_enum(InterfaceLocale, data.get("locale", defaults.locale), "locale"),
             theme=_enum(ThemeMode, data.get("theme", defaults.theme), "theme"),
+            component_style=_enum(
+                ComponentStyle,
+                data.get("component_style", defaults.component_style),
+                "component_style",
+            ),
             font_sans=_enum(
                 SansFont, data.get("font_sans", defaults.font_sans), "font_sans"
             ),
@@ -149,6 +162,7 @@ class InterfaceSettings:
         return {
             "locale": self.locale.value,
             "theme": self.theme.value,
+            "component_style": self.component_style.value,
             "font_sans": self.font_sans.value,
             "font_mono": self.font_mono.value,
             "font_size": self.font_size,
@@ -162,6 +176,7 @@ class InterfaceSettings:
 class InterfaceSettingsPatch:
     locale: InterfaceLocale | None = None
     theme: ThemeMode | None = None
+    component_style: ComponentStyle | None = None
     font_sans: SansFont | None = None
     font_mono: MonoFont | None = None
     font_size: int | None = None
@@ -177,6 +192,9 @@ class InterfaceSettingsPatch:
             settings,
             locale=self.locale if self.locale is not None else settings.locale,
             theme=self.theme if self.theme is not None else settings.theme,
+            component_style=self.component_style
+            if self.component_style is not None
+            else settings.component_style,
             font_sans=self.font_sans
             if self.font_sans is not None
             else settings.font_sans,

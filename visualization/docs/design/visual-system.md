@@ -69,16 +69,20 @@ Context 窗口条、已用构成细条与段预算行由前端 `segmentPresentat
 - 圆角递进：按钮/徽章 6px（rounded-md）→ 输入/折叠块/行 8px（rounded-lg）→ 卡片/弹窗 12px（rounded-xl）→ 聊天气泡 16px（rounded-2xl，用户去右上、Agent 去左上）。
 - 卡片内边距 16px；步骤栈/列表间距 4–6px。
 
-## 组件风格
+## 组件风格体系（Component Style）
+
+项目共享界面设置（`PresentationService` → `presentation/configs/interface.toml`）通过 `component_style` 提供三套自洽的表面语言，由 `<html data-ui-style="etched | luminous | minimal">` 纯 CSS 选择器驱动，零业务 JSX 分叉，共享完全一致的 DOM 结构、排版层级、密度与领域语义色（`--domain-*`、`--seg-*`、状态色）：
+
+- **`etched` · 科技蚀刻（默认）**：双层蓝图坐标网格（24px/120px）；微晶描边气泡；流式阶段为暗色石墨终端机窗 + 青色准星角标 + 荧光绿块状光标 + 扫描刷新带，结算时蚀刻头自上而下擦除，凝结为 `6px` 圆角的微内凹铭牌（四角荧光绿 L 准星 + 柔和内框线）。
+- **`luminous` · 温润光泽**：顶部径向极光环境柔晕（radial aurora wash）替代方格线；磨砂高光气泡；强化镜面顶缘高光（Specular Rim）与漫反射阴影；流式阶段直接在 `14px` 悬浮卡面上显现正文，配顶部流动极光细带与靛蓝光束光标，结算时柔光收拢定格为通透文档卡（极光凝结）。
+- **`minimal` · 极简阅读**：纯色哑光画布与低饱和素雅气泡，移除多层阴影与光晕；回答区域采用无外框正文流，仅以左侧 `2px` 渐隐导引细线承托，流式阶段以 `1.5px` 主题色细竖线光标直接落墨，代码块与表格保留清爽 `1px` 线框（纸面落墨）。
+
+### 通用组件细节
 
 - **NavRail**：激活 tab 为 bg-active + 左侧 3px accent 指示条；logo 为 aurora 渐变 + shadow-brand。
-- **按钮**：primary（aurora 渐变底白字）/ secondary / ghost / danger / outline 五变体，xs/sm/md 三档高度；发送/停止按钮用 shadow-brand。
+- **按钮**：primary（aurora 渐变底白字）/ secondary / ghost / danger / outline 五变体，xs/sm/md 三档高度；发送/停止按钮用 shadow-brand；分段切换统一使用带弹簧胶囊（`.seg-pill`）的 `SegmentedControl`。
 - **Badge**：soft 底 + 同色文字，十色调全 token 化；domain、状态、level 固定映射（见 `components/trace/semantic.tsx`）。
-- **用户消息**（`.bubble-user`）：浅 tinted 玻璃气泡——accent 8% 实色调和底 + 深靛黑文字（锐利可读；暗色为 accent 深底 16% + 浅靛文字 + 微弱外晕）+ accent 细描边 + 顶部内高光 + 6px 背模糊，与白色回答卡同属亮面体系、协调不抢戏。
-- **会话页背景**（`.chat-grid`）：24px 微网格（浅色/暗色均 2% 透明度），避免纯底单调，不干扰阅读。
-- **Agent 回答卡**：浅色主题为白→极浅蓝灰微渐变 + 顶部内高光 + accent 淡彩柔影的亮面纸感卡；暗色主题为 `.answer-card` 微渐变面（#1a2030→#151a23）+ accent 细描边 + 内高光 + 柔影微光。回答流入期间叠加 accent 柔光与顶部流光扫掠（`answer-streaming`）。
-- **会话面**：用户消息为 `.bubble-user` 浅 tinted 玻璃气泡；Agent 回答卡 bg-elev + shadow-card，`answer-in` 入场（0.5s 上浮 + 去模糊）。
-- **Composer**：e1 抬升输入卡（shadow-card），focus-within 时 accent 边框 + 统一焦点环。
+- **Composer**：e1 抬升输入卡（shadow-card），focus-within 时 accent 边框 + 统一焦点环；提示符 `>` 随组件风格呈现终端绿光、靛蓝微光或克制单色。
 - **输入框**：bg-elev + line 边框；focus 时 accent 边框 + `--focus-ring`，不用 outline。
 - **JSON 树**：等宽 12.5px，key=info、字符串=success、数字=accent、布尔=warning、null=faint；嵌套层级用 hairline 导轨线（`.jt-children` 左边线），行悬停微亮；`defaultExpanded` 全展开（LLM 面板内 JSON 默认展开），Raw/诊断视图显式传 false 保持折叠。
 - **引述块**（intent/reasoning/thinking 呈现）：accent 左边线 + 浅底色（`border-l-2 border-accent/40 bg-bg-sunken/60`），避免大面积 accent 色块并置；`md-calm` 将 Markdown 加粗降为 500，思考文本可读不喧闹。

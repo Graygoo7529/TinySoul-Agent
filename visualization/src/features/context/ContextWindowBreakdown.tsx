@@ -34,10 +34,13 @@ import { formatBytes, segmentStatusLine } from "./segments";
  */
 export function ContextWindowBreakdown({
   model,
+  stickyTelemetry = false,
   onSelectSegment,
   onOpenConfigPath,
 }: {
   model: WindowModel;
+  /** Keep the window telemetry header pinned while scrolling long segment/field lists. */
+  stickyTelemetry?: boolean;
   /** Primary row action (e.g. push SegmentPanel in the Context drawer). */
   onSelectSegment?: (row: SegmentRowModel) => void;
   /** Jump to the owning Settings page for a row's `anchor`. */
@@ -49,7 +52,12 @@ export function ContextWindowBreakdown({
 
   return (
     <div className="space-y-4">
-      <WindowTelemetry model={model} hoveredId={hoveredId} onHover={setHoveredId} />
+      <WindowTelemetry
+        model={model}
+        sticky={stickyTelemetry}
+        hoveredId={hoveredId}
+        onHover={setHoveredId}
+      />
       {rows.length === 0 ? (
         <EmptyState
           icon={<Layers size={26} />}
@@ -80,10 +88,12 @@ export function ContextWindowBreakdown({
 
 function WindowTelemetry({
   model,
+  sticky,
   hoveredId,
   onHover,
 }: {
   model: WindowModel;
+  sticky: boolean;
   hoveredId: string | null;
   onHover: (id: string | null) => void;
 }): ReactElement {
@@ -93,12 +103,17 @@ function WindowTelemetry({
   const used = win.used ?? 0;
   const reference = Math.max(1, win.reference);
   const atTrigger = live && used + win.reserved >= win.trigger;
+  const hoveredRow =
+    hoveredId !== null ? (modelRows(model).find((row) => row.id === hoveredId) ?? null) : null;
 
   return (
     <div
       role="region"
       aria-label={t("context.windowHeading")}
-      className="rounded-xl border border-line bg-bg-elev p-4 shadow-card"
+      data-sticky={sticky || undefined}
+      className={`ui-card rounded-xl border border-line p-4 shadow-card ${
+        sticky ? "glass-elev sticky top-2 z-20" : "bg-bg-elev"
+      }`}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1.5">
         <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
@@ -181,6 +196,9 @@ function WindowTelemetry({
             </>
           )
         )}
+        {hoveredRow !== null && (
+          <HoverTelemetryChip row={hoveredRow} live={live} reference={reference} />
+        )}
       </div>
 
       {live && used > 0 && (
@@ -192,6 +210,49 @@ function WindowTelemetry({
         </div>
       )}
     </div>
+  );
+}
+
+function HoverTelemetryChip({
+  row,
+  live,
+  reference,
+}: {
+  row: SegmentRowModel;
+  live: boolean;
+  reference: number;
+}): ReactElement {
+  const { t } = useI18n();
+  const tokens = live ? row.tokens : row.allocation;
+  const shareText = live
+    ? row.share !== null
+      ? `${t("context.hoverUsedShare", { percent: formatRatio(row.share) })} · ${t(
+          "context.hoverWindowShare",
+          { percent: formatRatio((row.tokens ?? 0) / reference) },
+        )}`
+      : null
+    : row.allocation !== null
+      ? t("context.hoverWindowShare", { percent: formatRatio(row.allocation / reference) })
+      : null;
+
+  return (
+    <span
+      data-testid="context-hover-readout"
+      style={{ "--c": row.presentation.color } as CSSProperties}
+      className="ml-auto inline-flex max-w-full items-center gap-1.5 rounded-md border border-line bg-bg-sunken/80 px-2 py-0.5 text-[11px] text-fg"
+    >
+      <span
+        aria-hidden
+        className={`h-2 w-2 shrink-0 rounded-full ${
+          row.presentation.texture === "hatch" ? "ctx-lane-hatch" : "ctx-lane-solid"
+        }`}
+      />
+      <span className="truncate font-sans font-medium">{row.presentation.label}</span>
+      <span className="text-fg-muted">
+        {tokens !== null ? `${tokens.toLocaleString()} tokens` : t("context.plan.actualShort")}
+      </span>
+      {shareText !== null && <span className="text-fg-faint">· {shareText}</span>}
+    </span>
   );
 }
 
@@ -366,7 +427,9 @@ function SlotGroup({
 }): ReactElement {
   const { t } = useI18n();
   const live = model.source === "live";
-  const visible = group.rows.filter((row) => !row.empty);
+  const nonEmpty = group.rows.filter((row) => !row.empty);
+  const visible = live ? nonEmpty : nonEmpty.filter((row) => row.kind !== "actual");
+  const plannedActual = live ? [] : nonEmpty.filter((row) => row.kind === "actual");
   const empty = group.rows.filter((row) => row.empty);
   const used = model.window.used ?? 0;
   return (
@@ -383,24 +446,61 @@ function SlotGroup({
               : ""}
         </span>
       </div>
-      <div className="space-y-1.5">
-        {visible.map((row) => (
-          <SegmentRow
-            key={row.id}
-            row={row}
-            model={model}
-            highlighted={hoveredId === row.id}
-            onHover={onHover}
-            reserveConfigSlot={onOpenConfigPath !== undefined}
-            onSelect={onSelectSegment !== undefined ? () => onSelectSegment(row) : undefined}
-            onOpenConfig={
-              onOpenConfigPath !== undefined && row.anchor !== null
-                ? () => onOpenConfigPath(row.anchor!)
-                : undefined
-            }
-          />
-        ))}
-      </div>
+      {visible.length > 0 && (
+        <div className="space-y-1.5">
+          {visible.map((row) => (
+            <SegmentRow
+              key={row.id}
+              row={row}
+              model={model}
+              highlighted={hoveredId === row.id}
+              onHover={onHover}
+              reserveConfigSlot={onOpenConfigPath !== undefined}
+              onSelect={onSelectSegment !== undefined ? () => onSelectSegment(row) : undefined}
+              onOpenConfig={
+                onOpenConfigPath !== undefined && row.anchor !== null
+                  ? () => onOpenConfigPath(row.anchor!)
+                  : undefined
+              }
+            />
+          ))}
+        </div>
+      )}
+      {plannedActual.length > 0 && (
+        <div
+          data-testid={`planned-actual-${group.slot}`}
+          className="flex flex-wrap items-center gap-1.5 rounded-xl border border-dashed border-line bg-bg-sunken/35 px-3 py-1.5 text-[11px] text-fg-muted"
+        >
+          <span className="mr-0.5 text-[10.5px] font-medium text-fg-faint">
+            {t("context.plan.actualShort")}
+          </span>
+          {plannedActual.map((row) => {
+            const active = hoveredId === row.id;
+            return (
+              <span
+                key={row.id}
+                data-segment-id={row.id}
+                onMouseEnter={() => onHover(row.id)}
+                onMouseLeave={() => onHover(null)}
+                title={`${row.presentation.label} (${row.id} · ${row.shape}) — ${t("context.plan.actual")}`}
+                style={{ "--c": row.presentation.color } as CSSProperties}
+                className={`inline-flex items-center gap-1.5 rounded-md border bg-bg-elev px-2 py-0.5 transition-colors ${
+                  active ? "ctx-row-glow border-transparent text-fg" : "border-line text-fg-muted"
+                }`}
+              >
+                <span
+                  aria-hidden
+                  className={`h-2 w-2 shrink-0 rounded-full ${
+                    row.presentation.texture === "hatch" ? "ctx-lane-hatch" : "ctx-lane-solid"
+                  }`}
+                />
+                <span className="text-[11.5px] font-medium text-fg">{row.presentation.label}</span>
+                <span className="font-mono text-[10px] text-fg-faint">{row.id}</span>
+              </span>
+            );
+          })}
+        </div>
+      )}
       {empty.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 px-1 text-[11px] text-fg-faint">
           <span>{t("context.emptySegments")}</span>
@@ -491,11 +591,13 @@ export function SegmentRow({
         <BudgetMeter row={row} live={model.source === "live"} />
 
         <span className="shrink-0 text-right font-mono whitespace-nowrap tabular-nums" title={numbers.title}>
-          <span className={`block text-[12px] font-medium ${numbers.tone}`}>
-            {numbers.prefix !== null && (
-              <span className="font-normal text-fg-muted">{numbers.prefix}</span>
+          <span className={`inline-flex items-center justify-end gap-1.5 text-[12px] font-medium ${numbers.tone}`}>
+            {numbers.baselineBadge !== null && (
+              <span className="rounded bg-bg-sunken px-1.5 py-px font-sans text-[10.5px] font-normal text-fg-muted ring-1 ring-line ring-inset">
+                {numbers.baselineBadge}
+              </span>
             )}
-            {numbers.primary}
+            <span>{numbers.primary}</span>
           </span>
           <span className="block text-[10.5px] text-fg-faint">{numbers.secondary}</span>
         </span>
@@ -569,16 +671,16 @@ function rowNumbers(
   row: SegmentRowModel,
   model: WindowModel,
   t: Translate,
-): { prefix: string | null; primary: string; secondary: string; tone: string; title: string } {
+): { baselineBadge: string | null; primary: string; secondary: string; tone: string; title: string } {
   const reference = Math.max(1, model.window.reference);
   if (model.source === "live") {
     const tokens = row.tokens ?? 0;
     const value = row.meterValue ?? tokens;
     const nearCap = row.allocation !== null && row.allocation > 0 && value / row.allocation >= 0.85;
     return {
-      prefix:
+      baselineBadge:
         row.allocation !== null && row.baseline !== null
-          ? `${formatCompactTokens(row.baseline)} + `
+          ? t("context.baselineBadge", { tokens: formatCompactTokens(row.baseline) })
           : null,
       primary:
         row.allocation !== null
@@ -593,7 +695,7 @@ function rowNumbers(
   }
   if (row.allocation === null) {
     return {
-      prefix: null,
+      baselineBadge: null,
       primary: row.missingCap ? "—" : t("context.plan.actualShort"),
       secondary: "",
       tone: row.missingCap ? "text-warning" : "text-fg-faint",
@@ -601,7 +703,7 @@ function rowNumbers(
     };
   }
   return {
-    prefix: null,
+    baselineBadge: null,
     primary: `${row.kind === "pool" ? "≈ " : ""}${formatCompactTokens(row.allocation)}`,
     secondary: formatRatio(row.allocation / reference),
     tone: row.bound === "floor" ? "text-warning" : "text-fg",
@@ -635,7 +737,10 @@ export function BudgetMeter({ row, live }: { row: SegmentRowModel; live: boolean
     >
       <span className="ctx-track absolute inset-0 flex overflow-hidden rounded-full">
         {baselinePct > 0 && (
-          <span style={{ width: `${baselinePct}%` }} className="h-full shrink-0 bg-fg-faint/45" />
+          <span
+            style={{ width: `${baselinePct}%` }}
+            className="h-full shrink-0 border-r border-bg-elev bg-fg-faint/45"
+          />
         )}
         <span
           style={{ width: `${fillPct}%` }}

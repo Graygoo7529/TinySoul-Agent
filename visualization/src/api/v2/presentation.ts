@@ -1,7 +1,10 @@
 /** Project-scoped presentation contracts; independent of Agent generation/day. */
+export type ComponentStyle = "etched" | "luminous" | "minimal";
+
 export interface InterfaceSettings {
   locale: "zh-CN" | "en-US";
   theme: "light" | "dark";
+  component_style: ComponentStyle;
   font_sans: "inter" | "system" | "serif";
   font_mono: "jetbrains" | "system" | "cascadia";
   font_size: number;

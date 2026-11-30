@@ -24,7 +24,7 @@ test.beforeEach(async ({ request }) => {
   const { address, token } = backendConnection();
   const response = await request.patch(`http://${address}/v2/presentation/configs/interface`, {
     headers: { Authorization: `Bearer ${token}` },
-    data: { changes: { locale: "zh-CN", theme: "light" } },
+    data: { changes: { locale: "zh-CN", theme: "light", component_style: "etched" } },
   });
   expect(response.ok()).toBe(true);
 });
@@ -139,6 +139,28 @@ test("representative page visual review", async ({ page }) => {
   await shot(page, "06-chat-conversation-dark", finalAnswer);
   await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();
 
+  // Review Luminous and Minimal component styles across Light and Dark on the conversation canvas.
+  const { address, token } = backendConnection();
+  const setStyle = async (component_style: "etched" | "luminous" | "minimal", theme: "light" | "dark") => {
+    const res = await page.request.patch(`http://${address}/v2/presentation/configs/interface`, {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { changes: { component_style, theme } },
+    });
+    expect(res.ok()).toBe(true);
+    await page.reload();
+    await expect(page.locator("html")).toHaveAttribute("data-ui-style", component_style);
+    await expect(page.locator(".answer-card")).toHaveCount(2, { timeout: BACKEND_WAIT });
+  };
+  await setStyle("luminous", "light");
+  await shot(page, "06b-chat-luminous-light", finalAnswer);
+  await setStyle("luminous", "dark");
+  await shot(page, "06c-chat-luminous-dark", finalAnswer);
+  await setStyle("minimal", "light");
+  await shot(page, "06d-chat-minimal-light", finalAnswer);
+  await setStyle("minimal", "dark");
+  await shot(page, "06e-chat-minimal-dark", finalAnswer);
+  await setStyle("etched", "light");
+
   // Organize today's Session so both SessionOrganizeView and SessionMap v2 are visually verified.
   await composer.fill(organizeText);
   await composer.press("Enter");
@@ -161,13 +183,19 @@ test("representative page visual review", async ({ page }) => {
   await shot(page, "09-history-session-map-light", sessionMap.getByText("基线巡检与方案确认"));
   await sessionMap.getByRole("button", { name: /基线巡检与方案确认/ }).first().click();
   const topicPanel = page.locator('aside[role="dialog"]').first();
-  await shot(page, "09b-history-topic-detail-light", topicPanel.getByText(t("history.memberTurns")).first());
+  await shot(page, "09b-history-topic-detail-light", topicPanel.getByText(t("history.relations")));
   await topicPanel.getByRole("button", { name: t("common.close"), exact: true }).click();
 
   await page.getByTitle(t("shell.settings"), { exact: true }).click();
   await shot(page, "10-settings-overview-light", page.locator("h1", { hasText: t("settings.page.overview.title") }));
 
   const settingsNav = page.locator("main nav").first();
+  await settingsNav.getByRole("button", { name: t("settings.page.interface.title"), exact: true }).click();
+  await shot(page, "10a-settings-interface-light", page.locator('[data-style-option="luminous"]'));
+  await page.getByRole("button", { name: t("settings.theme.dark"), exact: true }).click();
+  await shot(page, "10a2-settings-interface-dark", page.locator('[data-style-option="luminous"]'));
+  await page.getByRole("button", { name: t("settings.theme.light"), exact: true }).click();
+
   await settingsNav.getByRole("button", { name: t("settings.page.context.title"), exact: true }).click();
   await shot(page, "10b-settings-context-light", page.locator('[data-segment-id="trace"]'));
   await page.getByRole("button", { name: t("context.scenario.memory_reflection"), exact: true }).click();

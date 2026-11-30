@@ -54,7 +54,7 @@ Details 的 Activity 恢复倒序、时间、All/Thinking/Actions/Context/Errors
 
 ## Context Inspector
 
-Chat 右上角 Context Inspector 提供四个子页：当前 Context、Session map、已加载 Home、已加载 Memory。当前 Context 总览将 `GET /v2/requests/{request_id}/context` 映射为统一的 `WindowModel`（`live`），经 `ContextWindowBreakdown` 呈现真实比例的参考窗口条（含斜纹预留区与压缩触发刻线）、相对尺度的已用内容构成细条（非零段保留最小可读宽度），以及按 Background / Trace / Working 分组的段本地化名称、预算模式、双水位迷你条（受保护基线前缀、当前占用与回收目标刻线）、占已用内容比例、压缩摘要、空段折叠与配置定位入口；Reflection 情景标明对应情景徽章。进入单段面板后复用同一预算与水位条摘要，并查看已加载引用（含 `memory:current` 活动记忆读取）与渐进披露正文。Home/Memory 子页共用 background 页读取，活动 Turn 显示已安装内容，完成后显示 Session 中的结束快照并标明来源；无活动 Turn 时可读取最近会话。Session map 对后端稳定分组引用做本地化映射，语义注释卡片直接展示节点声明的 `turn_refs` 成员芯片及关系拓扑，空边说明与空证据列表自动省略。标题、ref 和短正文直接呈现，长正文就地展开，子页切换保留展开状态。它不会调用 `read_top`，也不会改变 Agent 的 Context 或 Home/Memory owner 状态。
+Chat 右上角 Context Inspector 提供四个子页：当前 Context、Session map、已加载 Home、已加载 Memory。当前 Context 总览将 `GET /v2/requests/{request_id}/context` 映射为统一的 `WindowModel`（`live`），经 `ContextWindowBreakdown` 呈现真实比例的参考窗口条（含斜纹预留区、压缩触发刻线与悬停即时读数芯片）、相对尺度的已用内容构成细条（非零段保留最小可读宽度），以及按 Background / Trace / Working 分组的段本地化名称、预算模式、双水位迷你条（带分隔缝的受保护基线、当前占用与回收目标刻线）、无歧义 `[基线 X]` 胶囊与动态配额读数、占已用内容比例、压缩摘要、空段折叠与配置定位入口；Reflection 情景标明对应情景徽章。进入单段面板后沿用同一池权重分母、预算水位条与基线胶囊摘要，并查看已加载引用（含 `memory:current` 活动记忆读取）与渐进披露正文。Home/Memory 子页共用 background 页读取，活动 Turn 显示已安装内容，完成后显示 Session 中的结束快照并标明来源；无活动 Turn 时可读取最近会话。Session map 与详情面板对后端稳定分组引用与关联提示做本地化映射，同日引用统一简化为日内序号，下级内容已包含成员轮次条目时解释卡内不再重复罗列裸引用芯片。标题、ref 和短正文直接呈现，长正文就地展开，子页切换保留展开状态。它不会调用 `read_top`，也不会改变 Agent 的 Context 或 Home/Memory owner 状态。
 
 抽屉打开时绑定 Turn 和日期，Session map 使用同一来源日；当前 Context 总览不把历史快照解释成活动语境。旧 Session 没有背景正文时明确提示，不能重新读当前文件冒充旧正文。Markdown 链接保留资源、日期与 Turn 来源。
 
@@ -66,7 +66,7 @@ Reflection 结束后不读取 User Session 背景作为替代；已打开面板�
 - 新 Turn 的初始气泡固定在顶部输入槽；从本地发送、回执绑定到正式输入及 Session 接管保持同一节点和表现 key，只入场一次。不同 Turn 保持独立槽位；未读取其运行快照前不提前展示 LiveStatus。追加与回复保留各自交互位置。
 - `ConversationRows` 负责交互行与回答呈现，`ChatView` 负责当天布局与操作入口，`useConversationScroll` 管理滚动。最新 Turn 在顶沿下 20px 停泊；运行中不追逐卡片底部，仅长回答打字时跟随正文。滚轮和触摸交还用户控制。
 - 回答在活动卡收束后流入，再从 terminal 样式过渡为文档；Session 接管时保持已显示交互的表现身份。历史正文和 reduced-motion 不重播这些动画。
-- 完成栏使用正式状态与交互记录中的 Action 统计；活动记录可附捕获耗时。历史 Session 未提供的耗时和模型用量不以零值代替，留存模型详情从 Trace 按需读取。
+- 完成栏使用正式状态与交互记录中的 Action 统计；当同一挂载轮次上方已展示折叠态 `LiveStatus` 且终态为正常完成时，完成栏省略重复的状态徽章与耗时（异常终态及失败/超时动作计数始终保留），无历史 `LiveStatus` 的 Session 轮次完整展示完成栏。历史 Session 未提供的耗时和模型用量不以零值代替，留存模型详情从 Trace 按需读取。
 - 活动动作只显示有限的语义摘要；完整输入输出、失败诊断和模型消息在 Trace 中按需展开。
 - Trace 的阶段状态、已接受域和耗时来自真实 Phase 事件，模型 token 只统计留存响应，并标明统计范围。
 - 新增功能通过现有 Chat/Trace/Context 组件接入，禁止引入第二套 Turn/Chat 状态机或平行的 v1 事件派生模型。

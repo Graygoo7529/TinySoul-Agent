@@ -35,7 +35,7 @@ export function SegmentedControl<T extends string>({
     <div
       role="group"
       aria-label={ariaLabel}
-      className={`inline-flex rounded-lg border border-line bg-bg-sunken p-0.5 ${className}`}
+      className={`seg-track inline-flex rounded-lg border border-line bg-bg-sunken p-0.5 ${className}`}
     >
       {items.map((item) => {
         const active = item.value === value;
@@ -50,15 +50,15 @@ export function SegmentedControl<T extends string>({
             onClick={() => {
               if (!active) onChange(item.value);
             }}
-            className={`relative rounded-md px-2.5 py-1 text-[12px] font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-45 ${
-              active ? "text-accent" : "text-fg-muted enabled:hover:text-fg"
-            }`}
+            className={`relative rounded-md px-2.5 py-1 text-[12px] font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed ${
+              itemDisabled ? "opacity-45" : ""
+            } ${active ? "text-accent" : "text-fg-muted enabled:hover:text-fg"}`}
           >
             {active && (
               <motion.span
                 layoutId={reduced ? undefined : layoutId}
                 transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                className="absolute inset-0 rounded-md bg-bg-elev shadow-xs ring-1 ring-accent/35"
+                className="seg-pill absolute inset-0 rounded-md bg-bg-elev shadow-xs ring-1 ring-accent/35"
               />
             )}
             <span className="relative z-10">{item.label}</span>

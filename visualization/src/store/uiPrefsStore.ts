@@ -4,6 +4,7 @@ import { useShallow } from "zustand/react/shallow";
 import type { InterfaceSettings } from "../api/v2/presentation";
 
 export type ThemeMode = InterfaceSettings["theme"];
+export type ComponentStyleChoice = InterfaceSettings["component_style"];
 export type LocaleChoice = InterfaceSettings["locale"];
 export type SansFontChoice = InterfaceSettings["font_sans"];
 export type MonoFontChoice = InterfaceSettings["font_mono"];
@@ -12,6 +13,7 @@ export type DensityChoice = InterfaceSettings["density"];
 export interface UiPrefs {
   locale: LocaleChoice;
   theme: ThemeMode;
+  componentStyle: ComponentStyleChoice;
   fontSans: SansFontChoice;
   fontMono: MonoFontChoice;
   fontSize: number;
@@ -24,6 +26,7 @@ export interface UiPrefs {
 export const UI_PREFS_DEFAULTS: UiPrefs = {
   locale: "zh-CN",
   theme: "light",
+  componentStyle: "etched",
   fontSans: "inter",
   fontMono: "jetbrains",
   fontSize: 14,
@@ -66,6 +69,7 @@ export function prefsFromApi(values: InterfaceSettings): UiPrefs {
   return {
     locale: values.locale,
     theme: values.theme,
+    componentStyle: values.component_style ?? "etched",
     fontSans: values.font_sans,
     fontMono: values.font_mono,
     fontSize: values.font_size,
@@ -79,6 +83,7 @@ export function prefsPatchToApi(patch: Partial<UiPrefs>): Partial<InterfaceSetti
   return {
     ...(patch.locale !== undefined && { locale: patch.locale }),
     ...(patch.theme !== undefined && { theme: patch.theme }),
+    ...(patch.componentStyle !== undefined && { component_style: patch.componentStyle }),
     ...(patch.fontSans !== undefined && { font_sans: patch.fontSans }),
     ...(patch.fontMono !== undefined && { font_mono: patch.fontMono }),
     ...(patch.fontSize !== undefined && { font_size: patch.fontSize }),
@@ -123,7 +128,12 @@ export const REDUCED_MOTION_CLASS = "ui-reduced-motion";
  */
 export function applyUiPrefsToDocument(
   prefs: UiPrefs,
-  target?: { style: CSSStyleDeclaration; classList: DOMTokenList },
+  target?: {
+    style: CSSStyleDeclaration;
+    classList: DOMTokenList;
+    dataset?: DOMStringMap;
+    setAttribute?: (name: string, value: string) => void;
+  },
 ): void {
   const element =
     target ?? (document.documentElement as HTMLElement);
@@ -133,4 +143,9 @@ export function applyUiPrefsToDocument(
   element.style.setProperty("--ui-line-height", String(prefs.lineHeight));
   element.style.setProperty("--ui-density", String(DENSITY_SCALE[prefs.density]));
   element.classList.toggle(REDUCED_MOTION_CLASS, prefs.reducedMotion);
+  if (element.setAttribute !== undefined) {
+    element.setAttribute("data-ui-style", prefs.componentStyle);
+  } else if (element.dataset !== undefined) {
+    element.dataset.uiStyle = prefs.componentStyle;
+  }
 }

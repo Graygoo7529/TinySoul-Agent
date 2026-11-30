@@ -11,7 +11,14 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from tinysoul.gateway.presentation import InterfaceDensity, InterfaceLocale, MonoFont, SansFont, ThemeMode
+from tinysoul.gateway.presentation import (
+    ComponentStyle,
+    InterfaceDensity,
+    InterfaceLocale,
+    MonoFont,
+    SansFont,
+    ThemeMode,
+)
 from tinysoul.infra.json import JsonObject, JsonValue
 
 
@@ -26,6 +33,7 @@ class HealthResponse(ContractResponse):
 class InterfaceSettingsResponse(ContractResponse):
     locale: InterfaceLocale
     theme: ThemeMode
+    component_style: ComponentStyle
     font_sans: SansFont
     font_mono: MonoFont
     font_size: int

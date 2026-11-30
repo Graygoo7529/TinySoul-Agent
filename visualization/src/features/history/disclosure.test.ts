@@ -4,6 +4,7 @@ import { t } from "../../i18n";
 import type { JsonObject, JsonValue } from "../../api/v2/json";
 import {
   daySequenceRef,
+  displaySessionRef,
   isAnnotationRef,
   localizeHint,
   parseAnnotation,
@@ -186,6 +187,15 @@ describe("ref identities", () => {
     expect(daySequenceRef("session:edge/2026-09-29/5#body")).toBe("edge #5");
     expect(daySequenceRef("session:node/n1")).toBe("session:node/n1");
     expect(daySequenceRef("session:map")).toBe("session:map");
+  });
+
+  it("displaySessionRef compacts same-day refs and preserves cross-day dates", () => {
+    expect(displaySessionRef("session:turn/2026-09-29/3", "2026-09-29")).toBe("#3");
+    expect(displaySessionRef("session:turn/2026-09-29/1#output", "2026-09-29")).toBe("#1 · output");
+    expect(displaySessionRef("session:node/2026-09-29/2", "2026-09-29")).toBe("node #2");
+    expect(displaySessionRef("session:edge/2026-09-29/5", "2026-09-29")).toBe("edge #5");
+    expect(displaySessionRef("session:turn/2026-09-28/3", "2026-09-29")).toBe("2026-09-28/3");
+    expect(displaySessionRef("session:node/n1", "2026-09-29")).toBe("session:node/n1");
   });
 });
 

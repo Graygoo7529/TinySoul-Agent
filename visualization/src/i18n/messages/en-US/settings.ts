@@ -995,5 +995,17 @@ export const settingsMessages = {
   "settings.contextLayoutUnavailable": "The running generation's Context layout is unavailable ({error}); the fields below remain editable.",
   "settings.workspaceContextBudgetDescription": "Fixed token cap of the workspace tree (and the archived workspace during Memory reflection) in the Working slot; excluded from global reclaim.",
   "settings.jobsContextBudgetDescription": "Fixed token cap of background job state in the Working slot; finished jobs fold when over cap.",
-  "settings.connectionsContextBudgetDescription": "Fixed token cap of subagent connection state in the Working slot; inactive connections fold when over cap."
+  "settings.connectionsContextBudgetDescription": "Fixed token cap of subagent connection state in the Working slot; inactive connections fold when over cap.",
+  "settings.appearanceAndStyle": "Appearance & style",
+  "settings.appearanceAndStyleDescription": "Global light/dark theme and cohesive component surface style, applied immediately and saved with the project.",
+  "settings.componentStyle": "Component style",
+  "settings.componentStyleDescription": "Switches answer cards, chat canvas and surface highlights as one coherent set while keeping semantic colors and layout invariant.",
+  "settings.style.etched.label": "Etched",
+  "settings.style.etched.desc": "Blueprint grid, recessed L-bracket plate and terminal etch wipe",
+  "settings.style.luminous.label": "Luminous",
+  "settings.style.luminous.desc": "Aurora wash, specular-rimmed floating cards and shimmer condensation",
+  "settings.style.minimal.label": "Minimal",
+  "settings.style.minimal.desc": "Matte canvas, tapered left guide rail and frameless ink flow",
+  "settings.openFirstEntry": "Open first entry",
+  "settings.objectGroupSummary": "{group} · {count}"
 } as const;

@@ -5,6 +5,7 @@
   "values": {
     "locale": "en-US",
     "theme": "dark",
+    "component_style": "luminous",
     "font_sans": "inter",
     "font_mono": "jetbrains",
     "font_size": 14,
@@ -15,6 +16,7 @@
   "defaults": {
     "locale": "zh-CN",
     "theme": "light",
+    "component_style": "etched",
     "font_sans": "inter",
     "font_mono": "jetbrains",
     "font_size": 14,

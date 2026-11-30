@@ -40,6 +40,7 @@ import {
   cancelReflection,
 } from "./turnInteractions";
 import { ChatView } from "./ChatView";
+import { turnStatusText } from "../../components/trace/labels";
 import { presentationStore } from "./presentationStore";
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
@@ -844,5 +845,69 @@ describe("ChatView: historical markdown origin", () => {
     });
     expect(useWorkspacePage.getState().day).toBeNull();
     expect(useWorkspacePage.getState().ref).toBe("workspace:docs/spec.md");
+  });
+});
+
+describe("ChatView: TurnFooter completion deduplication", () => {
+  it("omits duplicate normal status/duration when settled LiveStatus is shown, but keeps history and abnormal statuses", async () => {
+    await openLiveTurn([
+      makeInteraction({ id: "i-1", role: "user.input", text: "run check" }),
+      makeInteraction({ id: "act-1", role: "agent.action", action: "workspace.inspect", outcome: "success" }),
+      makeInteraction({ id: "a-1", role: "agent.output", text: "Done." }),
+    ]);
+    await renderChat();
+    act(() => {
+      presentationStore.getState().addEvent({
+        sequence: 1,
+        name: "llm.model.response",
+        level: "model",
+        source: "test",
+        message: "",
+        scope: [{ level: "turn", name: "contract-turn" }],
+        created_at: Date.now() / 1000,
+        payload: { reasoning: { summary: "Checking." } },
+      });
+      useTurnStore.setState({
+        snapshot: { ...runningSnapshot(), state: "finished" },
+        result: { request_id: "contract-turn", turn_id: "contract-turn", active_day: "2026-09-29", status: "answered" },
+      });
+    });
+    const footer = container.querySelector("[data-turn-footer]") as HTMLElement | null;
+    expect(footer).not.toBeNull();
+    expect(footer!.textContent).not.toContain(turnStatusText("answered"));
+    expect(footer!.textContent).toContain(`1 ${t("chat.actionCountUnit")}`);
+    expect(footer!.textContent).toContain(t("common.details"));
+
+    // Abnormal terminal status remains visible even alongside settled LiveStatus.
+    act(() => {
+      useTurnStore.setState({
+        result: { request_id: "contract-turn", turn_id: "contract-turn", active_day: "2026-09-29", status: "stopped" },
+      });
+    });
+    expect(footer!.textContent).toContain(turnStatusText("stopped"));
+  });
+
+  it("retains the status badge on historical Session turns without LiveStatus", async () => {
+    endpoint.get("/v2/session/turns/hist-1", () =>
+      jsonResponse(
+        makeInteractionsPage({
+          ref: "session:turn/hist-1",
+          turn_id: "hist-1",
+          day: "2026-09-28",
+          status: "answered",
+          result: { request_id: "hist-1", turn_id: "hist-1", active_day: "2026-09-28", status: "answered" },
+          items: [
+            makeInteraction({ id: "i-1", role: "user.input", text: "hello" }),
+            makeInteraction({ id: "a-1", role: "agent.output", text: "hi" }),
+          ],
+        }),
+      ),
+    );
+    await act(async () => {
+      await openSessionTurn(epoch, "hist-1", "2026-09-28");
+    });
+    await renderChat();
+    const footer = container.querySelector("[data-turn-footer]") as HTMLElement | null;
+    expect(footer?.textContent).toContain(turnStatusText("answered"));
   });
 });

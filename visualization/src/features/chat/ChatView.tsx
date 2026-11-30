@@ -129,6 +129,7 @@ function ConversationTurn({ epoch, turnId, viewKey, echo, preview, day, activeDa
       {current && <CurrentTurnControls />}
       {result && <ResultSummary result={result} />}
       <TurnFooter epoch={epoch} turnId={turnId} day={day} status={status} items={items}
+        settledHeaderShown={Boolean(activity && detail && (!current || Boolean(status)))}
         elapsedMs={status !== null ? detail?.presentation.activity?.timing.elapsedMs : undefined} />
     </AgentRow>}
   </section>;

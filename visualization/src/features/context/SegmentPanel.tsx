@@ -70,6 +70,8 @@ export interface SegmentContext {
   resolvedReferences: Record<string, ResourceLocator>;
   /** The turn was already known closed when the row was selected. */
   closed: boolean;
+  /** Pool weight denominator from the overview snapshot, so badge percentages match. */
+  weightTotal?: number | null;
 }
 
 export function SegmentPanel({
@@ -137,7 +139,7 @@ export function SegmentPanel({
         )
       )}
 
-      <SegmentBudgetSummary segment={segment} />
+      <SegmentBudgetSummary segment={segment} weightTotal={context.weightTotal ?? null} />
 
       <ShapeSection
         epoch={epoch}
@@ -179,11 +181,13 @@ export function SegmentPanel({
 
 function SegmentBudgetSummary({
   segment,
+  weightTotal,
 }: {
   segment: SegmentView;
+  weightTotal: number | null;
 }): ReactElement {
   const { t } = useI18n();
-  const row = liveSegmentRow(segment, { used: null, weightTotal: null });
+  const row = liveSegmentRow(segment, { used: null, weightTotal });
   const value = row.meterValue ?? segment.tokens;
   const nearCap =
     row.allocation !== null && row.allocation > 0 && value / row.allocation >= 0.85;
@@ -191,7 +195,7 @@ function SegmentBudgetSummary({
   return (
     <div
       style={{ "--c": row.presentation.color } as CSSProperties}
-      className="rounded-xl border border-line bg-bg-elev px-3.5 py-3 shadow-card"
+      className="ui-card rounded-xl border border-line bg-bg-elev px-3.5 py-3 shadow-card"
     >
       <div className="flex items-center gap-3">
         <span
@@ -214,13 +218,21 @@ function SegmentBudgetSummary({
         </span>
         <BudgetMeter row={row} live />
         <span className="shrink-0 text-right font-mono whitespace-nowrap tabular-nums">
-          <span className={`block text-[13px] font-semibold ${nearCap ? "text-warning" : "text-fg"}`}>
+          <span
+            className={`inline-flex items-center justify-end gap-1.5 text-[13px] font-semibold ${
+              nearCap ? "text-warning" : "text-fg"
+            }`}
+          >
             {row.allocation !== null && row.baseline !== null && (
-              <span className="font-normal text-fg-muted">{formatCompactTokens(row.baseline)} + </span>
+              <span className="rounded bg-bg-sunken px-1.5 py-px font-sans text-[10.5px] font-normal text-fg-muted ring-1 ring-line ring-inset">
+                {t("context.baselineBadge", { tokens: formatCompactTokens(row.baseline) })}
+              </span>
             )}
-            {row.allocation !== null
-              ? `${formatCompactTokens(value)} / ${formatCompactTokens(row.allocation)}`
-              : formatCompactTokens(segment.tokens)}
+            <span>
+              {row.allocation !== null
+                ? `${formatCompactTokens(value)} / ${formatCompactTokens(row.allocation)}`
+                : formatCompactTokens(segment.tokens)}
+            </span>
           </span>
           {row.target !== null && (
             <span className="block text-[10.5px] text-fg-faint">

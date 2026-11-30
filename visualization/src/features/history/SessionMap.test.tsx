@@ -392,21 +392,20 @@ describe("SessionRefPanel", () => {
     expect(text).toContain("Discussed the rollout");
     expect(text).toContain("thread");
     expect(text).toContain(t("history.interpretation"));
-    expect(text).toContain(t("history.memberTurns"));
     expect(text).toContain(t("history.relations"));
     expect(text).toContain("clarifies");
     expect(text).toContain(t("trace.content"));
+    // Member turn is already present as a HintRow under Content, so the header card omits duplicate chips.
     expect(text).toContain(t("history.memberTurn"));
-    expect(text).toContain("2026-09-28/1");
+    expect(text).toContain("#1");
     expect(text).toContain(t("history.evidence"));
-    // Covered source_refs appear once under the page-level Evidence section.
+    // Covered source_refs appear once under the page-level Evidence section in same-day short form.
     const evidenceChips = Array.from(container.querySelectorAll("button")).filter(
-      (candidate) => candidate.textContent?.includes("2026-09-28/1#output"),
+      (candidate) => candidate.textContent?.includes("#1 · output"),
     );
     expect(evidenceChips).toHaveLength(1);
-    // The evidence chip carries the compact ref and opens its own page.
     await act(async () => {
-      buttonByText("2026-09-28/1#output").click();
+      buttonByText("#1 · output").click();
     });
     const entries = useInspectorStore.getState().entries;
     expect(entries).toHaveLength(1);

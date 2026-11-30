@@ -4,6 +4,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from pydantic_core import PydanticCustomError
 
 from tinysoul.gateway.presentation import (
+    ComponentStyle,
     InterfaceLocale,
     InterfaceDensity,
     InterfaceSettingsPatch,
@@ -18,6 +19,7 @@ class InterfaceChangesRequest(BaseModel):
 
     locale: InterfaceLocale | None = None
     theme: ThemeMode | None = None
+    component_style: ComponentStyle | None = None
     font_sans: SansFont | None = None
     font_mono: MonoFont | None = None
     font_size: int | None = Field(default=None, strict=True, ge=12, le=18)
@@ -37,6 +39,7 @@ class InterfaceChangesRequest(BaseModel):
         return InterfaceSettingsPatch(
             locale=self.locale,
             theme=self.theme,
+            component_style=self.component_style,
             font_sans=self.font_sans,
             font_mono=self.font_mono,
             font_size=self.font_size,

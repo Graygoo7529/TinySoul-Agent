@@ -1,5 +1,6 @@
 locale = "zh-CN"
 theme = "light"
+component_style = "etched"
 font_sans = "inter"
 font_mono = "jetbrains"
 font_size = 14

@@ -136,5 +136,9 @@ export const contextMessages = {
   "context.note.overcommit": "Pool floors exceed the elastic pool by {tokens}: usage may stay above the trigger after compaction. Lower the floors or enlarge the window.",
   "context.note.missingCap": "A segment is in fixed mode without a cap; applying will be rejected.",
   "context.note.pendingApply": "Saved configuration is not applied yet; the view uses saved and draft values.",
-  "context.note.routingDrafted": "Drafts change models or task chains; the reference window still uses the running generation's model window."
+  "context.note.routingDrafted": "Drafts change models or task chains; the reference window still uses the running generation's model window.",
+  "context.baselineBadge": "Baseline {tokens}",
+  "context.plannedActualGroup": "Counted as used",
+  "context.hoverWindowShare": "{percent} of window",
+  "context.hoverUsedShare": "{percent} of used"
 } as const;

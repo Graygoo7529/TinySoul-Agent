@@ -52,21 +52,30 @@ async function click(text: string) {
   await act(async () => button!.click());
 }
 
-it("projects shared typography and motion into the document", () => {
+it("projects shared typography, component style and motion into the document", () => {
   const target = document.createElement("html");
-  applyUiPrefsToDocument({ ...UI_PREFS_DEFAULTS, fontSize: 16, density: "compact", reducedMotion: true }, target);
+  applyUiPrefsToDocument(
+    { ...UI_PREFS_DEFAULTS, componentStyle: "luminous", fontSize: 16, density: "compact", reducedMotion: true },
+    target,
+  );
   expect(target.style.getPropertyValue("--ui-font-size")).toBe("16px");
   expect(target.style.getPropertyValue("--ui-density")).toBe("0.85");
+  expect(target.getAttribute("data-ui-style")).toBe("luminous");
   expect(target.classList.contains(REDUCED_MOTION_CLASS)).toBe(true);
-  applyUiPrefsToDocument({ ...UI_PREFS_DEFAULTS, fontMono: "cascadia" }, target);
+  applyUiPrefsToDocument({ ...UI_PREFS_DEFAULTS, componentStyle: "minimal", fontMono: "cascadia" }, target);
   expect(target.style.getPropertyValue("--font-mono")).toContain("Cascadia Code");
+  expect(target.getAttribute("data-ui-style")).toBe("minimal");
   expect(target.classList.contains(REDUCED_MOTION_CLASS)).toBe(false);
 });
 
-it("saves theme, typography and motion through the project client and restores shared defaults", async () => {
+it("saves theme, component style, typography and motion through the project client and restores shared defaults", async () => {
   await act(async () => root.render(<InterfacePage />));
   await click("深色");
   expect(config.values.theme).toBe("dark");
+  const luminousRadio = container.querySelector('[data-style-option="luminous"]') as HTMLButtonElement | null;
+  expect(luminousRadio).not.toBeNull();
+  await act(async () => luminousRadio!.click());
+  expect(config.values.component_style).toBe("luminous");
   await click("紧凑");
   const select = container.querySelector("select")!;
   await act(async () => {

@@ -231,6 +231,18 @@ export function daySequenceRef(ref: string): string {
   return match[1] === "turn" ? `#${match[2]}` : `${match[1]} #${match[2]}`;
 }
 
+/**
+ * Compact display form of a Session ref relative to a panel's `day`: same-day
+ * refs shorten to `#2`, `#1 · output`, `node #1`, `edge #3`; cross-day or
+ * undated refs keep {@link shortRef}. Full `ref` stays in `title`.
+ */
+export function displaySessionRef(ref: string, day: string): string {
+  const match = /^session:(turn|node|edge)\/(\d{4}-\d{2}-\d{2})\/([1-9]\d*)(#.*)?$/.exec(ref);
+  if (match === null || match[2] !== day) return shortRef(ref);
+  const suffix = match[4] !== undefined && match[4] !== "" ? ` · ${match[4].slice(1)}` : "";
+  return match[1] === "turn" ? `#${match[3]}${suffix}` : `${match[1]} #${match[3]}${suffix}`;
+}
+
 /** Localized titles/clues of the owner's stable Session map group refs. */
 const GROUP_HINTS: Record<string, { title: MessageId; clue?: MessageId }> = {
   "session:topics": { title: "history.groupTopics", clue: "history.groupTopicsClue" },

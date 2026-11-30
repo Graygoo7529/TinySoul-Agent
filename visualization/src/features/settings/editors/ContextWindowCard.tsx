@@ -45,7 +45,7 @@ export function ContextWindowCard({ children }: { children?: ReactElement }): Re
   const showLive = source === "live" && live.turnId !== null;
 
   return (
-    <Card className="overflow-hidden">
+    <Card>
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-line px-4 py-3">
         <div className="min-w-0">
           <div className="text-sm font-semibold">{t("context.windowHeading")}</div>
@@ -110,13 +110,18 @@ export function ContextWindowCard({ children }: { children?: ReactElement }): Re
           live.overview !== null ? (
             <ContextWindowBreakdown
               model={liveWindowModel(live.overview)}
+              stickyTelemetry
               onOpenConfigPath={openSettingsPath}
             />
           ) : (
             <CardStatus loading={live.loading} error={live.error} />
           )
         ) : planned.model !== null ? (
-          <ContextWindowBreakdown model={planned.model} onOpenConfigPath={openSettingsPath} />
+          <ContextWindowBreakdown
+            model={planned.model}
+            stickyTelemetry
+            onOpenConfigPath={openSettingsPath}
+          />
         ) : (
           <CardStatus
             loading={planned.loading}

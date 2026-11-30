@@ -177,10 +177,17 @@ export function ObjectEditorLayout({
       </aside>}</SettingsPicker>
       <main ref={editor} className="settings-form min-w-0">
         {selected === null ? (
-          <EmptyState
-            title={t("settings.selectObjectTitle", { title })}
-            description={description}
-          />
+          <div className="sticky top-0 flex max-h-[calc(100vh-8rem)] min-h-[320px] items-center justify-center">
+            <EmptyState
+              title={t("settings.selectObjectTitle", { title })}
+              description={description}
+              action={
+                items.length > 0 ? (
+                  <UnselectedOverview items={items} onSelect={onSelect} groupTint={groupTint} />
+                ) : undefined
+              }
+            />
+          </div>
         ) : (
           <>
             <div className="settings-object-header flex min-h-14 flex-wrap items-center gap-3 border-b border-line px-5 py-2.5">
@@ -204,6 +211,59 @@ export function ObjectEditorLayout({
         )}
       </main>
     </div>
+  );
+}
+
+function UnselectedOverview({
+  items,
+  onSelect,
+  groupTint,
+}: {
+  items: ObjectListItem[];
+  onSelect: (id: string) => void;
+  groupTint?: (group: string) => string | undefined;
+}) {
+  const { t } = useI18n();
+  const groups: { name: string; count: number; firstId: string }[] = [];
+  const byGroup = new Map<string, { name: string; count: number; firstId: string }>();
+  for (const item of items) {
+    if (!item.group) continue;
+    const existing = byGroup.get(item.group);
+    if (existing !== undefined) {
+      existing.count += 1;
+    } else {
+      const entry = { name: item.group, count: 1, firstId: item.id };
+      byGroup.set(item.group, entry);
+      groups.push(entry);
+    }
+  }
+  if (groups.length > 0) {
+    return (
+      <div className="flex max-w-md flex-wrap justify-center gap-1.5">
+        {groups.map((group) => {
+          const tint = groupTint?.(group.name);
+          return (
+            <button
+              key={group.name}
+              type="button"
+              onClick={() => onSelect(group.firstId)}
+              style={tint !== undefined ? ({ "--gt": tint } as CSSProperties) : undefined}
+              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-bg-elev px-2.5 py-1 text-[11px] font-medium text-fg-muted transition-colors hover:border-line-strong hover:bg-hover hover:text-fg"
+            >
+              {tint !== undefined && (
+                <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: tint }} />
+              )}
+              <span>{t("settings.objectGroupSummary", { group: group.name, count: group.count })}</span>
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+  return (
+    <Button variant="outline" size="xs" onClick={() => onSelect(items[0]!.id)}>
+      {t("settings.openFirstEntry")}
+    </Button>
   );
 }
 

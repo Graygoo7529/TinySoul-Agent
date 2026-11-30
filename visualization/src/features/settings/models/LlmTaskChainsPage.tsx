@@ -1,4 +1,4 @@
-import { t, useI18n, translatedField as matchField } from "../../../i18n";
+import { localizeCollection, t, useI18n, translatedField as matchField } from "../../../i18n";
 /**
  * LLM Task Chains settings page: ordered model chains with call
  * and recovery parameters. The model order editor picks from the projected
@@ -51,7 +51,7 @@ import { MODEL_CAPABILITIES } from "./capabilities";
 const ROOT = "llm.tasks";
 
 export function LlmTaskChainsPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const state = useConfigDraftStore();
   const objects = useMemo(
     () => projectCollection(state, ROOT),
@@ -63,7 +63,8 @@ export function LlmTaskChainsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [state.saved, state.drafts],
   );
-  const collection = state.catalog?.collections.find((item) => item.root === ROOT);
+  const rawCollection = state.catalog?.collections.find((item) => item.root === ROOT);
+  const collection = rawCollection ? localizeCollection(rawCollection, locale) : undefined;
   const createSource = collection?.createSource ?? "";
   const createSourceAvailable =
     createSource !== "" &&
@@ -100,7 +101,7 @@ export function LlmTaskChainsPage() {
       <ObjectEditorLayout
         title={t("settings.taskChains")}
         description={
-          collection?.description ??
+          collection?.description ||
           t("settings.taskChainsDescription")
         }
         items={objects.map((item) => ({

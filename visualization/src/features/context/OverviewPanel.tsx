@@ -27,7 +27,7 @@ import { openHistoryBrowser } from "../history/entries";
 import { openSettingsPath } from "../settings/uiStore";
 import { useTurnActivity } from "./activity";
 import { ContextWindowBreakdown } from "./ContextWindowBreakdown";
-import { liveWindowModel } from "./model/windowModel";
+import { liveWindowModel, overviewWeightTotal } from "./model/windowModel";
 import { scenarioLabel } from "./model/segmentPresentation";
 import { pushSegment, openContextDrawer } from "./entries";
 import {
@@ -166,6 +166,7 @@ export function ContextOverviewPanel({
                 day: state.overview.day ?? null,
                 resolvedReferences: state.overview.resolved_references,
                 closed,
+                weightTotal: overviewWeightTotal(state.overview),
               });
             }}
             onOpenConfigPath={(configPath) => {

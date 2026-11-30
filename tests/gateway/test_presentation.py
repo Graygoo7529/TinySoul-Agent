@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from tinysoul.gateway.presentation import (
+    ComponentStyle,
     InterfaceLocale,
     InterfaceSettingsPatch,
     PresentationError,
@@ -63,6 +64,29 @@ async def test_legacy_interface_file_without_locale_uses_default(tmp_path: Path)
     document = await PresentationService(tmp_path).configuration("interface")
     assert document.values.locale is InterfaceLocale.ZH_CN
     assert document.values.theme is ThemeMode.DARK
+    assert document.values.component_style is ComponentStyle.ETCHED
+
+
+async def test_component_style_defaults_to_etched_and_persists_variants(
+    tmp_path: Path,
+) -> None:
+    service = PresentationService(tmp_path)
+    assert (
+        await service.configuration("interface")
+    ).values.component_style is ComponentStyle.ETCHED
+    for style in (ComponentStyle.LUMINOUS, ComponentStyle.MINIMAL, ComponentStyle.ETCHED):
+        saved = await service.save_configuration(
+            "interface", InterfaceSettingsPatch(component_style=style)
+        )
+        assert saved.values.component_style is style
+        assert (
+            tomllib.loads(
+                (tmp_path / "presentation/configs/interface.toml").read_text(
+                    encoding="utf-8"
+                )
+            )["component_style"]
+            == style.value
+        )
 
 
 async def test_concurrent_field_updates_preserve_each_other(tmp_path: Path) -> None:
@@ -83,6 +107,7 @@ async def test_concurrent_field_updates_preserve_each_other(tmp_path: Path) -> N
     [
         'locale = "fr-FR"',
         'theme = "unknown"',
+        'component_style = "neon"',
         "font_size = true",
         "font_size = 30",
         "broken [",

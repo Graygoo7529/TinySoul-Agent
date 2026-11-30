@@ -38,27 +38,60 @@ export function BudgetCard({ snapshot }: { snapshot: TurnSnapshot | null }) {
 }
 
 /** Baseline metadata row; status and action outcomes come from owner facts.
-    Duration is optional because archived Session facts do not retain it. */
-export function TurnFooter({ epoch, turnId, day, status, items, elapsedMs }: {
-  epoch: number; turnId: string; day: string | null; status: string | null;
-  items: Interaction[]; elapsedMs?: number;
+    Duration is optional because archived Session facts do not retain it. When
+    the mounted turn already shows a settled `LiveStatus` header above, normal
+    completion status/duration are omitted here so they are not repeated. */
+export function TurnFooter({
+  epoch,
+  turnId,
+  day,
+  status,
+  items,
+  elapsedMs,
+  settledHeaderShown = false,
+}: {
+  epoch: number;
+  turnId: string;
+  day: string | null;
+  status: string | null;
+  items: Interaction[];
+  elapsedMs?: number;
+  settledHeaderShown?: boolean;
 }) {
   useI18n();
   const outcomes = items.filter((item) => typeof item.action === "string" && typeof item.outcome === "string");
   const failed = outcomes.filter((item) => item.outcome === "failed" || item.outcome === "failure").length;
   const timeout = outcomes.filter((item) => item.outcome === "timeout").length;
-  const tone: BadgeTone = status === "failed" ? "red" : status === "answered" || status === "completed" ? "green" : "gray";
+  const normalSettled = status === "answered" || status === "completed";
+  const hideDuplicateStatus = settledHeaderShown && normalSettled;
+  const showStatusBadge = status !== null && !hideDuplicateStatus;
+  const quietRow = !showStatusBadge && outcomes.length === 0;
+  const tone: BadgeTone = status === "failed" ? "red" : normalSettled ? "green" : "gray";
   return (
-    <div className="flex flex-wrap items-center gap-2 px-1 text-[11px] text-fg-faint">
-      {status !== null && <>
-        <Badge tone={tone}>{turnStatusText(status)}</Badge>
-        {elapsedMs !== undefined && <span title={t("chat.elapsedTimeCapturedActivity")}>{formatDuration(0, elapsedMs / 1000)}</span>}
-        {outcomes.length > 0 && <span title={t("chat.actionsRepresentedRetainedInteractionRecord")}>
-          {outcomes.length} {t("chat.actionCountUnit")}{failed > 0 ? t("chat.failedCount", { count: failed }) : ""}{timeout > 0 ? t("chat.timeoutCount", { count: timeout }) : ""}
-        </span>}
-      </>}
-      <Button variant="outline" size="xs" className="ml-auto" onClick={() => openTurnProcess(epoch, turnId, day)}>
-        <PanelRightOpen size={12} /> {t("common.details")}</Button>
+    <div className="flex flex-wrap items-center gap-2 px-1 text-[11px] text-fg-faint" data-turn-footer>
+      {showStatusBadge && (
+        <>
+          <Badge tone={tone}>{turnStatusText(status)}</Badge>
+          {elapsedMs !== undefined && (
+            <span title={t("chat.elapsedTimeCapturedActivity")}>{formatDuration(0, elapsedMs / 1000)}</span>
+          )}
+        </>
+      )}
+      {status !== null && outcomes.length > 0 && (
+        <span title={t("chat.actionsRepresentedRetainedInteractionRecord")}>
+          {outcomes.length} {t("chat.actionCountUnit")}
+          {failed > 0 && <span className="text-danger">{t("chat.failedCount", { count: failed })}</span>}
+          {timeout > 0 && <span className="text-warning">{t("chat.timeoutCount", { count: timeout })}</span>}
+        </span>
+      )}
+      <Button
+        variant={quietRow ? "ghost" : "outline"}
+        size="xs"
+        className={`ml-auto ${quietRow ? "text-fg-faint hover:text-fg" : ""}`}
+        onClick={() => openTurnProcess(epoch, turnId, day)}
+      >
+        <PanelRightOpen size={12} /> {t("common.details")}
+      </Button>
     </div>
   );
 }
@@ -245,7 +278,7 @@ function AnswerCard({
 
   return (
     <motion.div
-      className={`answer-card rounded-sm border px-6 py-5 ${
+      className={`answer-card ${
         typing ? "answer-streaming" : settling ? "answer-settling" : ""
       }`}
       initial={streaming ? { opacity: 0, y: 8, filter: "blur(3px)" } : false}

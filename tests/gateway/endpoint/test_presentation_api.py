@@ -25,7 +25,13 @@ def test_presentation_works_without_agent_binding_and_preserves_values(
         response = client.patch(
             path,
             headers=_auth(),
-            json={"changes": {"locale": "en-US", "theme": "dark"}},
+            json={
+                "changes": {
+                    "locale": "en-US",
+                    "theme": "dark",
+                    "component_style": "luminous",
+                }
+            },
         )
         assert response.status_code == 200
         parsed = PresentationConfigResponse.model_validate_json(
@@ -34,11 +40,14 @@ def test_presentation_works_without_agent_binding_and_preserves_values(
         assert parsed.exists
         assert parsed.values.theme == "dark"
         assert parsed.values.locale == "en-US"
+        assert parsed.values.component_style == "luminous"
+        assert parsed.defaults.component_style == "etched"
         assert (tmp_path / "presentation/configs/interface.toml").is_file()
         second = client.patch(
             path, headers=_auth(), json={"changes": {"font_size": 16}}
         )
         assert second.json()["values"]["theme"] == "dark"
+        assert second.json()["values"]["component_style"] == "luminous"
         assert client.get(path, headers=_auth()).json()["values"]["font_size"] == 16
         assert (
             client.get("/v2/presentation/configs/unknown", headers=_auth()).status_code
@@ -47,6 +56,8 @@ def test_presentation_works_without_agent_binding_and_preserves_values(
         for changes in (
             {"locale": "fr-FR"},
             {"theme": None},
+            {"component_style": "neon"},
+            {"component_style": None},
             {"font_size": True},
             {"font_size": 30},
             {"unknown": 1},

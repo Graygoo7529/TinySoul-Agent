@@ -52,9 +52,19 @@ describe("ContextWindowBreakdown", () => {
     // Rows show localized names, ids and the share of used content.
     expect(text).toContain(t("context.segmentName.home"));
     expect(text).toContain("68.7%");
-    // Home's protected baseline reads as a meter prefix, not a Home-only sub-row.
+    // Home's protected baseline reads as an unambiguous pill next to the dynamic quota.
     expect(text).toContain(t("context.baselinePlus", { tokens: "2.5k" }));
+    expect(text).toContain(t("context.baselineBadge", { tokens: "2.5k" }));
     expect(text).toContain("0 / 4.1k");
+    expect(text).not.toContain("2.5k + 0 / 4.1k");
+    // Hovering a row surfaces an instant telemetry readout in the header card.
+    const homeRow = container.querySelector('[data-segment-id="home"]') as HTMLElement;
+    await act(async () => {
+      homeRow.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    });
+    const hoverReadout = container.querySelector('[data-testid="context-hover-readout"]');
+    expect(hoverReadout?.textContent).toContain(t("context.segmentName.home"));
+    expect(hoverReadout?.textContent).toContain("2,539 tokens");
     // Every non-empty segment is part of the composition strip.
     const strip = container.querySelector('[data-testid="context-composition"]');
     expect(strip?.children.length).toBe(9);
@@ -97,7 +107,13 @@ describe("ContextWindowBreakdown", () => {
       kind: "absent",
     }));
     await act(async () => {
-      root.render(<ContextWindowBreakdown model={model} onOpenConfigPath={openSettingsPath} />);
+      root.render(
+        <ContextWindowBreakdown
+          model={model}
+          stickyTelemetry
+          onOpenConfigPath={openSettingsPath}
+        />,
+      );
     });
     const text = container.textContent ?? "";
     expect(text).toContain(t("context.windowLimitedByModel", { tokens: "262k" }));
@@ -106,6 +122,11 @@ describe("ContextWindowBreakdown", () => {
     expect(text).toContain(t("context.plan.floor", { share: "1.3k" }));
     expect(text).toContain(t("context.plan.actualShort"));
     expect(text).toContain(t("context.note.estimate"));
+    expect(container.querySelector('[data-sticky="true"]')).not.toBeNull();
+    // Exempt/actual segments collapse into a single compact chip bar in planned mode.
+    const compactActual = container.querySelector('[data-testid="planned-actual-background"]');
+    expect(compactActual).not.toBeNull();
+    expect(compactActual?.querySelectorAll("[data-segment-id]").length).toBe(4);
     expect(container.querySelector('[data-testid="context-composition"]')).toBeNull();
   });
 });

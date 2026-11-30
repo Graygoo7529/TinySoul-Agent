@@ -1,6 +1,15 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
+    "ComponentStyle": {
+      "enum": [
+        "etched",
+        "luminous",
+        "minimal"
+      ],
+      "title": "ComponentStyle",
+      "type": "string"
+    },
     "InterfaceDensity": {
       "enum": [
         "compact",
@@ -27,6 +36,9 @@
         "theme": {
           "$ref": "#/$defs/ThemeMode"
         },
+        "component_style": {
+          "$ref": "#/$defs/ComponentStyle"
+        },
         "font_sans": {
           "$ref": "#/$defs/SansFont"
         },
@@ -52,6 +64,7 @@
       "required": [
         "locale",
         "theme",
+        "component_style",
         "font_sans",
         "font_mono",
         "font_size",

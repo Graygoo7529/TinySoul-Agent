@@ -241,16 +241,20 @@ export function liveSegmentRow(
   };
 }
 
+export function overviewWeightTotal(overview: ContextOverview): number {
+  return overview.segments.reduce(
+    (sum, segment) =>
+      segment.budget.mode === "pool_share" ? sum + (segment.budget.pool_share ?? 0) : sum,
+    0,
+  );
+}
+
 export function liveWindowModel(
   overview: ContextOverview,
   locale: Locale = effectiveLocale(),
 ): WindowModel {
   const used = overview.window.used_message_tokens;
-  const weightTotal = overview.segments.reduce(
-    (sum, segment) =>
-      segment.budget.mode === "pool_share" ? sum + (segment.budget.pool_share ?? 0) : sum,
-    0,
-  );
+  const weightTotal = overviewWeightTotal(overview);
   const rows = overview.segments.map((segment) =>
     liveSegmentRow(segment, { used, weightTotal }, locale),
   );

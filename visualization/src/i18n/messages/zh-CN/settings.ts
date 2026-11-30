@@ -995,5 +995,17 @@ export const settingsMessages = {
   "settings.contextLayoutUnavailable": "暂时无法读取当前运行代的语境布局（{error}），下方字段仍可编辑。",
   "settings.workspaceContextBudgetDescription": "Working 槽位中工作区目录树（及 Memory 整理时的归档工作区）的固定 token 上限；不参与全局回收。",
   "settings.jobsContextBudgetDescription": "Working 槽位中后台任务状态的固定 token 上限，超限时折叠已结束的任务。",
-  "settings.connectionsContextBudgetDescription": "Working 槽位中子智能体连接状态的固定 token 上限，超限时折叠非活动连接。"
+  "settings.connectionsContextBudgetDescription": "Working 槽位中子智能体连接状态的固定 token 上限，超限时折叠非活动连接。",
+  "settings.appearanceAndStyle": "外观与风格",
+  "settings.appearanceAndStyleDescription": "全局明暗主题与成套组件表面语言，切换后立即应用并随项目保存。",
+  "settings.componentStyle": "组件风格",
+  "settings.componentStyleDescription": "成套切换回答卡、对话画布与表面高光，语义色与排版结构保持一致。",
+  "settings.style.etched.label": "科技蚀刻",
+  "settings.style.etched.desc": "蓝图方格、四角准星内凹铭牌与终端蚀刻扫光",
+  "settings.style.luminous.label": "温润光泽",
+  "settings.style.luminous.desc": "极光柔晕、镜面顶缘高光悬浮卡与流光凝结",
+  "settings.style.minimal.label": "极简阅读",
+  "settings.style.minimal.desc": "纯净哑光画布、左侧导引细线与无框纸面落墨",
+  "settings.openFirstEntry": "查看首项",
+  "settings.objectGroupSummary": "{group} · {count}"
 } as const;
