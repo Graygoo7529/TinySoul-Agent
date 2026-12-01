@@ -2,7 +2,7 @@ name = "web.search_by_kimi"
 domain = "web"
 
 [tool]
-description = "Find public Web evidence. Basic returns sources; Pro adds relevant passages and optional site/time filters. Oversized evidence is saved to Workspace Markdown."
+description = "Search the public Web for grounded evidence (searched verbatim without automatic query rewriting). Pro mode returns ranked source passages and supports site/time filters; Basic mode returns lightweight source entries. Oversized evidence is saved to Workspace Markdown."
 
 [tool.schema]
 type = "object"
@@ -11,31 +11,32 @@ additionalProperties = false
 
 [tool.schema.properties.query]
 type = "string"
-description = "Specific Web search question or query."
+description = "Verbatim search query: combine specific entities, dates/versions, and angle qualifiers for one information need."
 
 [tool.schema.properties.mode]
 type = "string"
 enum = ["basic", "pro"]
-description = "Use basic for source discovery or pro for supporting passages."
+description = "Search mode: 'pro' (default) returns relevant body passages and allows sites/time_window; 'basic' returns fast source titles, URLs, and snippets."
 
 [tool.schema.properties.limit]
 type = "integer"
 minimum = 1
 maximum = 20
+description = "Maximum number of sources to return (1-20; capped by configured max_results)."
 
 [tool.schema.properties.sites]
 type = "array"
 minItems = 1
 maxItems = 5
 items = {type = "string"}
-description = "Pro only. Match any of these sites."
+description = "Pro only. Restrict results to 1-5 sites or URL prefixes (matched with OR; no whitespace or parentheses)."
 
 [tool.schema.properties.time_window]
 type = "object"
 minProperties = 1
 additionalProperties = false
 properties = {start = {type = "string"}, end = {type = "string"}}
-description = "Pro only. Dates as YYYY, YYYY-MM or YYYY-MM-DD."
+description = "Pro only. Publication date bounds in YYYY, YYYY-MM, or YYYY-MM-DD format (start <= end)."
 
 [semantic]
 use_when = [

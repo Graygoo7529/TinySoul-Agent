@@ -39,21 +39,21 @@ INCOMPLETE_RESPONSE = "Model generation ended before producing a complete respon
 
 # Local model feedback. Used by llm/protocol/responses.py:interpret.
 def unsupported_answer_format(*, answer_format: str) -> str:
-    return f"Unsupported answer format: {answer_format}"
+    return f"Unsupported answer format: {answer_format}."
 
 
 # Local model feedback. Used by llm/protocol/responses.py:_interpret_tool_calls.
-TOOL_CALLS_ARE_DISABLED_FOR_THIS_TASK = "Tool calls are disabled for this task"
+TOOL_CALLS_ARE_DISABLED_FOR_THIS_TASK = "Tool calls are disabled for this task."
 
 # Local model feedback. Used by llm/protocol/responses.py:_interpret_tool_calls.
 EXPECTED_AT_LEAST_ONE_TOOL_CALL = (
-    "This response contained no tool calls. Call a tool available for this task."
+    "No tool calls were returned; call at least one available tool."
 )
 
 
 # Local model feedback. Used by llm/protocol/responses.py:_interpret_tool_calls.
 def unsupported_tool_use(*, tool_use: str) -> str:
-    return f"Unsupported tool use: {tool_use}"
+    return f"Unsupported tool use: {tool_use}."
 
 
 # Local model feedback. Used by llm/protocol/responses.py:_validate_tool_scope.
@@ -63,22 +63,34 @@ def unexpected_tool_call(*, name: str) -> str:
 
 # Local model feedback. Used by llm/protocol/responses.py:_validate_tool_scope.
 def tool_kind_mismatch(*, name: str) -> str:
-    return f"Tool call kind does not match its scope: {name}"
+    return f"Tool call kind does not match its scope: {name}."
+
+
+def _sentence(text: str) -> str:
+    stripped = text.strip()
+    if not stripped:
+        return ""
+    return stripped if stripped[-1] in ".!?" else f"{stripped}."
 
 
 # Supplement instruction and local feedback used by llm/execution/task.py.
 def supplement_forced_tool(forced_name: str) -> str:
-    return f"The calls above have not been executed. Call '{forced_name}' to complete the selection."
+    return (
+        "The tool calls above are held and have not been executed yet. "
+        f"Now call '{forced_name}' to complete the selection so they can proceed together."
+    )
 
 
 def supplement_failure(forced_name: str, called: tuple[str, ...], feedback: str) -> str:
-    return f"Requested {', '.join(called[:8])[:160]} but still need '{forced_name}'. {feedback}"[
-        :512
-    ]
+    names = ", ".join(called[:8])[:160]
+    detail = _sentence(feedback)
+    suffix = f" Follow-up step failed: {detail}" if detail else ""
+    return f"Called {names} without required tool '{forced_name}'.{suffix}"[:512]
 
 
+# Local model feedback. Used by llm/protocol/responses.py:_validate_tool_scope.
 def missing_forced_tool(*, forced_name: str) -> str:
-    return f"Expected forced tool call: {forced_name}"
+    return f"Required tool '{forced_name}' was not called."
 
 
 # Local model feedback. Used by llm/protocol/responses.py:_parse_json_object.

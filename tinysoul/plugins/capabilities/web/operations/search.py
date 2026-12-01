@@ -45,7 +45,7 @@ def search_selection(
             not isinstance(sites, list)
             or not 1 <= len(sites) <= 5
             or not all(
-                isinstance(s, str) and re.fullmatch(r"[^\s()/]+", s) for s in sites
+                isinstance(s, str) and re.fullmatch(r"[^\s()]+", s) for s in sites
             )
         ):
             raise WebProcessingError(
@@ -137,17 +137,28 @@ def _search_markdown(
     mode: str, selection: JsonObject, results: list[JsonObject]
 ) -> str:
     lines = ["# Web Search", "", f"Mode: {mode}", dumps_json(selection)]
-    for row in results:
+    for index, row in enumerate(results, start=1):
         lines.extend(
             (
                 "",
-                f"## {row['title'] or row['url']}",
+                f"## {index}. {row['title'] or row['url']}",
                 str(row["url"]),
-                f"Site: {row['site_name']} · Date: {row['date']} · Authority: {row['authority']}",
-                "",
-                str(row["snippet"]),
             )
         )
+        meta = [
+            f"{label}: {row[key]}"
+            for label, key in (
+                ("Site", "site_name"),
+                ("Date", "date"),
+                ("Authority", "authority"),
+            )
+            if row.get(key)
+        ]
+        if meta:
+            lines.append(" · ".join(meta))
+        snippet = str(row["snippet"]).strip()
+        if snippet:
+            lines.extend(("", snippet))
         chunks = row.get("chunks")
         if isinstance(chunks, list):
             for chunk in chunks:

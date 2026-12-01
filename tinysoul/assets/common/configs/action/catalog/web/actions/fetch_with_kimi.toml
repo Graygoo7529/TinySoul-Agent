@@ -21,5 +21,22 @@ description = "Destination workspace: reference ending in .md."
 type = "boolean"
 description = "Replace the target if it exists. Defaults to false."
 
+[semantic]
+use_when = [
+    "Fetch a known public HTTPS page to Workspace Markdown via the Kimi cloud extractor",
+    "Local extractors (Defuddle or Trafilatura) are unavailable, blocked, or returned no usable output",
+    "Extract readable Markdown from a dynamic or script-heavy public web page"
+]
+avoid_when = [
+    "Need to discover unknown URLs or search across multiple sources first; use web.search_by_kimi",
+    "Enabled local extraction (Defuddle or Trafilatura) is suitable and working",
+    "URL is not a public HTTPS page"
+]
+effects = ["modifying"]
+examples = [
+    "Fetch https://example.com/docs/overview to workspace:web/pages/overview.md via Kimi cloud extraction",
+    "Fallback to cloud Markdown extraction after a local fetch action returned use_fallback"
+]
+
 [execution]
 executor = "web.fetch_with_kimi"

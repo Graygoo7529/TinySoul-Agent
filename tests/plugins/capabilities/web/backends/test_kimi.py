@@ -72,6 +72,8 @@ def test_kimi_rest_failure_facts(monkeypatch, status, kind, reason, disposition)
     ("options", "reason"),
     [
         ({"mode": "basic", "sites": ["example.org"]}, "invalid_search_filter"),
+        ({"sites": ["example.org/docs (draft)"]}, "invalid_search_filter"),
+        ({"sites": ["example.org /docs"]}, "invalid_search_filter"),
         ({"mode": "other"}, "invalid_search_mode"),
         ({"limit": True}, "invalid_search_limit"),
         ({"limit": 7}, "invalid_search_limit"),
@@ -86,6 +88,22 @@ def test_search_owner_constraints(options, reason):
     assert failure.value.reason == reason
     if reason == "invalid_search_limit":
         assert failure.value.constraint == {"max_results": 6}
+
+
+def test_search_pro_allows_site_scheme_and_path_prefixes() -> None:
+    selected, body = search_selection(
+        KimiSearchSettings(),
+        "query",
+        mode="pro",
+        limit=None,
+        sites=["https://platform.kimi.com/docs", "github.com/moonshotai"],
+        time_window=None,
+    )
+    assert selected.value == "pro"
+    assert body["sites"] == [
+        "https://platform.kimi.com/docs",
+        "github.com/moonshotai",
+    ]
 
 
 @pytest.mark.integration

@@ -21,7 +21,7 @@
 | [plugins/memory.py](plugins/memory.py) | Memory 背景入口标题/说明，以及活动记忆和持久文档操作反馈 | `plugins/memory/background.py`、`actions/`、`engine.py` |
 | [plugins/session.py](plugins/session.py) | Session 按 Turn 排列的历史、地图导航、折叠提示，以及 Organize 校验和来源引用反馈 | `plugins/session/views/background.py`、`annotations/models.py`、`engine.py`、`views/inspection.py` |
 | [plugins/execution.py](plugins/execution.py) | shell/script Action 的局部反馈 | `plugins/execution/actions.py` |
-| [plugins/capabilities/web.py](plugins/capabilities/web.py) | Kimi worker 独立请求的 system 提示，以及 Web Action 反馈 | `plugins/capabilities/web/backends/worker.py`、`actions.py` |
+| [plugins/capabilities/web.py](plugins/capabilities/web.py) | Web 搜索、页面发现与网页提取的局部反馈和溢出提示 | `plugins/capabilities/web/`（`service.py`、`actions.py`、`operations/`、`backends/`） |
 | [plugins/capabilities/resource.py](plugins/capabilities/resource.py) | Resource Action 的局部反馈 | `plugins/capabilities/resource/actions.py` |
 | [plugins/capabilities/subagent.py](plugins/capabilities/subagent.py) | ACP 委派引用包装和本地请求反馈 | `plugins/capabilities/subagent/engine.py`、`actions.py`、`acp/connection.py`、`jobs/backend.py` |
 | [plugins/capabilities/expand.py](plugins/capabilities/expand.py) | MCP expand 本地请求、连接和能力范围反馈 | `plugins/capabilities/expand/actions.py`、`engine.py`、`mcp/client.py` |

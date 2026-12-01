@@ -151,8 +151,8 @@ def test_enabled_kimi_search_requires_independent_credential() -> None:
             ActionFailureDisposition.RETRY_SAME,
         ),
         (
-            "provider_request_failed",
-            {"error_type": "AuthenticationError"},
+            "provider_auth_failed",
+            {"status_code": 401},
             ActionFailureDisposition.STOP,
         ),
         (

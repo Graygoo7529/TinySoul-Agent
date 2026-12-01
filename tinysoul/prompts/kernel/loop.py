@@ -76,7 +76,7 @@ PHASE2_EXPECTED_OUTPUT = (
 )
 
 # Model instruction or presentation. Used by kernel/loop/prompts.py:phase1_task_prompt, kernel/loop/prompts.py:phase2_task_prompt.
-PREVIOUS_FEEDBACK_HEADING = "Previous cycle feedback:\n"
+PREVIOUS_FEEDBACK_HEADING = "# Cycle Feedback\n"
 
 # Model instruction. Used by kernel/loop/prompts.py:_turn_guide_blocks.
 TURN_GUIDANCE_HEADING = "# Turn Guidance\n"
@@ -105,29 +105,39 @@ NO_DOMAIN_SELECTED = "Phase1 did not select any action domain."
 # Model instruction or presentation. Used by kernel/loop/phases/tasks.py:_task_result_feedback.
 INVALID_PHASE_OUTPUT = "LLM task output did not satisfy the phase protocol."
 
+def _sentence(text: str) -> str:
+    stripped = text.strip()
+    if not stripped:
+        return ""
+    return stripped if stripped[-1] in ".!?" else f"{stripped}."
+
+
 # Model context feedback. Used by kernel/loop/phases/phase1.py.
 def phase1_task_failure(*, feedback: str) -> str:
+    cause = _sentence(feedback)
     return (
-        "Phase1 did not complete; this response's Context controls were not applied. "
-        f"Cause: {feedback} Select the needed action domains in Phase1; "
-        "concrete action calls are generated in Phase2."
+        "Phase1 did not complete, so Context controls from that attempt were not applied. "
+        f"Cause: {cause} Call select_action_domains (alongside any still-needed Context controls) "
+        "in Phase1; concrete action calls belong in Phase2."
     )
 
 
 # Model context feedback. Used by kernel/loop/phases/phase1.py.
 def phase1_domain_failure(*, feedback: str) -> str:
+    cause = _sentence(feedback)
     return (
-        "Phase1 did not complete; this response's Context controls were not applied. "
-        f"Cause: {feedback} Call select_action_domains with the domains needed for "
-        "this Cycle; use the available Context controls when needed."
+        "Phase1 did not complete, so Context controls from that attempt were not applied. "
+        f"Cause: {cause} Call select_action_domains once with valid available domain names "
+        "(alongside any still-needed Context controls)."
     )
 
 
 # Model context feedback. Used by kernel/loop/phases/phase2.py.
 def phase2_task_failure(*, feedback: str, domains: tuple[str, ...]) -> str:
+    cause = _sentence(feedback)
     return (
         "Phase2 did not complete; no Action from this response was accepted or "
-        f"executed. Cause: {feedback} Selected domains: {', '.join(domains)}. "
+        f"executed. Cause: {cause} Selected domains: {', '.join(domains)}. "
         "In the next Cycle, select the domains needed for the intended actions "
         "and use their current tool definitions in Phase2."
     )

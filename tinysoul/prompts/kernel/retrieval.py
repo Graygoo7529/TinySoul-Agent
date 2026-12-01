@@ -415,7 +415,7 @@ def inspect_page(
         for name, target, text, coverage in items
     )
     parts.append(
-        f"Continue with the same {'ref and query' if has_query else 'ref'} and continuation: {continuation}"
+        f"More content; pass the same {'ref and query' if has_query else 'ref'} with continuation: {continuation}"
         if continuation
         else "End of this selection."
     )

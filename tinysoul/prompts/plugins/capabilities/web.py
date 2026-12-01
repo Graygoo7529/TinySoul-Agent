@@ -99,14 +99,14 @@ def query_too_long(*, actual: int, limit: int) -> str:
 KIMI_WEB_CREDENTIAL_IS_UNAVAILABLE = "Kimi Web credential is unavailable"
 
 # Kimi REST client and search parameter validation.
-KIMI_INVALID_RESPONSE = "Kimi Web returned invalid evidence."
-KIMI_NETWORK_FAILURE = "Kimi Web did not complete the network request."
-KIMI_ENDPOINT_FAILURE = "Kimi Web could not use the configured endpoint."
-KIMI_INVALID_MODE = "Choose basic or pro search."
-KIMI_PRO_ONLY = "Use pro search for site or time filters, or omit the filters."
-KIMI_INVALID_SITES = "Provide one to five site names without whitespace or parentheses."
+KIMI_INVALID_RESPONSE = "Kimi Web returned an invalid response payload."
+KIMI_NETWORK_FAILURE = "Kimi Web could not complete the network request."
+KIMI_ENDPOINT_FAILURE = "Kimi Web could not reach the configured endpoint."
+KIMI_INVALID_MODE = "Search mode must be 'basic' or 'pro'."
+KIMI_PRO_ONLY = "Site and time_window filters require mode='pro'; switch to mode='pro' or omit those filters."
+KIMI_INVALID_SITES = "Provide 1 to 5 non-empty site filters (e.g. 'docs.python.org' or 'github.com/org') without whitespace or parentheses."
 KIMI_INVALID_WINDOW = (
-    "Use start or end dates as YYYY, YYYY-MM or YYYY-MM-DD, in chronological order."
+    "Use start or end dates in YYYY, YYYY-MM, or YYYY-MM-DD format with start <= end."
 )
 
 
@@ -115,17 +115,27 @@ def kimi_limit(limit: int) -> str:
 
 
 def kimi_http_failure(status: int, reason: str) -> str:
-    hint = {
-        "url_rejected_by_provider": "Choose another public page.",
-        "no_usable_output": "No readable page; try another extractor or source.",
-        "provider_auth_failed": "Check the Kimi Web account or credentials.",
-        "provider_request_rejected": "Check the query, filters or target URL.",
-    }.get(reason, "The request did not succeed.")
+    if reason == "url_rejected_by_provider":
+        hint = "The provider rejected this URL under security policy; choose another public page."
+    elif reason == "no_usable_output":
+        hint = "No readable Markdown was found for this URL; try another extractor or source."
+    elif reason == "provider_auth_failed":
+        hint = "Authentication or account access failed; stop using Kimi Web in this Turn."
+    elif reason == "provider_request_rejected":
+        hint = "Check the query, search filters, or target URL before retrying."
+    elif status == 429:
+        hint = "Rate or concurrency limit reached; retry once if needed or continue from existing evidence."
+    elif status in (408, 504):
+        hint = "The remote request timed out; retry once or narrow the request."
+    elif 500 <= status <= 599:
+        hint = "Temporary remote service failure; retry once if needed."
+    else:
+        hint = "The endpoint rejected the request; stop calling this capability in the current Turn."
     return f"Kimi Web returned HTTP {status}. {hint}"
 
 
 def search_overflow(ref: str) -> str:
-    return f"Read the complete sources and passages at {ref}."
+    return f"Complete sources and passages were saved to {ref}; inspect it only if the inline preview is insufficient."
 
 
 # Stable local feedback via WebProcessingError/WebProcessTimeout to ActionResult.

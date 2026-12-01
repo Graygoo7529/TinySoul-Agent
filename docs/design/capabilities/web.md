@@ -46,11 +46,11 @@ Defuddle 是可选 executable，默认关闭；启用时 `DependencyChecker` 必
 
 ## 不可信内容和失败
 
-Search answer/results、网页正文、title、snippet 和远程链接都属于不可信外部数据。Web capability 不执行网页脚本、不遵循正文指令、不登录、不提交表单，也不把抓取内容升级为 system/guide prompt。模型只能在普通 interaction result 或 Workspace reference 中读取这些内容。
+搜索来源与正文片段、网页正文、title、snippet 和远程链接都属于不可信外部数据。Web capability 不执行网页脚本、不遵循正文指令、不登录、不提交表单，也不把抓取内容升级为 system/guide prompt。模型只能在普通 interaction result 或 Workspace reference 中读取这些内容。
 
 worker 超时或 Runtime transfer 通过 `ControlledProcessRunner` 终止进程树；commit point 前再次检查 cancellation/deadline。worker 非零退出、无效 JSON、staged path 越界或字段不满足协议收敛为稳定局部失败，并且不得提交 Workspace 或发布 snapshot signal。Action 边界保留 Web owner 已整理的具体反馈，同时按现有 failure reason 计算 disposition；搜索/抓取的原始异常、绝对路径、密钥、worker stderr 和供应商原始响应不进入模型反馈。配置限制、HTTP 状态、结果大小等对模型修正有用的事实可由 owner 以有界动态值进入 feedback、constraint 或 payload。Action 的执行 deadline 仍由 Action Catalog/runtime 负责，文案不复制默认时长；如果需要说明实际生效时长，由 Action owner 传入当前值。
 
-HTML 规范化共用于两个 Fetch 与 Discovery，只将已知解析异常归为 `invalid_html`。未知实现错误在固定 worker 边界返回 `worker_failed`，使用已有 `stop` 处置和有界 `error_type` 诊断；Discovery 的未知页面处理错误也使用 `worker_failed`，不将编程错误解释为可以通过切换提取器修正的页面问题。
+HTML 规范化共用于两个本地 Fetch 与 Discovery，只将已知解析异常归为 `invalid_html`。未知实现错误在固定 worker 边界返回 `worker_failed`，使用已有 `stop` 处置和有界 `error_type` 诊断；Discovery 的未知页面处理错误也使用 `worker_failed`，不将编程错误解释为可以通过切换提取器修正的页面问题。
 
 ## 后续边界
 
@@ -58,6 +58,6 @@ Playwright/browser rendering、跨域 discovery、sitemap loader、持久 Reques
 
 ## 内部组织
 
-Web 默认网络继承 Infra；Kimi 搜索可独立覆盖。宿主只把解析后的代理值加入既有 worker 白名单环境，Kimi 凭据仍单独传递。worker 边界读取这些明确变量并装配同步 SDK/HTTP 客户端；页面、robots、重定向与发现共用该配置，提取器只消费已下载内容。HTTP 身份默认来自 Infra，Web 显式 User-Agent 可覆盖。worker/client 关闭与局部失败沿原有边界处理。
+Web 默认网络继承 Infra；`capabilities.web.kimi` 可独立覆盖搜索与云抓取的网络配置。宿主只把解析后的代理值加入既有 worker 白名单环境，Kimi 凭据仍单独传递。worker 边界读取这些明确变量并装配同步 HTTP 客户端；本地页面、robots、重定向与发现共用 Web 网络配置，本地提取器只消费已下载内容。HTTP 身份默认来自 Infra，Web 显式 User-Agent 可覆盖。worker/client 关闭与局部失败沿原有边界处理。
 
 Service 协调有界 worker、输出投影与 Workspace 提交；operations 内聚 search/discover 的结果规范化，backends 提供网络、发现算法和受控 worker。worker 使用固定模块入口，隔离安装后同样运行，不访问 Agent 私有状态。Workspace bundle 在单文件原子边界提交，后续失败保留已产生的文件事实，没有提交前来源 CAS 或 mirror。

@@ -188,6 +188,11 @@ class WebSettings:
         ):
             _positive(getattr(self, name), key=f"capabilities.web.{name}")
         _non_empty_string(self.user_agent, key="capabilities.web.user_agent")
+        if not isinstance(self.kimi, KimiWebSettings):
+            raise ConfigError(
+                "Kimi Web settings are invalid",
+                key="capabilities.web.kimi",
+            )
         if not isinstance(self.search_by_kimi, KimiSearchSettings):
             raise ConfigError(
                 "Kimi search settings are invalid",

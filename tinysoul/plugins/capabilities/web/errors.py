@@ -9,7 +9,6 @@ from tinysoul.infra import JsonObject
 _CHANGE_REQUEST_REASONS = frozenset(
     {
         "discovery_scope_violation",
-        "invalid_expected_target_digest",
         "invalid_overwrite",
         "invalid_path_globs",
         "invalid_query",
@@ -51,7 +50,6 @@ _USE_FALLBACK_REASONS = frozenset(
         "no_usable_output",
         "page_visit_failed",
         "process_timeout",
-        "provider_output_incomplete",
         "provider_protocol_invalid",
         "seed_fetch_failed",
     }
