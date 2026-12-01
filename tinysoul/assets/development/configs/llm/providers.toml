@@ -1,5 +1,5 @@
 [llm.providers.openai]
-enabled = false
+enabled = true
 api_key_envs = ["OPENAI_API_KEY"]
 
 [llm.providers.openai.endpoints.openai-responses]
@@ -14,13 +14,6 @@ base_url = "https://api.orcarouter.ai/v1"
 
 [llm.providers.orca.endpoints.openai-responses]
 base_url = "https://api.orcarouter.ai/v1"
-
-[llm.providers.wenrugou]
-enabled = true
-api_key_envs = ["WENRUGOU_API_KEY"]
-
-[llm.providers.wenrugou.endpoints.openai-responses]
-base_url = "https://api.wenrugouai.com/v1"
 
 [llm.providers.sublyx-proxy]
 enabled = true
@@ -82,12 +75,19 @@ api_key_envs = ["TOKEN_ADVANT_API_KEY"]
 base_url = "https://tokenadvent.com"
 
 [llm.providers.google]
-enabled = false
+enabled = true
 api_key_envs = ["GEMINI_API_KEY"]
 
 [llm.providers.google.endpoints.google-generate-content]
 base_url = "https://generativelanguage.googleapis.com"
 api_version = "v1beta"
+
+[llm.providers.xai]
+enabled = false
+api_key_envs = ["XAI_API_KEY"]
+
+[llm.providers.xai.endpoints.openai-responses]
+base_url = "https://api.x.ai/v1"
 
 [llm.providers.opencode]
 enabled = true

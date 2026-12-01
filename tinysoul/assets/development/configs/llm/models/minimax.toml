@@ -4,8 +4,8 @@ family = "MiniMax"
 collapsed = false
 adapter = "minimax"
 providers = [
-  { provider = "orca", provider_model = "minimax/minimax-m3.1-flash" },
   { provider = "minimax", provider_model = "MiniMax-M3.1-Flash" },
+  { provider = "orca", provider_model = "minimax/minimax-m3.1-flash" },
 ]
 context_window_tokens = 1000000
 capabilities = [

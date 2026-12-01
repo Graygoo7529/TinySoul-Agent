@@ -4,7 +4,10 @@
 family = "Grok"
 collapsed = false
 adapter = "openai-responses"
-providers = [{ provider = "opencode", provider_model = "grok-4.7" }]
+providers = [
+  { provider = "xai", provider_model = "grok-4.7" },
+  { provider = "opencode", provider_model = "grok-4.7" },
+]
 context_window_tokens = 500000
 capabilities = ["text_input", "image_input", "image_remote_url", "json_object_output", "tool_calling", "reasoning_output", "prompt_cache"]
 reasoning_effort = "high"

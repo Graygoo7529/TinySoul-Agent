@@ -41,7 +41,8 @@ def create_test_project(destination: Path) -> Path:
         if path == template:
             return ["home"]
         if path == template / "configs":
-            return ["llm"]
+            # The bundled presets reference the model catalog being replaced.
+            return ["llm", "presets"]
         return []
 
     copytree(template, destination, ignore=ignore)

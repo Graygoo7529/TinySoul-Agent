@@ -4,10 +4,9 @@ family = "GPT"
 collapsed = false
 adapter = "gpt"
 providers = [
-  { provider = "orca", provider_model = "openai/gpt-6-astra" },
-  { provider = "sublyx-proxy", provider_model = "gpt-6-astra" },
-  { provider = "wenrugou", provider_model = "gpt-6-astra" },
   { provider = "openai", provider_model = "gpt-6-astra" },
+  { provider = "sublyx-proxy", provider_model = "gpt-6-astra" },
+  { provider = "orca", provider_model = "openai/gpt-6-astra" },
 ]
 context_window_tokens = 1050000
 capabilities = [
@@ -37,10 +36,9 @@ family = "GPT"
 collapsed = false
 adapter = "gpt"
 providers = [
-  { provider = "orca", provider_model = "openai/gpt-6.1-sol" },
-  { provider = "sublyx-proxy", provider_model = "gpt-6.1-sol" },
-  { provider = "wenrugou", provider_model = "gpt-6.1-sol" },
   { provider = "openai", provider_model = "gpt-6.1-sol" },
+  { provider = "sublyx-proxy", provider_model = "gpt-6.1-sol" },
+  { provider = "orca", provider_model = "openai/gpt-6.1-sol" },
 ]
 context_window_tokens = 1050000
 capabilities = [
@@ -70,10 +68,9 @@ family = "GPT"
 collapsed = false
 adapter = "gpt"
 providers = [
-  { provider = "orca", provider_model = "openai/gpt-6.1-terra" },
-  { provider = "sublyx-proxy", provider_model = "gpt-6.1-terra" },
-  { provider = "wenrugou", provider_model = "gpt-6.1-terra" },
   { provider = "openai", provider_model = "gpt-6.1-terra" },
+  { provider = "sublyx-proxy", provider_model = "gpt-6.1-terra" },
+  { provider = "orca", provider_model = "openai/gpt-6.1-terra" },
 ]
 context_window_tokens = 1050000
 capabilities = [
@@ -101,11 +98,9 @@ family = "GPT"
 collapsed = false
 adapter = "gpt"
 providers = [
-  { provider = "orca", provider_model = "openai/gpt-6-luna" },
-  { provider = "sublyx-proxy", provider_model = "gpt-6-luna" },
-  { provider = "wenrugou", provider_model = "gpt-6-luna" },
   { provider = "openai", provider_model = "gpt-6-luna" },
-  { provider = "opencode", provider_model = "gpt-6-luna" },
+  { provider = "sublyx-proxy", provider_model = "gpt-6-luna" },
+  { provider = "orca", provider_model = "openai/gpt-6-luna" },
 ]
 context_window_tokens = 1050000
 capabilities = [

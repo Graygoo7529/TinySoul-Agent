@@ -4,8 +4,8 @@ family = "GLM"
 collapsed = false
 adapter = "glm"
 providers = [
-  { provider = "orca", provider_model = "z-ai/glm-5.3" },
   { provider = "glm", provider_model = "glm-5.3" },
+  { provider = "orca", provider_model = "z-ai/glm-5.3" },
 ]
 context_window_tokens = 1000000
 capabilities = [

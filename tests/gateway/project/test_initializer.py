@@ -4,7 +4,8 @@ import tomllib
 from pathlib import Path
 from importlib.resources import files
 from importlib.resources.abc import Traversable
-from tinysoul.infra.config import ConfigEnvironment
+from tinysoul.infra.config import ConfigController, ConfigEnvironment
+from tinysoul.infra.config.editing.presets import ConfigPresetStore
 from tinysoul.llm.config.loader import LLMConfigParser
 
 import pytest
@@ -67,6 +68,35 @@ def _resource_snapshot(root: Traversable) -> dict[str, bytes]:
         else:
             result[item.name] = item.read_bytes()
     return result
+
+
+@pytest.mark.parametrize("profile", tuple(ProjectConfigProfile))
+def test_packaged_model_presets_match_or_switch_all_task_chains(
+    tmp_path: Path, profile: ProjectConfigProfile
+) -> None:
+    root = copy_initialized_project(tmp_path / "project", config_profile=profile)
+    environment = ConfigEnvironment.from_project_root(root, env={})
+
+    def validate(candidate: ConfigEnvironment) -> None:
+        LLMConfigParser().parse(candidate.section_tree("llm"))
+
+    controller = ConfigController(root=root, environment=environment, validator=validate)
+    tasks = LLMConfigParser().parse(environment.section_tree("llm")).tasks
+    chains = {tasks.get(profile_id).chain.model_ids for profile_id in tasks.profiles()}
+    assert len(chains) == 1 and all(len(chain) == 1 for chain in chains)
+    presets = ConfigPresetStore(root).list()
+    assert len(presets) > 1
+    assert sum(p.definition.matches(environment) for p in presets) == 1
+    for preset in presets:
+        assert controller.preset(preset.id)["validation_issues"] == []
+        changes = preset.definition.changes(environment)
+        if changes:
+            assert {change.path for change in changes} == {
+                ("llm", "tasks", profile_id, "models") for profile_id in tasks.profiles()
+            }
+            target = changes[0].after
+            assert isinstance(target, list) and len(target) == 1
+            assert all(change.after == target for change in changes)
 
 
 def test_project_initializer_accepts_empty_directory_and_rejects_nonempty(
