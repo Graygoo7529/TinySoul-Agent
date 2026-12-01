@@ -293,4 +293,29 @@ describe("capture and records", () => {
     expect(endpoint.calls("/v2/config/presets/id-1", "DELETE")).toHaveLength(1);
     expect(endpoint.calls("/v2/config/apply", "POST")).toHaveLength(0);
   });
+
+  it("focuses a requested preset id from navigation and clears focusPath", async () => {
+    useSettingsUiStore.setState({ page: "plans", focusPath: "id-2" });
+    await render();
+    expect(useSettingsUiStore.getState().focusPath).toBeNull();
+    expect(text()).toContain("gpt-sol → deepseek-flash");
+  });
+
+  it("prioritizes the widest-scope match as primary active and hides active badges while local drafts exist", async () => {
+    const fullPreset: PresetSummary = {
+      ...PRESET_ACTIVE,
+      id: "id-full",
+      name: "Full Plan",
+      included_scopes: ["tasks", "routing", "retrieval", "budgets"],
+      matches_current: true,
+    };
+    useConfigDraftStore.setState({ presets: [PRESET_ACTIVE, fullPreset, PRESET_OTHER] });
+    await render();
+    expect(text()).toContain(t("chat.planActiveMatch"));
+    expect(text()).toContain(t("settings.overview.matchesCurrent"));
+
+    await act(async () => seedDraft());
+    expect(text()).not.toContain(t("chat.planActiveMatch"));
+    expect(text()).not.toContain(t("settings.overview.matchesCurrent"));
+  });
 });

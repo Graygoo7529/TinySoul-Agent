@@ -5,12 +5,28 @@ import { isPlainRecord } from "../draft/model";
 import { useConfigDraftStore } from "../draft/store";
 import { useSettingsUiStore } from "../uiStore";
 import { pageForPath } from "../pages";
+import { settingsTitle } from "../labels";
 import { InlineDisclosure } from "../../../components/ui/Collapsible";
 import { budgetSummary, type PresetDefinitionView } from "./presetsModel";
 
 function valueText(value: JsonValue): string {
   if (value === null) return t("settings.defaultValue");
-  if (Array.isArray(value)) return value.length ? value.map(valueText).join(" → ") : t("settings.emptyList");
+  if (Array.isArray(value)) {
+    if (value.length === 0) return t("settings.emptyList");
+    if (
+      value.every(
+        (item) => isPlainRecord(item) && typeof item.consumer === "string",
+      )
+    ) {
+      return value
+        .map((item) => {
+          const rec = item as Record<string, JsonValue>;
+          return `${String(rec.consumer)}: ${String(rec.target ?? rec.implementation ?? "—")}`;
+        })
+        .join(" · ");
+    }
+    return value.map(valueText).join(" → ");
+  }
   if (typeof value === "object") return Object.entries(value).map(([key, item]) => `${key}: ${valueText(item)}`).join("；");
   return String(value);
 }
@@ -64,7 +80,7 @@ export function PresetChanges({
                     {ownerPage !== null && (
                       <button
                         type="button"
-                        title={ownerPage.title}
+                        title={settingsTitle(ownerPage)}
                         onClick={() => navigateTo(ownerPage.id, joinedPath)}
                         className="inline-flex text-fg-faint transition-colors hover:text-accent"
                       >

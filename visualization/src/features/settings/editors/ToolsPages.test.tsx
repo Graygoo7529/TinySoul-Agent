@@ -19,6 +19,7 @@ import {
 import { ExecutionPage } from "./ExecutionPage";
 import { AcpPage } from "./AcpPage";
 import { McpPage } from "./McpPage";
+import { WebPage } from "./WebPage";
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -108,6 +109,31 @@ function makeCatalog(): Record<string, unknown> {
       }),
       field("capabilities.expand.servers.*.tools_default", "boolean"),
       field("capabilities.expand.servers.*.tools", "object"),
+      field("capabilities.web.kimi.base_url", "string"),
+      field("capabilities.web.kimi.api_key_env", "string", {
+        credential_reference: true,
+      }),
+      field("capabilities.web.kimi.timeout_seconds", "number"),
+      field("capabilities.web.kimi.network.mode", "enum", {
+        choices: [
+          { value: "inherit", label: "Inherit" },
+          { value: "disabled", label: "Direct" },
+          { value: "override", label: "Override" },
+        ],
+      }),
+      field("capabilities.web.search_by_kimi.enabled", "boolean"),
+      field("capabilities.web.search_by_kimi.default_mode", "enum", {
+        choices: [
+          { value: "basic", label: "Basic" },
+          { value: "pro", label: "Pro" },
+        ],
+      }),
+      field("capabilities.web.search_by_kimi.default_limit", "integer"),
+      field("capabilities.web.search_by_kimi.max_results", "integer"),
+      field("capabilities.web.search_by_kimi.max_query_chars", "integer"),
+      field("capabilities.web.search_by_kimi.max_result_chars", "integer"),
+      field("capabilities.web.search_by_kimi.max_inline_chars", "integer"),
+      field("capabilities.web.fetch_with_kimi.enabled", "boolean"),
     ],
     document_fields: [],
   };
@@ -135,6 +161,34 @@ function makeSaved(): Configuration {
     "capabilities.expand.servers.local.tools": {
       value: { "fetch.get": true, "web.search": false },
       source: EXPAND_SOURCE,
+    },
+    "capabilities.web.kimi.base_url": {
+      value: "https://api.kimi.com/coding/v1",
+      source: "project:tinysoul.toml",
+    },
+    "capabilities.web.kimi.api_key_env": {
+      value: "KIMI_WEB_API_KEY",
+      source: "project:tinysoul.toml",
+    },
+    "capabilities.web.kimi.timeout_seconds": {
+      value: 30,
+      source: "project:tinysoul.toml",
+    },
+    "capabilities.web.kimi.network.mode": {
+      value: "inherit",
+      source: "project:tinysoul.toml",
+    },
+    "capabilities.web.search_by_kimi.enabled": {
+      value: false,
+      source: "project:tinysoul.toml",
+    },
+    "capabilities.web.search_by_kimi.default_mode": {
+      value: "pro",
+      source: "project:tinysoul.toml",
+    },
+    "capabilities.web.fetch_with_kimi.enabled": {
+      value: false,
+      source: "project:tinysoul.toml",
     },
   };
   return {
@@ -465,5 +519,36 @@ describe("AcpPage", () => {
       }),
     });
     expect(selectDraftCount(store())).toBe(1);
+  });
+});
+
+describe("WebPage", () => {
+  it("renders shared Kimi Web service fields, Basic/Pro search mode, and fetch_with_kimi without legacy chat-model fields", async () => {
+    await renderPage(<WebPage />);
+    expect(container.textContent).toContain(t("settings.kimiWebService"));
+    expect(row("capabilities.web.kimi.base_url")).not.toBeNull();
+    expect(row("capabilities.web.kimi.api_key_env")).not.toBeNull();
+    expect(row("capabilities.web.kimi.timeout_seconds")).not.toBeNull();
+    expect(row("capabilities.web.search_by_kimi.default_mode")).not.toBeNull();
+    expect(row("capabilities.web.fetch_with_kimi.enabled")).not.toBeNull();
+
+    // Legacy chat-model fields from the old Kimi tool implementation must not exist.
+    expect(container.querySelector('[data-field-path="capabilities.web.search_by_kimi.model"]')).toBeNull();
+    expect(container.querySelector('[data-field-path="capabilities.web.search_by_kimi.max_tokens"]')).toBeNull();
+    expect(container.querySelector('[data-field-path="capabilities.web.search_by_kimi.temperature"]')).toBeNull();
+
+    const fetchToggle = row("capabilities.web.fetch_with_kimi.enabled").querySelector("[role='switch']");
+    expect(fetchToggle).not.toBeNull();
+    await act(async () => {
+      (fetchToggle as HTMLElement).click();
+    });
+    expect(draftOperations(store())).toEqual([
+      {
+        op: "set",
+        source_id: "project:tinysoul.toml",
+        path: "capabilities.web.fetch_with_kimi.enabled",
+        value: true,
+      },
+    ]);
   });
 });

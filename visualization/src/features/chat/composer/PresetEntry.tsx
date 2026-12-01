@@ -28,6 +28,7 @@ import { useConnectionStore } from "../../../store/connectionStore";
 import { ensureConfigLoaded } from "../../settings/applyController";
 import {
   activationBlocker,
+  selectDraftCount,
   useConfigDraftStore,
 } from "../../settings/draft/store";
 import { useSettingsUiStore } from "../../settings/uiStore";
@@ -36,6 +37,8 @@ import {
   decodePresetDefinition,
   parseValidationIssues,
   presetScopes,
+  primaryMatchedPreset,
+  sortPresetsForDisplay,
 } from "../../settings/presets/presetsModel";
 import { PresetChanges, PresetContent } from "../../settings/presets/PresetChanges";
 
@@ -51,6 +54,7 @@ export function PresetEntry({
   const loadPhase = useConfigDraftStore((s) => s.loadPhase);
   const loadError = useConfigDraftStore((s) => s.loadError);
   const presets = useConfigDraftStore((s) => s.presets);
+  const draftCount = useConfigDraftStore(selectDraftCount);
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
@@ -67,12 +71,15 @@ export function PresetEntry({
 
   if (!connected) return null;
 
-  const matched = presets?.find((item) => item.matches_current) ?? null;
+  const matched = primaryMatchedPreset(presets, draftCount);
+  const orderedPresets = sortPresetsForDisplay(presets, draftCount);
   const matchedHasIssues =
     matched !== null && parseValidationIssues(matched.validation_issues).length > 0;
   const buttonTitle = matched
     ? t("chat.planTooltipMatched", { name: matched.name })
-    : t("settings.overview.runPlans");
+    : presets !== null && presets.length > 0
+      ? `${t("settings.overview.runPlans")} · ${t("chat.planCustomState")}`
+      : t("settings.overview.runPlans");
 
   return (
     <div data-slot="preset-entry" className="relative">
@@ -105,8 +112,9 @@ export function PresetEntry({
       </button>
       {open && (
         <PresetPopover
-          presets={presets ?? []}
+          presets={orderedPresets}
           matched={matched}
+          draftCount={draftCount}
           loadError={loadError}
           onClose={() => updateOpen(false)}
         />
@@ -118,11 +126,13 @@ export function PresetEntry({
 function PresetPopover({
   presets,
   matched,
+  draftCount,
   loadError,
   onClose,
 }: {
   presets: PresetSummary[];
   matched: PresetSummary | null;
+  draftCount: number;
   loadError: string | null;
   onClose: () => void;
 }) {
@@ -200,7 +210,7 @@ function PresetPopover({
         </div>
       )}
 
-      <div className="max-h-80 space-y-1 overflow-y-auto p-2">
+      <div className="max-h-[min(25rem,60vh)] space-y-1.5 overflow-y-auto px-2 pt-2 pb-2.5">
         {presets.length === 0 ? (
           <div className="rounded-lg border border-dashed border-line px-3 py-4 text-center text-[12px] text-fg-muted">
             {t("chat.noPlans")}
@@ -210,6 +220,8 @@ function PresetPopover({
             <PresetPopoverRow
               key={`${preset.id}:${preset.updated_at}`}
               preset={preset}
+              isEffectiveActive={draftCount === 0 && preset.matches_current}
+              isPrimaryMatch={matched?.id === preset.id}
               expanded={expandedId === preset.id}
               onToggle={() =>
                 setExpandedId((current) =>
@@ -230,6 +242,8 @@ function PresetPopover({
 
 function PresetPopoverRow({
   preset,
+  isEffectiveActive,
+  isPrimaryMatch,
   expanded,
   onToggle,
   applyDisabledReason,
@@ -237,6 +251,8 @@ function PresetPopoverRow({
   onApply,
 }: {
   preset: PresetSummary;
+  isEffectiveActive: boolean;
+  isPrimaryMatch: boolean;
   expanded: boolean;
   onToggle: () => void;
   applyDisabledReason: string | null;
@@ -251,11 +267,13 @@ function PresetPopoverRow({
   return (
     <div
       className={`rounded-lg border px-2.5 py-2 transition-colors ${
-        preset.matches_current
-          ? "border-success/35 bg-success-soft/25"
-          : expanded
-            ? "border-line-strong bg-bg-elev"
-            : "border-transparent hover:border-line hover:bg-hover/60"
+        isPrimaryMatch
+          ? "border-success/40 border-l-[2.5px] border-l-success bg-success-soft/25"
+          : isEffectiveActive
+            ? "border-success/25 bg-success-soft/10"
+            : expanded
+              ? "border-line-strong bg-bg-elev"
+              : "border-transparent hover:border-line hover:bg-hover/60"
       }`}
     >
       <div className="flex items-center gap-2">
@@ -274,26 +292,30 @@ function PresetPopoverRow({
             {preset.name}
           </span>
         </button>
-        {preset.matches_current && (
-          <Badge tone="green">
-            <Check size={10} /> {t("settings.overview.matchesCurrent")}
-          </Badge>
-        )}
         {issueCount > 0 && (
           <Badge tone="yellow" title={t("chat.planInvalid")}>
             <AlertTriangle size={10} /> {issueCount}
           </Badge>
         )}
-        <Button
-          variant={preset.matches_current ? "ghost" : "outline"}
-          size="xs"
-          disabled={!applicable}
-          loading={applying}
-          title={applyDisabledReason ?? t("chat.reviewPlan")}
-          onClick={onApply}
-        >
-          {t("common.apply")}
-        </Button>
+        {isEffectiveActive ? (
+          <Badge tone="green">
+            <Check size={10} />{" "}
+            {isPrimaryMatch
+              ? t("chat.planActiveMatch")
+              : t("settings.overview.matchesCurrent")}
+          </Badge>
+        ) : (
+          <Button
+            variant="outline"
+            size="xs"
+            disabled={!applicable}
+            loading={applying}
+            title={applyDisabledReason ?? t("chat.reviewPlan")}
+            onClick={onApply}
+          >
+            {t("common.apply")}
+          </Button>
+        )}
       </div>
 
       {preset.description !== "" && (

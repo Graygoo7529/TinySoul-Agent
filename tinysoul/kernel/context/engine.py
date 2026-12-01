@@ -237,6 +237,12 @@ class RetainedContextSnapshot:
     segments: Mapping[str, tuple[JsonObject, ...]]
     background: tuple[JsonObject, ...] | None
 
+    def __post_init__(self) -> None:
+        if not self.turn_id or not self.captured_at:
+            raise ContextContractError(
+                "RetainedContextSnapshot requires turn_id and captured_at"
+            )
+
 
 class ContextEngine:
     """Assembled context module entry point for loop integration."""
@@ -1106,10 +1112,6 @@ class ContextEngine:
             ContextInspectFailureReason.UNKNOWN_REF,
             prompt_text.UNKNOWN_INSTALLED_SEGMENT,
         )
-
-    def clear_retained(self) -> None:
-        """Drop the retained single-slot snapshot on day rollover."""
-        self._retained = None
 
     async def release_day(self) -> tuple[CleanupDiagnostic, ...]:
         self._retained = None

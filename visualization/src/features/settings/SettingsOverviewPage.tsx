@@ -3,7 +3,7 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
-  Layers,
+  SlidersHorizontal,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -29,7 +29,14 @@ import {
   type DraftEntry,
 } from "./draft/model";
 import { valuePreview, ValueCompare } from "./editors/draftControls";
-import { pageForDraft, pageForPath, SETTINGS_PAGES } from "./pages";
+import { settingsTitle } from "./labels";
+import { pageForDraft, pageForPath } from "./pages";
+import {
+  parseValidationIssues,
+  presetScopes,
+  primaryMatchedPreset,
+  sortPresetsForDisplay,
+} from "./presets/presetsModel";
 import { useSettingsUiStore } from "./uiStore";
 
 /**
@@ -87,7 +94,7 @@ export function SettingsOverviewPage() {
               onClick={() => owner !== null && navigateTo(owner.id, change.path)}>
               {change.path}
             </button>
-            {owner !== null && <Badge tone="gray">{SETTINGS_PAGES[owner.id].title}</Badge>}
+            {owner !== null && <Badge tone="gray">{settingsTitle(owner)}</Badge>}
             <span className="w-full min-w-0 text-[11px]">
               <ValueCompare baseline={change.active} draft={change.saved} />
             </span>
@@ -99,8 +106,23 @@ export function SettingsOverviewPage() {
         actions={<Button variant="ghost" size="xs" onClick={() => navigateTo("plans")}>{translate("settings.overview.managePlans")}</Button>}>
         {presets === null || presets.length === 0
           ? <p className="text-[12px] text-fg-muted">{translate("settings.overview.noPlans")}</p>
-          : <div className="space-y-1.5">{presets.map((preset) =>
-              <PresetRow key={preset.id} preset={preset} onOpen={() => navigateTo("plans")} />)}</div>}
+          : (() => {
+              const ordered = sortPresetsForDisplay(presets, draftCount);
+              const primary = primaryMatchedPreset(presets, draftCount);
+              return (
+                <div className="space-y-1.5">
+                  {ordered.map((preset) => (
+                    <PresetRow
+                      key={preset.id}
+                      preset={preset}
+                      isEffectiveActive={draftCount === 0 && preset.matches_current}
+                      isPrimaryMatch={primary?.id === preset.id}
+                      onOpen={() => navigateTo("plans", preset.id)}
+                    />
+                  ))}
+                </div>
+              );
+            })()}
       </SectionCard>
 
       <SettingsDisclosure title={translate("settings.overview.sources")} meta={<span className="text-[11px] text-fg-faint">{translate("settings.overview.sourceCount", { count: saved.sources.length })}</span>}>
@@ -198,25 +220,41 @@ function DraftList({
 
 function PresetRow({
   preset,
+  isEffectiveActive,
+  isPrimaryMatch,
   onOpen,
 }: {
   preset: PresetSummary;
+  isEffectiveActive: boolean;
+  isPrimaryMatch: boolean;
   onOpen: () => void;
 }) {
   const { t } = useI18n();
-  const issueCount = preset.validation_issues.length;
+  const issueCount = parseValidationIssues(preset.validation_issues).length;
+  const scopes = presetScopes(preset);
   return (
     <button
-      className="flex w-full items-center gap-2 rounded-md border border-line px-3 py-2 text-left transition-colors hover:bg-hover"
+      type="button"
+      className={`flex w-full items-center gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors ${
+        isPrimaryMatch
+          ? "border-success/35 bg-success-soft/15 hover:border-success/50"
+          : "border-line hover:bg-hover"
+      }`}
       onClick={onOpen}
     >
-      <Layers size={14} className="shrink-0 text-fg-faint" />
+      <SlidersHorizontal size={14} className="shrink-0 text-fg-faint" />
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="truncate text-[13px] font-medium text-fg">
             {preset.name}
           </span>
-          {preset.matches_current && <Badge tone="green">{t("settings.overview.matchesCurrent")}</Badge>}
+          {isEffectiveActive && (
+            <Badge tone="green">
+              {isPrimaryMatch
+                ? t("chat.planActiveMatch")
+                : t("settings.overview.matchesCurrent")}
+            </Badge>
+          )}
           {issueCount > 0 && (
             <Badge
               tone="yellow"
@@ -232,9 +270,11 @@ function PresetRow({
           </div>
         )}
       </div>
-      <span className="shrink-0 text-[10px] text-fg-faint">
-        {preset.included_scopes.join(" · ")}
-      </span>
+      {scopes.length > 0 && (
+        <span className="shrink-0 text-[10.5px] text-fg-faint">
+          {scopes.map((scope) => scope.title).join(" · ")}
+        </span>
+      )}
     </button>
   );
 }

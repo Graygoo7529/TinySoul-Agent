@@ -125,18 +125,40 @@ it("summarizes compose, document conversion and DisclosurePage inspect items fro
 it("keeps web gists focused on primary content and adds only discovery states", () => {
   act(() => root.render(glimpseBody(result({
     actionId: "web.search_by_kimi",
+    kind: "plan",
+    params: { query: "TinySoul context recovery", mode: "pro" },
+  }))));
+  expect(host.textContent).toContain("TinySoul context recovery");
+
+  act(() => root.render(glimpseBody(result({
+    actionId: "web.search_by_kimi",
     payload: {
       answer: "不应重复插入 gist 的搜索回答",
+      mode: "pro",
       result_count: 2,
       results: [
         { title: "Context design", url: "https://example.com/context", snippet: "Context slots and recovery" },
-        { title: "Disclosure", url: "https://example.com/disclosure", snippet: "Bounded pages" },
+        {
+          title: "Pro chunk hit",
+          url: "https://example.com/pro",
+          snippet: "",
+          chunks: [{ text: "Fallback passage from Kimi Pro chunk", score: 0.94 }],
+        },
       ],
     },
   }))));
   expect(host.textContent).toContain("Context design");
   expect(host.textContent).toContain("Context slots and recovery");
+  expect(host.textContent).toContain("Pro chunk hit");
+  expect(host.textContent).toContain("Fallback passage from Kimi Pro chunk");
   expect(host.textContent).not.toContain("不应重复插入 gist 的搜索回答");
+
+  act(() => root.render(glimpseBody(result({
+    actionId: "web.fetch_with_kimi",
+    payload: { title: "Kimi Fetch Guide", excerpt: "Clean extracted body via Kimi REST.", content_chars: 9200, extractor: "kimi" },
+  }))));
+  expect(host.textContent).toContain("Kimi Fetch Guide");
+  expect(host.textContent).toContain("Clean extracted body via Kimi REST.");
 
   act(() => root.render(glimpseBody(result({
     actionId: "web.fetch_with_defuddle",

@@ -26,7 +26,13 @@ import { pageForPath } from "../pages";
 import { createPreset, deletePreset, recapturePreset, renamePreset } from "./presetsController";
 import { usePresetApplyFlow } from "./PresetApplyDialog";
 import { PresetChanges, PresetContent } from "./PresetChanges";
-import { decodePresetDefinition, parseValidationIssues, presetScopes } from "./presetsModel";
+import {
+  decodePresetDefinition,
+  parseValidationIssues,
+  presetScopes,
+  primaryMatchedPreset,
+  sortPresetsForDisplay,
+} from "./presetsModel";
 
 function describeError(error: unknown): string {
   if (isTinySoulApiError(error)) return `${error.code}: ${error.message}`;
@@ -36,9 +42,24 @@ function describeError(error: unknown): string {
 export function PlansPage() {
   const { t } = useI18n();
   const presets = useConfigDraftStore((state) => state.presets);
+  const draftCount = useConfigDraftStore(selectDraftCount);
+  const focusPath = useSettingsUiStore((state) => state.focusPath);
+  const clearFocus = useSettingsUiStore((state) => state.clearFocus);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
-  const selected = presets?.find((preset) => preset.id === selectedId) ?? presets?.[0] ?? null;
+
+  const orderedPresets = sortPresetsForDisplay(presets, draftCount);
+  const primaryMatch = primaryMatchedPreset(presets, draftCount);
+
+  useEffect(() => {
+    if (focusPath !== null && presets?.some((preset) => preset.id === focusPath)) {
+      setSelectedId(focusPath);
+      clearFocus();
+    }
+  }, [focusPath, presets, clearFocus]);
+
+  const selected =
+    orderedPresets.find((preset) => preset.id === selectedId) ?? orderedPresets[0] ?? null;
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col items-start gap-4 p-5 md:flex-row">
@@ -53,15 +74,17 @@ export function PlansPage() {
           </Button>
         }
       >
-        {!presets?.length ? (
+        {!orderedPresets.length ? (
           <p className="py-2 text-[12px] text-fg-muted">{t("settings.noPlans")}</p>
         ) : (
           <div className="space-y-2">
-            {presets.map((preset) => (
+            {orderedPresets.map((preset) => (
               <PlanListRow
                 key={preset.id}
                 preset={preset}
                 selected={selected?.id === preset.id}
+                isEffectiveActive={draftCount === 0 && preset.matches_current}
+                isPrimaryMatch={primaryMatch?.id === preset.id}
                 onSelect={() => setSelectedId(preset.id)}
               />
             ))}
@@ -71,7 +94,12 @@ export function PlansPage() {
 
       <div className="w-full min-w-0 flex-1">
         {selected ? (
-          <PlanDetail key={selected.id} preset={selected} />
+          <PlanDetail
+            key={selected.id}
+            preset={selected}
+            isEffectiveActive={draftCount === 0 && selected.matches_current}
+            isPrimaryMatch={primaryMatch?.id === selected.id}
+          />
         ) : (
           <SectionCard title={t("settings.planEmptyTitle")}>
             <EmptyState
@@ -103,14 +131,19 @@ export function PlansPage() {
 export function PlanListRow({
   preset,
   selected,
+  isEffectiveActive = preset.matches_current,
+  isPrimaryMatch = preset.matches_current,
   onSelect,
 }: {
   preset: PresetSummary;
   selected: boolean;
+  isEffectiveActive?: boolean;
+  isPrimaryMatch?: boolean;
   onSelect: () => void;
 }) {
   const { t } = useI18n();
   const scopes = presetScopes(preset);
+  const issueCount = parseValidationIssues(preset.validation_issues).length;
   return (
     <button
       type="button"
@@ -118,7 +151,9 @@ export function PlanListRow({
       className={`group relative w-full rounded-xl border px-3.5 py-2.5 text-left transition-colors ${
         selected
           ? "border-accent/50 bg-accent-soft/45 shadow-xs"
-          : "border-line bg-bg-elev hover:border-line-strong hover:bg-hover/60"
+          : isPrimaryMatch
+            ? "border-success/35 bg-success-soft/15 hover:border-success/50"
+            : "border-line bg-bg-elev hover:border-line-strong hover:bg-hover/60"
       }`}
     >
       {selected && (
@@ -129,14 +164,17 @@ export function PlanListRow({
       )}
       <div className="flex flex-wrap items-center gap-1.5 text-[13px] font-semibold text-fg">
         <span className="min-w-0 flex-1 truncate">{preset.name}</span>
-        {preset.matches_current && (
+        {isEffectiveActive && (
           <Badge tone="green">
-            <Check size={10} /> {t("settings.overview.matchesCurrent")}
+            <Check size={10} />{" "}
+            {isPrimaryMatch
+              ? t("chat.planActiveMatch")
+              : t("settings.overview.matchesCurrent")}
           </Badge>
         )}
-        {preset.validation_issues.length > 0 && (
+        {issueCount > 0 && (
           <Badge tone="yellow">
-            <AlertTriangle size={10} /> {t("settings.dependencyIssues")}
+            <AlertTriangle size={10} /> {issueCount}
           </Badge>
         )}
       </div>
@@ -161,7 +199,15 @@ export function PlanListRow({
   );
 }
 
-function PlanDetail({ preset }: { preset: PresetSummary }) {
+function PlanDetail({
+  preset,
+  isEffectiveActive,
+  isPrimaryMatch,
+}: {
+  preset: PresetSummary;
+  isEffectiveActive: boolean;
+  isPrimaryMatch: boolean;
+}) {
   const { t } = useI18n();
   const clients = useConnectionStore((state) => state.clients);
   const current = useConfigDraftStore((state) => state.saved);
@@ -170,6 +216,7 @@ function PlanDetail({ preset }: { preset: PresetSummary }) {
   const [detail, setDetail] = useState<Preset | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<"content" | "changes">("content");
+  const [compareNonce, setCompareNonce] = useState(0);
   const [renaming, setRenaming] = useState(false);
   const [recapturing, setRecapturing] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -177,7 +224,6 @@ function PlanDetail({ preset }: { preset: PresetSummary }) {
   useEffect(() => {
     if (!clients) return;
     let cancelled = false;
-    setDetail(null);
     setError(null);
     clients.config.getPreset(preset.id).then(
       (value) => {
@@ -190,13 +236,14 @@ function PlanDetail({ preset }: { preset: PresetSummary }) {
     return () => {
       cancelled = true;
     };
-  }, [clients, preset.id, preset.updated_at, current, tab]);
+  }, [clients, preset.id, preset.updated_at, current, compareNonce]);
 
   const { requestApply, confirmDialog, applying } = usePresetApplyFlow({
     onReview: () => navigateTo("overview"),
   });
   const definition = decodePresetDefinition(detail?.definition ?? null);
   const issues = parseValidationIssues(detail?.validation_issues ?? preset.validation_issues);
+  const scopes = presetScopes(preset);
   const changeCount = detail?.changes?.length ?? 0;
 
   const tabs: Array<SegmentedItem<"content" | "changes">> = [
@@ -239,23 +286,42 @@ function PlanDetail({ preset }: { preset: PresetSummary }) {
           </div>
         }
       >
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="primary"
-            size="sm"
-            disabled={!clients || blocker !== null || applying}
-            loading={applying}
-            onClick={() => requestApply(preset)}
-          >
-            <UploadCloud size={13} />
-            {t("settings.applyPlan")}
-          </Button>
-          {preset.matches_current && (
-            <Badge tone="green">
-              <Check size={10} /> {t("settings.overview.matchesCurrent")}
-            </Badge>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant={isEffectiveActive ? "outline" : "primary"}
+              size="sm"
+              disabled={!clients || blocker !== null || applying}
+              loading={applying}
+              onClick={() => requestApply(preset)}
+            >
+              <UploadCloud size={13} />
+              {t("settings.applyPlan")}
+            </Button>
+            {isEffectiveActive && (
+              <Badge tone="green">
+                <Check size={10} />{" "}
+                {isPrimaryMatch
+                  ? t("chat.planActiveMatch")
+                  : t("settings.overview.matchesCurrent")}
+              </Badge>
+            )}
+            {blocker && <span className="text-[11px] text-warning">{blocker}</span>}
+          </div>
+
+          {scopes.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-fg-faint">
+              <span>{t("settings.planScopesLabel")}</span>
+              {scopes.map((scope) => (
+                <span
+                  key={scope.id}
+                  className="rounded bg-bg-sunken px-1.5 py-0.5 text-[10.5px] text-fg-muted ring-1 ring-line/70 ring-inset"
+                >
+                  {scope.title}
+                </span>
+              ))}
+            </div>
           )}
-          {blocker && <span className="text-[11px] text-warning">{blocker}</span>}
         </div>
 
         {issues.length > 0 && (
@@ -296,7 +362,12 @@ function PlanDetail({ preset }: { preset: PresetSummary }) {
           <SegmentedControl
             items={tabs}
             value={tab}
-            onChange={setTab}
+            onChange={(nextTab) => {
+              setTab(nextTab);
+              if (nextTab === "changes") {
+                setCompareNonce((n) => n + 1);
+              }
+            }}
             layoutId={`plan-detail-tabs-${preset.id}`}
             ariaLabel={t("settings.planDetails")}
           />

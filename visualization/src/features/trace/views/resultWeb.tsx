@@ -4,8 +4,9 @@
 
 import { t, useI18n } from "../../../i18n";
 import { ExternalLink } from "lucide-react";
+import type { JsonObject } from "../../../api/v2/types";
 import { Badge } from "../../../components/ui/Badge";
-import { asString, asStringArray } from "../model/facts";
+import { asObject, asString, asStringArray } from "../model/facts";
 import {
   type WebDiscoveryResult,
   type WebFetchResult,
@@ -36,7 +37,7 @@ export function WebView({ action, result, params, nav }: ResultViewProps) {
   const warningCodes = asStringArray(result.warning_codes);
   return (
     <div className="space-y-2">
-      {model.kind === "search" && <WebSearchDetails model={model} />}
+      {model.kind === "search" && <WebSearchDetails model={model} params={params} />}
       {model.kind === "fetch" && (
         <WebFetchDetails
           model={model}
@@ -69,35 +70,121 @@ export function WebView({ action, result, params, nav }: ResultViewProps) {
   );
 }
 
-function WebSearchDetails({ model }: { model: WebSearchResult }) {
+const MAX_INLINE_CHUNKS = 3;
+
+function WebSearchDetails({
+  model,
+  params,
+}: {
+  model: WebSearchResult;
+  params: JsonObject | null;
+}) {
   const { t } = useI18n();
+  const effectiveMode = model.mode ?? (params !== null ? asString(params.mode) : null);
+  const sites = params !== null ? asStringArray(params.sites) : [];
+  const timeWindow = params !== null ? asObject(params.time_window) : null;
+  const windowStart = timeWindow !== null ? asString(timeWindow.start) : null;
+  const windowEnd = timeWindow !== null ? asString(timeWindow.end) : null;
+  const timeRange =
+    windowStart !== null || windowEnd !== null
+      ? `${windowStart ?? "…"} ~ ${windowEnd ?? "…"}`
+      : null;
+
   const resultCount =
     model.resultCount !== null && model.resultCount !== model.sources.length
       ? ` / ${model.resultCount}`
       : "";
+  const hasAnswer = model.answer !== null && model.answer !== "";
+
   return (
     <div className="space-y-2">
-      {model.answer !== null && model.answer !== "" && (
-        <Excerpt text={model.answer} max={1200} />
+      <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-fg-faint">
+        {effectiveMode !== null && (
+          <Badge tone={effectiveMode === "pro" ? "accent" : "gray"}>
+            {effectiveMode.toUpperCase()}
+          </Badge>
+        )}
+        <span>
+          {t("trace.sourceCount", { count: `${model.sources.length}${resultCount}` })}
+        </span>
+        {timeRange !== null && <Badge tone="gray">{timeRange}</Badge>}
+        {sites.map((site) => (
+          <Badge key={site} tone="gray" className="font-mono">
+            {site}
+          </Badge>
+        ))}
+      </div>
+
+      {hasAnswer && <Excerpt text={model.answer!} max={1200} />}
+
+      {model.sources.length === 0 && !hasAnswer && (
+        <div className="rounded-lg border border-dashed border-line px-3 py-2 text-[11.5px] text-fg-faint">
+          {t("trace.webSearchEmpty")}
+        </div>
       )}
+
       {model.sources.length > 0 && (
-        <div className="space-y-1">
-          <div className="text-[11px] font-medium text-fg-faint">
-            {t("trace.sourceCount", { count: `${model.sources.length}${resultCount}` })}
-          </div>
+        <div className="space-y-1.5">
           {model.sources.slice(0, 12).map((source, index) => {
             const title = source.title ?? source.url;
             if (title === null) return null;
+            const metaParts = [
+              source.siteName,
+              source.date,
+              source.authority !== null
+                ? t("trace.webAuthority", { level: source.authority })
+                : null,
+            ].filter((part): part is string => part !== null && part !== "");
+            const visibleChunks = source.chunks.slice(0, MAX_INLINE_CHUNKS);
+            const omittedChunks = source.chunks.length - visibleChunks.length;
             return (
-              <div key={source.url ?? index} className="rounded-lg border border-line/60 bg-bg-elev px-2.5 py-1.5">
+              <div
+                key={source.url ?? index}
+                className="rounded-lg border border-line/60 bg-bg-elev px-2.5 py-2"
+              >
                 <ExternalTitleLink url={source.url} title={title} />
+                {metaParts.length > 0 && (
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10.5px] text-fg-faint">
+                    {metaParts.map((part, idx) => (
+                      <span key={idx}>{part}</span>
+                    ))}
+                  </div>
+                )}
                 {source.snippet !== null && source.snippet !== "" && (
-                  <div className="mt-0.5 line-clamp-2 text-[11px] leading-4.5 text-fg-muted">
+                  <div className="mt-1 line-clamp-2 text-[11px] leading-4.5 text-fg-muted">
                     {source.snippet}
                   </div>
                 )}
+                {visibleChunks.length > 0 && (
+                  <div className="mt-1.5 space-y-1 border-l-2 border-accent/35 pl-2">
+                    <div className="text-[10px] font-medium text-fg-faint">
+                      {t("trace.webChunks")}
+                    </div>
+                    {visibleChunks.map((chunk, chunkIdx) => (
+                      <div
+                        key={chunkIdx}
+                        className="rounded bg-bg-sunken/70 px-2 py-1 text-[11px] leading-4.5 text-fg-muted"
+                      >
+                        <div className="line-clamp-3 break-words">{chunk.text}</div>
+                        {chunk.score !== null && (
+                          <div className="mt-0.5 font-mono text-[9.5px] text-fg-faint tabular-nums">
+                            {t("trace.score")} {chunk.score.toFixed(2)}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                    {omittedChunks > 0 && (
+                      <div className="text-[10px] text-fg-faint">
+                        {t("trace.recollectionOmitted", { count: omittedChunks })}
+                      </div>
+                    )}
+                  </div>
+                )}
                 {source.url !== null && (
-                  <div className="mt-0.5 truncate font-mono text-[10px] text-fg-faint" title={source.url}>
+                  <div
+                    className="mt-1 truncate font-mono text-[10px] text-fg-faint"
+                    title={source.url}
+                  >
                     {source.url}
                   </div>
                 )}
@@ -106,7 +193,8 @@ function WebSearchDetails({ model }: { model: WebSearchResult }) {
           })}
           {model.sources.length > 12 && (
             <div className="text-[11px] text-fg-faint">
-              … {model.sources.length - 12} {t("trace.moreSources")}</div>
+              … {model.sources.length - 12} {t("trace.moreSources")}
+            </div>
           )}
         </div>
       )}

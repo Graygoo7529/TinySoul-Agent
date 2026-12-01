@@ -77,6 +77,7 @@ export interface ArchivedDayStream {
   summaries: SessionTurnSummary[];
   projections: Record<string, SessionTurnProjection>;
   loading: boolean;
+  hydratingPriority: boolean;
   error: string | null;
 }
 
@@ -134,6 +135,10 @@ export interface TurnStoreState {
   clearScrollAnchor: () => void;
   openArchivedDayStream: (day: string, anchorTurnId?: string | null) => number;
   setArchivedDaySummaries: (readEpoch: number, summaries: SessionTurnSummary[]) => boolean;
+  finishArchivedDayPriorityHydration: (
+    readEpoch: number,
+    anchorTurnId?: string | null,
+  ) => boolean;
   mergeArchivedDayProjections: (
     readEpoch: number,
     projections: Record<string, SessionTurnProjection>,
@@ -242,11 +247,6 @@ export const useTurnStore = create<TurnStoreState>()((set, get) => ({
   clearScrollAnchor: () => set({ scrollAnchor: null }),
   openArchivedDayStream: (day, anchorTurnId = null) => {
     const readEpoch = get().readEpoch + 1;
-    let scrollAnchor: ScrollAnchorRequest | null = null;
-    if (anchorTurnId) {
-      scrollAnchorNonce += 1;
-      scrollAnchor = { turnId: anchorTurnId, nonce: scrollAnchorNonce };
-    }
     set({
       ...initialTurnProjection,
       turnId: anchorTurnId ?? null,
@@ -260,9 +260,10 @@ export const useTurnStore = create<TurnStoreState>()((set, get) => ({
         summaries: [],
         projections: {},
         loading: true,
+        hydratingPriority: Boolean(anchorTurnId),
         error: null,
       },
-      scrollAnchor,
+      scrollAnchor: null,
     });
     return readEpoch;
   },
@@ -273,6 +274,21 @@ export const useTurnStore = create<TurnStoreState>()((set, get) => ({
       archivedDay: state.archivedDay
         ? { ...state.archivedDay, summaries, loading: false, error: null }
         : null,
+    }));
+    return true;
+  },
+  finishArchivedDayPriorityHydration: (readEpoch, anchorTurnId = null) => {
+    if (readEpoch !== get().readEpoch) return false;
+    let scrollAnchor: ScrollAnchorRequest | null = null;
+    if (anchorTurnId) {
+      scrollAnchorNonce += 1;
+      scrollAnchor = { turnId: anchorTurnId, nonce: scrollAnchorNonce };
+    }
+    set((state) => ({
+      archivedDay: state.archivedDay
+        ? { ...state.archivedDay, hydratingPriority: false }
+        : null,
+      ...(scrollAnchor !== null ? { scrollAnchor } : {}),
     }));
     return true;
   },
@@ -294,7 +310,7 @@ export const useTurnStore = create<TurnStoreState>()((set, get) => ({
       loading: false,
       readError: error,
       archivedDay: state.archivedDay
-        ? { ...state.archivedDay, loading: false, error }
+        ? { ...state.archivedDay, loading: false, hydratingPriority: false, error }
         : null,
     }));
     return false;

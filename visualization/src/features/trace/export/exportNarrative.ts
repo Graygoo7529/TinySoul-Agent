@@ -17,6 +17,12 @@ function text(value: JsonValue | undefined): string {
   return typeof value === "string" ? value : value === undefined ? "" : JSON.stringify(value, null, 2);
 }
 
+function httpStatusLabel(value: JsonValue | undefined): string | null {
+  return typeof value === "number" && Number.isInteger(value) && value >= 100 && value <= 599
+    ? `HTTP ${value}`
+    : null;
+}
+
 function inline(value: string): string {
   return value.replace(/[\r\n]+/g, " ").replace(/[\\`*_[\]<>#|]/g, "\\$&");
 }
@@ -176,7 +182,11 @@ class TurnNarrative {
     } else if (event.name === "llm.task.completed" || event.name === "llm.task.failed") {
       const status = event.name === "llm.task.failed" ? "failed" : text(payload.status) || "completed";
       content.push(`LLM task ${status} · ${inline(text(payload.task_id))}`);
-      if (event.name === "llm.task.failed") content.push(`Failure: ${inline(text(payload.error_type) || "task failure")}`);
+      if (event.name === "llm.task.failed") {
+        const http = httpStatusLabel(payload.http_status);
+        const label = text(payload.error_type) || "task failure";
+        content.push(`Failure: ${inline(http === null ? label : `${label} · ${http}`)}`);
+      }
       if (event.name === "llm.task.completed" && payload.status === "failure") {
         const reason = text(payload.reason);
         const feedback = text(payload.feedback);
@@ -188,8 +198,15 @@ class TurnNarrative {
     } else if (event.name === "llm.provider.retry" || event.name === "llm.provider.failed" || event.name === "llm.provider.cancelled") {
       const kind = event.name.slice("llm.provider.".length);
       content.push(`Provider ${kind} · task ${inline(text(payload.task_id))} · attempt ${text(payload.attempt) || "?"}`);
+      const http = httpStatusLabel(payload.http_status);
       const failure = payload.provider_error_kind ?? payload.error_type ?? payload.reason;
-      if (failure !== undefined) content.push(`Reason: ${inline(text(failure))}`);
+      if (http !== null && failure !== undefined) {
+        content.push(`Reason: ${inline(`${http} · ${text(failure)}`)}`);
+      } else if (http !== null) {
+        content.push(`Reason: ${inline(http)}`);
+      } else if (failure !== undefined) {
+        content.push(`Reason: ${inline(text(failure))}`);
+      }
     } else if (event.name.startsWith("model.call.")) {
       content.push(`Auxiliary model · ${inline(event.name)}`, excerpt(payload, EVENT_EXCERPT_LIMIT));
     } else if (event.name === "turn.output") {

@@ -224,10 +224,11 @@ catalog value_kind = object，**整张 map 原子提交**；source_id 为 `proje
 | --- | --- | --- | --- |
 | `max_source_bytes` / `max_output_chars` / `max_excerpt_chars` | integer（advanced 部分） | 5242880 / 1048576 / 600 | 共享下载/存储/摘录上限 |
 | `request_timeout_seconds` / `max_redirects` / `user_agent` | number / integer / string | 30 / 5 / TinySoul-Agent/0.1 | 共享请求行为 |
-| `search_by_kimi.enabled` / `.base_url` / `.api_key_env` / `.model` | boolean / string / credential_reference / enum | false / api.moonshot.cn / KIMI_SEARCH_API_KEY / kimi-k2.6 | Kimi 网页搜索 Action 注册；choices 为 kimi-k2.5、kimi-k2.6 |
-| `search_by_kimi.max_query_chars` / `.max_result_chars` / `.max_inline_chars` / `.max_tool_rounds` / `.max_search_tokens` / `.max_output_tokens` | integer（advanced） | 4096 / 102400 / 12288 / 6 / 100000 / 8192 | 搜索边界 |
+| `kimi.base_url` / `kimi.api_key_env` / `kimi.timeout_seconds` / `kimi.network` | string / credential_reference / integer（1..60） / network 对象 | `https://api.kimi.com/coding/v1`（或 `api.moonshot.cn/v1`） / `KIMI_WEB_API_KEY` / 30 / inherit | Kimi 搜索与网页提取共用的 Tools REST 端点、独立凭据、超时与代理覆盖 |
+| `search_by_kimi.enabled` / `.default_mode` / `.default_limit` / `.max_results` | boolean / enum（`pro` \| `basic`） / integer（1..20） / integer（1..20） | false / pro / 5 / 20 | Kimi 确定性网页搜索 Action 注册、默认检索模式与结果数边界 |
+| `search_by_kimi.max_query_chars` / `.max_result_chars` / `.max_inline_chars` | integer（advanced） | 4096 / 102400 / 12288 | 搜索查询与结果内联边界 |
 | `discover_pages.enabled` 及 `max_visit_depth` / `max_pages` / `max_candidates` / `max_links_per_page` / `max_result_chars` / `max_inline_chars` / `max_concurrency` / `max_tasks_per_minute` / `max_request_retries` / `max_crawl_seconds` / `allow_query_links` | 按 catalog | false / 1 / 20 / 100 / 200 / 102400 / 12288 / 2 / 30 / 1 / 90 / false | 页面发现 Action 注册与边界（concurrency ≤ pages 等由代码校验） |
-| `fetch_with_defuddle.enabled` / `fetch_with_trafilatura.enabled` | boolean | false / true | 抓取实现注册 |
+| `fetch_with_defuddle.enabled` / `fetch_with_trafilatura.enabled` / `fetch_with_kimi.enabled` | boolean | false / true / false | 抓取实现注册（含 Kimi 云端正文提取） |
 
 ### 4.4 资源转换 —— `capabilities.resource`
 
@@ -367,7 +368,7 @@ Endpoint：`GET/POST /v2/config/presets`、`GET/PUT/DELETE /v2/config/presets/{i
 2. `visualization/docs/design/settings.md` 与当前 Settings 实现使用 `/v2/config*`；字段标签和交互以 catalog/ConfigDraft 为准。
 3. 工具与连接分组覆盖 Web、资源、Execution/Job、ACP 与 MCP；字段可写性仍由实际 source 和 catalog 决定。
 4. **`agent.*` 在 catalog runtime.toml 中有字段声明但全部进程独有只读**；系统页只读项须以 config 读取投影的 `writable:false` 为准，不凭 catalog 存在性做成可写控件。
-5. **Kimi 搜索 model 已声明 choices**：后端 catalog 提供 kimi-k2.5/kimi-k2.6；表单应消费 choices，不开放自由文本。
+5. **Kimi 搜索 `default_mode` 已声明 choices**：后端 catalog 提供 `pro` / `basic`；表单直接消费 catalog choices，并与 `fetch_with_kimi` 共用 `capabilities.web.kimi` 服务连接与代理配置。
 6. **LLM Provider 与专用 Provider（`infra.model_services.providers`）统一使用 `network` 对象**表达代理/路由（两个表单均接 NetworkPolicyEditor）；LLM 使用 `endpoints`/`api_key_envs`，专用服务使用 `adapter`/`api_key_env`，不强行合并协议。
 7. **计划 §19 的简写键名**（`compression_trigger/target_ratio`、`trace_chunk_chars/branch_factor/min_hot_entries/max_inspect_chars`）对应真实完整键 `context.compression_trigger_ratio` 等（见 §8），语义一致，仅书写省略。
 8. **模板中 expand.search 无 backlinks source**（其余四个 search action 有）；MCP 配置面不显示反链入口，与计划 §17.3 “MCP 不自动获得 Embedding”一致。

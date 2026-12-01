@@ -249,6 +249,18 @@ describe("history entries", () => {
     expect(renderedIds).toEqual(["2026-09-28/1", "2026-09-28/2"]);
     expect(container.textContent).toContain("Archived A1 full");
     expect(container.textContent).toContain("Archived A2 full");
+
+    // Selecting another turn on the already-open archived day reuses the stream
+    // without re-fetching /v2/session/turns, and flashes via an overlay span
+    // instead of unmounting/remounting the turn wrapper.
+    const dayListCallsBefore = endpoint.calls("/v2/session/turns").length;
+    const secondTurnWrapper = container.querySelector('[data-turn-id="2026-09-28/2"]');
+    expect(secondTurnWrapper).not.toBeNull();
+    await act(async () => {
+      openHistoryConversation(epoch, "2026-09-28/2", "2026-09-28");
+    });
+    expect(endpoint.calls("/v2/session/turns")).toHaveLength(dayListCallsBefore);
+    expect(container.querySelector('[data-turn-id="2026-09-28/2"]')).toBe(secondTurnWrapper);
   });
 
   it("keeps the top-bar history entry disabled while disconnected", async () => {

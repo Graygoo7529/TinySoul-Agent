@@ -31,6 +31,8 @@ import {
   syncFromStatus,
 } from "../features/chat/turnController";
 import { presentationStore } from "../features/chat/presentationStore";
+import { resetSessionContextStore } from "../features/context/sessionContextStore";
+import { resetContextLayoutCache } from "../features/context/useContextLayout";
 import { refreshInterface, resetPresentation } from "../features/settings/presentationController";
 import {
   clearStoredBrowserTarget,
@@ -182,6 +184,8 @@ export function disconnect(): void {
   useConnectionStore.getState().reset();
   resetPresentation();
   resetTurnController();
+  resetSessionContextStore();
+  resetContextLayoutCache();
 }
 
 /** Explicit logout: disconnect and forget the client-local target. */
@@ -257,6 +261,8 @@ function handleStatusTransition(
   if (generationChanged) {
     // Old generation handles are dead; conversation state starts clean.
     resetTurnController();
+    resetSessionContextStore();
+    resetContextLayoutCache();
     presentationStore.getState().reset();
     toast("info", message("connection.generationChanged"));
   }

@@ -242,9 +242,15 @@ export function useConversationScroll(
     },
     scrollToTurn,
     jumpToLatest: () => {
+      const scroll = scrollRef.current;
       setFollowing(true);
       updateSpacer();
-      glideTo(followTarget() ?? anchorTarget());
+      const target = followTarget();
+      if (target !== null) {
+        glideTo(target);
+      } else if (scroll) {
+        glideTo(Math.max(0, scroll.scrollHeight - scroll.clientHeight));
+      }
     },
     onScroll: () => {
       const scroll = scrollRef.current;

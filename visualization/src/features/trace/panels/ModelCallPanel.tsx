@@ -21,6 +21,7 @@ import { formatDuration, formatTokens } from "../../../utils/format";
 import type { JsonObject } from "../../../api/v2/types";
 import { Badge } from "../../../components/ui/Badge";
 import {
+  asHttpStatus,
   asNumber,
   asObject,
   asString,
@@ -170,6 +171,7 @@ interface LlmAttempt {
   providerModel: string | null;
   adapter: string | null;
   status: string | null;
+  httpStatus: number | null;
   errorType: string | null;
   request: JsonObject | null;
   response: JsonObject | null;
@@ -280,6 +282,7 @@ function LlmTaskView({
           providerModel: null,
           adapter: null,
           status: null,
+          httpStatus: null,
           errorType: null,
           request: null,
           response: null,
@@ -296,9 +299,17 @@ function LlmTaskView({
       if (event.name === "llm.provider.completed") entry.status = "completed";
       if (event.name === "llm.provider.failed") {
         entry.status = "failed";
-        entry.errorType =
+        const httpStatus = asHttpStatus(event.payload.http_status);
+        if (httpStatus !== null) entry.httpStatus = httpStatus;
+        const kind =
           asString(event.payload.provider_error_kind) ??
           asString(event.payload.error_type);
+        entry.errorType =
+          entry.httpStatus !== null && kind !== null
+            ? `HTTP ${entry.httpStatus} · ${kind}`
+            : entry.httpStatus !== null
+              ? `HTTP ${entry.httpStatus}`
+              : kind;
       }
     }
   }
@@ -306,13 +317,21 @@ function LlmTaskView({
     (a, b) => a.attempt - b.attempt,
   );
 
-  // Head metrics: model from the first identified attempt, elapsed from the
-  // first-to-last retained event, tokens summed over recorded usages. Rows
-  // without data are omitted entirely — never placeholder text.
+  // Head metrics: prefer the completed attempt when provider fallback ran,
+  // falling back to the first identified attempt; elapsed from first-to-last
+  // retained event, tokens summed over recorded usages.
   const modelAttempt =
+    [...orderedAttempts]
+      .reverse()
+      .find(
+        (attempt) =>
+          attempt.status === "completed" &&
+          (attempt.providerModel !== null || attempt.providerId !== null),
+      ) ??
     orderedAttempts.find(
       (attempt) => attempt.providerModel !== null || attempt.providerId !== null,
-    ) ?? null;
+    ) ??
+    null;
   // Model-level lifecycle folds into the head model row: no separate block.
   const lifecycleModel =
     lifecycle.map((entry) => entry.modelId).find((id) => id !== null) ?? null;

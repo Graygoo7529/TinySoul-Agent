@@ -1,6 +1,6 @@
 # Action 渲染器覆盖矩阵（F4-B，计划 §9/§21.3）
 
-本文档记录 `src/features/trace/` 的 ActionRenderer 注册与覆盖情况。Action ID 以当前 Action Catalog 的 canonical 名称为准（`tinysoul/assets/common/configs/action/catalog/*/actions/*.toml` 的 `name`，共 56 个），注册表是 `registry.ts` 的 `ACTION_FAMILY` 显式映射：精确 Action ID → 一个主结果族 → 通用结构视图兜底。无别名、无旧名兼容映射。
+本文档记录 `src/features/trace/` 的 ActionRenderer 注册与覆盖情况。Action ID 以当前 Action Catalog 的 canonical 名称为准（`tinysoul/assets/common/configs/action/catalog/*/actions/*.toml` 的 `name`，共 57 个），注册表是 `registry.ts` 的 `ACTION_FAMILY` 显式映射：精确 Action ID → 一个主结果族 → 通用结构视图兜底。无别名、无旧名兼容映射。
 
 `registry.test.ts` 把下表 ID 全集作为快照断言：后端增删 Action 时，注册表、本矩阵与测试一起更新，不存在静默漂移。
 
@@ -9,7 +9,7 @@
 - 一个 Action 只选一个主结果族；族之间复用共享组件（引用按钮、事实行、Search 卡片、有界文本），不为每个 Action 复制组件。
 - 渲染器只处理呈现与导航，不执行后端动作；摘要行与展开内容全部来自该次调用真实记录的 payload/params，缺字段就少显示，不猜。
 - 事件是过程详情的定向读取来源；正式状态以 owner 投影为准。失败、未执行、取消、结果未知按正式执行状态分别展示，不压平成"工具返回文本"。
-- 未知 Action（例如更新后端的新动作）落入通用结构视图：保留可读 JSON（结果与调用参数），不吞掉结果。当前 Catalog 中没有任何已知 Action 以通用视图验收——全部 56 个 ID 都有明确族归属，见下表。
+- 未知 Action（例如更新后端的新动作）落入通用结构视图：保留可读 JSON（结果与调用参数），不吞掉结果。当前 Catalog 中没有任何已知 Action 以通用视图验收——全部 57 个 ID 都有明确族归属，见下表。
 
 ### 不虚构原则（全部渲染器共享）
 
@@ -21,7 +21,7 @@
 6. 模型调用视图按 task_id/call_id/search_id(+step_index) 定向读取并在打开时固定 through 上界；缺失记录显示"未保留/已截断"，不从别的调用拼补；导出只含实际保留记录并附截断说明。
 7. LLM 请求是 TinySoul provider-neutral 记录，不称"网络原始请求"；只展示实际记录的 reasoning summary，不声称能展开供应商内部推理。
 8. Reflection 处理对象（home.review/diff、memory.write/write_daily）展示提交结果与读取入口，不提供前端直接审核/编辑按钮；Session 整理只描述语义解释变化，不显示为编辑原始会话。
-9. llm.model.started/completed/failed 的 payload 没有 attempt 字段（只有 request/response 与 llm.provider.* 有），作为任务级 model 生命周期头/尾呈现，绝不参与 attempt 分组制造"Attempt ?"伪组；provider 失败类型读 provider_error_kind，不读不存在的 error_type。
+9. llm.model.started/completed/failed 的 payload 没有 attempt 字段（只有 request/response 与 llm.provider.* 有），作为任务级 model 生命周期头/尾呈现，绝不参与 attempt 分组制造"Attempt ?"伪组；provider 失败类型读 provider_error_kind（若携带整数 `http_status` 则一并展示如 `HTTP 503 · transient`，不虚构状态码），多尝试回退完成时头部模型优先展示实际成功的 attempt。
 
 ## 覆盖矩阵
 
@@ -69,9 +69,10 @@
 | subagent.respond | acp | connection_id | 回应事实 | — |
 | subagent.collect | acp | job_id · state | 待处理请求、结果 | Job 面板 |
 | subagent.disconnect | acp | disconnected | 断开事实 | — |
-| web.search_by_kimi | web | 回答摘录 | answer、结果列表、截断/see_more | 结果链接 → 外部浏览器 |
+| web.search_by_kimi | web | 查询词 / 结果摘录 | `mode`（`PRO`/`BASIC`）、过滤约束（`sites`/`time_window`）、来源列表（`site_name`/`date`/`authority`/`snippet` 与有界 `chunks` 片段及分数）、旧轨迹 `answer` 兼容、空结果提示、截断 `see_more_at` | 结果链接 → 外部浏览器；`see_more_at` → Workspace |
 | web.fetch_with_trafilatura | web | 页面标题 | extractor、标题、摘录、产物 markdown、警告码 | markdown_link → Workspace；来源 URL → 外部 |
 | web.fetch_with_defuddle | web | 页面标题 | 同上 | 同上 |
+| web.fetch_with_kimi | web | 页面标题 | 同上（`extractor="kimi"`） | 同上 |
 | web.discover_pages | web | N pages · host | 来源、逐页目录（链接/visited-failed-candidate 状态/失败原因，截断显示+计数）、停止原因 | 页面链接 → 外部浏览器 |
 | workspace.search | search | 结果数 · workspace | Search 卡片 | item ref → Workspace；search_id → 模型 Inspector |
 | workspace.inspect | inspect | 所读 ref / 首行摘录 | `DisclosurePage` 内容（带行号/覆盖区间、目录子项、续页提示）或已完成轮次的 `inspected: true` 覆盖回忆 | ref → Workspace（含 `workspace_archive:`） |

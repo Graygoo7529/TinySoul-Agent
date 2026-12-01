@@ -43,14 +43,16 @@ export function SessionContextOverviewPanel({
   useI18n();
   const storeState = useSessionContextSync(epoch, { autoRefreshOnInstall: false });
   const contextGen = useConnectionStore((s) => s.contextGeneration);
+  const openedAtGenRef = useRef(contextGen);
   const [displayed, setDisplayed] = useState<AvailableSessionOverview | null>(() =>
     storeState.data?.available ? storeState.data : null,
   );
   const [displayedGen, setDisplayedGen] = useState<number>(storeState.fetchedContextGen);
   const [manualRefreshing, setManualRefreshing] = useState(false);
 
-  // Adopt initial data, turn switches, or active -> final completion automatically;
-  // keep mid-turn active updates gated behind RefreshNotice so reading never jumps.
+  // Adopt initial data (including any catch-up fetch up to the generation when
+  // this drawer opened), turn switches, or active -> final completion automatically;
+  // keep subsequent mid-turn active updates gated behind RefreshNotice so reading never jumps.
   useEffect(() => {
     const incoming = storeState.data;
     if (incoming === null) return;
@@ -64,7 +66,8 @@ export function SessionContextOverviewPanel({
         current === null ||
         current.turn_id !== incoming.turn_id ||
         current.state !== "active" ||
-        incoming.state === "final"
+        incoming.state === "final" ||
+        storeState.fetchedContextGen <= openedAtGenRef.current
       ) {
         setDisplayedGen(storeState.fetchedContextGen);
         return incoming;
@@ -78,8 +81,10 @@ export function SessionContextOverviewPanel({
     void refreshSessionContext(epoch, { force: true })
       .then((res) => {
         if (res?.available) {
+          const nowGen = useConnectionStore.getState().contextGeneration;
+          openedAtGenRef.current = nowGen;
           setDisplayed(res);
-          setDisplayedGen(useConnectionStore.getState().contextGeneration);
+          setDisplayedGen(nowGen);
         }
       })
       .finally(() => setManualRefreshing(false));
@@ -88,10 +93,7 @@ export function SessionContextOverviewPanel({
   const activeStale =
     displayed !== null &&
     displayed.state === "active" &&
-    (contextGen !== displayedGen ||
-      (storeState.data?.available === true &&
-        storeState.data.turn_id === displayed.turn_id &&
-        storeState.data.captured_at !== displayed.captured_at));
+    contextGen > Math.max(displayedGen, openedAtGenRef.current);
 
   if (storeState.loading && storeState.data === null && displayed === null) {
     return (

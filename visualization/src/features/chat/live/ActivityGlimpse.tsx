@@ -92,7 +92,11 @@ export function glimpseBody(data: ActionGlimpseData) {
         {line !== null && <div className="line-clamp-2 break-words text-[11px] text-fg-muted">{line}</div>}
       </div>;
     }
-    const instruction = asString(params.instruction) ?? asString(params.text) ?? asString(asObject(params.source)?.query);
+    const instruction =
+      asString(params.instruction) ??
+      asString(params.text) ??
+      asString(params.query) ??
+      asString(asObject(params.source)?.query);
     return instruction ? <div className="line-clamp-2 break-words text-[11px] text-fg-muted">{instruction}</div> : null;
   }
   if (data.result?.status === "failure" || data.result?.status === "timeout") {
@@ -174,12 +178,15 @@ export function glimpseBody(data: ActionGlimpseData) {
     const item = asObject(raw);
     const label = asString(item?.title) ?? asString(item?.ref) ?? asString(item?.url);
     const evidence = Array.isArray(item?.evidence) ? item.evidence : [];
+    const chunks = Array.isArray(item?.chunks) ? item.chunks : [];
+    const nonEmpty = (val: string | null | undefined) => (val && val.trim() !== "" ? val : null);
     const preview =
-      evidence.map((value) => asString(asObject(value)?.text)).find(Boolean) ??
-      asString(item?.snippet) ??
-      asString(item?.text) ??
-      asString(item?.narrative) ??
-      asString(item?.clue);
+      evidence.map((value) => nonEmpty(asString(asObject(value)?.text))).find(Boolean) ??
+      nonEmpty(asString(item?.snippet)) ??
+      chunks.map((value) => nonEmpty(asString(asObject(value)?.text))).find(Boolean) ??
+      nonEmpty(asString(item?.text)) ??
+      nonEmpty(asString(item?.narrative)) ??
+      nonEmpty(asString(item?.clue));
     return label ? <div key={i} className="min-w-0 text-[11px]">
       <div className="truncate text-fg">{label}</div>
       {preview && <div className="line-clamp-1 text-fg-muted">{preview}</div>}

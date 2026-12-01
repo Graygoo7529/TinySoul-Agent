@@ -80,5 +80,6 @@ export const historyMessages = {
   "history.todayTitle": "今日会话",
   "history.openFullDay": "浏览整日对话",
   "history.turnCount": "共 {count} 轮",
-  "history.loadingDayStream": "正在加载整日对话…"
+  "history.loadingDayStream": "正在加载整日对话…",
+  "history.questionCount": "{count} 个问题"
 } as const;

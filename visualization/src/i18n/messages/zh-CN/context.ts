@@ -144,8 +144,6 @@ export const contextMessages = {
   "context.sessionTitle": "会话语境",
   "context.sessionSubtitle": "实时运行与最新一轮最终语境",
   "context.tab.sessionContext": "会话语境",
-  "context.tab.homeShort": "Home",
-  "context.tab.memoryShort": "Memory",
   "context.stateActive": "实时运行",
   "context.stateFinal": "本轮最终语境",
   "context.stateEmpty": "尚未对话",
@@ -154,6 +152,5 @@ export const contextMessages = {
   "context.finalReadOnlyHint": "本轮已结束，以下展示收尾时的最终已装载消息。",
   "context.ringTitle": "会话语境占用",
   "context.ringOpenHint": "点击查看会话语境详情",
-  "context.ringEmptyHint": "当前尚未运行对话 · 参考窗口 {tokens}",
-  "context.ringTopSegments": "主要构成"
+  "context.ringEmptyHint": "当前尚未运行对话 · 参考窗口 {tokens}"
 } as const;

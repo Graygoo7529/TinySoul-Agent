@@ -2,14 +2,24 @@ import { t } from "../../../i18n";
 import type { JsonObject } from "../../../api/v2/types";
 import { asNumber, asObject, asString } from "./facts";
 
+export interface WebSourceChunk {
+  text: string;
+  score: number | null;
+}
+
 export interface WebSourceResult {
   title: string | null;
   url: string | null;
+  siteName: string | null;
+  date: string | null;
+  authority: string | null;
   snippet: string | null;
+  chunks: WebSourceChunk[];
 }
 
 export interface WebSearchResult {
   kind: "search";
+  mode: string | null;
   answer: string | null;
   sources: WebSourceResult[];
   resultCount: number | null;
@@ -50,22 +60,35 @@ export function webResult(actionId: string, payload: JsonObject): WebResult | nu
     const rawSources = Array.isArray(payload.results) ? payload.results : [];
     return {
       kind: "search",
+      mode: asString(payload.mode),
       answer: asString(payload.answer),
       resultCount: asNumber(payload.result_count),
       sources: rawSources.flatMap((entry) => {
         const source = asObject(entry);
         if (source === null) return [];
+        const rawChunks = Array.isArray(source.chunks) ? source.chunks : [];
+        const chunks: WebSourceChunk[] = rawChunks.flatMap((rawChunk) => {
+          const chunk = asObject(rawChunk);
+          const text = asString(chunk?.text);
+          if (text === null || text.trim() === "") return [];
+          return [{ text, score: asNumber(chunk?.score) }];
+        });
         return [{
           title: asString(source.title),
           url: asString(source.url),
+          siteName: asString(source.site_name),
+          date: asString(source.date),
+          authority: asString(source.authority),
           snippet: asString(source.snippet),
+          chunks,
         }];
       }),
     };
   }
   if (
     actionId === "web.fetch_with_defuddle" ||
-    actionId === "web.fetch_with_trafilatura"
+    actionId === "web.fetch_with_trafilatura" ||
+    actionId === "web.fetch_with_kimi"
   ) {
     return {
       kind: "fetch",

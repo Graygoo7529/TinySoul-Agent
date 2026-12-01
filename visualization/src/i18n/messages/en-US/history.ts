@@ -80,5 +80,6 @@ export const historyMessages = {
   "history.todayTitle": "Today's conversations",
   "history.openFullDay": "Open full day",
   "history.turnCount": "{count} turns",
-  "history.loadingDayStream": "Loading day conversations…"
+  "history.loadingDayStream": "Loading day conversations…",
+  "history.questionCount": "{count} question(s)"
 } as const;

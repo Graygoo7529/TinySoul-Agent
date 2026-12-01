@@ -60,6 +60,15 @@ export function asNumber(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
+export function asHttpStatus(value: unknown): number | null {
+  return typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= 100 &&
+    value <= 599
+    ? value
+    : null;
+}
+
 export function asStringArray(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return value.filter((item): item is string => typeof item === "string");
@@ -69,8 +78,9 @@ export function asStringArray(value: unknown): string[] {
 export function actionTarget(params: JsonObject | null): string | null {
   if (!params) return null;
   return asString(params.command) ?? asString(params.target_ref) ?? asString(params.source_ref) ??
-    asString(params.cwd_ref) ?? asString(params.ref) ?? asString(params.ref) ??
-    asString(asObject(params.source)?.query) ?? asString(params.query) ?? asString(params.path);
+    asString(params.cwd_ref) ?? asString(params.ref) ??
+    asString(asObject(params.source)?.query) ?? asString(params.query) ?? asString(params.path) ??
+    asString(params.url);
 }
 
 export function actionResultSummary(payload: JsonObject | null): UiText | undefined {
@@ -282,15 +292,21 @@ export function parseLlmTask(event: ObservationEvent): LlmTaskFact | null {
         status: asString(payload.status) ?? "completed",
         errorType: null,
       };
-    case "llm.task.failed":
+    case "llm.task.failed": {
+      const errorType = asString(payload.error_type);
+      const httpStatus = asHttpStatus(payload.http_status);
       return {
         taskId,
         consumer: asString(payload.consumer) ?? "",
         target: asString(payload.target) ?? "",
         profile: asString(payload.profile) ?? "",
         status: "failed",
-        errorType: asString(payload.error_type),
+        errorType:
+          errorType !== null && httpStatus !== null
+            ? `${errorType} · HTTP ${httpStatus}`
+            : (errorType ?? (httpStatus === null ? null : `HTTP ${httpStatus}`)),
       };
+    }
     default:
       return null;
   }

@@ -260,6 +260,8 @@ test("representative page visual review", async ({ page }) => {
   await shot(page, "11-settings-llm-models-light", page.locator("h1", { hasText: t("settings.page.llm-models.title") }));
   await settingsNav.getByRole("button", { name: t("settings.page.actions.title"), exact: true }).click();
   await shot(page, "12-settings-actions-light", page.locator("h1", { hasText: t("settings.page.actions.title") }));
+  await settingsNav.getByRole("button", { name: t("settings.page.web.title"), exact: true }).click();
+  await shot(page, "12b-settings-web-light", page.getByText(t("settings.kimiWebService"), { exact: true }));
   await settingsNav.getByRole("button", { name: t("settings.page.plans.title"), exact: true }).click();
   await page.getByRole("button", { name: t("settings.newPlan"), exact: true }).first().click();
   const createPlanModal = page.locator(".fixed").first();

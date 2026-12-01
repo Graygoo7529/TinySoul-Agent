@@ -68,6 +68,10 @@ function asPositiveInteger(value: unknown): number | null {
   return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : null;
 }
 
+function asHttpStatus(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value >= 100 && value <= 599 ? value : null;
+}
+
 function safeSegment(value: string | null | undefined, fallback: string): string {
   const normalized = (value ?? "")
     .replace(/[\\/:*?"<>|\u0000-\u001f]/g, "-")
@@ -151,7 +155,7 @@ function taskFailureProjection(events: ObservationEvent[]): JsonValue | null {
   const failed = completed ?? [...events].reverse().find((event) => event.name === "llm.task.failed");
   if (failed === undefined) return null;
   const result: JsonObject = {};
-  for (const key of ["reason", "scope", "constraint", "feedback", "error_type"]) {
+  for (const key of ["reason", "scope", "constraint", "feedback", "error_type", "provider_error_kind", "http_status"]) {
     const value = failed.payload[key];
     if (value !== undefined) result[key] = value;
   }
@@ -485,6 +489,7 @@ export function buildTraceExport(
         adapter: asNonEmptyString(latestPayloadValue(attemptEvents(attempt), "adapter")),
         max_output_tokens: latestPayloadValue(attemptEvents(attempt), "max_output_tokens"),
         status,
+        http_status: attemptFailure === undefined ? null : asHttpStatus(attemptFailure.payload.http_status),
         provider_failure_kind: attemptFailure === undefined ? null : asNonEmptyString(attemptFailure.payload.provider_error_kind),
         event_range: rangeValue(attemptEvents(attempt)),
         request_ref: requestRef,

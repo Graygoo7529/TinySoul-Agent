@@ -472,6 +472,48 @@ export async function openArchivedDay(
 ): Promise<void> {
   const clients = clientsFor(epoch);
   if (clients === null) return;
+
+  // Reuse an already-loaded archived day stream when jumping between turns of the same day.
+  const currentStore = useTurnStore.getState();
+  if (
+    currentStore.historyView &&
+    currentStore.archivedDay !== null &&
+    currentStore.archivedDay.day === day &&
+    !currentStore.archivedDay.loading &&
+    currentStore.archivedDay.summaries.length > 0
+  ) {
+    const existingChronological = [...currentStore.archivedDay.summaries].reverse();
+    const targetId =
+      options.anchorTurnId ??
+      existingChronological[existingChronological.length - 1]?.turn_id ??
+      null;
+    if (targetId !== null) {
+      const targetIdx = existingChronological.findIndex(
+        (item) => item.turn_id === targetId,
+      );
+      const sliceStart =
+        targetIdx >= 0
+          ? Math.max(0, targetIdx - 3)
+          : Math.max(0, existingChronological.length - 6);
+      const sliceEnd =
+        targetIdx >= 0
+          ? Math.min(existingChronological.length, targetIdx + 4)
+          : existingChronological.length;
+      await Promise.all(
+        existingChronological
+          .slice(sliceStart, sliceEnd)
+          .map((item) => ensureArchivedTurnHydrated(epoch, day, item.turn_id)),
+      );
+      if (
+        clientsFor(epoch) !== null &&
+        useTurnStore.getState().archivedDay?.day === day
+      ) {
+        useTurnStore.getState().requestScrollToTurn(targetId);
+      }
+    }
+    return;
+  }
+
   cancelTakeoverRetry();
   activeRead?.abort();
   archivedRead?.abort();
@@ -556,6 +598,11 @@ export async function openArchivedDay(
     }
   });
   await Promise.all(workers);
+  if (!controller.signal.aborted) {
+    useTurnStore
+      .getState()
+      .finishArchivedDayPriorityHydration(readEpoch, options.anchorTurnId ?? null);
+  }
 }
 
 /** Lazy viewport hydration for distant turns in an open archived day stream. */

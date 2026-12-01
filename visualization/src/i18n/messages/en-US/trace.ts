@@ -274,5 +274,8 @@ export const traceMessages = {
   "trace.organizeCreated": "New",
   "trace.organizeRevised": "Revised",
   "trace.recollectionOmitted": "{count} more not listed",
-  "trace.characters": "Chars"
+  "trace.characters": "Chars",
+  "trace.webSearchEmpty": "No matching web results found.",
+  "trace.webChunks": "Relevant passages",
+  "trace.webAuthority": "Authority {level}"
 } as const;

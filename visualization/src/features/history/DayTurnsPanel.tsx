@@ -210,7 +210,7 @@ function CommittedTurnRow({
       )}
       {turn.question_count > 0 && (
         <span className="mt-1 block text-[11px] text-fg-faint">
-          {turn.question_count} {t("history.question")}{turn.question_count > 1 ? "s" : ""}
+          {t("history.questionCount", { count: turn.question_count })}
         </span>
       )}
     </button>

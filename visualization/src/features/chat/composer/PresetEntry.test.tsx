@@ -151,7 +151,7 @@ describe("PresetEntry", () => {
     expect(trigger.getAttribute("title")).toContain("Balanced");
     expect(container.querySelector('[data-testid="preset-match-dot"]')).not.toBeNull();
     await openPopover();
-    expect(text()).toContain("匹配当前配置");
+    expect(text()).toContain(t("chat.planActiveMatch"));
     await click(button("Thorough"));
     expect(text()).toContain("loop.user.max_cycles");
     expect(text()).toContain("16");
@@ -171,12 +171,40 @@ describe("PresetEntry", () => {
     await render();
     await openPopover();
     const applyButtons = [...container.querySelectorAll<HTMLButtonElement>("button")].filter((item) => item.textContent?.trim() === t("common.apply"));
-    await click(applyButtons[1]);
+    expect(applyButtons).toHaveLength(1);
+    await click(applyButtons[0]);
     expect(text()).toContain("当前值");
     expect(endpoint.calls("/v2/config/apply", "POST")).toHaveLength(0);
     await click(button(t("settings.applyPlan")));
     expect(endpoint.calls("/v2/config/apply", "POST")).toHaveLength(1);
     expect(bodyJson(endpoint.calls("/v2/config/apply", "POST")[0])).toEqual({ preset_id: "id-2" });
+  });
+
+  it("resolves subset matches in favor of the widest scope and suppresses active match when drafts exist", async () => {
+    const fullPreset: PresetSummary = {
+      ...PRESET_ACTIVE,
+      id: "id-full",
+      name: "Balanced + Budgets",
+      included_scopes: ["tasks", "routing", "retrieval", "budgets"],
+      matches_current: true,
+    };
+    listedPresets = [PRESET_ACTIVE, fullPreset, PRESET_OTHER];
+    await render();
+    const trigger = container.querySelector("[data-slot='preset-entry'] > button") as HTMLButtonElement;
+    expect(trigger.getAttribute("title")).toContain("Balanced + Budgets");
+    await openPopover();
+    expect(text()).toContain(t("chat.planActiveMatch"));
+    expect(text()).toContain(t("settings.overview.matchesCurrent"));
+
+    await act(async () =>
+      useConfigDraftStore.getState().setValue("project:tinysoul.toml", "execution.enabled", false),
+    );
+    expect(container.querySelector('[data-testid="preset-match-dot"]')).toBeNull();
+    expect(text()).toContain(t("chat.planCustomState"));
+    const applyButtons = [...container.querySelectorAll<HTMLButtonElement>("button")].filter(
+      (item) => item.textContent?.trim() === t("common.apply"),
+    );
+    expect(applyButtons).toHaveLength(3);
   });
 
   it("review from the shared draft dialog opens configuration and preserves drafts", async () => {

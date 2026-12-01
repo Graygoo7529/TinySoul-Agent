@@ -268,6 +268,31 @@ describe("openContextDrawer", () => {
     expect(container.textContent).toContain("identity");
   });
 
+  it("does not show a false refresh notice when opened mid-turn after background contextGeneration bumps", async () => {
+    serveSessionOverview("active");
+    // Simulate ContextUsageRing having fetched gen 0, followed by two context installs
+    // before the user opens the drawer at gen 2.
+    act(() => {
+      root.render(<TopBar />);
+    });
+    act(() => {
+      useConnectionStore.getState().noteContextInstalled();
+      useConnectionStore.getState().noteContextInstalled();
+      openContextDrawer(epoch);
+    });
+    renderTop();
+    await flush();
+
+    expect(endpoint.calls("/v2/context/session")).toHaveLength(1);
+    expect(container.textContent).not.toContain(t("context.changed"));
+
+    // Only a context install AFTER opening marks the open view stale.
+    act(() => {
+      useConnectionStore.getState().noteContextInstalled();
+    });
+    expect(container.textContent).toContain(t("context.changed"));
+  });
+
   it("transitions smoothly to final snapshot badge when the active turn ends", async () => {
     await openOverview("active");
     expect(container.textContent).toContain(t("context.stateActive"));

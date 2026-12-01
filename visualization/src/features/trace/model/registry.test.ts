@@ -66,6 +66,7 @@ const CANONICAL_ACTION_IDS = [
   "web.search_by_kimi",
   "web.fetch_with_trafilatura",
   "web.fetch_with_defuddle",
+  "web.fetch_with_kimi",
   "web.discover_pages",
   // workspace
   "workspace.search",
@@ -87,7 +88,7 @@ describe("ACTION_FAMILY registration", () => {
     expect(Object.keys(ACTION_FAMILY).sort()).toEqual(
       [...CANONICAL_ACTION_IDS].sort(),
     );
-    expect(CANONICAL_ACTION_IDS).toHaveLength(56);
+    expect(CANONICAL_ACTION_IDS).toHaveLength(57);
   });
 
   it("maps every canonical ID to a family with a real view", () => {
@@ -106,6 +107,7 @@ describe("ACTION_FAMILY registration", () => {
     // reflection-write.
     expect(actionFamily("web.search_by_kimi")).toBe("web");
     expect(actionFamily("web.fetch_with_trafilatura")).toBe("web");
+    expect(actionFamily("web.fetch_with_kimi")).toBe("web");
     expect(actionFamily("web.discover_pages")).toBe("web");
     expect(actionFamily("workspace.search")).toBe("search");
     expect(actionFamily("workspace.inspect")).toBe("inspect");

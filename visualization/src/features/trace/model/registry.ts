@@ -86,6 +86,7 @@ export const ACTION_FAMILY: Readonly<Record<string, ActionFamily>> = {
   "web.search_by_kimi": "web",
   "web.fetch_with_trafilatura": "web",
   "web.fetch_with_defuddle": "web",
+  "web.fetch_with_kimi": "web",
   "web.discover_pages": "web",
   // workspace
   "workspace.search": "search",

@@ -274,5 +274,8 @@ export const traceMessages = {
   "trace.organizeCreated": "新建",
   "trace.organizeRevised": "修订",
   "trace.recollectionOmitted": "另有 {count} 项未列出",
-  "trace.characters": "字符"
+  "trace.characters": "字符",
+  "trace.webSearchEmpty": "未检索到匹配的网页结果。",
+  "trace.webChunks": "相关正文片段",
+  "trace.webAuthority": "权威度 {level}"
 } as const;

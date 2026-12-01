@@ -8,41 +8,42 @@ import { NetworkPolicyField } from "./NetworkPolicyEditor";
 
 import { FieldSection, SettingsPageBody } from "./draftCompositeControls";
 
-/** kimi-k2.5/k2.6 are the only models the backend accepts (catalog has no choices). */
-const KIMI_MODEL_CHOICES = [
-  { value: "kimi-k2.6", label: "kimi-k2.6 (default)" },
-  { value: "kimi-k2.5", label: "kimi-k2.5" },
-];
-
 export function WebPage() {
   const { t } = useI18n();
   return (
     <SettingsPageBody>
       <NetworkPolicyField path="capabilities.web.network" title={t("settings.webProxy")} />
-      <NetworkPolicyField path="capabilities.web.search_by_kimi.network" title={t("settings.kimiProxy")} parentLabel={t("settings.webProxy")} />
+      <NetworkPolicyField path="capabilities.web.kimi.network" title={t("settings.kimiProxy")} parentLabel={t("settings.webProxy")} />
       <div className="rounded-lg border border-line bg-bg-elev px-3.5 py-2.5 text-[12px] leading-5 text-fg-muted">{t("settings.thisPageConfiguresTheExternalWebSearchPageDiscovery")}{" "}
         <span className="font-medium text-fg">{t("settings.behaviorSearchPolicies")}</span>.
       </div>
+      <FieldSection
+        title={t("settings.kimiWebService")}
+        description={t("settings.kimiWebServiceDescription")}
+        paths={[
+          "capabilities.web.kimi.base_url",
+          "capabilities.web.kimi.api_key_env",
+          "capabilities.web.kimi.timeout_seconds",
+        ]}
+        overrides={{
+          "capabilities.web.kimi.timeout_seconds": { min: 1, max: 60 },
+        }}
+      />
       <FieldSection
         title={t("settings.kimiWebSearch")}
         description={t("settings.toolAssistedWebSearchThroughTheKimiProvider")}
         paths={[
           "capabilities.web.search_by_kimi.enabled",
-          "capabilities.web.search_by_kimi.base_url",
-          "capabilities.web.search_by_kimi.api_key_env",
-          "capabilities.web.search_by_kimi.model",
+          "capabilities.web.search_by_kimi.default_mode",
+          "capabilities.web.search_by_kimi.default_limit",
+          "capabilities.web.search_by_kimi.max_results",
           "capabilities.web.search_by_kimi.max_query_chars",
           "capabilities.web.search_by_kimi.max_result_chars",
           "capabilities.web.search_by_kimi.max_inline_chars",
-          "capabilities.web.search_by_kimi.max_tool_rounds",
-          "capabilities.web.search_by_kimi.max_search_tokens",
-          "capabilities.web.search_by_kimi.max_output_tokens",
         ]}
         overrides={{
-          "capabilities.web.search_by_kimi.model": {
-            choices: KIMI_MODEL_CHOICES,
-          },
-          "capabilities.web.search_by_kimi.max_tool_rounds": { min: 1 },
+          "capabilities.web.search_by_kimi.default_limit": { min: 1, max: 20 },
+          "capabilities.web.search_by_kimi.max_results": { min: 1, max: 20 },
         }}
       />
       <FieldSection
@@ -75,6 +76,7 @@ export function WebPage() {
         paths={[
           "capabilities.web.fetch_with_trafilatura.enabled",
           "capabilities.web.fetch_with_defuddle.enabled",
+          "capabilities.web.fetch_with_kimi.enabled",
         ]}
       />
       <FieldSection

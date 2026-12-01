@@ -95,7 +95,11 @@ export function ContextUsageRing({
       : "var(--accent)";
 
   const dashOffset = RING_CIRCUMFERENCE * (1 - usedRatio);
-  const triggerAngleRad = (triggerRatio * 2 * Math.PI) - Math.PI / 2;
+  const effectiveTriggerRatio =
+    reference > 0
+      ? Math.max(0, Math.min(1, (triggerTokens - reserved) / safeRef))
+      : triggerRatio;
+  const triggerAngleRad = effectiveTriggerRatio * 2 * Math.PI - Math.PI / 2;
   const tickX = 9 + RING_RADIUS * Math.cos(triggerAngleRad);
   const tickY = 9 + RING_RADIUS * Math.sin(triggerAngleRad);
 
@@ -153,6 +157,14 @@ export function ContextUsageRing({
         onFocus={enterHover}
         onBlur={leaveHover}
         onClick={() => {
+          if (openTimerRef.current !== null) {
+            clearTimeout(openTimerRef.current);
+            openTimerRef.current = null;
+          }
+          if (closeTimerRef.current !== null) {
+            clearTimeout(closeTimerRef.current);
+            closeTimerRef.current = null;
+          }
           setHovered(false);
           toggleContextDrawer(epoch);
         }}
@@ -213,7 +225,7 @@ export function ContextUsageRing({
       {hovered && !suppressed && (
         <div
           data-testid="context-ring-popover"
-          className="glass-elev pointer-events-none absolute right-0 bottom-full z-(--z-drawer) mb-2 w-64 rounded-xl border border-line p-3 text-left shadow-pop"
+          className="glass-elev pointer-events-none absolute right-0 bottom-full z-(--z-drawer) mb-2 w-64 max-w-[calc(100vw-2rem)] rounded-xl border border-line p-3 text-left shadow-pop"
         >
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-fg">

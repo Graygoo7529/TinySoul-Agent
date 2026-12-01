@@ -800,6 +800,150 @@ describe("ActionDetailPanel", () => {
     expect(container.textContent).toContain("已定位到失败原因：模型输出协议缺少 text 字段。\n建议先检查 core.answer 的生成结果，再决定是否重试。");
     expect(container.textContent).toContain("workspace:jobs/job_9/output.txt");
   });
+
+  it("renders Kimi Pro web search metadata/chunks/empty-state and web.fetch_with_kimi results", async () => {
+    serveEvents([
+      event("action.call", 10, {
+        call_id: "w1",
+        action: "web.search_by_kimi",
+        domain: "web",
+        sequence: 1,
+        params: {
+          query: "TinySoul context",
+          mode: "pro",
+          sites: ["docs.example.com"],
+          time_window: { start: "2026-11-01", end: "2026-11-30" },
+        },
+      }, [TURN, CYCLE, PHASE2]),
+      event("action.result", 20, {
+        result_id: "rw1",
+        call_id: "w1",
+        action: "web.search_by_kimi",
+        status: "success",
+        stage: "execute",
+        sequence: 1,
+        domain: "web",
+        invoke_id: "invoke_w1",
+        batch_id: "b1",
+        failure: null,
+        payload: {
+          query: "TinySoul context",
+          mode: "pro",
+          result_count: 1,
+          results: [
+            {
+              title: "Context Architecture",
+              url: "https://docs.example.com/context",
+              snippet: "Segment budget model",
+              site_name: "Example Docs",
+              date: "2026-11-28",
+              authority: "S",
+              chunks: [
+                { text: "Protected baselines are deducted from the elastic pool.", score: 0.92 },
+              ],
+            },
+          ],
+          truncated: true,
+          see_more_at: "workspace:web/search-1.json",
+        },
+      }, [TURN, CYCLE, PHASE3]),
+    ]);
+    render(
+      <ActionDetailPanel
+        epoch={epoch}
+        turnId={TURN_ID}
+        day="2026-09-29"
+        selector={{ callId: "w1", action: "web.search_by_kimi", ordinal: 0 }}
+      />,
+    );
+    await flush();
+    expect(container.textContent).toContain("PRO");
+    expect(container.textContent).toContain("docs.example.com");
+    expect(container.textContent).toContain("2026-11-01 ~ 2026-11-30");
+    expect(container.textContent).toContain("Example Docs");
+    expect(container.textContent).toContain("2026-11-28");
+    expect(container.textContent).toContain(t("trace.webAuthority", { level: "S" }));
+    expect(container.textContent).toContain("Protected baselines are deducted from the elastic pool.");
+    expect(container.textContent).toContain("0.92");
+    expect(container.textContent).toContain("workspace:web/search-1.json");
+
+    // Empty search results render an explicit empty state, while legacy answer payloads remain compatible.
+    serveEvents([
+      event("action.call", 30, {
+        call_id: "w2",
+        action: "web.search_by_kimi",
+        domain: "web",
+        sequence: 1,
+        params: { query: "nonexistent" },
+      }, [TURN, CYCLE, PHASE2]),
+      event("action.result", 40, {
+        result_id: "rw2",
+        call_id: "w2",
+        action: "web.search_by_kimi",
+        status: "success",
+        stage: "execute",
+        sequence: 1,
+        domain: "web",
+        invoke_id: "invoke_w2",
+        batch_id: "b1",
+        failure: null,
+        payload: { query: "nonexistent", mode: "basic", result_count: 0, results: [] },
+      }, [TURN, CYCLE, PHASE3]),
+    ]);
+    render(
+      <ActionDetailPanel
+        epoch={epoch}
+        turnId={TURN_ID}
+        day="2026-09-29"
+        selector={{ callId: "w2", action: "web.search_by_kimi", ordinal: 0 }}
+      />,
+    );
+    await flush();
+    expect(container.textContent).toContain(t("trace.webSearchEmpty"));
+
+    // web.fetch_with_kimi shares the readable fetch view.
+    serveEvents([
+      event("action.call", 50, {
+        call_id: "w3",
+        action: "web.fetch_with_kimi",
+        domain: "web",
+        sequence: 1,
+        params: { url: "https://docs.example.com/context" },
+      }, [TURN, CYCLE, PHASE2]),
+      event("action.result", 60, {
+        result_id: "rw3",
+        call_id: "w3",
+        action: "web.fetch_with_kimi",
+        status: "success",
+        stage: "execute",
+        sequence: 1,
+        domain: "web",
+        invoke_id: "invoke_w3",
+        batch_id: "b1",
+        failure: null,
+        payload: {
+          markdown_ref: "workspace:web/fetch-1.md",
+          extractor: "kimi",
+          title: "Kimi Extracted Doc",
+          excerpt: "Extracted markdown content via Kimi REST.",
+          content_chars: 420,
+        },
+      }, [TURN, CYCLE, PHASE3]),
+    ]);
+    render(
+      <ActionDetailPanel
+        epoch={epoch}
+        turnId={TURN_ID}
+        day="2026-09-29"
+        selector={{ callId: "w3", action: "web.fetch_with_kimi", ordinal: 0 }}
+      />,
+    );
+    await flush();
+    expect(container.textContent).toContain("Kimi Extracted Doc");
+    expect(container.textContent).toContain("kimi");
+    expect(container.textContent).toContain("Extracted markdown content via Kimi REST.");
+    expect(container.textContent).toContain("workspace:web/fetch-1.md");
+  });
 });
 
 // ---------------------------------------------------------------------------

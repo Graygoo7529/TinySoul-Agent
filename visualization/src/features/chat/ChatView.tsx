@@ -89,13 +89,13 @@ function ArchivedTurnSkeleton({
   day,
   summary,
   viewKey,
-  flashing,
+  flashNonce = null,
 }: {
   epoch: number;
   day: string;
   summary: SessionTurnSummary;
   viewKey: string;
-  flashing: boolean;
+  flashNonce?: number | null;
 }) {
   const { t } = useI18n();
   const ref = useRef<HTMLElement>(null);
@@ -125,8 +125,16 @@ function ArchivedTurnSkeleton({
       ref={ref}
       data-turn-root={viewKey}
       data-turn-id={summary.turn_id}
-      className={`space-y-4 rounded-2xl transition-colors ${flashing ? "animate-anchor-flash" : ""}`}
+      className="relative space-y-4 rounded-2xl transition-colors"
     >
+      {flashNonce !== null && (
+        <span
+          key={flashNonce}
+          aria-hidden="true"
+          data-testid="turn-anchor-flash"
+          className="pointer-events-none absolute -inset-1.5 rounded-2xl animate-anchor-flash"
+        />
+      )}
       {summary.initial_input_excerpt && <UserBubble text={summary.initial_input_excerpt} />}
       <AgentRow>
         <div className="answer-card text-[13px] leading-6 text-fg-muted">
@@ -162,7 +170,7 @@ function ConversationTurn({
   status,
   result,
   snapshot,
-  flashing = false,
+  flashNonce = null,
 }: {
   epoch: number;
   turnId: string;
@@ -180,7 +188,7 @@ function ConversationTurn({
   status: string | null;
   result: TurnResult | null;
   snapshot: TurnSnapshot | null;
-  flashing?: boolean;
+  flashNonce?: number | null;
 }) {
   const { t } = useI18n();
   const enabled = !history && current && latest && snapshot?.turn_id != null;
@@ -221,8 +229,16 @@ function ConversationTurn({
     <section
       data-turn-root={viewKey}
       data-turn-id={turnId}
-      className={`space-y-4 rounded-2xl animate-fade-in ${flashing ? "animate-anchor-flash" : ""}`}
+      className="relative space-y-4 rounded-2xl animate-fade-in"
     >
+      {flashNonce !== null && (
+        <span
+          key={flashNonce}
+          aria-hidden="true"
+          data-testid="turn-anchor-flash"
+          className="pointer-events-none absolute -inset-1.5 rounded-2xl animate-anchor-flash"
+        />
+      )}
       {unavailable && <div className="text-[12px] text-warning">{t("chat.unavailable")}</div>}
       {loading && inputText === undefined && !hasAgentContent && (
         <div className="text-[12px] text-fg-faint">{t("chat.loading")}</div>
@@ -418,7 +434,9 @@ function ConversationView() {
   const localEntry = initialEchoes.some((echo) => (echoTurnId(echo) ?? echo.echoId) === latestId);
   const recovering =
     !localEntry &&
-    (archivedDay !== null ? archivedDay.loading : loading || (!historyView && sessionLoading));
+    (archivedDay !== null
+      ? archivedDay.loading || archivedDay.hydratingPriority
+      : loading || (!historyView && sessionLoading));
 
   const idsKey = ids.join("|");
   const scroll = useConversationScroll(
@@ -557,8 +575,7 @@ function ConversationView() {
             )}
             <ChatFollowContext.Provider value={scroll.holdFollow}>
               {ids.map((id) => {
-                const isFlashing = flashState?.turnId === id;
-                const flashKeySuffix = isFlashing ? `:flash-${flashState.nonce}` : "";
+                const flashNonce = flashState?.turnId === id ? flashState.nonce : null;
                 if (historyView && archivedDay !== null) {
                   const summary = archivedDay.summaries.find((entry) => entry.turn_id === id);
                   const cached = archivedDay.projections[id];
@@ -567,18 +584,18 @@ function ConversationView() {
                   if (!hydrated && summary !== undefined) {
                     return (
                       <ArchivedTurnSkeleton
-                        key={`${viewKey(id)}${flashKeySuffix}`}
+                        key={viewKey(id)}
                         epoch={epoch}
                         day={archivedDay.day}
                         summary={summary}
                         viewKey={viewKey(id)}
-                        flashing={isFlashing}
+                        flashNonce={flashNonce}
                       />
                     );
                   }
                   return (
                     <ConversationTurn
-                      key={`${viewKey(id)}${flashKeySuffix}`}
+                      key={viewKey(id)}
                       viewKey={viewKey(id)}
                       echo={undefined}
                       preview={null}
@@ -595,7 +612,7 @@ function ConversationView() {
                       status={cached?.result?.status ?? summary?.status ?? null}
                       result={cached?.result ?? null}
                       snapshot={null}
-                      flashing={isFlashing}
+                      flashNonce={flashNonce}
                     />
                   );
                 }
@@ -624,7 +641,7 @@ function ConversationView() {
                 );
                 return (
                   <ConversationTurn
-                    key={`${viewKey(id)}${flashKeySuffix}`}
+                    key={viewKey(id)}
                     viewKey={viewKey(id)}
                     echo={echo}
                     preview={current ? preview : null}
@@ -641,7 +658,7 @@ function ConversationView() {
                     status={(current ? result?.status : cached?.result?.status) ?? summary?.status ?? null}
                     result={current ? result : (cached?.result ?? null)}
                     snapshot={current ? snapshot : null}
-                    flashing={isFlashing}
+                    flashNonce={flashNonce}
                   />
                 );
               })}

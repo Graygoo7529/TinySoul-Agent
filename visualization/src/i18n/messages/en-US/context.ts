@@ -144,8 +144,6 @@ export const contextMessages = {
   "context.sessionTitle": "Session context",
   "context.sessionSubtitle": "Live & latest completed turn context",
   "context.tab.sessionContext": "Session context",
-  "context.tab.homeShort": "Home",
-  "context.tab.memoryShort": "Memory",
   "context.stateActive": "Live",
   "context.stateFinal": "Final snapshot",
   "context.stateEmpty": "Not started",
@@ -154,6 +152,5 @@ export const contextMessages = {
   "context.finalReadOnlyHint": "This turn has ended; showing the final installed messages captured at completion.",
   "context.ringTitle": "Session context usage",
   "context.ringOpenHint": "Click to inspect session context",
-  "context.ringEmptyHint": "No turn run yet · reference window {tokens}",
-  "context.ringTopSegments": "Top segments"
+  "context.ringEmptyHint": "No turn run yet · reference window {tokens}"
 } as const;

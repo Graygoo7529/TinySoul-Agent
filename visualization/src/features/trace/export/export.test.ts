@@ -241,12 +241,21 @@ describe("buildTraceExport", () => {
   it("preserves missing request/response and task failure without manufacturing evidence", () => {
     const bundle = buildTraceExport("partial", null, window([
       event("llm.model.response", 1, { task_id: "response_only", attempt: 1, answer_text: "retained response", tool_calls: [] }, "phase1"),
-      event("llm.task.failed", 2, { task_id: "response_only", error_type: "LLMFailure" }, "phase1"),
+      event("llm.task.failed", 2, { task_id: "response_only", error_type: "LLMFailure", http_status: 503 }, "phase1"),
       event("llm.model.request", 3, { task_id: "request_only", attempt: 1, messages: [] }, "phase2"),
+      event("llm.provider.failed", 4, { task_id: "request_only", attempt: 1, http_status: 429, provider_error_kind: "rate_limit" }, "phase2"),
     ]));
-    expect(JSON.parse(file(bundle, "/phase1/llm/tasks/001/task.json")).status).toBe("failed");
+    const taskJson = JSON.parse(file(bundle, "/phase1/llm/tasks/001/task.json")) as JsonObject;
+    expect(taskJson.status).toBe("failed");
+    expect((taskJson.failure as JsonObject).http_status).toBe(503);
     expect(JSON.parse(file(bundle, "/phase1/llm/tasks/001/attempts/001/meta.json")).request_ref).toBeNull();
-    expect(JSON.parse(file(bundle, "/phase2/llm/tasks/001/attempts/001/meta.json")).response_path).toBeNull();
+    const attemptMeta2 = JSON.parse(file(bundle, "/phase2/llm/tasks/001/attempts/001/meta.json")) as JsonObject;
+    expect(attemptMeta2.response_path).toBeNull();
+    expect(attemptMeta2.http_status).toBe(429);
+    expect(attemptMeta2.provider_failure_kind).toBe("rate_limit");
+    const partialNarrative = file(bundle, "/turn.md");
+    expect(partialNarrative).toContain("LLMFailure · HTTP 503");
+    expect(partialNarrative).toContain("HTTP 429 · rate\\_limit");
     expectLinksToResolve(bundle);
 
     const empty = buildTraceExport("empty", null, window([]));

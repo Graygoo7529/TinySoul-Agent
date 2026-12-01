@@ -37,6 +37,50 @@ export function presetScopes(preset: PresetSummary): PresetScopeInfo[] {
     .map((id) => ({ id, title: t(SCOPE_TITLES[id]) }));
 }
 
+/**
+ * Pick the primary currently active preset when there are no unapplied local drafts.
+ * When multiple presets match as subsets (e.g. a 3-scope model preset and a 4-scope
+ * full-budget preset), the one covering more scopes wins.
+ */
+export function primaryMatchedPreset(
+  presets: readonly PresetSummary[] | null | undefined,
+  draftCount: number,
+): PresetSummary | null {
+  if (!presets || presets.length === 0 || draftCount > 0) return null;
+  let best: PresetSummary | null = null;
+  for (const preset of presets) {
+    if (!preset.matches_current) continue;
+    if (best === null || preset.included_scopes.length > best.included_scopes.length) {
+      best = preset;
+    }
+  }
+  return best;
+}
+
+/**
+ * Order presets for display: when `draftCount === 0`, active matching presets surface
+ * first (most complete scope coverage first), preserving declaration order on ties.
+ */
+export function sortPresetsForDisplay(
+  presets: readonly PresetSummary[] | null | undefined,
+  draftCount: number,
+): PresetSummary[] {
+  if (!presets || presets.length === 0) return [];
+  if (draftCount > 0) return [...presets];
+  return presets
+    .map((preset, index) => ({ preset, index }))
+    .sort((a, b) => {
+      const aMatch = a.preset.matches_current ? 1 : 0;
+      const bMatch = b.preset.matches_current ? 1 : 0;
+      if (aMatch !== bMatch) return bMatch - aMatch;
+      if (aMatch === 1 && a.preset.included_scopes.length !== b.preset.included_scopes.length) {
+        return b.preset.included_scopes.length - a.preset.included_scopes.length;
+      }
+      return a.index - b.index;
+    })
+    .map((entry) => entry.preset);
+}
+
 export interface CaptureInput { includeBudgets: boolean }
 export function buildCaptureBody(input: CaptureInput): PresetCaptureBody {
   return { include_budgets: input.includeBudgets };

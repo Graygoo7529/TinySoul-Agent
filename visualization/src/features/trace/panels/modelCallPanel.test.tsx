@@ -345,6 +345,57 @@ describe("ModelCallPanel directed reads (plan §9.3)", () => {
     expect(text).not.toContain("Attempt ?");
   });
 
+  it("surfaces http_status on provider/task failures and prefers the completed fallback provider in head metrics", async () => {
+    serveEvents([
+      event("llm.task.started", 10, { task_id: "task_fb", consumer: "loop.phase1", profile: "control" }),
+      event("llm.provider.started", 20, {
+        task_id: "task_fb",
+        profile: "control",
+        model_id: "model_x",
+        provider_id: "prov-primary",
+        provider_model: "pm-1",
+        adapter: "openai",
+        attempt: 1,
+      }),
+      event("llm.provider.failed", 25, {
+        task_id: "task_fb",
+        profile: "control",
+        model_id: "model_x",
+        provider_id: "prov-primary",
+        provider_model: "pm-1",
+        adapter: "openai",
+        attempt: 1,
+        http_status: 503,
+        provider_error_kind: "transient",
+        provider_failure_scope: "provider",
+      }),
+      event("llm.provider.started", 30, {
+        task_id: "task_fb",
+        profile: "control",
+        model_id: "model_x",
+        provider_id: "prov-backup",
+        provider_model: "pm-2",
+        adapter: "openai",
+        attempt: 2,
+      }),
+      event("llm.provider.completed", 35, {
+        task_id: "task_fb",
+        profile: "control",
+        model_id: "model_x",
+        provider_id: "prov-backup",
+        provider_model: "pm-2",
+        adapter: "openai",
+        attempt: 2,
+      }),
+      event("llm.task.completed", 40, { task_id: "task_fb", status: "completed" }),
+    ]);
+    await renderPanel({ kind: "llm", taskId: "task_fb" });
+    const text = container.textContent ?? "";
+    expect(text).toContain(t("trace.attemptFailed", { reason: "HTTP 503 · transient" }));
+    // Head model label reflects the completed backup provider rather than the failed first attempt.
+    expect(text).toContain("prov-backup / pm-2");
+  });
+
   it("reports a missing record without stitching from other calls", async () => {
     serveEvents([]);
     await renderPanel({ kind: "call", callId: "mc_gone" });

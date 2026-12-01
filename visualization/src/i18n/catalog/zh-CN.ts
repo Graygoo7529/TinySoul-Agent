@@ -27,6 +27,10 @@ export const choiceText: Record<string, Record<string, string>> = {
     pool_share: "弹性池份额",
     fixed: "固定上限",
   },
+  "capabilities.web.search_by_kimi.default_mode": {
+    basic: "基础来源（Basic）",
+    pro: "精读片段（Pro）",
+  },
 };
 
 export const collectionText: Record<string, FieldText> = {
@@ -231,7 +235,7 @@ for (const path of [
   "infra.model_services.providers.*.network", "capabilities.expand.network",
   "capabilities.expand.servers.*.network", "capabilities.subagent.network",
   "capabilities.subagent.agents.*.network", "capabilities.web.network",
-  "capabilities.web.search_by_kimi.network", "execution.network", "execution.interpreters.*.network",
+  "capabilities.web.kimi.network", "execution.network", "execution.interpreters.*.network",
 ]) {
   fieldText[path] = ["代理设置", "继承上级、直接连接，或完整覆盖 HTTP/HTTPS 代理与绕过地址。"];
 }
@@ -249,18 +253,21 @@ const capabilityFields: Record<string, Record<string, FieldText>> = {
     user_agent: ["User-Agent", "网页请求携带的 HTTP User-Agent。"],
     "fetch_with_defuddle.enabled": ["Defuddle 网页提取", "启用基于 Defuddle 的可读正文提取。"],
     "fetch_with_trafilatura.enabled": ["Trafilatura 网页提取", "启用基于 Trafilatura 的可读正文提取。"],
+    "fetch_with_kimi.enabled": ["Kimi 网页提取", "启用由 Kimi 提供的云端网页正文提取。"],
+  },
+  "web.kimi": {
+    base_url: ["Kimi Web API 地址", "Kimi Tools REST 服务的根地址。"],
+    api_key_env: ["Web 凭据变量", "保存独立 Kimi Web 凭据的 dotenv 变量名。"],
+    timeout_seconds: ["Kimi 请求超时", "单次 Kimi Web 请求的超时秒数（1–60）。"],
   },
   "web.search_by_kimi": {
-    enabled: ["Kimi 搜索", "启用由 Kimi 提供的 Web 搜索行动。"],
-    base_url: ["搜索 API 地址", "Kimi 搜索使用的 OpenAI 兼容端点。"],
-    api_key_env: ["搜索凭据变量", "保存 Kimi API Key 的 dotenv 变量名。"],
-    model: ["搜索模型", "提供方用于工具搜索的模型 ID。"],
-    max_query_chars: ["搜索指令上限", "搜索指令的最大字符数。"],
+    enabled: ["Kimi 搜索", "启用由 Kimi 提供的确定性 Web 搜索行动。"],
+    default_mode: ["默认搜索模式", "选择基础来源检索（Basic）或精读证据片段（Pro）。"],
+    default_limit: ["默认返回条数", "Action 省略 limit 时返回的默认结果数。"],
+    max_results: ["最大返回条数", "允许请求的最大搜索结果数（上限 20）。"],
+    max_query_chars: ["搜索指令上限", "搜索查询词的最大字符数。"],
     max_result_chars: ["完整结果上限", "保存到工作区的完整搜索结果字符上限。"],
     max_inline_chars: ["直接返回结果上限", "Action 结果直接返回的搜索内容字符上限。"],
-    max_tool_rounds: ["搜索轮数", "一次搜索最多调用提供方工具的轮数。"],
-    max_search_tokens: ["搜索 token 预算", "一次行动可使用的提供方搜索工具 token 预算。"],
-    max_output_tokens: ["搜索输出 token", "一次搜索结果的最大生成 token 数。"],
   },
   "web.discover_pages": {
     enabled: ["网页发现", "启用有界的同源网页发现。"],
