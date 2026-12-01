@@ -5,17 +5,19 @@ max_excerpt_chars = 600
 request_timeout_seconds = 30
 max_redirects = 5
 
+[capabilities.web.kimi]
+base_url = "https://api.moonshot.cn/v1"
+api_key_env = "KIMI_WEB_API_KEY"
+timeout_seconds = 30
+
 [capabilities.web.search_by_kimi]
 enabled = false
-base_url = "https://api.moonshot.cn/v1"
-api_key_env = "KIMI_SEARCH_API_KEY"
-model = "kimi-k2.6"
+default_mode = "pro"
+default_limit = 5
+max_results = 20
 max_query_chars = 4096
 max_result_chars = 102400
 max_inline_chars = 12288
-max_tool_rounds = 6
-max_search_tokens = 100000
-max_output_tokens = 8192
 
 [capabilities.web.discover_pages]
 enabled = false
@@ -36,3 +38,6 @@ enabled = false
 
 [capabilities.web.fetch_with_trafilatura]
 enabled = true
+
+[capabilities.web.fetch_with_kimi]
+enabled = false

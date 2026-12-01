@@ -16,9 +16,9 @@ HTTP_REQUIREMENT = DependencyRequirement(
     modules=("httpx", "lxml"),
 )
 KIMI_REQUIREMENT = DependencyRequirement(
-    id="web.kimi_search",
-    distributions=("openai",),
-    modules=("openai",),
+    id="web.kimi",
+    distributions=("httpx",),
+    modules=("httpx",),
 )
 CRAWLEE_REQUIREMENT = DependencyRequirement(
     id="web.discovery",
@@ -42,7 +42,7 @@ def web_dependency_requirements(
     """Return stable requirements for enabled Web actions."""
 
     requirements: list[DependencyRequirement] = []
-    if settings.search_by_kimi.enabled:
+    if settings.search_by_kimi.enabled or settings.fetch_with_kimi.enabled:
         requirements.append(KIMI_REQUIREMENT)
     if settings.discover_pages.enabled:
         requirements.append(CRAWLEE_REQUIREMENT)
@@ -83,21 +83,21 @@ def require_web_dependencies(
         )
 
 
-def kimi_search_api_key(
+def kimi_web_api_key(
     settings: WebSettings,
     env: Mapping[str, str],
 ) -> str:
-    """Resolve the independent Kimi Search credential for an enabled action."""
+    """Resolve the shared Tools credential only for enabled Kimi Web actions."""
 
-    if not settings.search_by_kimi.enabled:
+    if not (settings.search_by_kimi.enabled or settings.fetch_with_kimi.enabled):
         return ""
-    env_name = settings.search_by_kimi.api_key_env
+    env_name = settings.kimi.api_key_env
     value = env.get(env_name, "").strip()
     if value:
         return value
     raise ConfigError(
         "Enabled Kimi Web Search credential is unavailable",
-        key="capabilities.web.search_by_kimi.api_key_env",
+        key="capabilities.web.kimi.api_key_env",
         value=env_name,
         expected="name of a non-empty runtime environment variable",
     )

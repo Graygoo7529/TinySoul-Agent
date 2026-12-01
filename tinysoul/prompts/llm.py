@@ -66,7 +66,17 @@ def tool_kind_mismatch(*, name: str) -> str:
     return f"Tool call kind does not match its scope: {name}"
 
 
-# Local model feedback. Used by llm/protocol/responses.py:_validate_tool_scope.
+# Supplement instruction and local feedback used by llm/execution/task.py.
+def supplement_forced_tool(forced_name: str) -> str:
+    return f"The calls above have not been executed. Call '{forced_name}' to complete the selection."
+
+
+def supplement_failure(forced_name: str, called: tuple[str, ...], feedback: str) -> str:
+    return f"Requested {', '.join(called[:8])[:160]} but still need '{forced_name}'. {feedback}"[
+        :512
+    ]
+
+
 def missing_forced_tool(*, forced_name: str) -> str:
     return f"Expected forced tool call: {forced_name}"
 

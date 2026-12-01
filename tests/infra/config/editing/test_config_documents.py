@@ -18,13 +18,13 @@ def test_toml_document_sets_deletes_and_saves_atomically(tmp_path: Path) -> None
     path = tmp_path / "configs" / "infra.toml"
     path.parent.mkdir()
     path.write_text(
-        '[capabilities.web.search_by_kimi]\nenabled = false\nmodel = "old"\n',
+        '[capabilities.web.search_by_kimi]\nenabled = false\ndefault_mode = "basic"\n',
         encoding="utf-8",
     )
 
     document = ConfigFileToml(path)
     document.set_value("capabilities.web.search_by_kimi.enabled", True)
-    document.delete_value("capabilities.web.search_by_kimi.model")
+    document.delete_value("capabilities.web.search_by_kimi.default_mode")
     document.save()
 
     loaded = ConfigFileToml(path)

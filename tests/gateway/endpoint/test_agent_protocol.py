@@ -77,17 +77,20 @@ async def test_capability_activation_config_failure_preserves_generation_and_sav
 
     try:
         # Explicitly disable unrelated adapters instead of depending on template defaults.
-        await agent.patch_config(tuple(
-            mutation(path, False)
-            for path in (
-                "capabilities.web.search_by_kimi.enabled",
-                "capabilities.web.discover_pages.enabled",
-                "capabilities.web.fetch_with_defuddle.enabled",
-                "capabilities.web.fetch_with_trafilatura.enabled",
-                "capabilities.resource.convert_with_markitdown.enabled",
-                "capabilities.resource.convert_with_pypdf.enabled",
+        await agent.patch_config(
+            tuple(
+                mutation(path, False)
+                for path in (
+                    "capabilities.web.search_by_kimi.enabled",
+                    "capabilities.web.discover_pages.enabled",
+                    "capabilities.web.fetch_with_defuddle.enabled",
+                    "capabilities.web.fetch_with_trafilatura.enabled",
+                    "capabilities.web.fetch_with_kimi.enabled",
+                    "capabilities.resource.convert_with_markitdown.enabled",
+                    "capabilities.resource.convert_with_pypdf.enabled",
+                )
             )
-        ))
+        )
         await agent.reload_config()
         old_generation = agent.runtime.generation_handle.snapshot().generation
         workspace = agent.services.get(WorkspaceService)
@@ -124,7 +127,8 @@ async def test_capability_activation_config_failure_preserves_generation_and_sav
             error = rejected.json()["error"]
             assert error["code"] == "config.invalid"
             assert error["details"]["key"] == (
-                "capabilities.web.search_by_kimi.api_key_env" if owner == "web"
+                "capabilities.web.kimi.api_key_env"
+                if owner == "web"
                 else "capabilities.resource.dependencies.pypdf"
             )
             assert "value" not in error["details"]

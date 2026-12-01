@@ -22,6 +22,7 @@ _DISABLED_CAPABILITIES: dict[str, object] = {
     "capabilities.web.search_by_kimi.enabled": False,
     "capabilities.web.discover_pages.enabled": False,
     "capabilities.web.fetch_with_defuddle.enabled": False,
+    "capabilities.web.fetch_with_kimi.enabled": False,
     "capabilities.web.fetch_with_trafilatura.enabled": False,
 }
 
@@ -40,6 +41,7 @@ async def test_agent_builder_cleans_project_capability_staging_on_startup(
             "capabilities.web.search_by_kimi.enabled": False,
             "capabilities.web.discover_pages.enabled": False,
             "capabilities.web.fetch_with_defuddle.enabled": False,
+            "capabilities.web.fetch_with_kimi.enabled": False,
             "capabilities.web.fetch_with_trafilatura.enabled": False,
         },
     )
@@ -262,8 +264,8 @@ async def test_capabilities_prepare_once_per_generation_not_per_profile(
 @pytest.mark.parametrize(
     ("owner", "missing_dependency", "key"),
     (
-        ("web", True, "capabilities.web.dependencies.kimi_search"),
-        ("web", False, "capabilities.web.search_by_kimi.api_key_env"),
+        ("web", True, "capabilities.web.dependencies.kimi"),
+        ("web", False, "capabilities.web.kimi.api_key_env"),
         ("resource", True, "capabilities.resource.dependencies.pypdf"),
     ),
 )

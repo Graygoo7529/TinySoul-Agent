@@ -2,7 +2,7 @@ name = "web.search_by_kimi"
 domain = "web"
 
 [tool]
-description = "Search the public Web through the independent Kimi Search provider. Returns both a synthesized answer and structured source results; oversized output is saved to Workspace Markdown."
+description = "Find public Web evidence. Basic returns sources; Pro adds relevant passages and optional site/time filters. Oversized evidence is saved to Workspace Markdown."
 
 [tool.schema]
 type = "object"
@@ -13,10 +13,34 @@ additionalProperties = false
 type = "string"
 description = "Specific Web search question or query."
 
+[tool.schema.properties.mode]
+type = "string"
+enum = ["basic", "pro"]
+description = "Use basic for source discovery or pro for supporting passages."
+
+[tool.schema.properties.limit]
+type = "integer"
+minimum = 1
+maximum = 20
+
+[tool.schema.properties.sites]
+type = "array"
+minItems = 1
+maxItems = 5
+items = {type = "string"}
+description = "Pro only. Match any of these sites."
+
+[tool.schema.properties.time_window]
+type = "object"
+minProperties = 1
+additionalProperties = false
+properties = {start = {type = "string"}, end = {type = "string"}}
+description = "Pro only. Dates as YYYY, YYYY-MM or YYYY-MM-DD."
+
 [semantic]
 use_when = [
     "Need current public information not in Context",
-    "Discover web sources and get synthesized answer",
+    "Find sources and passages to support your own answer",
     "Get up-to-date facts, news, or documentation from the Web"
 ]
 avoid_when = [
@@ -26,7 +50,7 @@ avoid_when = [
 ]
 effects = ["additive"]
 examples = [
-    "Search for 'Python 3.13 release date' with answer and sources",
+    "Search for 'Python 3.13 release date' with pro passages",
     "Find current best practices for 'React server components'",
     "Discover latest news about 'quantum computing breakthroughs'"
 ]

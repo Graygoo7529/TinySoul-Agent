@@ -20,6 +20,8 @@ TurnCompletion 保存执行状态、typed Trace、输入和段快照。必要 fi
 
 ## Cycle 与 Phase
 
+Phase1 的必选域工具可在同一逻辑 Task 内补齐，Loop 不部分执行首步意图。域有效后才沿通常路径归一化、安装控制并进入 Phase2。主循环 Task 的回执只记录是否取得过真实响应，返回或异常退出时据此结算原消息栈的 Inspect 展示；看到页面不等于安装控制或立即折叠正文。
+
 每个 Cycle 顺序执行：
 
 1. Phase1 构造 MessageStack，只暴露 Control Tools 和域级语义，消费语境控制并选择行动域。

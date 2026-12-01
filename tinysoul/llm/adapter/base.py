@@ -43,9 +43,15 @@ class ProviderError(Exception):
         *,
         kind: ProviderErrorKind,
         scope: ProviderFailureScope | None = None,
+        http_status: int | None = None,
     ) -> None:
         super().__init__(message)
         self.kind = kind
+        if http_status is not None and (
+            type(http_status) is not int or not 100 <= http_status <= 599
+        ):
+            raise LLMContractError("Invalid provider HTTP status")
+        self.http_status = http_status
         self.scope = scope or (
             ProviderFailureScope.MODEL
             if kind in {ProviderErrorKind.CONFIG, ProviderErrorKind.CAPABILITY}

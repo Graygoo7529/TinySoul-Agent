@@ -517,6 +517,7 @@ def _validate_extra_body(value: object, *, key: str, occupied: set[str]) -> None
         "systemInstruction",
         "tools",
         "tool_choice",
+        "parallel_tool_calls",
         "tool_config",
         "toolConfig",
         "response_format",

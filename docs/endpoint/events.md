@@ -30,6 +30,8 @@ message 是 owner 提供的有限说明，不再透传原始 Python 异常文本
 
 ## 模型用途观察
 
+LLM 事件按 `(task_id, attempt)` 关联一次已发起的 provider 调用。`attempt` 从 1 起，重试、换 provider/model 和补调均递增；retry 的 `provider_attempt` 是本次局部重试序列中的次数。`llm.provider.failed.http_status`（事件 payload 字段）仅在取得真实 HTTP 状态时提供；HTTP 200 后发生 SSE 错误仍是 200，失败类别另行解释，不包含响应体。
+
 LLM 继续使用现有 task_id 关联一次调用，Action 内部任务增加 consumer、implementation 和 target，实际 provider/model 与尝试沿现有 LLM 事件报告，不增加重复调用身份。Embedding/decision model 使用 `model.call.started/retry/completed/failed/cancelled`，verbose payload 包括 call_id、consumer、implementation、target、provider、model、attempt/retry、elapsed_seconds、usage 和有限 failure；Embedding 另外报告 input_count/dimensions，不返回向量。
 
 `llm.model.response` 的 `usage` 统一为可选的 input_tokens、output_tokens、reasoning_tokens、cached_input_tokens、cache_creation_input_tokens；没有提供的统计不伪造为零，不同 API 的计费含义不因此等同。`reasoning.summary` 是可读摘要，`reasoning.native_replay` 只投影 mode、api_mode、adapter、provider_id、provider_model；不发送 ordered_items、signature 或 encrypted_content。请求历史中的 reasoning 使用同一安全投影。

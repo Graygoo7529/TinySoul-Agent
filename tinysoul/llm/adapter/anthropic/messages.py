@@ -79,8 +79,12 @@ class AnthropicMessagesAdapter:
             choice: dict[str, object] = {
                 "type": "any" if request.tool_use is ToolUse.REQUIRED else "auto"
             }
-            if forced:
-                choice = {"type": "any"}
+            if (
+                forced
+                and len(request.tool_scope.visible_tools()) == 1
+                and thinking != "enabled"
+            ):
+                choice = {"type": "tool", "name": names.to_provider_name(forced)}
             if options.get("tool_choice_policy", "auto") == "auto":
                 choice = {"type": "auto"}
             if thinking == "enabled" and choice["type"] != "auto":
@@ -237,4 +241,5 @@ def _status_error(exc: APIStatusError) -> ProviderError:
         f"Anthropic stream failed ({classified.kind.value})",
         kind=classified.kind,
         scope=classified.scope,
+        http_status=exc.status_code,
     )

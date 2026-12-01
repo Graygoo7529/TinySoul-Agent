@@ -1,4 +1,5 @@
 from __future__ import annotations
+import asyncio
 from dataclasses import dataclass
 import pytest
 from tinysoul.llm.protocol.cache import PromptCache
@@ -33,6 +34,54 @@ from tests.llm.execution.support import (
     _models,
     _tasks,
 )
+
+
+async def test_attempts_are_local_to_each_logical_task_across_model_fallback():
+    class Provider(FakeProvider):
+        async def invoke(self, request: ProviderRequest) -> RawResponse:
+            await asyncio.sleep(0)
+            if request.model.id == "primary":
+                raise ProviderError(
+                    "remote error", kind=ProviderErrorKind.TRANSIENT, http_status=503
+                )
+            return await super().invoke(request)
+
+    observations = RecordingObservations()
+    runner = LLMTaskRunner(
+        models=_models("primary", "backup"),
+        providers=ProviderRegistry([Provider("fake")]),
+        observations=observations,
+        tasks=_tasks(
+            ModelChain(
+                profile="framework",
+                model_ids=("primary", "backup"),
+                retry_policy=RetryPolicy(max_retries_per_provider=1, max_cycles=1),
+            )
+        ),
+    )
+    calls = [
+        TaskCall(
+            profile="framework", messages=MessageStack.of(UserMessage.from_text("test"))
+        )
+        for _ in range(2)
+    ]
+    results = await asyncio.gather(*(runner.run(c) for c in calls))
+    for call, result in zip(calls, results, strict=True):
+        assert _json_output(result) == {"model": "backup"}
+        events = [
+            e for e in observations.events if e.payload.get("task_id") == call.task_id
+        ]
+        assert [
+            e.payload["attempt"] for e in events if e.name == "llm.model.request"
+        ] == [1, 2, 3]
+        assert [
+            (e.payload["attempt"], e.payload["http_status"])
+            for e in events
+            if e.name == "llm.provider.failed"
+        ] == [(1, 503), (2, 503)]
+        assert [
+            e.payload["attempt"] for e in events if e.name == "llm.model.response"
+        ] == [3]
 
 
 async def test_runner_observations_share_stable_task_id() -> None:

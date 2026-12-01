@@ -909,7 +909,7 @@ https_proxy = "http://terminal:8000"
             "capabilities.subagent.network",
             None,
         ),
-        ("capabilities.web.search_by_kimi.network", "capabilities.web.network", "web"),
+        ("capabilities.web.kimi.network", "capabilities.web.network", "web"),
         ("execution.interpreters.python.network", "execution.network", None),
         ("execution.interpreters.cmd.network", "execution.network", "terminal"),
     ):

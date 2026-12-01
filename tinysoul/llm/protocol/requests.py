@@ -144,6 +144,13 @@ class CallSettings:
         )
 
 
+@dataclass
+class ResponseReceipt:
+    """Whether this logical task has actually received a model response."""
+
+    received: bool = False
+
+
 @dataclass(frozen=True)
 class TaskCall:
     """A provider-neutral LLM task call."""
@@ -160,6 +167,7 @@ class TaskCall:
     )
     cancellation: TaskCancellation | None = None
     consumer: str | None = None
+    receipt: ResponseReceipt | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.profile, (TaskProfile, str)) or not self.profile:

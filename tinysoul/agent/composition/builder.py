@@ -38,7 +38,7 @@ from tinysoul.kernel.action.config import (
     ActionSettings,
     parse_action_settings,
 )
-from tinysoul.kernel.action.models import ModelUseRegistry
+from tinysoul.kernel.action.models import ModelImplementation, ModelUseRegistry
 from tinysoul.kernel.action.runtime_bridge import RuntimeActionBridge
 from tinysoul.kernel.context import parse_context_settings
 from tinysoul.kernel.context.runtime_bridge import RuntimeContextBridge
@@ -671,6 +671,7 @@ class AgentBuilder:
                 )
             try:
                 home.reconcile_prompt_mounts(
+                    declared_actions=declared,
                     domains=tuple(
                         sorted(
                             {
@@ -686,6 +687,12 @@ class AgentBuilder:
                                 identity
                                 for action in surfaces
                                 for identity in action.action_identifiers()
+                                if any(
+                                    ModelImplementation.LLM_TASK in use.implementations
+                                    or ModelImplementation.DECISION
+                                    in use.implementations
+                                    for use in plan.model_uses.for_action(identity[1])
+                                )
                             }
                         )
                     ),

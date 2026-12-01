@@ -29,7 +29,7 @@ use_when = [
 ]
 avoid_when = [
     "Need source discovery rather than reading known URL; use web.search_by_kimi",
-    "Defuddle is unavailable; use web.fetch_with_trafilatura",
+    "Defuddle is unavailable; use another enabled extractor (Trafilatura locally or Kimi remotely)",
     "URL is not public HTTPS"
 ]
 effects = ["modifying"]

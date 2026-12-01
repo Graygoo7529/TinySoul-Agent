@@ -181,6 +181,7 @@ class InspectPage:
                 for item in self.items
             ),
             continuation=self.next_continuation,
+            has_query=self.query is not None,
         )
 
     @property

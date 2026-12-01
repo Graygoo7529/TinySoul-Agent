@@ -41,6 +41,7 @@ from ..signals import LoopTraceNoteKind
 from .contracts import LLMRunner, Phase2Outcome, PhaseFailure
 from .tasks import (
     _required_tool_settings,
+    _run_visible_task,
     _task_result_feedback,
     _turn_task_cancellation,
 )
@@ -129,7 +130,9 @@ class Phase2Unit:
             prompt_cache = self._context.prompt_cache(messages)
         except ContextError as exc:
             raise self._context_bridge.from_context_error(exc) from exc
-        result = await self._llm.run(
+        result = await _run_visible_task(
+            self._llm,
+            self._context,
             TaskCall(
                 profile=self._task_profile,
                 messages=messages,
@@ -139,10 +142,8 @@ class Phase2Unit:
                 scope=scope,
                 context_overflow_policy=ModelContextOverflowPolicy.REQUEST_RECOVERY,
                 cancellation=_turn_task_cancellation(cancellation),
-            )
+            ),
         )
-        if result.raw_response is not None:
-            self._context.mark_model_consumed(messages)
         if result.status is TaskResultStatus.FAILURE:
             feedback = (
                 prompt_text.phase2_task_failure(

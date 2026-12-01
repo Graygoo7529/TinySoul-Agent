@@ -17,7 +17,7 @@ from tinysoul.plugins.workspace.services import WorkspaceService
 
 from .actions import register_web_actions
 from .config import WebSettings, parse_web_settings
-from .dependencies import kimi_search_api_key, require_web_dependencies
+from .dependencies import kimi_web_api_key, require_web_dependencies
 from .runtime_bridge import RuntimeWebBridge
 from .service import WebCapabilityService
 
@@ -52,6 +52,7 @@ class WebPlugin:
                 settings.discover_pages,
                 settings.fetch_with_defuddle,
                 settings.fetch_with_trafilatura,
+                settings.fetch_with_kimi,
             )
         ):
             require_web_dependencies(settings)
@@ -61,7 +62,7 @@ class WebPlugin:
                 settings=settings,
                 runtime_env=context.runtime_env,
                 network=context.services.get(ResolvedNetwork),
-                kimi_api_key=kimi_search_api_key(settings, context.runtime_env),
+                kimi_api_key=kimi_web_api_key(settings, context.runtime_env),
             )
 
         def extend(

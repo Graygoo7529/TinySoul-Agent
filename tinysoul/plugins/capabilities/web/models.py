@@ -12,6 +12,7 @@ from .errors import WebContractError
 
 
 class WebExtractor(StrEnum):
+    KIMI = "kimi"
     DEFUDDLE = "defuddle"
     TRAFILATURA = "trafilatura"
 

@@ -4,40 +4,13 @@
 
 `tinysoul.plugins.capabilities.web` 是无独立持久状态的只读外部 Web 能力。它不拥有引用 namespace、缓存、索引或 Runtime/Trap 生命周期；搜索的交互结果进入 TurnTrace，需保留的长结果和网页正文写入现有 `workspace:` 资源。
 
-Web domain 当前暴露四个独立 action：
+## 检索证据与网页提取
 
-1. `web.search_by_kimi`：通过独立 Kimi Search provider 取得当前信息，同时返回 `answer` 和结构化 `results`；
-2. `web.discover_pages`：从一个 seed 页面发现可进一步访问的同源候选 URL，并可有界递归访问以补充确定性页面信号；
-3. `web.fetch_with_defuddle`：优先使用本机 Defuddle CLI 提取已知网页；
-4. `web.fetch_with_trafilatura`：使用 wheel 基础依赖 Trafilatura 的网页提取 fallback。
+Web 暴露五个显式 Action：`web.search_by_kimi` 查询来源，`web.discover_pages` 导航同源页面，`web.fetch_with_defuddle`、`web.fetch_with_trafilatura` 和 `web.fetch_with_kimi` 把已知 URL 的正文交付 Workspace。调用者按需选择；工具不会隐式接力执行。
 
-两个 fetch action 行为相同但 adapter 的安装方式、提取质量和失败模式不同，因此保留可显式选择的 action，并由 domain skill 引导优先顺序。它们不会在一次 action 内自动串联或触发新的 Agent cycle。
+Kimi Web 是 Web owner 的 Tools REST 客户端，不调用次级模型，不读取上层 Context。仅其 worker 获得 `capabilities.web.kimi` 的网络设置和专用凭据。Basic 返回来源，Pro（默认）还返回相关正文片段及分数；站点、日期仅用于 Pro，不为调用者自动切换模式。无结果是成功的空列表；无摘要或空 chunks 不使有效链接失效。HTTP 响应先限制读取字节，再解析 JSON。完整证据超过结果上限是局部失败；仅超过内联预算时，将选择条件、完整来源和片段写入 `workspace:web/search/`，以有界预览和 `see_more_at` 指向全文。证据始终不受信任。
 
-## Kimi Search 边界
-
-worker 的固定 system 指引由 `prompts/plugins/capabilities/web.py` 提供；请求、角色、工具交互和结果解释仍由 Web worker 负责。这是独立供应商请求，不经过通用 TaskPrompt，见[固定模型文案设计](../prompts.md)。
-
-Kimi Search 是 Web capability-owned provider 封装，不是 TinySoul LLM task：
-
-- 不读取 Context、MessageStack、Home skill 或 `[llm]` provider 配置；
-- 独立读取 `[capabilities.web.search_by_kimi]` 和其声明的 `KIMI_SEARCH_API_KEY` 环境变量；
-- 在固定 subprocess worker 内执行 Kimi `$web_search` builtin-function loop；worker 先把 SDK message 转为动态 JSON，再按 Kimi 协议解释 builtin call，不依赖 OpenAI SDK 面向普通 function 的静态 tool-call 类型；
-- worker 只接收 query、provider endpoint/model 和各项上限，最终把供应商输出校验为 `{answer, results[]}`；
-- `results` 每项固定包含 `title`、`url`、`snippet`，没有 answer/results mode 分支。
-
-Kimi 最终响应先完整校验为 canonical `answer/results`，不在 normalization 阶段按 result 数量或 snippet 长度静默裁剪。`max_result_chars` 是完整 canonical 结果的硬上限，超过时整次 action 局部失败；`max_inline_chars` 只决定交付形态。未超过 inline 上限时完整结果进入 ActionResult；超过 inline 上限时完整 answer/results 写入唯一的 `workspace:web/search/<invoke-id>-<call-id>.md`，ActionResult 返回同一结果的有界 shape-safe preview、完整 `result_count`、`truncated=true`、`see_more_at` 和 usage。preview 可以裁剪 answer、result 数量或 snippet，但所有被裁剪内容都必须存在于 Workspace 文档中。
-
-Kimi Search worker 只获得专用搜索密钥和运行所需的最小进程环境，不继承其它 LLM provider 凭据。provider builtin-function 协议被隔离在 worker 动态边界，供应商协议变化不得扩散到 TinySoul LLM 或 Action 核心。
-
-Kimi builtin tool round 以 `finish_reason=tool_calls`、精确 `$web_search` 名称、非空 call id 和字符串 arguments 共同校验。官方 `builtin_function` 与端点/SDK 可能对同一 `$web_search` 产生的普通 `function` 归一化都可接受，但不能因此接受其它 function。每轮完整 assistant JSON 原样回放，保留存在时的 `reasoning_content` 和供应商扩展字段；tool result 使用供应商返回的原始 arguments 字符串，只另外解析副本执行 JSON 与 search token 上限检查。
-
-Kimi Search 的 capability-owned 执行契约固定为非思考搜索，默认模型为 `kimi-k2.6`。worker 的每一轮 provider 请求都显式发送 `thinking={type=disabled}`，不根据模型名在运行时猜测是否关闭；配置边界只接受已知支持该参数的 `kimi-k2.5` 与 `kimi-k2.6` 精确标识，并拒绝始终推理或兼容性未知的模型。`model` 仍保留为 capability 配置，不与 TinySoul `[llm]` 的 Kimi 模型选择或 reasoning 策略联动。该约束是 Search 对成本、延迟和协议形态的稳定选择，不声称 K2.6 永远不能在 thinking 模式使用 `$web_search`。
-
-动态协议失败可以从 worker 返回有界 shape facts，例如 call type、function/name/arguments 是否存在、是否携带 reasoning content；宿主只允许这些字段和稳定 error type 穿过 subprocess 边界。原始 provider response、arguments、reasoning 正文、密钥与 traceback 始终不得进入 ActionResult 或 Trace。模型可见的失败处置语义仍由 Web Action 单独定义，不由 worker 或通用 Action 核心推断。
-
-Web Action 把稳定 failure reason 映射为 capability-owned 模型恢复方向，通过通用 `ActionLocalFailure` 返回 reason、scope、disposition、具体 feedback 和必要 constraint。`disposition` 使用 Action 定义的 `ActionFailureDisposition`，Web 选择其中的 `retry_same`、`change_request`、`use_fallback` 和 `stop`。HTTP 状态等有界事实可由 Web owner 整理进具体反馈，帮助模型理解失败；provider error type、shape facts 和其它内部诊断仍只进入本地分类或 trace，不复制到模型 payload。Action timeout 反馈沿用当前 Action Catalog 生效的执行期限，不能在 prompts 中复制默认值。只有明确的暂时网络/DNS、HTTP 408/425/429/5xx 和已知瞬时 provider error 才是 `retry_same`；参数、URL、安全范围和资源上限问题是 `change_request`；provider/extractor 协议和可替代处理失败是 `use_fallback`；凭据、依赖、worker/Workspace 环境失败及未知原因保守为 `stop`。
-
-该协议不实现自动重试、不保存 provider health、不改变 ActionResult 通用类型，也不强制 Loop 转移。Web domain skill 负责解释模型应如何消费 disposition：原样重试仅允许一次有界瞬时恢复；`change_request` 必须实质修改调用；`use_fallback` 不得重复同一调用；`stop` 在当前 Turn 停止使用受影响能力。已有证据足够时应继续用户目标，而不是为了尝试其它 Web action 继续扩展检索。
+云抓取只把目标 URL 交给 Moonshot；本地校验 HTTPS、主机名和公网字面 IP，不为目标域名发 DNS 查询，不使用本地 HTML 提取器。返回的 Markdown 与本地提取结果经相同 staging、元数据和输出预算校验后提交 Workspace。HTTP 状态与有界错误标识保留在失败诊断中：无效参数和被风控拒绝的目标需换请求，无正文可换提取器，鉴权或错误端点应停止调用；暂时网络故障、限速和服务端故障给出 `retry_same`。本机取消与 deadline 走 Action 生命周期，不伪造远端错误。
 
 ## Page Discovery 边界
 
@@ -57,7 +30,7 @@ Discovery 显式把同一有效网络配置和 resolver 传给 robots、seed 和
 
 ## Fetch 与提取
 
-Fetch action 接收 `url`、显式 `.md` `target_ref`、显式 overwrite。宿主通过固定 worker 完成“网络读取 -> 本地提取 -> staged Markdown”，校验结果后在单次 `WorkspaceEngine.write_bundle()` 中提交。Web 与 Resource 共用 Agent 装配的项目级 `runtime/.staging/` 根；每次 action 使用唯一子目录，完成、失败或取消后清理，进程中断遗留内容在下次 Agent 启动时清理。staging 不进入 Workspace Manifest、Daily archive 或 capability 持久状态：
+Fetch action 接收 `url`、显式 `.md` `target_ref` 与可选 `overwrite`（默认 false）。宿主校验 staged Markdown 后在单次 Workspace bundle 操作中提交。Web 与 Resource 共用项目级 `runtime/.staging/` 根，临时目录不进入 Workspace Manifest 或归档。以下 HTML 下载规则适用于本地提取路径：
 
 - 只接受 HTTPS URL，拒绝 userinfo、localhost 和显式非公网 IP；域名直连（包括命中 no_proxy）时使用本机 DNS，要求所有解析地址为公网；
 - 域名实际通过已配置代理时，由代理处理目标解析，不用本机 DNS 结果提前否决；这信任代理的解析和路由能力，TinySoul 不验证代理最终连接的目标 IP；

@@ -201,12 +201,10 @@ Action 内部 LLM task 只依赖 `ActionSkillProvider` 协议，不读取 Home �
 
 Domain skill 与 action skill 分别属于 `skills_domain` 与 `skills_action` 的局部自动加载机制：Phase2 自动加载 domain skill；Phase3 中带内部 LLM task 的 action 同时自动加载 domain skill 与 action skill。它们不属于普通渐进式资源加载；模型不需要通过 `home.inspect` 主动读取这些 skill，Loop 与 Action 也不感知 Agent Home 的目录结构。
 
-逻辑 prompt mount 由框架从 ActionEngine 的 effective Catalog 派生：只有当前 Generation 同时
-configured enabled 且 runtime supported 的 domain/action 才是合法 `HomePromptMountRef`。Action
-disabled 或 unsupported 时，runtime reconciliation 删除对应逻辑 mount；重新 available 后自动恢复，
+逻辑 domain mount 来自有效目录；action mount 还须有消费自动指导的模型用途（含检索 decision）。已声明动作仅暂不可用或不消费指导时，不注册 action mount，也不删除或重置 actual 和 runtime 正文；待审修改保留，重新取得资格时读取有效内容。目录身份真正移除时仍由原对账与审核处理，
 actual Home 文件不被即时删除。对应 actual/runtime 正文都不存在时 provider 返回空 guidance；
 `home.prompt_mount.write` 可以为合法 mount 物化 runtime 内容，`home.prompt_mount.patch` 修改已有
-effective 内容。domain/action 不再有效时，下一次 Home Reflection 决定 actual 删除；模型不拥有
+effective 内容。Home Reflection 决定是否接受待审删除；模型不拥有
 prompt mount create/delete action。文件存在但编码损坏、不可读或映射不变量失败时，不得伪装成
 “没有 skill”，而应由 Home provider 通过 Runtime bridge 映射为模块边界失败。副本缺失仍使用
 专门的 runtime-copy 恢复原因。

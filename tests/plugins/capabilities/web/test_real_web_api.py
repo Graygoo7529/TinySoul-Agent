@@ -9,7 +9,7 @@ import pytest
 
 from tinysoul.kernel.action import ActionExecutionControl
 from tinysoul.plugins.capabilities.web.config import parse_web_settings
-from tinysoul.plugins.capabilities.web.dependencies import kimi_search_api_key
+from tinysoul.plugins.capabilities.web.dependencies import kimi_web_api_key
 from tinysoul.plugins.capabilities.web.service import WebCapabilityService
 from tinysoul.infra import JsonValue, StagingDirectoryManager
 from tinysoul.infra.config import ConfigEnvironment
@@ -25,7 +25,7 @@ pytestmark = [
 ]
 
 
-async def test_real_kimi_search_returns_answer_and_structured_results(
+async def test_real_kimi_search_returns_structured_evidence(
     tmp_path: Path,
 ) -> None:
     configured_root = os.environ.get("TINYSOUL_REAL_PROJECT_ROOT", "")
@@ -48,7 +48,7 @@ async def test_real_kimi_search_returns_answer_and_structured_results(
         settings=settings,
         runtime_env=environment.runtime_env,
         staging=staging,
-        kimi_api_key=kimi_search_api_key(settings, environment.runtime_env),
+        kimi_api_key=kimi_web_api_key(settings, environment.runtime_env),
     )
 
     result = await service.search_by_kimi(
@@ -61,13 +61,23 @@ async def test_real_kimi_search_returns_answer_and_structured_results(
         control=ActionExecutionControl(deadline=monotonic() + 120),
     )
 
-    answer = result.payload["answer"]
     results = cast(list[JsonValue], result.payload["results"])
-    assert isinstance(answer, str) and answer.strip()
+    assert "answer" not in result.payload
     assert results
     for raw in results:
         item = cast(dict[str, JsonValue], raw)
-        assert isinstance(item.get("title"), str) and item["title"]
+        assert isinstance(item.get("title"), str)
         assert isinstance(item.get("url"), str) and item["url"]
-        assert isinstance(item.get("snippet"), str) and item["snippet"]
-    assert "mode" not in result.payload
+        assert isinstance(item.get("snippet"), str)
+    assert result.payload["mode"] == settings.search_by_kimi.default_mode.value
+    if settings.fetch_with_kimi.enabled:
+        from tinysoul.plugins.capabilities.web.models import WebExtractor
+
+        page = await service.fetch(
+            extractor=WebExtractor.KIMI,
+            url="https://www.python.org/",
+            target_ref="workspace:web/real-python.md",
+            overwrite=False,
+            control=ActionExecutionControl(deadline=monotonic() + 120),
+        )
+        assert page.content_chars and workspace.read_text(page.markdown_ref).text

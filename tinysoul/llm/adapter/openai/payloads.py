@@ -14,7 +14,7 @@ from tinysoul.llm.execution.message_rendering import (
     RenderedImageUrl,
     RenderedText,
 )
-from tinysoul.llm.protocol.adapter_types import ApiMode
+from tinysoul.llm.protocol.adapter_types import AdapterKind, ApiMode
 from tinysoul.llm.protocol.messages import (
     AssistantMessage,
     Message,
@@ -345,6 +345,21 @@ def apply_tools_kwargs(
         tool_choice = "auto"
     elif policy == "omit":
         tool_choice = None
+    if request.model.adapter in {
+        AdapterKind.GPT,
+        AdapterKind.OPENAI_CHAT,
+        AdapterKind.OPENAI_RESPONSES,
+    }:
+        forced = request.tool_scope.selection.forced_name
+        if forced and len(tools) == 1 and tool_choice == "required":
+            name = name_map.to_provider_name(forced)
+            tool_choice = (
+                {"type": "function", "function": {"name": name}}
+                if api_mode is ApiMode.OPENAI_CHAT
+                else {"type": "function", "name": name}
+            )
+        if len(tools) > 1 and policy != "omit":
+            kwargs["parallel_tool_calls"] = True
     if tool_choice is not None:
         kwargs["tool_choice"] = tool_choice
 

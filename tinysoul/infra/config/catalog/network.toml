@@ -82,7 +82,7 @@ description = "mode: inherit/direct/override; override uses http_proxy, https_pr
 value_kind = "object"
 
 [[field]]
-path = "capabilities.web.search_by_kimi.network"
+path = "capabilities.web.kimi.network"
 surface = "network"
 group = "network.connection"
 title = "Network policy"

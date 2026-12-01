@@ -13,6 +13,11 @@ _CHANGE_REQUEST_REASONS = frozenset(
         "invalid_overwrite",
         "invalid_path_globs",
         "invalid_query",
+        "invalid_search_mode",
+        "invalid_search_filter",
+        "invalid_search_limit",
+        "provider_request_rejected",
+        "url_rejected_by_provider",
         "invalid_redirect",
         "invalid_start_url",
         "invalid_target_ref",
@@ -22,11 +27,9 @@ _CHANGE_REQUEST_REASONS = frozenset(
         "query_chars_limit_exceeded",
         "redirect_limit_exceeded",
         "result_chars_limit_exceeded",
-        "search_token_limit_exceeded",
         "seed_disallowed_by_robots",
         "source_bytes_limit_exceeded",
         "staged_result_bytes_limit_exceeded",
-        "tool_round_limit_exceeded",
         "unsupported_content_type",
         "unsupported_url_scheme",
         "url_chars_limit_exceeded",
@@ -66,20 +69,6 @@ _STOP_REASONS = frozenset(
         "worker_protocol_invalid",
     }
 )
-_TRANSIENT_PROVIDER_ERROR_TYPES = frozenset(
-    {
-        "APIConnectionError",
-        "APITimeoutError",
-        "InternalServerError",
-        "RateLimitError",
-    }
-)
-_STOP_PROVIDER_ERROR_TYPES = frozenset(
-    {
-        "AuthenticationError",
-        "PermissionDeniedError",
-    }
-)
 
 
 class WebError(Exception):
@@ -108,11 +97,13 @@ class WebProcessingError(WebError):
         *,
         reason: str,
         payload: JsonObject | None = None,
+        constraint: JsonObject | None = None,
     ) -> None:
         super().__init__(message)
         self.feedback = message
         self.reason = reason
         self.payload = payload or {}
+        self.constraint = constraint or {}
 
 
 class WebProcessTimeout(WebError):
@@ -142,15 +133,10 @@ def web_failure_disposition(
             return ActionFailureDisposition.RETRY_SAME
         return ActionFailureDisposition.CHANGE_REQUEST
     if normalized == "provider_request_failed":
-        error_type = safe_facts.get("error_type")
-        if (
-            isinstance(error_type, str)
-            and error_type in _TRANSIENT_PROVIDER_ERROR_TYPES
-        ):
+        status = safe_facts.get("status_code")
+        if type(status) is int and (status in (408, 425, 429) or 500 <= status <= 599):
             return ActionFailureDisposition.RETRY_SAME
-        if isinstance(error_type, str) and error_type in _STOP_PROVIDER_ERROR_TYPES:
-            return ActionFailureDisposition.STOP
-        return ActionFailureDisposition.USE_FALLBACK
+        return ActionFailureDisposition.STOP
     if normalized in _RETRY_SAME_REASONS:
         return ActionFailureDisposition.RETRY_SAME
     if normalized in _CHANGE_REQUEST_REASONS:

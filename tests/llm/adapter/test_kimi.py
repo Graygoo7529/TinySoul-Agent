@@ -467,6 +467,7 @@ async def test_kimi_adapter_keeps_all_visible_tools_for_forced_tool_choice() -> 
     )
 
     assert client.calls[0]["tool_choice"] == "auto"
+    assert "parallel_tool_calls" not in client.calls[0]
     assert client.calls[0]["tools"] == [
         _provider_tool_payload(),
         _write_provider_tool_payload(),

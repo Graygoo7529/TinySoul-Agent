@@ -1,16 +1,37 @@
 """Loop phase execution units."""
 
 from __future__ import annotations
+from dataclasses import replace
 
 from tinysoul.prompts.kernel import loop as prompt_text
-from tinysoul.kernel.context import ControlResult
+from tinysoul.kernel.context import ContextEngine, ControlResult
 from tinysoul.infra.json import JsonObject
-from tinysoul.llm.protocol.requests import CallSettings, TaskCancellation
+from tinysoul.llm.protocol.requests import (
+    CallSettings,
+    ResponseReceipt,
+    TaskCall,
+    TaskCancellation,
+)
 from tinysoul.llm.protocol.responses import AnswerFormat, TaskResult
 from tinysoul.llm.protocol.tools import ToolScope, ToolSelection, ToolSpec, ToolUse
 
 from ..interaction.cancellation import TurnCancellation
 from ..errors import LoopContractError
+from .contracts import LLMRunner
+
+
+async def _run_visible_task(
+    llm: LLMRunner, context: ContextEngine, call: TaskCall
+) -> TaskResult:
+    receipt = ResponseReceipt()
+    try:
+        result = await llm.run(replace(call, receipt=receipt))
+        if result.raw_response is not None:
+            receipt.received = True
+        return result
+    finally:
+        if receipt.received:
+            context.mark_model_consumed(call.messages)
 
 
 def _merge_tool_scopes(

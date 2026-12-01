@@ -416,6 +416,7 @@ async def test_chat_adapter_rejects_unsupported_tool_call_type() -> None:
         (GlmAdapter, "glm", "glm-5.1"),
         (MiniMaxAdapter, "minimax", "MiniMax-M3"),
         (KimiAdapter, "kimi_coding", "kimi-for-coding-highspeed"),
+        (OpenAIChatAdapter, "compatible", "compatible-model"),
     ),
 )
 async def test_chat_adapters_replay_multiple_complete_tool_turns(
@@ -500,6 +501,7 @@ async def test_chat_adapters_replay_multiple_complete_tool_turns(
 
     messages = _message_payloads(client.calls[0]["messages"])
     first_tool_calls = _message_payloads(messages[1]["tool_calls"])
+    assert client.calls[0].get("parallel_tool_calls") is (True if adapter_type is OpenAIChatAdapter else None)
     third_tool_calls = _message_payloads(messages[6]["tool_calls"])
     assert [item["role"] for item in messages] == [
         "user",
@@ -601,7 +603,10 @@ async def test_chat_adapter_maps_forced_tool_choice() -> None:
         )
     )
 
-    assert client.calls[0]["tool_choice"] == "required"
+    assert client.calls[0]["tool_choice"] == {
+        "type": "function",
+        "function": {"name": "read_file"},
+    }
 
 
 async def test_chat_providers_report_invalid_native_replay_as_provider_error() -> None:

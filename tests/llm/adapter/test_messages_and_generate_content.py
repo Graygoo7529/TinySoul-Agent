@@ -42,7 +42,13 @@ from tinysoul.llm.protocol.models import (
 from tinysoul.llm.protocol.requests import CallSettings, TaskCall
 from tinysoul.llm.protocol.responses import AnswerFormat, ResponseStopReason
 from tinysoul.llm.protocol.routing import ModelChain, RetryPolicy, TaskSpec
-from tinysoul.llm.protocol.tools import ToolKind, ToolScope, ToolSpec, ToolUse
+from tinysoul.llm.protocol.tools import (
+    ToolKind,
+    ToolScope,
+    ToolSelection,
+    ToolSpec,
+    ToolUse,
+)
 
 pytestmark = pytest.mark.anyio
 
@@ -348,6 +354,10 @@ async def test_google_sdk_signature_parts_cache_and_usage(summary: str) -> None:
         first = replace(
             first,
             model=replace(first.model, reasoning_effort="high"),
+            tool_scope=ToolScope(
+                first.tool_scope.tools, ToolSelection(forced_name="core.inspect")
+            ),
+            tool_use=ToolUse.REQUIRED,
             prompt_cache=PromptCache(
                 key="turn-key", breakpoints=(PromptCacheBreakpoint("background", 1),)
             ),
@@ -357,6 +367,9 @@ async def test_google_sdk_signature_parts_cache_and_usage(summary: str) -> None:
         assert len(bodies) == 3  # one cache create, two generations
         creation, generation = bodies[0][1], bodies[1][1]
         assert creation["ttl"] == "600s"
+        assert creation["toolConfig"]["functionCallingConfig"][
+            "allowedFunctionNames"
+        ] == ["core_inspect"]
         assert creation["systemInstruction"]["parts"][0]["text"] == "Identity"
         assert generation["contents"] == [{"role": "user", "parts": [{"text": "Task"}]}]
         assert "systemInstruction" not in generation and "tools" not in generation
@@ -714,6 +727,8 @@ async def test_anthropic_sdk_thinking_modes_and_display_header(
         )
 
     options: dict[str, object] = {"thinking": thinking}
+    if thinking == "disabled":
+        options["tool_choice_policy"] = "native"
     if display is not None:
         options["thinking_display"] = display
     if effort is not None:
@@ -722,6 +737,9 @@ async def test_anthropic_sdk_thinking_modes_and_display_header(
     invocation = replace(
         invocation,
         model=replace(invocation.model, reasoning_effort=effort),
+        tool_scope=ToolScope(
+            invocation.tool_scope.tools, ToolSelection(forced_name="core.inspect")
+        ),
         tool_use=ToolUse.REQUIRED,
     )
     async with AsyncAnthropic(
@@ -739,7 +757,11 @@ async def test_anthropic_sdk_thinking_modes_and_display_header(
         "type": thinking,
         **({"display": display} if display else {}),
     }
-    assert body["tool_choice"] == {"type": "auto"}
+    assert body["tool_choice"] == (
+        {"type": "tool", "name": "core_inspect"}
+        if thinking == "disabled"
+        else {"type": "auto"}
+    )
     assert body.get("output_config") == ({"effort": effort} if effort else None)
     assert not {"choices", "choice_rules"}.intersection(body)
     assert captured[0].headers.get("anthropic-beta") == (

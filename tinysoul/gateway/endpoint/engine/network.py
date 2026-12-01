@@ -72,7 +72,7 @@ class EndpointNetworkProjection:
 
         web = env.parse_section("capabilities.web", parse_web_settings)
         route = add("capabilities.web", web.network)
-        add("capabilities.web.search_by_kimi", web.search_by_kimi.network, route)
+        add("capabilities.web.kimi", web.kimi.network, route)
 
         execution = env.parse_section("execution", parse_execution_settings)
         route = add("execution", execution.network)

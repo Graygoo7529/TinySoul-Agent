@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass, field
+from enum import StrEnum
 from typing import cast
 
 from tinysoul.infra.config import ConfigError, reject_unknown_keys
@@ -15,8 +16,11 @@ DEFAULT_MAX_OUTPUT_CHARS = 1048576
 DEFAULT_MAX_EXCERPT_CHARS = 600
 DEFAULT_REQUEST_TIMEOUT_SECONDS = 30
 DEFAULT_MAX_REDIRECTS = 5
-DEFAULT_KIMI_SEARCH_MODEL = "kimi-k2.6"
-_KIMI_SEARCH_NO_THINKING_MODELS = frozenset({"kimi-k2.5", "kimi-k2.6"})
+
+
+class KimiSearchMode(StrEnum):
+    BASIC = "basic"
+    PRO = "pro"
 
 
 @dataclass(frozen=True)
@@ -28,40 +32,56 @@ class WebFetchSettings:
 
 
 @dataclass(frozen=True)
-class KimiSearchSettings:
-    enabled: bool = False
+class KimiWebSettings:
     base_url: str = "https://api.moonshot.cn/v1"
-    api_key_env: str = "KIMI_SEARCH_API_KEY"
-    model: str = DEFAULT_KIMI_SEARCH_MODEL
-    max_query_chars: int = 4096
-    max_result_chars: int = 102400
-    max_inline_chars: int = 12288
-    max_tool_rounds: int = 6
-    max_search_tokens: int = 100_000
-    max_output_tokens: int = 8_192
+    api_key_env: str = "KIMI_WEB_API_KEY"
+    timeout_seconds: int = 30
     network: NetworkPolicy = field(default_factory=NetworkPolicy)
 
     def __post_init__(self) -> None:
-        _bool(self.enabled, key="capabilities.web.search_by_kimi.enabled")
-        for name in ("base_url", "api_key_env", "model"):
-            _non_empty_string(
-                getattr(self, name),
-                key=f"capabilities.web.search_by_kimi.{name}",
-            )
-        if self.model not in _KIMI_SEARCH_NO_THINKING_MODELS:
+        for name in ("base_url", "api_key_env"):
+            _non_empty_string(getattr(self, name), key=f"capabilities.web.kimi.{name}")
+        if type(self.timeout_seconds) is not int or not 1 <= self.timeout_seconds <= 60:
             raise ConfigError(
-                "Kimi Search model does not support the required no-thinking protocol",
-                key="capabilities.web.search_by_kimi.model",
-                value=self.model,
-                expected="kimi-k2.5 or kimi-k2.6",
+                "Kimi timeout must be 1..60 seconds",
+                key="capabilities.web.kimi.timeout_seconds",
+            )
+
+
+@dataclass(frozen=True)
+class KimiSearchSettings:
+    enabled: bool = False
+    default_mode: KimiSearchMode = KimiSearchMode.PRO
+    default_limit: int = 5
+    max_results: int = 20
+    max_query_chars: int = 4096
+    max_result_chars: int = 102400
+    max_inline_chars: int = 12288
+
+    def __post_init__(self) -> None:
+        _bool(self.enabled, key="capabilities.web.search_by_kimi.enabled")
+        if not isinstance(self.default_mode, KimiSearchMode):
+            raise ConfigError(
+                "Expected basic or pro",
+                key="capabilities.web.search_by_kimi.default_mode",
+            )
+        if type(self.max_results) is not int or not 1 <= self.max_results <= 20:
+            raise ConfigError(
+                "Maximum results must be 1..20",
+                key="capabilities.web.search_by_kimi.max_results",
+            )
+        if (
+            type(self.default_limit) is not int
+            or not 1 <= self.default_limit <= self.max_results
+        ):
+            raise ConfigError(
+                "Default limit exceeds result bounds",
+                key="capabilities.web.search_by_kimi.default_limit",
             )
         for name in (
             "max_query_chars",
             "max_result_chars",
             "max_inline_chars",
-            "max_tool_rounds",
-            "max_search_tokens",
-            "max_output_tokens",
         ):
             _positive(
                 getattr(self, name),
@@ -148,6 +168,10 @@ class WebSettings:
     user_agent: str = field(default_factory=user_agent)
     network: NetworkPolicy = field(default_factory=NetworkPolicy)
     search_by_kimi: KimiSearchSettings = field(default_factory=KimiSearchSettings)
+    kimi: KimiWebSettings = field(default_factory=KimiWebSettings)
+    fetch_with_kimi: WebFetchSettings = field(
+        default_factory=lambda: WebFetchSettings(enabled=False)
+    )
     discover_pages: WebDiscoverySettings = field(default_factory=WebDiscoverySettings)
     fetch_with_defuddle: WebFetchSettings = field(
         default_factory=lambda: WebFetchSettings(enabled=False)
@@ -174,7 +198,11 @@ class WebSettings:
                 "Web discovery settings are invalid",
                 key="capabilities.web.discover_pages",
             )
-        for name in ("fetch_with_defuddle", "fetch_with_trafilatura"):
+        for name in (
+            "fetch_with_defuddle",
+            "fetch_with_trafilatura",
+            "fetch_with_kimi",
+        ):
             if not isinstance(getattr(self, name), WebFetchSettings):
                 raise ConfigError(
                     "Web fetch settings are invalid",
@@ -196,6 +224,8 @@ def parse_web_settings(tree: Mapping[str, object]) -> WebSettings:
             "user_agent",
             "network",
             "search_by_kimi",
+            "kimi",
+            "fetch_with_kimi",
             "discover_pages",
             "fetch_with_defuddle",
             "fetch_with_trafilatura",
@@ -219,6 +249,10 @@ def parse_web_settings(tree: Mapping[str, object]) -> WebSettings:
         max_redirects=_int(tree, "max_redirects", DEFAULT_MAX_REDIRECTS),
         user_agent=_string(tree, "user_agent", user_agent()),
         search_by_kimi=_parse_kimi_search(tree.get("search_by_kimi")),
+        kimi=_parse_kimi(tree.get("kimi")),
+        fetch_with_kimi=_parse_fetch(
+            tree.get("fetch_with_kimi"), name="fetch_with_kimi", default=False
+        ),
         discover_pages=_parse_discovery(tree.get("discover_pages")),
         fetch_with_defuddle=_parse_fetch(
             tree.get("fetch_with_defuddle"),
@@ -233,6 +267,23 @@ def parse_web_settings(tree: Mapping[str, object]) -> WebSettings:
     )
 
 
+def _parse_kimi(value: object) -> KimiWebSettings:
+    key = "capabilities.web.kimi"
+    tree = _table(value, key=key)
+    reject_unknown_keys(
+        tree, {"base_url", "api_key_env", "timeout_seconds", "network"}, key=key
+    )
+    defaults = KimiWebSettings()
+    return KimiWebSettings(
+        base_url=_string(tree, "base_url", defaults.base_url, key=key),
+        api_key_env=_string(tree, "api_key_env", defaults.api_key_env, key=key),
+        timeout_seconds=_int(
+            tree, "timeout_seconds", defaults.timeout_seconds, key=key
+        ),
+        network=parse_network(tree.get("network", {}), key=f"{key}.network"),
+    )
+
+
 def _parse_kimi_search(value: object) -> KimiSearchSettings:
     key = "capabilities.web.search_by_kimi"
     tree = _table(value, key=key)
@@ -240,26 +291,25 @@ def _parse_kimi_search(value: object) -> KimiSearchSettings:
         tree,
         {
             "enabled",
-            "base_url",
-            "api_key_env",
-            "model",
+            "default_mode",
+            "default_limit",
+            "max_results",
             "max_query_chars",
             "max_result_chars",
             "max_inline_chars",
-            "max_tool_rounds",
-            "max_search_tokens",
-            "max_output_tokens",
-            "network",
         },
         key=key,
     )
     defaults = KimiSearchSettings()
+    try:
+        mode = KimiSearchMode(tree.get("default_mode", defaults.default_mode))
+    except (ValueError, TypeError) as exc:
+        raise ConfigError("Expected basic or pro", key=f"{key}.default_mode") from exc
     return KimiSearchSettings(
-        network=parse_network(tree.get("network", {}), key=f"{key}.network"),
         enabled=_bool_value(tree, "enabled", defaults.enabled, key=f"{key}.enabled"),
-        base_url=_string(tree, "base_url", defaults.base_url, key=key),
-        api_key_env=_string(tree, "api_key_env", defaults.api_key_env, key=key),
-        model=_string(tree, "model", defaults.model, key=key),
+        default_mode=mode,
+        default_limit=_int(tree, "default_limit", defaults.default_limit, key=key),
+        max_results=_int(tree, "max_results", defaults.max_results, key=key),
         max_query_chars=_int(
             tree, "max_query_chars", defaults.max_query_chars, key=key
         ),
@@ -273,24 +323,6 @@ def _parse_kimi_search(value: object) -> KimiSearchSettings:
             tree,
             "max_inline_chars",
             defaults.max_inline_chars,
-            key=key,
-        ),
-        max_tool_rounds=_int(
-            tree,
-            "max_tool_rounds",
-            defaults.max_tool_rounds,
-            key=key,
-        ),
-        max_search_tokens=_int(
-            tree,
-            "max_search_tokens",
-            defaults.max_search_tokens,
-            key=key,
-        ),
-        max_output_tokens=_int(
-            tree,
-            "max_output_tokens",
-            defaults.max_output_tokens,
             key=key,
         ),
     )

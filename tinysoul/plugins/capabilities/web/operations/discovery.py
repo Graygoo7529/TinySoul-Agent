@@ -18,26 +18,6 @@ from .protocol import (
     _required_non_negative_int,
 )
 
-_MAX_WORKER_STDERR = 8_000
-_MAX_WARNING_CODES = 20
-_WORKER_FAILURE_STRING_FACTS = frozenset(
-    {"error_type", "call_type", "content_type", "function_name"}
-)
-_WORKER_FAILURE_BOOL_FACTS = frozenset(
-    {"has_reasoning_content", "has_function", "has_arguments"}
-)
-_WORKER_FAILURE_TEXT_LIMIT = 128
-_WORKER_FAILURE_INT_FACTS = frozenset({"status_code"})
-_SAFE_WORKER_ENV = (
-    "COMSPEC",
-    "PATH",
-    "PATHEXT",
-    "SYSTEMROOT",
-    "TEMP",
-    "TMP",
-    "WINDIR",
-)
-
 
 def _discovery_workspace_ref(invoke_id: str, call_id: str) -> str:
     identity = f"{invoke_id}-{call_id}"

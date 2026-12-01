@@ -15,10 +15,16 @@ title = "Web Limits"
 description = "Shared request, source, output, redirect, and user-agent limits for web capabilities."
 
 [[field_group]]
+id = "capabilities.web.kimi"
+surface = "capabilities.web"
+title = "Kimi Web Service"
+description = "Shared connection for REST search and cloud page extraction."
+
+[[field_group]]
 id = "capabilities.web.search"
 surface = "capabilities.web"
 title = "Kimi Search"
-description = "Configures Kimi-backed web search and its bounded model interaction."
+description = "Selects search defaults and evidence limits."
 
 [[field_group]]
 id = "capabilities.web.discovery"
@@ -118,32 +124,32 @@ description = "Registers the Kimi-backed web search action in the effective Acti
 value_kind = "boolean"
 
 [[field]]
-path = "capabilities.web.search_by_kimi.base_url"
+path = "capabilities.web.kimi.base_url"
 surface = "capabilities.web"
-group = "capabilities.web.search"
-title = "Search API Base URL"
-description = "OpenAI-compatible endpoint used by the Kimi search integration."
+group = "capabilities.web.kimi"
+title = "Kimi Web API Base URL"
+description = "Base URL of the Kimi Tools REST service."
 value_kind = "string"
 
 [[field]]
-path = "capabilities.web.search_by_kimi.api_key_env"
+path = "capabilities.web.kimi.api_key_env"
 surface = "capabilities.web"
-group = "capabilities.web.search"
-title = "Search Credential Name"
-description = "Dotenv variable that contains the Kimi search API key."
+group = "capabilities.web.kimi"
+title = "Web Credential Name"
+description = "Environment variable containing the dedicated Kimi Web credential."
 value_kind = "string"
 credential_reference = true
 
 [[field]]
-path = "capabilities.web.search_by_kimi.model"
+path = "capabilities.web.search_by_kimi.default_mode"
 surface = "capabilities.web"
 group = "capabilities.web.search"
-title = "Search Model"
-description = "Provider model identifier used for tool-assisted web search."
+title = "Default Search Mode"
+description = "Use basic sources or pro evidence passages."
 value_kind = "enum"
 choices = [
-  { value = "kimi-k2.5", label = "kimi-k2.5" },
-  { value = "kimi-k2.6", label = "kimi-k2.6" },
+  { value = "basic", label = "Basic" },
+  { value = "pro", label = "Pro" },
 ]
 
 [[field]]
@@ -174,29 +180,29 @@ value_kind = "integer"
 importance = "advanced"
 
 [[field]]
-path = "capabilities.web.search_by_kimi.max_tool_rounds"
+path = "capabilities.web.search_by_kimi.default_limit"
 surface = "capabilities.web"
 group = "capabilities.web.search"
-title = "Maximum Search Rounds"
-description = "Maximum provider tool-call rounds used to complete one search."
+title = "Default Result Count"
+description = "Result count when the action omits a limit."
 value_kind = "integer"
 importance = "advanced"
 
 [[field]]
-path = "capabilities.web.search_by_kimi.max_search_tokens"
+path = "capabilities.web.search_by_kimi.max_results"
 surface = "capabilities.web"
 group = "capabilities.web.search"
-title = "Search Token Budget"
-description = "Maximum provider search-tool token budget for one action."
+title = "Maximum Result Count"
+description = "Largest permitted search limit, up to 20."
 value_kind = "integer"
 importance = "advanced"
 
 [[field]]
-path = "capabilities.web.search_by_kimi.max_output_tokens"
+path = "capabilities.web.kimi.timeout_seconds"
 surface = "capabilities.web"
-group = "capabilities.web.search"
-title = "Search Output Tokens"
-description = "Maximum provider generation tokens for one search result."
+group = "capabilities.web.kimi"
+title = "Kimi Request Timeout"
+description = "Kimi Web request timeout in seconds (1–60)."
 value_kind = "integer"
 importance = "advanced"
 
@@ -311,6 +317,14 @@ surface = "capabilities.web"
 group = "capabilities.web.fetchers"
 title = "Defuddle Fetch"
 description = "Registers Defuddle-based readable page extraction."
+value_kind = "boolean"
+
+[[field]]
+path = "capabilities.web.fetch_with_kimi.enabled"
+surface = "capabilities.web"
+group = "capabilities.web.fetchers"
+title = "Kimi Cloud Fetch"
+description = "Enables Markdown extraction through the Kimi Web service."
 value_kind = "boolean"
 
 [[field]]

@@ -169,6 +169,7 @@ async def test_error_after_http_success_is_classified_without_retry_or_body(
             await adapter.invoke(invocation)
     assert failure.value.kind is expected
     assert failure.value.scope is ProviderFailureScope.PROVIDER
+    assert failure.value.http_status == 200
     assert "private body" not in str(failure.value)
     assert len(responses) == 1
     assert responses[0].is_closed

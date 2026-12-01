@@ -407,6 +407,7 @@ def inspect_page(
     view: str,
     items: tuple[tuple[str, str, str, str], ...],
     continuation: str | None,
+    has_query: bool,
 ) -> str:
     parts = [f"{title} · {view}\nReference: {ref}"]
     parts.extend(
@@ -414,7 +415,7 @@ def inspect_page(
         for name, target, text, coverage in items
     )
     parts.append(
-        f"More content; continue with: {continuation}"
+        f"Continue with the same {'ref and query' if has_query else 'ref'} and continuation: {continuation}"
         if continuation
         else "End of this selection."
     )

@@ -51,6 +51,39 @@ from tests.llm.execution.support import (
 )
 
 
+async def test_supplement_model_switch_keeps_raw_responses_and_both_logical_ids():
+    from tinysoul.llm.adapter import ProviderError, ProviderErrorKind
+    from tinysoul.llm.protocol.usage import TokenUsage
+
+    evidence = _tool()
+    forced = replace(evidence, name="select")
+    class Provider(FakeProvider):
+        async def invoke(self, request: ProviderRequest) -> RawResponse:
+            self.requests.append(request)
+            if len(request.tool_scope.visible_tools()) == 2:
+                return RawResponse('{"first":true}', "a", "fake",
+                    tool_calls=(ToolCallRecord("id", evidence.name, {}),), usage=TokenUsage(input_tokens=7))
+            if request.model.id == "a":
+                raise ProviderError("unavailable", kind=ProviderErrorKind.CONFIG, http_status=400)
+            return RawResponse("", "b", "fake", tool_calls=(ToolCallRecord("id", forced.name, {}),))
+    base = _models("a","b")
+    provider = Provider("fake")
+    runner = LLMTaskRunner(
+        models=ModelRegistry([replace(base.get(m), capabilities=base.get(m).capabilities | {ModelCapability.TOOL_CALLING}) for m in ("a","b")]),
+        providers=ProviderRegistry([provider]),
+        tasks=_tasks(ModelChain(profile="framework", model_ids=("a","b"))),
+    )
+    result = await runner.invoke(TaskCall(profile="framework", messages=MessageStack.of(UserMessage.from_text("choose")),
+        settings=CallSettings(tool_use=ToolUse.REQUIRED), tool_scope=ToolScope((evidence,forced),ToolSelection(forced_name=forced.name))))
+    assert [r.model.id for r in provider.requests] == ["a","a","b"]
+    assert _json_output(result) == {"first":True}
+    assert [c.name for c in result.tool_calls] == [evidence.name,forced.name]
+    assert len({c.id for c in result.tool_calls}) == 2
+    assert result.raw_response and result.raw_response.model_id == "b"
+    assert result.raw_response.tool_calls == (ToolCallRecord("id", forced.name, {}),)
+    assert result.raw_response.usage.input_tokens is None
+
+
 def test_runner_reports_chain_head_capabilities_by_default() -> None:
     model = ModelSpec(
         id="vision",

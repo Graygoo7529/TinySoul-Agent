@@ -29,7 +29,7 @@ use_when = [
 ]
 avoid_when = [
     "Should discover sources first; use web.search_by_kimi",
-    "Defuddle is preferred and working (use web.fetch_with_defuddle)",
+    "Defuddle is preferred and working, or the site needs an enabled cloud extractor",
     "URL is not a public HTTPS page"
 ]
 effects = ["modifying"]

@@ -3,31 +3,16 @@
 from __future__ import annotations
 
 import json
+import re
 
 from tinysoul.kernel.action import ActionExecutionControl
-from tinysoul.infra import JsonObject, JsonValue, dumps_json, to_json_object
+from tinysoul.infra import JsonObject, to_json_object
 
 from ..errors import WebWorkerProtocolError
 
-_MAX_WORKER_STDERR = 8_000
 _MAX_WARNING_CODES = 20
-_WORKER_FAILURE_STRING_FACTS = frozenset(
-    {"error_type", "call_type", "content_type", "function_name"}
-)
-_WORKER_FAILURE_BOOL_FACTS = frozenset(
-    {"has_reasoning_content", "has_function", "has_arguments"}
-)
+_WORKER_FAILURE_STRING_FACTS = frozenset({"error_type", "content_type"})
 _WORKER_FAILURE_TEXT_LIMIT = 128
-_WORKER_FAILURE_INT_FACTS = frozenset({"status_code"})
-_SAFE_WORKER_ENV = (
-    "COMSPEC",
-    "PATH",
-    "PATHEXT",
-    "SYSTEMROOT",
-    "TEMP",
-    "TMP",
-    "WINDIR",
-)
 
 
 def _require_active(control: ActionExecutionControl) -> None:
@@ -37,29 +22,17 @@ def _require_active(control: ActionExecutionControl) -> None:
 
 def _worker_failure_facts(response: JsonObject) -> JsonObject:
     facts: JsonObject = {}
+    for name in ("provider_error_type", "provider_error_code"):
+        value = response.get(name)
+        if isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", value):
+            facts[name] = value
     for name in _WORKER_FAILURE_STRING_FACTS:
         value = response.get(name)
         if isinstance(value, str) and 0 < len(value) <= _WORKER_FAILURE_TEXT_LIMIT:
             facts[name] = value
-    for name in _WORKER_FAILURE_BOOL_FACTS:
-        value = response.get(name)
-        if isinstance(value, bool):
-            facts[name] = value
-    for name in _WORKER_FAILURE_INT_FACTS:
-        value = response.get(name)
-        if (
-            isinstance(value, int)
-            and not isinstance(value, bool)
-            and 0 <= value < 1_000
-        ):
-            facts[name] = value
-    call_index = response.get("call_index")
-    if (
-        isinstance(call_index, int)
-        and not isinstance(call_index, bool)
-        and 0 <= call_index < 1_000
-    ):
-        facts["call_index"] = call_index
+    status = response.get("status_code")
+    if type(status) is int and 100 <= status <= 599:
+        facts["status_code"] = status
     return facts
 
 
@@ -68,30 +41,6 @@ def _worker_response(value: str) -> JsonObject:
         return to_json_object(json.loads(value))
     except (json.JSONDecodeError, TypeError, ValueError) as exc:
         raise WebWorkerProtocolError("Web worker returned invalid JSON") from exc
-
-
-def _append_compact_result(
-    preview: JsonObject,
-    preview_results: list[JsonValue],
-    result: JsonObject,
-    *,
-    limit: int,
-) -> None:
-    compact: JsonObject = {
-        "title": result["title"],
-        "url": result["url"],
-        "snippet": "",
-    }
-    preview_results.append(compact)
-    base_chars = len(dumps_json(preview))
-    if base_chars >= limit:
-        preview_results.pop()
-        return
-    compact["snippet"] = _truncate(str(result["snippet"]), limit - base_chars)
-    if len(dumps_json(preview)) > limit:
-        compact["snippet"] = ""
-    if len(dumps_json(preview)) > limit:
-        preview_results.pop()
 
 
 def _truncate(value: str, limit: int) -> str:

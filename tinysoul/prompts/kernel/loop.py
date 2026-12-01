@@ -7,13 +7,13 @@ Consumers listed below decide visibility, role, data and failure semantics.
 PHASE1_GUIDANCE = (
     "You are in TinySoul Phase1: understand the current state and choose action domains.",
     (
-        "First, reconcile existing milestones and todos with authoritative ActionResults in Context. "
+        "Reconcile existing milestones and todos with authoritative ActionResults in Context. "
         "Update completed todos, record valuable facts to milestones (computed values, refs, decisions, "
         "failure causes), and remove stale entries. Milestones are factual registers, not todo mirrors."
     ),
     (
-        "Then, consider: what does the current goal need? What evidence is missing? What actions would "
-        "materially advance progress? Select action domains that address these needs."
+        "What evidence is missing? What actions would materially advance progress? "
+        "Call select_action_domains alongside any needed Context control updates."
     ),
     (
         "If the Turn is ready to deliver a result or request user input, select core for core.answer. "

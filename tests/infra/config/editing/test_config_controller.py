@@ -205,7 +205,7 @@ async def test_status_redaction_and_source_precedence_refresh_after_patch_and_re
     _project(tmp_path)
     config_path = tmp_path / "configs" / "infra.toml"
     config_path.write_text(
-        '[capabilities.web.search_by_kimi]\nenabled = false\napi_key_env = "API__TOKEN"\n'
+        '[capabilities.web.search_by_kimi]\nenabled = false\n[capabilities.web.kimi]\napi_key_env = "API__TOKEN"\n'
         '[llm.providers.local]\napi_key_envs = ["LIST_TOKEN"]\n'
         '[capabilities.expand.servers.local]\nheader_refs = {Auth = "HEADER_TOKEN"}\n',
         encoding="utf-8",
@@ -267,7 +267,7 @@ async def test_status_redaction_and_source_precedence_refresh_after_patch_and_re
         (
             ConfigMutation(
                 "project:configs/infra.toml",
-                "capabilities.web.search_by_kimi.api_key_env",
+                "capabilities.web.kimi.api_key_env",
                 "set",
                 "NEXT_TOKEN",
             ),

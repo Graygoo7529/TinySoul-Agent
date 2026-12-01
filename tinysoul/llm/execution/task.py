@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from itertools import count
 
 from tinysoul.infra.concurrency import CleanupDiagnostic
 from tinysoul.infra.json import JsonObject, to_json_object
@@ -37,7 +38,13 @@ from ..errors import (
     TaskCancelled,
 )
 from ..failures import LLMFailureKind
-from ..protocol.messages import ImagePart, ImageUrlPart
+from ..protocol.messages import (
+    AssistantMessage,
+    ImagePart,
+    ImageUrlPart,
+    TextPart,
+    UserMessage,
+)
 from ..protocol.models import ModelCapability, ModelProviderBinding, ModelSpec
 from ..protocol.requests import (
     CallSettings,
@@ -57,7 +64,7 @@ from ..protocol.responses import (
     TaskResult,
     TaskResultStatus,
 )
-from ..protocol.tools import ToolUse
+from ..protocol.tools import ToolScope, ToolSelection, ToolUse
 from .context_window import (
     ModelContextPolicy,
     ModelContextPressureError,
@@ -314,24 +321,64 @@ class LLMTaskRunner:
         try:
             _check_cancellation(call)
             task = self._tasks.get(call.profile)
-            chain = self._routable_chain(task)
-            attempted_models: set[str] = set()
-
-            async def run_model(model_id: str) -> TaskResult:
-                use_provider_preference = model_id not in attempted_models
-                attempted_models.add(model_id)
-                return await self._run_model(
-                    call,
-                    task,
-                    model_id,
-                    use_provider_preference=use_provider_preference,
+            attempts = count(1)
+            first = await self._run_step(call, task, attempts)
+            forced = call.tool_scope.selection.forced_name
+            if (
+                not forced
+                or first.status is TaskResultStatus.FAILURE
+                or any(c.name == forced for c in first.tool_calls)
+            ):
+                return first
+            assert first.raw_response is not None
+            spec = next(t for t in call.tool_scope.visible_tools() if t.name == forced)
+            messages = call.messages.append(
+                AssistantMessage(
+                    parts=(TextPart(first.raw_response.answer_text),)
+                    if first.raw_response.answer_text
+                    else (),
+                    tool_calls=first.tool_calls,
+                    reasoning=first.raw_response.reasoning,
                 )
-
-            return await self._chain_runner.run(
-                chain,
-                run_model,
-                classify_error=self._classify_chain_error,
+            ).append(UserMessage.from_text(prompt_text.supplement_forced_tool(forced)))
+            second = await self._run_step(
+                replace(
+                    call,
+                    messages=messages,
+                    tool_scope=ToolScope((spec,), ToolSelection(forced_name=forced)),
+                    settings=replace(call.settings, answer_format=AnswerFormat.NONE),
+                ),
+                task,
+                attempts,
             )
+            if second.failure is not None:
+                if second.failure.reason is TaskFailureReason.INVALID_OUTPUT_PROTOCOL:
+                    second = replace(
+                        second,
+                        failure=replace(
+                            second.failure,
+                            model_feedback=prompt_text.supplement_failure(
+                                forced,
+                                tuple(dict.fromkeys(c.name for c in first.tool_calls)),
+                                second.failure.model_feedback or "",
+                            ),
+                        ),
+                    )
+                return second
+            # IDs are local to a provider response. Preserve both intentions.
+            calls = []
+            seen: set[str] = set()
+            reserved = {c.id for c in (*first.tool_calls, *second.tool_calls)}
+            suffix = count(1)
+            for c in (*first.tool_calls, *second.tool_calls):
+                if c.id in seen:
+                    identity = f"supplement_{next(suffix)}"
+                    while identity in reserved or identity in seen:
+                        identity = f"supplement_{next(suffix)}"
+                    c = replace(c, id=identity)
+                seen.add(c.id)
+                calls.append(c)
+            return replace(second, answer=first.answer, tool_calls=tuple(calls))
         except ModelContextPressureError as exc:
             if (
                 call.context_overflow_policy
@@ -384,6 +431,24 @@ class LLMTaskRunner:
                 payload={"profile": call.profile},
             ) from exc
 
+    async def _run_step(
+        self, call: TaskCall, task: TaskSpec, attempts: count[int]
+    ) -> TaskResult:
+        attempted_models: set[str] = set()
+
+        async def run_model(model_id: str) -> TaskResult:
+            prefer = model_id not in attempted_models
+            attempted_models.add(model_id)
+            return await self._run_model(
+                call, task, model_id, attempts, use_provider_preference=prefer
+            )
+
+        return await self._chain_runner.run(
+            self._routable_chain(task),
+            run_model,
+            classify_error=self._classify_chain_error,
+        )
+
     async def close(self) -> tuple[CleanupDiagnostic, ...]:
         return await self._providers.close()
 
@@ -422,6 +487,7 @@ class LLMTaskRunner:
         call: TaskCall,
         task: TaskSpec,
         model_id: str,
+        attempts: count[int],
         *,
         use_provider_preference: bool,
     ) -> TaskResult:
@@ -482,6 +548,7 @@ class LLMTaskRunner:
                     model,
                     binding,
                     provider,
+                    attempts,
                     answer_format=answer_format,
                     tool_use=tool_use,
                     temperature=temperature,
@@ -530,6 +597,7 @@ class LLMTaskRunner:
         model: ModelSpec,
         binding: ModelProviderBinding,
         provider: ProviderAdapter,
+        attempts: count[int],
         *,
         answer_format: AnswerFormat,
         tool_use: ToolUse,
@@ -537,9 +605,15 @@ class LLMTaskRunner:
         top_p: float | None,
         max_output_tokens: int | None,
     ) -> TaskResult:
-        for attempt in range(task.chain.retry_policy.max_retries_per_provider + 1):
+        for provider_attempt in range(
+            1, task.chain.retry_policy.max_retries_per_provider + 2
+        ):
             _check_cancellation(call)
-            if attempt > 0:
+            if provider_attempt > 1:
+                await self._sleeper.sleep(task.chain.retry_policy.retry_wait_seconds)
+                _check_cancellation(call)
+            attempt = next(attempts)
+            if provider_attempt > 1:
                 self._emit(
                     call,
                     "llm.provider.retry",
@@ -551,11 +625,10 @@ class LLMTaskRunner:
                         "provider_id": binding.provider_id,
                         "provider_model": binding.provider_model,
                         "adapter": model.adapter.value,
-                        "attempt": attempt + 1,
+                        "attempt": attempt,
+                        "provider_attempt": provider_attempt,
                     },
                 )
-                await self._sleeper.sleep(task.chain.retry_policy.retry_wait_seconds)
-                _check_cancellation(call)
             if observation_enabled(self._observations, ObservationLevel.MODEL):
                 request_payload = task_request_observation(
                     call.messages,
@@ -568,7 +641,7 @@ class LLMTaskRunner:
                         "provider_id": binding.provider_id,
                         "provider_model": binding.provider_model,
                         "adapter": model.adapter.value,
-                        "attempt": attempt + 1,
+                        "attempt": attempt,
                         "max_output_tokens": max_output_tokens,
                     }
                 )
@@ -590,7 +663,7 @@ class LLMTaskRunner:
                     "provider_id": binding.provider_id,
                     "provider_model": binding.provider_model,
                     "adapter": model.adapter.value,
-                    "attempt": attempt + 1,
+                    "attempt": attempt,
                 },
             )
             try:
@@ -622,7 +695,12 @@ class LLMTaskRunner:
                         "provider_id": binding.provider_id,
                         "provider_model": binding.provider_model,
                         "adapter": model.adapter.value,
-                        "attempt": attempt + 1,
+                        "attempt": attempt,
+                        **(
+                            {"http_status": exc.http_status}
+                            if exc.http_status is not None
+                            else {}
+                        ),
                         "provider_error_kind": exc.kind.value,
                         "provider_failure_scope": exc.scope.value,
                     },
@@ -634,6 +712,8 @@ class LLMTaskRunner:
                     raise
                 last_error = exc
                 continue
+            if call.receipt is not None:
+                call.receipt.received = True
             self._emit(
                 call,
                 "llm.provider.completed",
@@ -645,7 +725,7 @@ class LLMTaskRunner:
                     "provider_id": binding.provider_id,
                     "provider_model": binding.provider_model,
                     "adapter": model.adapter.value,
-                    "attempt": attempt + 1,
+                    "attempt": attempt,
                 },
             )
             if observation_enabled(self._observations, ObservationLevel.MODEL):
@@ -657,7 +737,7 @@ class LLMTaskRunner:
                         "provider_id": binding.provider_id,
                         "provider_model": binding.provider_model,
                         "adapter": model.adapter.value,
-                        "attempt": attempt + 1,
+                        "attempt": attempt,
                     }
                 )
                 self._emit(
@@ -677,11 +757,15 @@ class LLMTaskRunner:
                     failure=completion_failure,
                 )
             try:
+                scope = call.tool_scope
+                if scope.selection.forced_name and len(scope.visible_tools()) > 1:
+                    # Only the final logical result must contain the named tool.
+                    scope = ToolScope(scope.visible_tools())
                 return self._interpreter.interpret(
                     response,
                     answer_format,
                     tool_use,
-                    tool_scope=call.tool_scope,
+                    tool_scope=scope,
                 )
             except ResponseInterpretError as exc:
                 return TaskResult.failure_result(
@@ -707,6 +791,7 @@ class LLMTaskRunner:
         call: TaskCall,
         task: TaskSpec,
         model_id: str,
+        attempts: count[int],
         *,
         use_provider_preference: bool,
     ) -> TaskResult:
@@ -727,6 +812,7 @@ class LLMTaskRunner:
                 call,
                 task,
                 model_id,
+                attempts,
                 use_provider_preference=use_provider_preference,
             )
         except Exception as exc:
@@ -819,6 +905,8 @@ class LLMTaskRunner:
         )
         if provider_error is not None:
             payload["provider_error_kind"] = provider_error.kind.value
+            if provider_error.http_status is not None:
+                payload["http_status"] = provider_error.http_status
             payload["provider_failure_scope"] = provider_error.scope.value
         if isinstance(last_error, _ProviderChainExhaustedError):
             payload["provider_chain_had_transient_failure"] = (

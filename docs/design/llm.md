@@ -86,7 +86,7 @@ MessageStack 可以在 Phase3 action-internal LLM task 构造时包含当前 Pha
 
 支持原生工具调用的供应商可以由适配层映射到对应协议。若某个任务不使用供应商原生工具调用，也可以由上层把工具意图设计为普通 JSON 对象回答；这属于任务语义设计，而不是 LLM 模块的模型侧工具主链路。不同供应商之间切换时，应以 TinySoul 内部工具调用结构作为规范历史，供应商原生工具历史只存在于适配层映射过程。
 
-当供应商原生协议提供类似强制调用某个具体工具的参数时，适配层不应直接把 TinySoul 的强制工具选择映射为该参数，除非两者语义完全一致。TinySoul 的强制工具选择允许同一次结果中同时包含其他工具调用；若供应商参数表示只能调用一个指定工具，则会错误收窄 TinySoul 工具语义。适配层应优先映射为供应商可表达的“需要工具调用”语义，并由任务解释层校验返回的工具调用是否满足 TinySoul 的工具作用域和强制工具选择约束。若框架任务因 provider 返回了其它可见工具而缺少强制工具，所属 Phase 将当前 Cycle 结束，并把稳定的解释反馈交给下一完整 Cycle；不在 Phase 内重试或临时收窄工具作用域，不改变 LLM 模块的通用强制选择语义。
+必选工具不是排他选择。首步保留全部可见工具，对支持的 OpenAI 路径允许并行；只有一个可见必选工具时才按适配器策略具名锁定。若首步已完成、答案有效、工具均在作用域内，唯一缺项是必选工具，同一任务以未执行的助手意图为上下文，只暴露缺项再请求一次。各步骤独立检查容量并复用原有路由与取消边界。合并的是解释后的调用序列，跨响应 ID 冲突在逻辑序列中消解；原始响应、推理和用量始终归各自的 attempt。两步成功时任务保留首步解释答案和最后一个真实响应，并不伪造合并的供应商响应。协议失败不触发第三步。
 
 ## 调用设置与任务结果
 
@@ -174,7 +174,7 @@ Context 配置的 `compression_trigger_ratio` 是硬运行水位。占用严格�
 
 模型链采用显式异常分类后的顺序尝试策略。Task 配置保留完整候选顺序；每次 Task 开始前，Runner 根据当前不可变 Provider Registry 投影可路由模型，跳过没有已装配 Provider Adapter 的模型。被跳过的模型没有发生调用，不产生伪造尝试，也不消耗切换等待。一次调用从有效链的当前起点开始向后尝试：暂时性 ProviderError 先在同一 Provider 按 `max_retries_per_provider` 重试，仍失败时切换当前 Model 的下一个 Provider；Provider Chain 耗尽后，暂时性失败允许进入后续完整 Model Chain cycle，确定性 Provider 失败则切换下一个 Model。模型能力缺失和 scope 为 model 的配置/契约错误会把该 Model 标记为本次调用不可再尝试；RuntimeException 和未归类的实现异常立即中止模型链，不能伪装成供应商切换。只有至少存在暂时性错误时才循环可重试模型；所有候选均永久失败后立即耗尽。没有可路由模型或模型链尝试耗尽时，均形成既有模型链耗尽失败并进入 Runtime 语义陷入，由运行层决定结束当前 Turn 或执行其他上层处理。
 
-每次候选模型尝试在 provider 调用前执行上下文硬水位预检，但一个 LLM Task 内所有候选始终共享上层已经构造的同一个 MessageStack。预检不会为不同模型维护平行 MessageStack，也不修改 ModelChainRunner 的位置状态；若当前 Task 允许 Context 重建，则容量压力立即中止整个 LLM Task，经 Runtime Trap 压缩 Context 后由上层重新构造一个新的 LLM Task。重放仍从既有 preferred model 开始，可能再次调用先前失败的大窗口模型，这是无容量 checkpoint 设计的明确成本。
+每次候选模型尝试在 provider 调用前执行上下文硬水位预检，但同一逻辑步骤的所有候选共享同一个 MessageStack。预检不会为不同模型维护平行 MessageStack，也不修改 ModelChainRunner 的位置状态；若当前 Task 允许 Context 重建，则容量压力立即中止整个 LLM Task，经 Runtime Trap 压缩 Context 后由上层重新构造一个新的 LLM Task。重放仍从既有 preferred model 开始，可能再次调用先前失败的大窗口模型，这是无容量 checkpoint 设计的明确成本。
 
 `ModelContextOverflowPolicy` 表达调用方的容量处理契约。Framework 与生成 Action 使用 `REQUEST_RECOVERY`，由 LLM-owned runtime bridge 把容量压力映射为运行转移；User/Reflection 的 Context owner 决定回收与重建，不删除 Workspace 内容。有限候选选择使用 `RETURN_FAILURE`，容量不足反馈调用方收紧 scope，不重放同一固定输入。Inspect 确定性读取，不创建模型任务。
 

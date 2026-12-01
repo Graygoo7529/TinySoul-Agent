@@ -104,4 +104,5 @@ def status_error(status: int | None, detail: str = "") -> ProviderError:
         f"Provider request failed ({kind.value}, HTTP {status})",
         kind=kind,
         scope=ProviderFailureScope.PROVIDER,
+        http_status=status if type(status) is int and 100 <= status <= 599 else None,
     )

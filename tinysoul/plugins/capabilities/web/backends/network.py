@@ -264,6 +264,23 @@ def validate_public_https_url(
     resolver: AddressResolver = socket.getaddrinfo,
 ) -> str:
     """Validate a target using local DNS only for a direct domain connection."""
+    canonical = public_https_target(value)
+    parsed = urlsplit(canonical)
+    host = parsed.hostname or ""
+    try:
+        ipaddress.ip_address(host)
+    except ValueError:
+        pass
+    else:
+        return canonical
+    if network.proxy_for_url(canonical) is not None:
+        return canonical
+    _validate_dns(host, 443 if parsed.port is None else parsed.port, resolver)
+    return canonical
+
+
+def public_https_target(value: str) -> str:
+    """Validate the target locally without resolving a cloud/proxy destination."""
     canonical = normalize_https_url(value)
     parsed = urlsplit(canonical)
     host = parsed.hostname or ""
@@ -282,10 +299,10 @@ def validate_public_https_url(
                 prompt_text.WEB_URL_MUST_RESOLVE_TO_A_PUBLIC_HOST,
                 reason="private_network_target",
             )
-        return canonical
-    if network.proxy_for_url(canonical) is not None:
-        return canonical
-    effective_port = 443 if parsed.port is None else parsed.port
+    return canonical
+
+
+def _validate_dns(host: str, effective_port: int, resolver: AddressResolver) -> None:
     try:
         resolved = resolver(host, effective_port, type=socket.SOCK_STREAM)
     except OSError as exc:
@@ -323,7 +340,6 @@ def validate_public_https_url(
                 prompt_text.WEB_URL_MUST_RESOLVE_ONLY_TO_PUBLIC_ADDRESSES,
                 reason="private_network_target",
             )
-    return canonical
 
 
 def normalize_html_links(value: str, *, base_url: str) -> str:

@@ -20,7 +20,7 @@ Reflection Turn：同一个 Agent 的专门执行情景，与 User Turn 同级�
 2. Phase2 在已选域内生成并归一化 ActionCall；模型只看到这些域内的 Action Tools。
 3. Phase3 组装并执行 ActionBatch，把结构化结果反馈到当前 Turn。
 
-LLM Task：一次独立生成模型调用。上层提供已经构造好的 MessageStack、TaskPrompt、模型工具作用域和输出约束；LLM 模块负责模型选择、供应商适配、重试与输出解释，不选择或执行业务 Action，也不修改 Context。`LLMTaskRunner.invoke` 返回可组合的结果或模块失败，`run` 在相同调用链上增加 Runtime bridge。Embedding 与 decision model 通过 `infra.model_services` 的 typed 协议调用；模型用途、Context 准备与候选语义仍由业务 owner 决定。
+LLM Task 是一次逻辑生成任务，不是一次 HTTP 请求。上层提供已经构造好的 MessageStack、TaskPrompt、模型工具作用域和输出约束；LLM 模块负责模型选择、供应商适配、重试与输出解释，不执行 Action 或修改 Context。首个完整响应仅缺必选工具时，允许同一任务追加一次单工具补齐；控制意图须经 Phase 校验后才安装。`LLMTaskRunner.invoke` 返回可组合的结果或模块失败，`run` 在相同调用链上增加 Runtime bridge。Embedding 与 decision model 通过 `infra.model_services` 的 typed 协议调用；模型用途、Context 准备与候选语义仍由业务 owner 决定。
 
 TaskPrompt：只服务当前 LLM Task 的临时提示层，包含引导、输入和期望输出。Phase2 自动挂载所选域的 domain Skill；带内部 LLM Task 的 Action 可同时挂载 domain Skill 与 action Skill。目标资源与参考资料在所属 Action 内局部解析，不自动进入通用 Context。
 

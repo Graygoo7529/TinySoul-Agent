@@ -28,6 +28,7 @@ from .tasks import (
     _control_result_payload,
     _merge_tool_scopes,
     _required_tool_settings,
+    _run_visible_task,
     _task_result_feedback,
     _turn_task_cancellation,
 )
@@ -90,7 +91,9 @@ class Phase1Unit:
         except LoopError as exc:
             raise self._loop_bridge.from_loop_error(exc) from exc
 
-        result = await self._llm.run(
+        result = await _run_visible_task(
+            self._llm,
+            self._context,
             TaskCall(
                 profile=self._task_profile,
                 messages=messages,
@@ -100,10 +103,8 @@ class Phase1Unit:
                 scope=scope,
                 context_overflow_policy=ModelContextOverflowPolicy.REQUEST_RECOVERY,
                 cancellation=_turn_task_cancellation(cancellation),
-            )
+            ),
         )
-        if result.raw_response is not None:
-            self._context.mark_model_consumed(messages)
         if result.status is TaskResultStatus.FAILURE:
             return await self._failed(
                 scope=scope,

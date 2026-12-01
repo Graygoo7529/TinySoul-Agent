@@ -269,6 +269,43 @@ def test_prompt_mounts_follow_action_catalog_and_mutate_only_runtime(
     assert home.guidance_for_domain("workspace") == "actual guidance"
 
 
+@pytest.mark.parametrize("state", ["actual", "modified", "created"])
+def test_inactive_action_guidance_preserves_owner_content_across_rebinding(
+    tmp_path, state
+):
+    ref = "home:mount/action/workspace/inspect"
+    actual = tmp_path / "home/skills_action/workspace/inspect.md"
+    actual.parent.mkdir(parents=True)
+    if state != "created":
+        actual.write_text("original", encoding="utf-8")
+    home = _home(tmp_path)
+    active = (("workspace", "workspace.inspect"),)
+    home.reconcile_prompt_mounts(domains=("workspace",), actions=active)
+    if state != "actual":
+        home.write_prompt_mount(ref, "custom", overwrite=state == "modified")
+    for restarted in (False, True):
+        engine = _home(tmp_path) if restarted else home
+        engine.reconcile_prompt_mounts(
+            domains=("workspace",),
+            actions=(),
+            declared_actions=frozenset({"workspace.inspect"}),
+        )
+        with pytest.raises(AgentHomeContractError):
+            engine.read_prompt_mount(ref)
+        if state != "actual":
+            assert engine.review_pending().pending
+        engine.reconcile_prompt_mounts(domains=("workspace",), actions=active)
+        engine.ensure_runtime_copy(engine.parse_ref(ref))
+        assert engine.read_prompt_mount(ref) == (
+            "original" if state == "actual" else "custom"
+        )
+    assert (
+        not actual.exists()
+        if state == "created"
+        else actual.read_text(encoding="utf-8") == "original"
+    )
+
+
 def test_skill_memory_exists_only_in_general_how_runtime_package(
     tmp_path: Path,
 ) -> None:

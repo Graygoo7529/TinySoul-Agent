@@ -102,6 +102,11 @@ class GoogleGenerateContentAdapter:
                     if options.get("tool_choice_policy", "native") == "native"
                     and (forced or request.tool_use is ToolUse.REQUIRED)
                     else "AUTO",
+                    allowed_function_names=[names.to_provider_name(forced)]
+                    if forced
+                    and len(request.tool_scope.visible_tools()) == 1
+                    and options.get("tool_choice_policy", "native") == "native"
+                    else None,
                 )
             )
         cached_name: str | None = None

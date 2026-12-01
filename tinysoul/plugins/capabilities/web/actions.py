@@ -44,6 +44,7 @@ WEB_SEARCH_KIMI_ACTION = "web.search_by_kimi"
 WEB_DISCOVER_PAGES_ACTION = "web.discover_pages"
 WEB_FETCH_DEFUDDLE_ACTION = "web.fetch_with_defuddle"
 WEB_FETCH_TRAFILATURA_ACTION = "web.fetch_with_trafilatura"
+WEB_FETCH_KIMI_ACTION = "web.fetch_with_kimi"
 
 
 @dataclass(frozen=True)
@@ -62,7 +63,7 @@ class _DiscoveryParams:
 
 
 class KimiSearchExecutor(ActionExecutor):
-    """Run the independent Kimi Web Search provider loop."""
+    """Request sources and passages from the independent Kimi Web service."""
 
     def __init__(
         self,
@@ -86,6 +87,10 @@ class KimiSearchExecutor(ActionExecutor):
         try:
             result = await self._service.search_by_kimi(
                 query=query,
+                mode=execution.call.params.get("mode"),
+                limit=execution.call.params.get("limit"),
+                sites=execution.call.params.get("sites"),
+                time_window=execution.call.params.get("time_window"),
                 invoke_id=execution.framework.invoke_id,
                 call_id=execution.call.call_id,
                 control=context.control,
@@ -99,6 +104,7 @@ class KimiSearchExecutor(ActionExecutor):
                 exc.feedback,
                 reason=exc.reason,
                 frame_data=exc.payload,
+                constraint=exc.constraint,
             )
         except WebWorkerProtocolError:
             return _failed(
@@ -125,7 +131,7 @@ class KimiSearchExecutor(ActionExecutor):
 
 
 class WebFetchExecutor(ActionExecutor):
-    """Fetch one page with a fixed local extraction strategy."""
+    """Fetch one page with the explicitly selected extractor."""
 
     def __init__(
         self,
@@ -260,6 +266,9 @@ def register_web_actions(
     discovery_enabled = settings.discover_pages.enabled
     defuddle_enabled = settings.fetch_with_defuddle.enabled
     trafilatura_enabled = settings.fetch_with_trafilatura.enabled
+    kimi_fetch_enabled = settings.fetch_with_kimi.enabled
+    if not kimi_fetch_enabled:
+        builder.mark_actions_unsupported(WEB_FETCH_KIMI_ACTION)
     if not search_enabled:
         builder.mark_actions_unsupported(WEB_SEARCH_KIMI_ACTION)
     if not discovery_enabled:
@@ -273,6 +282,7 @@ def register_web_actions(
         and not discovery_enabled
         and not defuddle_enabled
         and not trafilatura_enabled
+        and not kimi_fetch_enabled
     ):
         return builder
     if service is None:
@@ -302,6 +312,11 @@ def register_web_actions(
                 extractor=WebExtractor.TRAFILATURA,
                 service=service,
             ),
+        )
+    if kimi_fetch_enabled:
+        builder.register_executor(
+            WEB_FETCH_KIMI_ACTION,
+            WebFetchExecutor(extractor=WebExtractor.KIMI, service=service),
         )
     return builder
 
@@ -417,6 +432,7 @@ def _failed(
     *,
     reason: str,
     frame_data: JsonObject | None = None,
+    constraint: JsonObject | None = None,
 ) -> ActionResult:
     diagnostics = frame_data or {}
     return ActionResult.failed(
@@ -431,6 +447,7 @@ def _failed(
             reason=reason,
             scope="web.execution",
             disposition=web_failure_disposition(reason, diagnostics),
+            constraint=constraint or {},
             feedback=model_feedback,
         ),
         frame_data=diagnostics,

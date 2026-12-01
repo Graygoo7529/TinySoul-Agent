@@ -829,6 +829,7 @@ class AgentHomeEngine:
         *,
         domains: tuple[str, ...],
         actions: tuple[tuple[str, str], ...],
+        declared_actions: frozenset[str] = frozenset(),
     ) -> None:
         """Derive logical prompt mounts from the loaded Action Catalog."""
 
@@ -855,6 +856,13 @@ class AgentHomeEngine:
         for relative in sorted(existing_relatives):
             ref = self._layout.prompt_mount_ref_for_relative(relative)
             if ref is None or ref in expected:
+                continue
+            # A known action without an active guidance consumer is not a
+            # removed catalog identity. Leave actual and pending edits alone.
+            if (
+                ref.space == "skills_action"
+                and ref.name.replace("/", ".", 1) in declared_actions
+            ):
                 continue
             record = self._overlay.record_for(relative)
             if record is not None and record.state is HomeOverlayState.DELETED:

@@ -576,7 +576,7 @@ async def test_openai_responses_adapter_maps_forced_tool_choice() -> None:
         )
     )
 
-    assert client.calls[0]["tool_choice"] == "required"
+    assert client.calls[0]["tool_choice"] == {"type": "function", "name": "read_file"}
 
 
 async def test_openai_responses_adapter_maps_only_visible_tools() -> None:

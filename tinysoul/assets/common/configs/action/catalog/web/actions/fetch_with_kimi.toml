@@ -1,0 +1,25 @@
+name = "web.fetch_with_kimi"
+domain = "web"
+
+[tool]
+description = "Send a public HTTPS URL to Kimi Web and store its extracted Markdown in Workspace. Use when a local extractor is unavailable or unsuitable."
+
+[tool.schema]
+type = "object"
+required = ["url", "target_ref"]
+additionalProperties = false
+
+[tool.schema.properties.url]
+type = "string"
+description = "Public HTTPS URL to send to the cloud extractor."
+
+[tool.schema.properties.target_ref]
+type = "string"
+description = "Destination workspace: reference ending in .md."
+
+[tool.schema.properties.overwrite]
+type = "boolean"
+description = "Replace the target if it exists. Defaults to false."
+
+[execution]
+executor = "web.fetch_with_kimi"

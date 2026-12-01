@@ -60,19 +60,18 @@ from tinysoul.plugins.capabilities.web.backends.network import (
 from tinysoul.plugins.capabilities.web.backends.worker import (
     _extract_with_defuddle,
     _failure,
-    _kimi_search_request_options,
-    _normalize_search_result,
-    _parse_kimi_tool_round,
     _read_bounded_json_file,
 )
 from tinysoul.plugins.capabilities.web.config import (
     KimiSearchSettings,
+    KimiWebSettings,
     WebFetchSettings,
     WebSettings,
     parse_web_settings,
 )
 from tinysoul.plugins.capabilities.web.dependencies import (
-    kimi_search_api_key, require_web_dependencies,
+    kimi_web_api_key,
+    require_web_dependencies,
 )
 from tinysoul.plugins.capabilities.web.errors import (
     WebProcessingError,
@@ -95,7 +94,7 @@ def test_web_config_parses_independent_kimi_search_and_fetch_actions() -> None:
         {
             "search_by_kimi": {
                 "enabled": True,
-                "max_output_tokens": 4_096,
+                "default_limit": 4,
             },
             "fetch_with_defuddle": {"enabled": True},
             "fetch_with_trafilatura": {"enabled": False},
@@ -103,216 +102,19 @@ def test_web_config_parses_independent_kimi_search_and_fetch_actions() -> None:
     )
 
     assert settings.search_by_kimi.enabled is True
-    assert settings.search_by_kimi.api_key_env == "KIMI_SEARCH_API_KEY"
-    assert settings.search_by_kimi.model == "kimi-k2.6"
-    assert settings.search_by_kimi.max_output_tokens == 4_096
+    assert settings.kimi.api_key_env == "KIMI_WEB_API_KEY"
+    assert settings.search_by_kimi.default_limit == 4
     assert settings.fetch_with_defuddle.enabled is True
     assert settings.fetch_with_trafilatura.enabled is False
-
-
-def test_web_config_accepts_supported_no_thinking_kimi_model() -> None:
-    settings = parse_web_settings({"search_by_kimi": {"model": "kimi-k2.5"}})
-
-    assert settings.search_by_kimi.model == "kimi-k2.5"
-
-
-@pytest.mark.parametrize("model", ["kimi-k3", "kimi-k2.6-preview"])
-def test_web_config_rejects_kimi_model_without_no_thinking_protocol(
-    model: str,
-) -> None:
-    with pytest.raises(ConfigError) as error:
-        parse_web_settings({"search_by_kimi": {"model": model}})
-
-    assert error.value.key == "capabilities.web.search_by_kimi.model"
 
 
 def test_enabled_kimi_search_requires_independent_credential() -> None:
     settings = WebSettings(search_by_kimi=KimiSearchSettings(enabled=True))
 
     with pytest.raises(ConfigError) as error:
-        kimi_search_api_key(settings, {})
+        kimi_web_api_key(settings, {})
 
-    assert error.value.key == "capabilities.web.search_by_kimi.api_key_env"
-
-
-def test_kimi_worker_normalization_preserves_all_results_and_snippets() -> None:
-    long_snippet = "detail " * 300
-    normalized = _normalize_search_result(
-        to_json_object(
-            {
-                "answer": "Complete answer",
-                "results": [
-                    {
-                        "title": f"Source {index}",
-                        "url": f"https://example.com/{index}",
-                        "snippet": long_snippet,
-                    }
-                    for index in range(12)
-                ],
-            }
-        )
-    )
-
-    results = cast(list[JsonValue], normalized["results"])
-    assert len(results) == 12
-    last = cast(dict[str, JsonValue], results[-1])
-    assert last["snippet"] == long_snippet.strip()
-
-
-@pytest.mark.parametrize("call_type", ["builtin_function", "function"])
-def test_kimi_tool_round_preserves_assistant_and_raw_arguments(
-    call_type: str,
-) -> None:
-    first_arguments = '{ "query": "current topic", "usage": {"total_tokens": 7} }'
-    second_arguments = '{"query":"second source"}'
-    assistant = to_json_object(
-        {
-            "role": "assistant",
-            "content": "",
-            "reasoning_content": "provider reasoning",
-            "tool_calls": [
-                {
-                    "id": "search_1",
-                    "type": call_type,
-                    "function": {
-                        "name": "$web_search",
-                        "arguments": first_arguments,
-                    },
-                },
-                {
-                    "id": "search_2",
-                    "type": call_type,
-                    "function": {
-                        "name": "$web_search",
-                        "arguments": second_arguments,
-                    },
-                },
-            ],
-        }
-    )
-
-    tool_round = _parse_kimi_tool_round(assistant)
-
-    assert tool_round.assistant_message == assistant
-    assert tool_round.assistant_message["reasoning_content"] == "provider reasoning"
-    assert tool_round.search_tokens == 7
-    assert tool_round.tool_messages == (
-        {
-            "role": "tool",
-            "tool_call_id": "search_1",
-            "name": "$web_search",
-            "content": first_arguments,
-        },
-        {
-            "role": "tool",
-            "tool_call_id": "search_2",
-            "name": "$web_search",
-            "content": second_arguments,
-        },
-    )
-
-
-def test_kimi_tool_round_rejects_unknown_shape_with_bounded_facts() -> None:
-    assistant = to_json_object(
-        {
-            "role": "assistant",
-            "reasoning_content": "provider reasoning",
-            "tool_calls": [
-                {
-                    "id": "search_1",
-                    "type": "custom",
-                    "function": {
-                        "name": "$web_search",
-                        "arguments": "{}",
-                    },
-                }
-            ],
-        }
-    )
-
-    with pytest.raises(WebProcessingError) as error:
-        _parse_kimi_tool_round(assistant)
-
-    assert error.value.reason == "provider_protocol_invalid"
-    assert error.value.payload == {
-        "call_index": 0,
-        "has_reasoning_content": True,
-        "has_function": True,
-        "has_arguments": True,
-        "call_type": "custom",
-        "function_name": "$web_search",
-    }
-
-
-def test_kimi_tool_round_rejects_wrong_tool_and_invalid_arguments() -> None:
-    wrong_tool = to_json_object(
-        {
-            "role": "assistant",
-            "tool_calls": [
-                {
-                    "id": "search_1",
-                    "type": "builtin_function",
-                    "function": {"name": "other_tool", "arguments": "{}"},
-                }
-            ],
-        }
-    )
-    invalid_arguments = to_json_object(
-        {
-            "role": "assistant",
-            "tool_calls": [
-                {
-                    "id": "search_1",
-                    "type": "builtin_function",
-                    "function": {
-                        "name": "$web_search",
-                        "arguments": "not-json",
-                    },
-                }
-            ],
-        }
-    )
-
-    with pytest.raises(WebProcessingError, match="unsupported tool"):
-        _parse_kimi_tool_round(wrong_tool)
-    with pytest.raises(WebProcessingError, match="invalid tool arguments"):
-        _parse_kimi_tool_round(invalid_arguments)
-
-
-@pytest.mark.parametrize(
-    ("tool_call", "message"),
-    [
-        (
-            {
-                "type": "builtin_function",
-                "function": {"name": "$web_search", "arguments": "{}"},
-            },
-            "invalid tool call id",
-        ),
-        (
-            {
-                "id": "search_1",
-                "type": "builtin_function",
-                "function": {"name": "$web_search"},
-            },
-            "invalid tool arguments",
-        ),
-    ],
-)
-def test_kimi_tool_round_rejects_missing_required_fields(
-    tool_call: dict[str, object],
-    message: str,
-) -> None:
-    assistant = to_json_object({"role": "assistant", "tool_calls": [tool_call]})
-
-    with pytest.raises(WebProcessingError, match=message):
-        _parse_kimi_tool_round(assistant)
-
-
-def test_kimi_search_always_disables_thinking() -> None:
-    assert _kimi_search_request_options() == {
-        "extra_body": {"thinking": {"type": "disabled"}}
-    }
+    assert error.value.key == "capabilities.web.kimi.api_key_env"
 
 
 @pytest.mark.parametrize(
@@ -345,7 +147,7 @@ def test_kimi_search_always_disables_thinking() -> None:
         ),
         (
             "provider_request_failed",
-            {"error_type": "RateLimitError"},
+            {"status_code": 429},
             ActionFailureDisposition.RETRY_SAME,
         ),
         (
@@ -355,8 +157,8 @@ def test_kimi_search_always_disables_thinking() -> None:
         ),
         (
             "provider_request_failed",
-            {"error_type": "BadRequestError"},
-            ActionFailureDisposition.USE_FALLBACK,
+            {"status_code": 404},
+            ActionFailureDisposition.STOP,
         ),
         (
             "credential_unavailable",
@@ -385,7 +187,7 @@ def test_worker_failure_facts_keep_only_bounded_classification_data() -> None:
                 "error_type": "HTTPStatusError",
                 "status_code": 503,
                 "content_type": "application/json",
-                "has_function": True,
+                "provider_error_type": "security_risk",
                 "provider_response": "must not cross the worker boundary",
                 "oversized_status": 10_000,
             }
@@ -393,7 +195,7 @@ def test_worker_failure_facts_keep_only_bounded_classification_data() -> None:
     ) == {
         "error_type": "HTTPStatusError",
         "content_type": "application/json",
-        "has_function": True,
+        "provider_error_type": "security_risk",
         "status_code": 503,
     }
 
@@ -522,7 +324,7 @@ def test_missing_robots_validates_once_and_returns_empty_text(monkeypatch):
     assert resolutions == [("example.test", 443)]
 
 
-async def test_kimi_search_returns_answer_and_results_without_mode(
+async def test_kimi_search_returns_passages_with_mode(
     tmp_path: Path,
 ) -> None:
     workspace = _workspace(tmp_path)
@@ -534,6 +336,8 @@ async def test_kimi_search_returns_answer_and_results_without_mode(
             ),
             search_by_kimi=KimiSearchSettings(
                 enabled=True,
+            ),
+            kimi=KimiWebSettings(
                 network=NetworkPolicy(
                     NetworkMode.OVERRIDE, https_proxy="http://search:9000"
                 ),
@@ -542,9 +346,7 @@ async def test_kimi_search_returns_answer_and_results_without_mode(
         runtime_env={"PATH": "test-path", "ALL_PROXY": "http://host:8000"},
         staging=_staging(tmp_path),
         kimi_api_key="search-secret",
-        process_runner=_SearchRunner(
-            answer="Current answer", result_count=2, proxy="http://search:9000"
-        ),
+        process_runner=_SearchRunner(result_count=2, proxy="http://search:9000"),
     )
     executor = KimiSearchExecutor(service=service)
 
@@ -556,10 +358,10 @@ async def test_kimi_search_returns_answer_and_results_without_mode(
     )
 
     assert result.status is ActionResultStatus.SUCCESS
-    assert result.payload["answer"] == "Current answer"
+    assert "answer" not in result.payload
     assert len(cast(list[JsonValue], result.payload["results"])) == 2
     assert result.payload["truncated"] is False
-    assert "mode" not in result.payload
+    assert result.payload["mode"] == "pro"
     assert workspace.snapshot().resources == ()
     assert (
         ActionResultRenderer().render_model_payload(result)["payload"] == result.payload
@@ -614,6 +416,34 @@ async def test_worker_output_failure_becomes_local_web_failure(tmp_path):
     assert result.failure is not None
     assert result.failure.reason == "worker_failed"
     assert result.failure.disposition is ActionFailureDisposition.STOP
+
+
+async def test_search_schema_and_owner_reject_at_their_own_boundaries(tmp_path):
+    from tinysoul.kernel.action.planning.normalization import ActionCallNormalizer
+    from tinysoul.llm.protocol.tools import ToolCallRecord, ToolKind
+    from tinysoul.plugins.capabilities.web.config import KimiSearchMode
+
+    with builtin_action_catalog_root() as root:
+        catalog = ActionCatalogLoader().load(root)
+    invalid = ToolCallRecord("c", WEB_SEARCH_KIMI_ACTION, {"query": "topic", "mode": "unknown"}, ToolKind.ACTION)
+    rejected = ActionCallNormalizer().normalize((invalid,), catalog=catalog).results[0]
+    assert rejected.failure and rejected.failure.reason == "invalid_action_params"
+    service = WebCapabilityService(
+        workspace=WorkspaceService(_workspace(tmp_path)), settings=WebSettings(
+            search_by_kimi=KimiSearchSettings(default_mode=KimiSearchMode.BASIC, max_results=6)),
+        runtime_env={}, staging=_staging(tmp_path), kimi_api_key="fixture",
+    )
+    executor = KimiSearchExecutor(service=service)
+    execution = _search_execution()
+    for extra, reason, constraint in [
+        ({"limit": 7}, "invalid_search_limit", {"max_results": 6}),
+        ({"sites": ["example.org"]}, "invalid_search_filter", {}),
+    ]:
+        params = to_json_object({"query": "topic", **extra})
+        result = await executor.execute(replace(execution, call=replace(execution.call, params=params)), ActionExecutionContext())
+        assert result.failure and result.failure.reason == reason
+        assert result.failure.constraint == constraint
+        assert result.failure.disposition is ActionFailureDisposition.CHANGE_REQUEST
 
 
 @pytest.mark.parametrize("status_code", [429, None])
@@ -680,65 +510,6 @@ async def test_network_feedback_preserves_status_without_raw_error(
     assert raw_detail not in dumps_json(visible)
 
 
-async def test_kimi_worker_failure_preserves_only_safe_shape_facts(
-    tmp_path: Path,
-) -> None:
-    service = WebCapabilityService(
-        workspace=WorkspaceService(_workspace(tmp_path)),
-        settings=WebSettings(search_by_kimi=KimiSearchSettings(enabled=True)),
-        runtime_env={},
-        staging=_staging(tmp_path),
-        kimi_api_key="search-secret",
-        process_runner=_SearchProtocolFailureRunner(),
-    )
-
-    with pytest.raises(WebProcessingError) as error:
-        await service.search_by_kimi(
-            query="current topic",
-            invoke_id="invoke/1",
-            call_id="call/1",
-            control=ActionExecutionControl(deadline=monotonic() + 30),
-        )
-
-    assert error.value.reason == "provider_protocol_invalid"
-    assert error.value.payload == {
-        "call_type": "builtin_function",
-        "function_name": "$web_search",
-        "has_reasoning_content": True,
-        "has_function": True,
-        "has_arguments": True,
-        "call_index": 0,
-    }
-
-    action_result = await KimiSearchExecutor(
-        service=service,
-    ).execute(
-        _search_execution(),
-        ActionExecutionContext(
-            control=ActionExecutionControl(deadline=monotonic() + 30),
-        ),
-    )
-
-    assert action_result.status is ActionResultStatus.FAILED
-    assert action_result.payload == {}
-    assert action_result.failure is not None
-    assert action_result.failure.reason == "provider_protocol_invalid"
-    assert action_result.failure.disposition is ActionFailureDisposition.USE_FALLBACK
-    # Preserve the worker's owner-written detail, not just its shared reason.
-    assert action_result.failure.feedback == error.value.feedback
-    visible = ActionResultRenderer().render_model_payload(action_result)
-    assert visible["failure"] == action_result.failure.to_json()
-    assert "must not cross the worker boundary" not in dumps_json(visible)
-    assert action_result.frame_data == {
-        "call_type": "builtin_function",
-        "function_name": "$web_search",
-        "has_reasoning_content": True,
-        "has_function": True,
-        "has_arguments": True,
-        "call_index": 0,
-    }
-
-
 @pytest.mark.parametrize("timeout_seconds", [17.0, 43.0])
 async def test_kimi_timeout_returns_model_visible_fallback_disposition(
     tmp_path: Path,
@@ -778,7 +549,7 @@ async def test_kimi_timeout_returns_model_visible_fallback_disposition(
     assert result.frame_data == {"executor_leaked": False}
 
 
-async def test_oversized_kimi_search_spills_complete_answer_and_results(
+async def test_oversized_kimi_search_spills_complete_passages(
     tmp_path: Path,
 ) -> None:
     workspace = _workspace(tmp_path)
@@ -796,7 +567,6 @@ async def test_oversized_kimi_search_spills_complete_answer_and_results(
         staging=_staging(tmp_path),
         kimi_api_key="search-secret",
         process_runner=_SearchRunner(
-            answer="A" * 2_000,
             result_count=12,
             snippet_chars=1_200,
         ),
@@ -804,6 +574,7 @@ async def test_oversized_kimi_search_spills_complete_answer_and_results(
 
     result = await service.search_by_kimi(
         query="current topic",
+        limit=12,
         invoke_id="invoke/1",
         call_id="call/1",
         control=ActionExecutionControl(deadline=monotonic() + 30),
@@ -811,7 +582,7 @@ async def test_oversized_kimi_search_spills_complete_answer_and_results(
 
     assert result.payload["truncated"] is True
     assert result.payload["result_count"] == 12
-    assert result.payload["answer"]
+    assert result.payload["mode"] == "pro"
     assert isinstance(result.payload["results"], list)
     assert len(dumps_json(result.payload)) <= 1_000
     assert result.payload["see_more_at"] == "workspace:web/search/invoke-1-call-1.md"
@@ -819,8 +590,7 @@ async def test_oversized_kimi_search_spills_complete_answer_and_results(
         "workspace:web/search/invoke-1-call-1.md",
         max_chars=100_000,
     ).text
-    assert "A" * 1_000 in markdown
-    assert "## Results" in markdown
+    assert "Passage (score 1.25)" in markdown
     assert "Source 11" in markdown
     assert "S" * 1_200 in markdown
     assert result.manifest is not None
@@ -931,6 +701,31 @@ async def test_fetch_action_result_omits_source_url_and_emits_workspace_signal(
     )
 
 
+async def test_invalid_fetch_worker_metadata_prevents_workspace_commit(tmp_path):
+    class WrongExtractor(ControlledProcessRunner):
+        def run(self, request, control):
+            response = _stage_fetch(request)
+            response["extractor"] = "kimi"
+            return ProcessOutcome(
+                status=ProcessStatus.COMPLETED, exit_code=0, stdout=json.dumps(response)
+            )
+
+    workspace = _workspace(tmp_path)
+    executor = WebFetchExecutor(
+        extractor=WebExtractor.TRAFILATURA,
+        service=WebCapabilityService(
+            workspace=WorkspaceService(workspace),
+            settings=WebSettings(),
+            runtime_env={},
+            staging=_staging(tmp_path),
+            process_runner=WrongExtractor(),
+        ),
+    )
+    result = await executor.execute(_fetch_execution(), ActionExecutionContext())
+    assert result.failure and result.failure.reason == "worker_protocol_invalid"
+    assert not workspace.snapshot().resources
+
+
 async def test_fetch_cancellation_after_worker_prevents_workspace_commit(
     tmp_path: Path,
 ) -> None:
@@ -1003,7 +798,7 @@ def test_web_dependency_failure_uses_owner_key() -> None:
         def check_all(
             self, requirements: tuple[DependencyRequirement, ...]
         ) -> tuple[DependencyCheck, ...]:
-            assert requirements[0].id == "web.kimi_search"
+            assert requirements[0].id == "web.kimi"
             return (
                 DependencyCheck(
                     requirement_id=requirements[0].id,
@@ -1017,19 +812,17 @@ def test_web_dependency_failure_uses_owner_key() -> None:
             WebSettings(search_by_kimi=KimiSearchSettings(enabled=True)),
             checker=MissingDependencyChecker(),
         )
-    assert error.value.key == "capabilities.web.dependencies.kimi_search"
+    assert error.value.key == "capabilities.web.dependencies.kimi"
 
 
 class _SearchRunner(ControlledProcessRunner):
     def __init__(
         self,
         *,
-        answer: str,
         result_count: int,
         snippet_chars: int = 0,
         proxy: str | None = None,
     ) -> None:
-        self._answer = answer
         self._result_count = result_count
         self._snippet_chars = snippet_chars
         self._proxy = proxy
@@ -1042,7 +835,7 @@ class _SearchRunner(ControlledProcessRunner):
         del control
         assert request.inherit_env is False
         assert request.env is not None
-        assert request.env["TINYSOUL_KIMI_SEARCH_API_KEY"] == "search-secret"
+        assert request.env["TINYSOUL_KIMI_WEB_API_KEY"] == "search-secret"
         assert request.env["PYTHONIOENCODING"] == "utf-8"
         assert "KIMI_API_KEY" not in request.env
         env = {name.lower(): value for name, value in request.env.items()}
@@ -1052,11 +845,16 @@ class _SearchRunner(ControlledProcessRunner):
             {
                 "title": f"Source {index}",
                 "url": f"https://example.com/{index}",
-                "snippet": (
-                    "S" * self._snippet_chars
-                    if self._snippet_chars
-                    else f"Snippet {index}"
-                ),
+                "snippet": "",
+                "site_name": "",
+                "date": "",
+                "authority": "",
+                "chunks": [
+                    {
+                        "text": "S" * self._snippet_chars or f"Evidence {index}",
+                        "score": 1.25,
+                    }
+                ],
             }
             for index in range(self._result_count)
         ]
@@ -1066,36 +864,7 @@ class _SearchRunner(ControlledProcessRunner):
             stdout=json.dumps(
                 {
                     "ok": True,
-                    "answer": self._answer,
                     "results": results,
-                    "usage": {"tool_calls": 1},
-                }
-            ),
-        )
-
-
-class _SearchProtocolFailureRunner(ControlledProcessRunner):
-    def run(
-        self,
-        request: ProcessRequest,
-        control: ActionExecutionControl,
-    ) -> ProcessOutcome:
-        del request, control
-        return ProcessOutcome(
-            status=ProcessStatus.COMPLETED,
-            exit_code=1,
-            stdout=json.dumps(
-                {
-                    "ok": False,
-                    "reason": "provider_protocol_invalid",
-                    "message": "Kimi Search returned an unsupported tool call shape",
-                    "call_type": "builtin_function",
-                    "function_name": "$web_search",
-                    "has_reasoning_content": True,
-                    "has_function": True,
-                    "has_arguments": True,
-                    "call_index": 0,
-                    "provider_response": "must not cross the worker boundary",
                 }
             ),
         )
@@ -1147,7 +916,7 @@ def _stage_fetch(request: ProcessRequest) -> dict[str, object]:
     output = Path(payload["output_path"])
     output.mkdir(parents=True, exist_ok=True)
     markdown = "# Example\n\nReadable page\n"
-    (output / "document.md").write_text(markdown, encoding="utf-8")
+    (output / "document.md").write_bytes(markdown.encode("utf-8"))
     return {
         "ok": True,
         "markdown_file": "document.md",

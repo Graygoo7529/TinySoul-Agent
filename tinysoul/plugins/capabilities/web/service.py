@@ -15,6 +15,7 @@ from tinysoul.infra import (
     to_json_object,
 )
 from tinysoul.infra.concurrency import JoinedOperations
+from tinysoul.infra.json import JsonValue
 from tinysoul.infra.network import ResolvedNetwork
 from tinysoul.kernel.action import ActionExecutionControl
 from tinysoul.kernel.action.backends import (
@@ -45,15 +46,6 @@ from .models import (
 )
 
 _MAX_WORKER_STDERR = 8_000
-_MAX_WARNING_CODES = 20
-_WORKER_FAILURE_STRING_FACTS = frozenset(
-    {"error_type", "call_type", "content_type", "function_name"}
-)
-_WORKER_FAILURE_BOOL_FACTS = frozenset(
-    {"has_reasoning_content", "has_function", "has_arguments"}
-)
-_WORKER_FAILURE_TEXT_LIMIT = 128
-_WORKER_FAILURE_INT_FACTS = frozenset({"status_code"})
 _SAFE_WORKER_ENV = (
     "COMSPEC",
     "PATH",
@@ -72,7 +64,6 @@ from .operations.discovery import (
     _validate_discovery_globs,
 )
 from .operations.protocol import (
-    _optional_object,
     _optional_string,
     _require_active,
     _required_non_negative_int,
@@ -84,7 +75,8 @@ from .operations.protocol import (
 from .operations.search import (
     _search_markdown,
     _search_preview_payload,
-    _search_results,
+    search_results,
+    search_selection,
     _search_workspace_ref,
 )
 
@@ -106,7 +98,7 @@ class WebCapabilityService:
         self._workspace = workspace
         self._settings = settings
         self._network = settings.network.resolve(network)
-        self._search_network = settings.search_by_kimi.network.resolve(self._network)
+        self._kimi_network = settings.kimi.network.resolve(self._network)
         self._runtime_env = dict(runtime_env)
         self._staging = staging
         self._kimi_api_key = kimi_api_key
@@ -119,12 +111,16 @@ class WebCapabilityService:
         self,
         *,
         query: str,
+        mode: JsonValue = None,
+        limit: JsonValue = None,
+        sites: JsonValue = None,
+        time_window: JsonValue = None,
         invoke_id: str,
         call_id: str,
         control: ActionExecutionControl,
         operations: JoinedOperations | None = None,
     ) -> WebSearchResult:
-        """Return answer and sources inline, spilling only oversized output."""
+        """Return sources and passages inline, spilling only oversized evidence."""
 
         operations = operations or JoinedOperations()
         workspace = self._workspace.using(operations)
@@ -145,20 +141,24 @@ class WebCapabilityService:
             raise WebContractError("Kimi search call id must be non-empty")
         if not self._kimi_api_key:
             raise WebProcessingError(
-                prompt_text.KIMI_SEARCH_CREDENTIAL_IS_UNAVAILABLE,
+                prompt_text.KIMI_WEB_CREDENTIAL_IS_UNAVAILABLE,
                 reason="credential_unavailable",
             )
+        selected, selection = search_selection(
+            search,
+            query.strip(),
+            mode=mode,
+            limit=limit,
+            sites=sites,
+            time_window=time_window,
+        )
         _require_active(control)
         response = await operations.run(
             lambda: self._run_worker(
                 {
                     "operation": "search_by_kimi",
-                    "query": query.strip(),
-                    "base_url": search.base_url,
-                    "model": search.model,
-                    "max_tool_rounds": search.max_tool_rounds,
-                    "max_search_tokens": search.max_search_tokens,
-                    "max_output_tokens": search.max_output_tokens,
+                    "mode": selected.value,
+                    "selection": selection,
                     "max_result_chars": search.max_result_chars,
                 },
                 control=control,
@@ -166,29 +166,29 @@ class WebCapabilityService:
                 include_kimi_key=True,
             )
         )
-        answer = _required_string(response, "answer")
-        results = _search_results(response)
-        usage = _optional_object(response, "usage")
-        canonical_payload = to_json_object(
-            {"answer": answer, "results": results, "usage": usage}
-        )
-        if len(dumps_json(canonical_payload)) > search.max_result_chars:
-            raise WebWorkerProtocolError("Kimi search result violates result limits")
+        count = selection["limit"]
+        assert type(count) is int
+        results = search_results(response.get("results"), selected, count)
         full_payload = to_json_object(
             {
-                "answer": answer,
+                "mode": selected.value,
                 "results": results,
                 "result_count": len(results),
                 "truncated": False,
                 "untrusted_external_content": True,
-                "usage": usage,
             }
         )
-        if len(dumps_json(full_payload)) <= search.max_inline_chars:
+        chars = len(dumps_json(full_payload))
+        if chars > search.max_result_chars:
+            raise WebProcessingError(
+                prompt_text.search_result_too_large(limit=search.max_result_chars),
+                reason="result_chars_limit_exceeded",
+            )
+        if chars <= search.max_inline_chars:
             return WebSearchResult(payload=full_payload)
 
         target_ref = _search_workspace_ref(invoke_id, call_id)
-        markdown = _search_markdown(query=query.strip(), answer=answer, results=results)
+        markdown = _search_markdown(selected.value, selection, results)
         _require_active(control)
         committed = await workspace.write_bundle(
             (
@@ -199,9 +199,8 @@ class WebCapabilityService:
             )
         )
         payload = _search_preview_payload(
-            answer=answer,
+            mode=selected.value,
             results=results,
-            usage=usage,
             target_ref=target_ref,
             limit=search.max_inline_chars,
         )
@@ -256,6 +255,7 @@ class WebCapabilityService:
                     worker_request,
                     control=control,
                     stdout_limit=32_000,
+                    include_kimi_key=extractor is WebExtractor.KIMI,
                 )
             )
             markdown_file = _required_string(response, "markdown_file")
@@ -273,6 +273,19 @@ class WebCapabilityService:
                 raise WebWorkerProtocolError(
                     "Web worker Markdown output violates limits"
                 )
+            if _required_string(response, "extractor") != extractor.value:
+                raise WebWorkerProtocolError("Web worker extractor identity is invalid")
+            title = _required_string(response, "title")
+            excerpt = _required_string(response, "excerpt")
+            if len(excerpt) > self._settings.max_excerpt_chars:
+                raise WebWorkerProtocolError("Web worker excerpt exceeds its limit")
+            content_chars = _required_non_negative_int(
+                response, "content_chars", positive=True
+            )
+            if content_chars != len(text):
+                raise WebWorkerProtocolError("Web worker Markdown length mismatch")
+            images = _required_non_negative_int(response, "remote_image_count")
+            warnings = _warning_codes(response)
             _require_active(control)
             committed = await workspace.write_bundle(
                 (
@@ -283,26 +296,16 @@ class WebCapabilityService:
                     ),
                 )
             )
-        response_extractor = _required_string(response, "extractor")
-        if response_extractor != extractor.value:
-            raise WebWorkerProtocolError("Web worker extractor identity is invalid")
         return WebFetchResult(
             markdown_ref=str(target),
             extractor=extractor,
-            title=_required_string(response, "title"),
-            excerpt=_required_string(response, "excerpt"),
-            content_chars=_required_non_negative_int(
-                response,
-                "content_chars",
-                positive=True,
-            ),
-            remote_image_count=_required_non_negative_int(
-                response,
-                "remote_image_count",
-            ),
+            title=title,
+            excerpt=excerpt,
+            content_chars=content_chars,
+            remote_image_count=images,
             manifest=committed.manifest,
             record=committed.records[0],
-            warning_codes=_warning_codes(response),
+            warning_codes=warnings,
         )
 
     async def discover_pages(
@@ -426,8 +429,14 @@ class WebCapabilityService:
         }
         env["PYTHONIOENCODING"] = "utf-8"
         if include_kimi_key:
-            env["TINYSOUL_KIMI_SEARCH_API_KEY"] = self._kimi_api_key
-        network = self._search_network if include_kimi_key else self._network
+            env["TINYSOUL_KIMI_WEB_API_KEY"] = self._kimi_api_key
+            request = {
+                **request,
+                "base_url": self._settings.kimi.base_url,
+                "timeout_seconds": self._settings.kimi.timeout_seconds,
+                "max_source_bytes": self._settings.max_source_bytes,
+            }
+        network = self._kimi_network if include_kimi_key else self._network
         env = network.process_environment(env)
         outcome = self._process_runner.run(
             ProcessRequest(
