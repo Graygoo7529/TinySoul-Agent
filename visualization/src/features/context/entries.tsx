@@ -1,15 +1,14 @@
 /**
- * Context drawer navigation entries (plan §8/P04).
+ * Context drawer navigation entries.
  *
- * The drawer is the shared Inspector: opening Context replaces the stack with
- * the active turn's overview; selecting a segment, expanding a disclosure
- * node or opening an owner resource each push one level (Back returns). With
- * no active turn the drawer offers the Session map and the latest completed
- * background snapshot, explicitly separate from an active Context.
+ * The drawer is the shared Inspector: opening Context opens the User Session
+ * Context (`会话语境`, live while running or the latest completed turn's final
+ * snapshot when idle) alongside Loaded Home and Loaded Memory. Selecting a
+ * segment, expanding a live disclosure node, or opening an owner resource each
+ * push one level onto the Inspector stack.
  */
 
 import type { ResourceLocator, SegmentView } from "../../api/v2/types";
-import { selectActiveTurnId, useConnectionStore } from "../../store/connectionStore";
 import { useInspectorStore } from "../../store/inspectorStore";
 import { ContextInspectPanel } from "./ContextInspectPanel";
 import { ContextInspectorPanel } from "./ContextInspectorPanel";
@@ -18,21 +17,32 @@ import { SegmentPanel, type SegmentContext } from "./SegmentPanel";
 import { segmentPresentation } from "./model/segmentPresentation";
 import { LocalizedText, message, useI18n } from "../../i18n";
 
+const SESSION_CONTEXT_DRAWER_KEY = "context:session";
+
 /** Localized segment name for the drawer header (re-renders on locale change). */
 function SegmentTitle({ segment }: { segment: SegmentView }) {
   const { locale } = useI18n();
   return <>{segmentPresentation(segment, locale).label}</>;
 }
 
-/** Entry into the Context drawer: the active turn's installed context. */
+/** Entry into the Session Context drawer (`会话语境`). */
 export function openContextDrawer(epoch: number): void {
-  const turnId = selectActiveTurnId(useConnectionStore.getState());
   useInspectorStore.getState().open({
-    key: `context:overview:${turnId}`,
-    title: <LocalizedText value={message("context.title")} />,
-    subtitle: turnId === null ? <LocalizedText value={message("context.background")} /> : `Turn ${turnId}`,
-    render: () => <ContextInspectorPanel epoch={epoch} turnId={turnId} />,
+    key: SESSION_CONTEXT_DRAWER_KEY,
+    title: <LocalizedText value={message("context.sessionTitle")} />,
+    subtitle: <LocalizedText value={message("context.sessionSubtitle")} />,
+    render: () => <ContextInspectorPanel epoch={epoch} />,
   });
+}
+
+/** Toggle the Session Context drawer from TopBar or `ContextUsageRing`. */
+export function toggleContextDrawer(epoch: number): void {
+  const entries = useInspectorStore.getState().entries;
+  if (entries.length === 1 && entries[0]?.key === SESSION_CONTEXT_DRAWER_KEY) {
+    useInspectorStore.getState().close();
+    return;
+  }
+  openContextDrawer(epoch);
 }
 
 let detailCounter = 0;
@@ -48,7 +58,16 @@ export function pushSegment(
   useInspectorStore.getState().push({
     key: `context:segment:${turnId}:${segment.id}:${detailCounter}`,
     title: <SegmentTitle segment={segment} />,
-    subtitle: <LocalizedText value={message("context.segmentSubtitle", { id: segment.id, slot: segment.slot, shape: segment.shape, owner: segment.owner })} />,
+    subtitle: (
+      <LocalizedText
+        value={message("context.segmentSubtitle", {
+          id: segment.id,
+          slot: segment.slot,
+          shape: segment.shape,
+          owner: segment.owner,
+        })}
+      />
+    ),
     render: () => (
       <SegmentPanel
         epoch={epoch}

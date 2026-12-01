@@ -1,12 +1,24 @@
 import { t, useI18n } from "../../../i18n";
 import { useEffect, useState } from "react";
-import { Pencil, Plus, Trash2, UploadCloud } from "lucide-react";
+import {
+  AlertTriangle,
+  Check,
+  Loader2,
+  Pencil,
+  Plus,
+  RotateCcw,
+  SlidersHorizontal,
+  Trash2,
+  UploadCloud,
+} from "lucide-react";
 import { isTinySoulApiError } from "../../../api/v2/errors";
 import type { Preset, PresetSummary } from "../../../api/v2/types";
 import { Badge } from "../../../components/ui/Badge";
 import { Button, IconButton } from "../../../components/ui/Button";
 import { SectionCard } from "../../../components/ui/Card";
+import { EmptyState } from "../../../components/ui/EmptyState";
 import { Modal } from "../../../components/ui/Modal";
+import { SegmentedControl, type SegmentedItem } from "../../../components/ui/SegmentedControl";
 import { useConnectionStore } from "../../../store/connectionStore";
 import { activationBlocker, selectDraftCount, useConfigDraftStore } from "../draft/store";
 import { useSettingsUiStore } from "../uiStore";
@@ -27,28 +39,126 @@ export function PlansPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const selected = presets?.find((preset) => preset.id === selectedId) ?? presets?.[0] ?? null;
-  return <div className="mx-auto flex max-w-5xl flex-col items-start gap-4 p-5 md:flex-row">
-    <SectionCard title={t("settings.overview.runPlans")} description={t("settings.plansDescription")} className="w-full shrink-0 md:w-64"
-      actions={<Button variant="outline" size="xs" onClick={() => setCreating(true)}><Plus size={12} />{t("settings.newPlan")}</Button>}>
-      {!presets?.length ? <p className="text-[12px] text-fg-muted">{t("settings.noPlans")}</p> : <div className="space-y-2">
-        {presets.map((preset) => <PlanListRow key={preset.id} preset={preset} selected={selected?.id === preset.id} onSelect={() => setSelectedId(preset.id)} />)}
-      </div>}
-    </SectionCard>
-    <div className="w-full min-w-0 flex-1">{selected ? <PlanDetail key={selected.id} preset={selected} /> : <p>{t("settings.createPlanHint")}</p>}</div>
-    {creating && <CaptureDialog title={t("settings.newPlan")} onClose={() => setCreating(false)} onCreated={(preset) => setSelectedId(preset.id)} />}
-  </div>;
+
+  return (
+    <div className="mx-auto flex max-w-5xl flex-col items-start gap-4 p-5 md:flex-row">
+      <SectionCard
+        title={t("settings.overview.runPlans")}
+        description={t("settings.plansDescription")}
+        className="w-full shrink-0 md:w-72"
+        actions={
+          <Button variant="outline" size="xs" onClick={() => setCreating(true)}>
+            <Plus size={12} />
+            {t("settings.newPlan")}
+          </Button>
+        }
+      >
+        {!presets?.length ? (
+          <p className="py-2 text-[12px] text-fg-muted">{t("settings.noPlans")}</p>
+        ) : (
+          <div className="space-y-2">
+            {presets.map((preset) => (
+              <PlanListRow
+                key={preset.id}
+                preset={preset}
+                selected={selected?.id === preset.id}
+                onSelect={() => setSelectedId(preset.id)}
+              />
+            ))}
+          </div>
+        )}
+      </SectionCard>
+
+      <div className="w-full min-w-0 flex-1">
+        {selected ? (
+          <PlanDetail key={selected.id} preset={selected} />
+        ) : (
+          <SectionCard title={t("settings.planEmptyTitle")}>
+            <EmptyState
+              icon={<SlidersHorizontal size={26} />}
+              title={t("settings.planEmptyTitle")}
+              description={t("settings.planEmptyDescription")}
+              action={
+                <Button variant="primary" size="sm" onClick={() => setCreating(true)}>
+                  <Plus size={13} />
+                  {t("settings.newPlan")}
+                </Button>
+              }
+            />
+          </SectionCard>
+        )}
+      </div>
+
+      {creating && (
+        <CaptureDialog
+          title={t("settings.newPlan")}
+          onClose={() => setCreating(false)}
+          onCreated={(preset) => setSelectedId(preset.id)}
+        />
+      )}
+    </div>
+  );
 }
 
-export function PlanListRow({ preset, selected, onSelect }: { preset: PresetSummary; selected: boolean; onSelect: () => void }) {
+export function PlanListRow({
+  preset,
+  selected,
+  onSelect,
+}: {
+  preset: PresetSummary;
+  selected: boolean;
+  onSelect: () => void;
+}) {
   const { t } = useI18n();
-  return <button type="button" onClick={onSelect} className={`w-full rounded-md border p-3 text-left ${selected ? "border-accent bg-accent-soft" : "border-line hover:bg-hover"}`}>
-    <div className="flex flex-wrap items-center gap-2 text-[13px] font-medium">{preset.name}
-      {preset.matches_current && <Badge tone="green">{t("settings.overview.matchesCurrent")}</Badge>}
-      {preset.validation_issues.length > 0 && <Badge tone="yellow">{t("settings.dependencyIssues")}</Badge>}
-    </div>
-    {preset.description && <p className="mt-1 text-[11px] text-fg-muted">{preset.description}</p>}
-    <p className="mt-1 text-[10px] text-fg-faint">{presetScopes(preset).map((scope) => scope.title).join(" · ")}</p>
-  </button>;
+  const scopes = presetScopes(preset);
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      className={`group relative w-full rounded-xl border px-3.5 py-2.5 text-left transition-colors ${
+        selected
+          ? "border-accent/50 bg-accent-soft/45 shadow-xs"
+          : "border-line bg-bg-elev hover:border-line-strong hover:bg-hover/60"
+      }`}
+    >
+      {selected && (
+        <span
+          aria-hidden="true"
+          className="absolute inset-y-2 left-0 w-[3px] rounded-r-full bg-accent"
+        />
+      )}
+      <div className="flex flex-wrap items-center gap-1.5 text-[13px] font-semibold text-fg">
+        <span className="min-w-0 flex-1 truncate">{preset.name}</span>
+        {preset.matches_current && (
+          <Badge tone="green">
+            <Check size={10} /> {t("settings.overview.matchesCurrent")}
+          </Badge>
+        )}
+        {preset.validation_issues.length > 0 && (
+          <Badge tone="yellow">
+            <AlertTriangle size={10} /> {t("settings.dependencyIssues")}
+          </Badge>
+        )}
+      </div>
+      {preset.description && (
+        <p className="mt-1 line-clamp-2 text-[11.5px] leading-4 text-fg-muted">
+          {preset.description}
+        </p>
+      )}
+      {scopes.length > 0 && (
+        <div className="mt-1.5 flex flex-wrap gap-1">
+          {scopes.map((scope) => (
+            <span
+              key={scope.id}
+              className="rounded bg-bg-sunken px-1.5 py-px text-[10px] text-fg-faint ring-1 ring-line/70 ring-inset"
+            >
+              {scope.title}
+            </span>
+          ))}
+        </div>
+      )}
+    </button>
+  );
 }
 
 function PlanDetail({ preset }: { preset: PresetSummary }) {
@@ -63,55 +173,178 @@ function PlanDetail({ preset }: { preset: PresetSummary }) {
   const [renaming, setRenaming] = useState(false);
   const [recapturing, setRecapturing] = useState(false);
   const [deleting, setDeleting] = useState(false);
+
   useEffect(() => {
     if (!clients) return;
     let cancelled = false;
-    setDetail(null); setError(null);
+    setDetail(null);
+    setError(null);
     clients.config.getPreset(preset.id).then(
-      (value) => { if (!cancelled) setDetail(value); },
-      (cause: unknown) => { if (!cancelled) setError(describeError(cause)); },
+      (value) => {
+        if (!cancelled) setDetail(value);
+      },
+      (cause: unknown) => {
+        if (!cancelled) setError(describeError(cause));
+      },
     );
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [clients, preset.id, preset.updated_at, current, tab]);
-  const { requestApply, confirmDialog, applying } = usePresetApplyFlow({ onReview: () => navigateTo("overview") });
+
+  const { requestApply, confirmDialog, applying } = usePresetApplyFlow({
+    onReview: () => navigateTo("overview"),
+  });
   const definition = decodePresetDefinition(detail?.definition ?? null);
   const issues = parseValidationIssues(detail?.validation_issues ?? preset.validation_issues);
-  return <div className="space-y-4">
-    <SectionCard title={preset.name} description={preset.description} actions={<>
-      <IconButton label={t("settings.rename")} onClick={() => setRenaming(true)}><Pencil size={13} /></IconButton>
-      <Button variant="outline" size="xs" onClick={() => setRecapturing(true)}>{t("settings.resave")}</Button>
-      <IconButton label={t("settings.deletePlan")} onClick={() => setDeleting(true)}><Trash2 size={13} /></IconButton>
-    </>}>
-      <div className="flex flex-wrap items-center gap-2">
-        <Button variant="primary" size="sm" disabled={!clients || blocker !== null || applying} loading={applying} onClick={() => requestApply(preset)}><UploadCloud size={13} />{t("settings.applyPlan")}</Button>
-        {preset.matches_current && <Badge tone="green">{t("settings.overview.matchesCurrent")}</Badge>}
-        {blocker && <span className="text-[11px] text-warning">{blocker}</span>}
-      </div>
-      {issues.map((issue, index) => {
-        const owner = issue.key ? pageForPath(issue.key) : null;
-        return <div key={index} className="mt-2 flex flex-wrap items-center gap-2 text-[12px] text-warning">
-          <span>{issue.message}{issue.key && `（${issue.key}）`}</span>
-          {owner && <Button size="xs" variant="ghost" onClick={() => navigateTo(owner.id, issue.key)}>{t("settings.viewConfiguration")}</Button>}
-        </div>;
-      })}
-    </SectionCard>
-    <SectionCard title={t("settings.plan")}>
-      <div role="tablist" aria-label={t("settings.planDetails")} className="mb-4 flex gap-2 border-b border-line pb-2">
-        <Button role="tab" aria-selected={tab === "content"} variant={tab === "content" ? "primary" : "ghost"} size="sm" onClick={() => setTab("content")}>{t("settings.planContent")}</Button>
-        <Button role="tab" aria-selected={tab === "changes"} variant={tab === "changes" ? "primary" : "ghost"} size="sm" onClick={() => setTab("changes")}>{t("settings.planChanges")}</Button>
-      </div>
-      {error ? <p className="text-danger">{error}</p> : !detail ? <p>{t("settings.loadingPlan")}</p> : tab === "changes" ? <PresetChanges changes={detail.changes} />
-        : definition ? <PresetContent definition={definition} /> : <p>{t("settings.planUnavailable")}</p>}
-    </SectionCard>
-    {renaming && <RenameDialog preset={preset} onClose={() => setRenaming(false)} />}
-    {recapturing && <CaptureDialog title={t("settings.recapturePlan", { name: preset.name })} presetId={preset.id} initialIncludeBudgets={preset.included_scopes.includes("budgets")} onClose={() => setRecapturing(false)} />}
-    {deleting && <DeleteDialog preset={preset} onClose={() => setDeleting(false)} />}
-    {confirmDialog}
-  </div>;
+  const changeCount = detail?.changes?.length ?? 0;
+
+  const tabs: Array<SegmentedItem<"content" | "changes">> = [
+    {
+      value: "content",
+      label: t("settings.planContent"),
+    },
+    {
+      value: "changes",
+      label: (
+        <>
+          <span>{t("settings.planChanges")}</span>
+          {detail?.changes !== undefined && changeCount > 0 && (
+            <Badge tone="accent" className="font-mono">
+              {changeCount}
+            </Badge>
+          )}
+        </>
+      ),
+    },
+  ];
+
+  return (
+    <div className="space-y-4">
+      <SectionCard
+        title={preset.name}
+        description={preset.description}
+        actions={
+          <div className="flex items-center gap-1.5">
+            <IconButton label={t("settings.rename")} onClick={() => setRenaming(true)}>
+              <Pencil size={13} />
+            </IconButton>
+            <Button variant="outline" size="xs" onClick={() => setRecapturing(true)}>
+              <RotateCcw size={12} />
+              {t("settings.resave")}
+            </Button>
+            <IconButton label={t("settings.deletePlan")} onClick={() => setDeleting(true)}>
+              <Trash2 size={13} />
+            </IconButton>
+          </div>
+        }
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={!clients || blocker !== null || applying}
+            loading={applying}
+            onClick={() => requestApply(preset)}
+          >
+            <UploadCloud size={13} />
+            {t("settings.applyPlan")}
+          </Button>
+          {preset.matches_current && (
+            <Badge tone="green">
+              <Check size={10} /> {t("settings.overview.matchesCurrent")}
+            </Badge>
+          )}
+          {blocker && <span className="text-[11px] text-warning">{blocker}</span>}
+        </div>
+
+        {issues.length > 0 && (
+          <div className="mt-3 space-y-1.5 rounded-lg border border-warning/30 bg-warning-soft/50 px-3 py-2">
+            {issues.map((issue, index) => {
+              const owner = issue.key ? pageForPath(issue.key) : null;
+              return (
+                <div
+                  key={index}
+                  className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-warning"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <AlertTriangle size={12} className="shrink-0" />
+                    <span>
+                      {issue.message}
+                      {issue.key && `（${issue.key}）`}
+                    </span>
+                  </span>
+                  {owner && (
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      onClick={() => navigateTo(owner.id, issue.key)}
+                    >
+                      {t("settings.viewConfiguration")}
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </SectionCard>
+
+      <SectionCard
+        title={t("settings.plan")}
+        actions={
+          <SegmentedControl
+            items={tabs}
+            value={tab}
+            onChange={setTab}
+            layoutId={`plan-detail-tabs-${preset.id}`}
+            ariaLabel={t("settings.planDetails")}
+          />
+        }
+      >
+        {error ? (
+          <p className="text-[12px] text-danger">{error}</p>
+        ) : !detail ? (
+          <div className="flex items-center gap-2 py-2 text-[12px] text-fg-faint">
+            <Loader2 size={13} className="animate-spin-slow" />
+            {t("settings.loadingPlan")}
+          </div>
+        ) : tab === "changes" ? (
+          <PresetChanges changes={detail.changes} />
+        ) : definition ? (
+          <PresetContent definition={definition} />
+        ) : (
+          <p className="text-[12px] text-fg-muted">{t("settings.planUnavailable")}</p>
+        )}
+      </SectionCard>
+
+      {renaming && <RenameDialog preset={preset} onClose={() => setRenaming(false)} />}
+      {recapturing && (
+        <CaptureDialog
+          title={t("settings.recapturePlan", { name: preset.name })}
+          presetId={preset.id}
+          initialIncludeBudgets={preset.included_scopes.includes("budgets")}
+          onClose={() => setRecapturing(false)}
+        />
+      )}
+      {deleting && <DeleteDialog preset={preset} onClose={() => setDeleting(false)} />}
+      {confirmDialog}
+    </div>
+  );
 }
 
-function CaptureDialog({ title, presetId, initialIncludeBudgets = true, onClose, onCreated }: {
-  title: string; presetId?: string; initialIncludeBudgets?: boolean; onClose: () => void; onCreated?: (preset: PresetSummary) => void;
+function CaptureDialog({
+  title,
+  presetId,
+  initialIncludeBudgets = true,
+  onClose,
+  onCreated,
+}: {
+  title: string;
+  presetId?: string;
+  initialIncludeBudgets?: boolean;
+  onClose: () => void;
+  onCreated?: (preset: PresetSummary) => void;
 }) {
   useI18n();
   const clients = useConnectionStore((state) => state.clients);
@@ -122,30 +355,92 @@ function CaptureDialog({ title, presetId, initialIncludeBudgets = true, onClose,
   const [busy, setBusy] = useState(false);
   const creating = presetId === undefined;
   const canSubmit = clients !== null && (!creating || name.trim() !== "") && !busy;
+
   const submit = async () => {
     if (!clients || !canSubmit) return;
     setBusy(true);
     try {
       if (creating) {
-        const result = await createPreset(clients, { name, description, capture: { includeBudgets } });
-        if (result) { onCreated?.(result); onClose(); }
-      } else if (await recapturePreset(clients, presetId, { includeBudgets })) onClose();
-    } finally { setBusy(false); }
+        const result = await createPreset(clients, {
+          name,
+          description,
+          capture: { includeBudgets },
+        });
+        if (result) {
+          onCreated?.(result);
+          onClose();
+        }
+      } else if (await recapturePreset(clients, presetId, { includeBudgets })) {
+        onClose();
+      }
+    } finally {
+      setBusy(false);
+    }
   };
-  return <Modal title={title} onClose={onClose}>
-    <div className="space-y-3 text-[12px]">
-      {creating && <>
-        <label className="flex flex-col gap-1">{t("settings.name")}<input autoFocus aria-label={t("settings.planName")} value={name} onChange={(event) => setName(event.target.value)} className="rounded border border-line bg-bg p-2" /></label>
-        <label className="flex flex-col gap-1">{t("settings.planDescription")}<input value={description} onChange={(event) => setDescription(event.target.value)} className="rounded border border-line bg-bg p-2" /></label>
-      </>}
-      {draftCount > 0 && <p className="text-warning">{t("settings.planDraftHint")}</p>}
-      <label className="flex items-center gap-2"><input type="checkbox" checked={includeBudgets} onChange={(event) => setIncludeBudgets(event.target.checked)} />{t("settings.includeBudget")}</label>
-      <div className="flex justify-end gap-2">
-        <Button variant="ghost" size="sm" onClick={onClose}>{t("runtime.cancel")}</Button>
-        <Button variant="primary" size="sm" disabled={!canSubmit} loading={busy} onClick={() => void submit()}>{creating ? t("settings.savePlan") : t("settings.resave")}</Button>
+
+  return (
+    <Modal title={title} onClose={onClose}>
+      <div className="flex flex-col gap-3 text-[12px]">
+        {creating && (
+          <>
+            <label className="flex flex-col gap-1 text-fg-muted">
+              <span>{t("settings.name")}</span>
+              <input
+                type="text"
+                autoFocus
+                aria-label={t("settings.planName")}
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                className="h-8 rounded-md border border-line bg-bg px-2.5 text-[12.5px] text-fg outline-none focus:border-accent"
+              />
+            </label>
+            <label className="flex flex-col gap-1 text-fg-muted">
+              <span>{t("settings.planDescription")}</span>
+              <input
+                type="text"
+                value={description}
+                onChange={(event) => setDescription(event.target.value)}
+                className="h-8 rounded-md border border-line bg-bg px-2.5 text-[12.5px] text-fg outline-none focus:border-accent"
+              />
+            </label>
+          </>
+        )}
+        {draftCount > 0 && (
+          <div className="rounded-lg border border-warning/30 bg-warning-soft/50 px-3 py-2 text-[11.5px] text-warning">
+            {t("settings.planDraftHint")}
+          </div>
+        )}
+        <label className="flex cursor-pointer items-start gap-2.5 rounded-lg border border-line bg-bg-sunken/50 px-3 py-2.5">
+          <input
+            type="checkbox"
+            checked={includeBudgets}
+            onChange={(event) => setIncludeBudgets(event.target.checked)}
+            className="mt-0.5 accent-accent"
+          />
+          <span className="min-w-0 flex-1">
+            <span className="block font-medium text-fg">{t("settings.includeBudget")}</span>
+            <span className="mt-0.5 block text-[11px] text-fg-faint">
+              {t("settings.planIncludeBudgetHint")}
+            </span>
+          </span>
+        </label>
+        <div className="mt-1 flex justify-end gap-2">
+          <Button variant="ghost" size="sm" onClick={onClose}>
+            {t("runtime.cancel")}
+          </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={!canSubmit}
+            loading={busy}
+            onClick={() => void submit()}
+          >
+            {creating ? t("settings.savePlan") : t("settings.resave")}
+          </Button>
+        </div>
       </div>
-    </div>
-  </Modal>;
+    </Modal>
+  );
 }
 
 function RenameDialog({
@@ -165,26 +460,36 @@ function RenameDialog({
   return (
     <Modal title={t("settings.renamePlan", { name: preset.name })} onClose={onClose}>
       <div className="flex flex-col gap-3">
-        <label className="flex flex-col gap-1 text-[12px] text-fg-muted">{t("settings.name")}<input
+        <label className="flex flex-col gap-1 text-[12px] text-fg-muted">
+          {t("settings.name")}
+          <input
             type="text"
             autoFocus
             aria-label={t("settings.planName")}
-            className="h-8 rounded-md border border-line bg-bg px-2 text-[12.5px] text-fg outline-none focus:border-accent"
+            className="h-8 rounded-md border border-line bg-bg px-2.5 text-[12.5px] text-fg outline-none focus:border-accent"
             value={name}
             onChange={(event) => setName(event.target.value)}
           />
         </label>
-        <label className="flex flex-col gap-1 text-[12px] text-fg-muted">{t("settings.description")}<span className="text-fg-faint">{t("settings.optional")}</span>
+        <label className="flex flex-col gap-1 text-[12px] text-fg-muted">
+          <span>
+            {t("settings.description")}{" "}
+            <span className="text-fg-faint">{t("settings.optional")}</span>
+          </span>
           <input
             type="text"
-            className="h-8 rounded-md border border-line bg-bg px-2 text-[12.5px] text-fg outline-none focus:border-accent"
+            className="h-8 rounded-md border border-line bg-bg px-2.5 text-[12.5px] text-fg outline-none focus:border-accent"
             value={description}
             onChange={(event) => setDescription(event.target.value)}
           />
         </label>
-        <div className="text-[11px] leading-4 text-fg-faint">{t("settings.renamingNeverReCapturesTheStoredDefinitionStaysAs")}</div>
+        <div className="text-[11px] leading-4 text-fg-faint">
+          {t("settings.renamingNeverReCapturesTheStoredDefinitionStaysAs")}
+        </div>
         <div className="mt-1 flex justify-end gap-2">
-          <Button variant="ghost" size="sm" onClick={onClose}>{t("settings.cancel")}</Button>
+          <Button variant="ghost" size="sm" onClick={onClose}>
+            {t("settings.cancel")}
+          </Button>
           <Button
             variant="primary"
             size="sm"
@@ -200,7 +505,9 @@ function RenameDialog({
                 },
               );
             }}
-          >{t("settings.save")}</Button>
+          >
+            {t("settings.save")}
+          </Button>
         </div>
       </div>
     </Modal>
@@ -220,15 +527,17 @@ function DeleteDialog({
 
   return (
     <Modal title={t("settings.deletePlanTitle", { name: preset.name })} onClose={onClose}>
-      <div className="text-[13px] leading-5 text-fg">
+      <p className="text-[12.5px] leading-5 text-fg-muted">
         {t("settings.deletePlanConfirm", { name: preset.name })}
-      </div>
+      </p>
       <div className="mt-4 flex justify-end gap-2">
-        <Button variant="ghost" size="sm" onClick={onClose}>{t("settings.cancel")}</Button>
+        <Button variant="ghost" size="sm" onClick={onClose}>
+          {t("settings.cancel")}
+        </Button>
         <Button
           variant="danger"
           size="sm"
-          disabled={clients === null}
+          disabled={clients === null || busy}
           loading={busy}
           onClick={() => {
             if (clients === null) return;
@@ -238,7 +547,9 @@ function DeleteDialog({
               if (ok) onClose();
             });
           }}
-        >{t("settings.deletePlan")}</Button>
+        >
+          {t("settings.deletePlan")}
+        </Button>
       </div>
     </Modal>
   );

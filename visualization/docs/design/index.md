@@ -13,14 +13,14 @@
 
 应用外壳由导航栏、顶部栏、主内容区和状态栏组成。主内容包括：
 
-- Chat：连续展示当前日已提交的 User Turn，并在尾部展示当前运行 Turn 的活动状态、动作和回答。
+- Chat：连续展示当前日与归档日的有序 User Turn（今日尾部衔接活动 Turn，宽屏右缘提供有界会话大纲导航轨，输入框右下角集成会话语境占用环与运行方案快捷入口）。
 - Workspace：浏览和编辑当日工作区资源。
 - Home：切换 actual 基线与 runtime Home 内容，只读浏览不会调用 Agent 的 `read_top`。
 - Memory：浏览活动记忆、持久文档与真实引用关系。
 - Runtime：查看环境事件、Job、MCP、ACP 和运行状态；Trace 通过统一 Inspector 展开。
 - Settings：Agent 配置通过 ConfigDraft 批量应用并加载 generation；项目共享界面偏好独立自动保存，详见 [Settings 设计](settings.md)。
 
-Chat 右上角的 Context Inspector 以子页展示当前 Context、Session map、已加载 Home 和已加载 Memory。它们都是读取投影；实际 owner 的读写仍由 Agent/Action 完成。
+顶栏「语境」打开会话语境抽屉（`ContextInspectorPanel`），以单行三子页展示会话语境（运行中实时或本代当日最新一轮最终快照）、已加载 Home 和已加载 Memory；顶栏「历史」默认打开今日会话并承载全部日期与 Session map。它们都是读取投影；实际 owner 的读写仍由 Agent/Action 完成。
 
 ## 代码组织
 

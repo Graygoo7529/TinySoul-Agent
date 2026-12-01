@@ -1,29 +1,24 @@
 import { t, useI18n } from "../../i18n";
 import { requestIdForTurn } from "../../store/turnStore";
 /**
- * Context overview: the first screen of the Context drawer (plan §8).
+ * Context overview panels:
+ * 1. `SessionContextOverviewPanel` — the primary view of the Session Context
+ *    drawer (`GET /v2/context/session`), presenting either the live active User
+ *    Turn context, the final snapshot of the latest completed User Turn, or a
+ *    clean empty state before any turn has run.
+ * 2. `ContextOverviewPanel` — explicit per-request overview (`GET /v2/requests/{id}/context`).
  *
- * Reads only GET /v2/requests/{id}/context and renders the unified token
- * window breakdown (`ContextWindowBreakdown`) grouped by slot
- * (Background/Trace/Working). A segment body is fetched only after the user
- * selects the segment.
- *
- * Refresh semantics (plan §3.5): a context install marks the overview stale
- * without touching what is on screen; an explicit refresh re-reads the
- * overview. When the bound turn ends, the last read stays visible as the
- * captured view, with a route into the day history.
+ * Neither view routes to conversation history.
  */
 
 import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
 import { AlertTriangle, Layers, Loader2, RotateCw } from "lucide-react";
 
-import type { ContextOverview } from "../../api/v2/types";
+import type { ContextOverview, SessionContextOverview } from "../../api/v2/types";
 import { isContextUnavailable } from "../../api/v2/errors";
 import { selectActiveTurnId, useConnectionStore } from "../../store/connectionStore";
-import { Button } from "../../components/ui/Button";
 import { Badge } from "../../components/ui/Badge";
 import { EmptyState } from "../../components/ui/EmptyState";
-import { openHistoryBrowser } from "../history/entries";
 import { openSettingsPath } from "../settings/uiStore";
 import { useTurnActivity } from "./activity";
 import { ContextWindowBreakdown } from "./ContextWindowBreakdown";
@@ -36,6 +31,153 @@ import {
   errorMessage,
   RefreshNotice,
 } from "./panelShared";
+import { refreshSessionContext, useSessionContextSync } from "./sessionContextStore";
+
+type AvailableSessionOverview = Extract<SessionContextOverview, { available: true }>;
+
+export function SessionContextOverviewPanel({
+  epoch,
+}: {
+  epoch: number;
+}): ReactElement {
+  useI18n();
+  const storeState = useSessionContextSync(epoch, { autoRefreshOnInstall: false });
+  const contextGen = useConnectionStore((s) => s.contextGeneration);
+  const [displayed, setDisplayed] = useState<AvailableSessionOverview | null>(() =>
+    storeState.data?.available ? storeState.data : null,
+  );
+  const [displayedGen, setDisplayedGen] = useState<number>(storeState.fetchedContextGen);
+  const [manualRefreshing, setManualRefreshing] = useState(false);
+
+  // Adopt initial data, turn switches, or active -> final completion automatically;
+  // keep mid-turn active updates gated behind RefreshNotice so reading never jumps.
+  useEffect(() => {
+    const incoming = storeState.data;
+    if (incoming === null) return;
+    if (!incoming.available) {
+      setDisplayed(null);
+      setDisplayedGen(storeState.fetchedContextGen);
+      return;
+    }
+    setDisplayed((current) => {
+      if (
+        current === null ||
+        current.turn_id !== incoming.turn_id ||
+        current.state !== "active" ||
+        incoming.state === "final"
+      ) {
+        setDisplayedGen(storeState.fetchedContextGen);
+        return incoming;
+      }
+      return current;
+    });
+  }, [storeState.data, storeState.fetchedContextGen]);
+
+  const handleRefresh = useCallback(() => {
+    setManualRefreshing(true);
+    void refreshSessionContext(epoch, { force: true })
+      .then((res) => {
+        if (res?.available) {
+          setDisplayed(res);
+          setDisplayedGen(useConnectionStore.getState().contextGeneration);
+        }
+      })
+      .finally(() => setManualRefreshing(false));
+  }, [epoch]);
+
+  const activeStale =
+    displayed !== null &&
+    displayed.state === "active" &&
+    (contextGen !== displayedGen ||
+      (storeState.data?.available === true &&
+        storeState.data.turn_id === displayed.turn_id &&
+        storeState.data.captured_at !== displayed.captured_at));
+
+  if (storeState.loading && storeState.data === null && displayed === null) {
+    return (
+      <div className="flex items-center gap-2 px-1 py-3 text-[12px] text-fg-faint">
+        <Loader2 size={13} className="animate-spin-slow" />
+        {t("context.loadingInstalled")}
+      </div>
+    );
+  }
+
+  if (storeState.error !== null && displayed === null && storeState.data === null) {
+    return (
+      <div className="flex items-center gap-2 rounded-lg border border-danger/30 bg-danger-soft px-3 py-2 text-[12px] text-danger">
+        <AlertTriangle size={12} className="shrink-0" />
+        <span className="min-w-0 flex-1">{storeState.error}</span>
+        <button
+          type="button"
+          onClick={handleRefresh}
+          className="inline-flex shrink-0 items-center gap-1 font-medium hover:underline"
+        >
+          <RotateCw size={11} />
+          {t("common.retry")}
+        </button>
+      </div>
+    );
+  }
+
+  if (displayed === null) {
+    return (
+      <EmptyState
+        icon={<Layers size={26} />}
+        title={t("context.emptySessionTitle")}
+        description={t("context.emptySessionDescription")}
+      />
+    );
+  }
+
+  const shortTurn = shortTurnBadge(displayed.turn_id);
+  const isFinal = displayed.state === "final";
+
+  return (
+    <div className="space-y-3">
+      {activeStale && (
+        <RefreshNotice onRefresh={handleRefresh} refreshing={manualRefreshing} />
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-1 text-[11px] text-fg-faint">
+        <div className="flex items-center gap-2">
+          {isFinal ? (
+            <Badge tone="gray">
+              {t("context.stateFinal")}
+              {shortTurn ? ` · ${shortTurn}` : ""}
+            </Badge>
+          ) : (
+            <Badge tone="accent">
+              <span className="animate-pulse-dot">●</span> {t("context.stateActive")}
+              {shortTurn ? ` · ${shortTurn}` : ""}
+            </Badge>
+          )}
+        </div>
+        <span title={displayed.captured_at}>
+          {t("context.captured")}{" "}
+          <span className="font-mono tabular-nums">
+            {formatCapturedAt(displayed.captured_at)}
+          </span>
+        </span>
+      </div>
+      <ContextWindowBreakdown
+        model={liveWindowModel(displayed)}
+        onSelectSegment={(row) => {
+          if (row.segment === null) return;
+          pushSegment(epoch, displayed.turn_id, row.segment, {
+            source: "session",
+            state: displayed.state,
+            day: displayed.day ?? null,
+            resolvedReferences: displayed.resolved_references,
+            closed: isFinal,
+            weightTotal: overviewWeightTotal(displayed),
+          });
+        }}
+        onOpenConfigPath={(configPath) => {
+          openSettingsPath(configPath);
+        }}
+      />
+    </div>
+  );
+}
 
 type OverviewState =
   | { kind: "loading" }
@@ -53,8 +195,6 @@ export function ContextOverviewPanel({
   useI18n();
   const [state, setState] = useState<OverviewState>({ kind: "loading" });
   const [refreshing, setRefreshing] = useState(false);
-  // A 409 on refresh marks the context closed even before the next status
-  // snapshot arrives.
   const [fetchClosed, setFetchClosed] = useState(false);
   const { closed: turnClosed, stale, markFresh } = useTurnActivity(turnId);
   const closed = turnClosed || fetchClosed;
@@ -77,7 +217,6 @@ export function ContextOverviewPanel({
       } catch (error) {
         if (seqRef.current !== seq || controller.signal.aborted) return;
         if (isContextUnavailable(error)) {
-          // A refresh against a closed context does not drop the last read.
           setFetchClosed(true);
           setState((current) =>
             current.kind === "data" ? current : { kind: "closed" },
@@ -100,8 +239,6 @@ export function ContextOverviewPanel({
     return () => {
       seqRef.current += 1;
     };
-    // The overview is read once when the drawer opens; later updates arrive
-    // through the stale marker and the explicit refresh (plan §3.5).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [epoch, turnId]);
 
@@ -137,12 +274,7 @@ export function ContextOverviewPanel({
         <EmptyState
           icon={<Layers size={26} />}
           title={t("context.turnSContextClosed")}
-          description={t("context.turnEndedContextReadBrowseDayHistory")}
-          action={
-            <Button variant="outline" onClick={() => openHistoryBrowser(epoch)}>
-              {t("context.browseHistory")}
-            </Button>
-          }
+          description={t("context.emptySessionDescription")}
         />
       )}
       {state.kind === "data" && (
@@ -163,6 +295,7 @@ export function ContextOverviewPanel({
             onSelectSegment={(row) => {
               if (row.segment === null) return;
               pushSegment(epoch, state.overview.turn_id, row.segment, {
+                source: "request",
                 day: state.overview.day ?? null,
                 resolvedReferences: state.overview.resolved_references,
                 closed,
@@ -179,6 +312,14 @@ export function ContextOverviewPanel({
   );
 }
 
+function shortTurnBadge(turnId: string): string | null {
+  const slash = turnId.lastIndexOf("/");
+  if (slash > 0 && slash < turnId.length - 1) {
+    return `#${turnId.slice(slash + 1)}`;
+  }
+  return turnId ? turnId : null;
+}
+
 function formatCapturedAt(raw: string): string {
   const parsed = Date.parse(raw);
   if (!Number.isFinite(parsed)) return raw;
@@ -187,28 +328,17 @@ function formatCapturedAt(raw: string): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
 }
 
-/** After the bound turn ends: jump to the now-active turn, or to history. */
 function ClosedAction({ epoch }: { epoch: number }): ReactElement | null {
   const { t } = useI18n();
   const activeTurnId = useConnectionStore(selectActiveTurnId);
-  if (activeTurnId !== null) {
-    return (
-      <button
-        type="button"
-        onClick={() => openContextDrawer(epoch)}
-        className="shrink-0 font-medium hover:underline"
-      >
-        {t("context.openCurrent")}
-      </button>
-    );
-  }
+  if (activeTurnId === null) return null;
   return (
     <button
       type="button"
-      onClick={() => openHistoryBrowser(epoch)}
+      onClick={() => openContextDrawer(epoch)}
       className="shrink-0 font-medium hover:underline"
     >
-      {t("context.browseHistory")}
+      {t("context.openCurrent")}
     </button>
   );
 }

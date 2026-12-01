@@ -567,3 +567,80 @@ async def test_v2_job_stop_uses_turn_owner_and_sdk_projection(tmp_path: Path) ->
             ).status_code == 404
     finally:
         await agent.shutdown()
+
+
+async def test_session_context_routes_track_empty_active_final_and_day_rollover(
+    tmp_path: Path,
+) -> None:
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    from tests.agent.support import _Clock
+
+    clock = _Clock()
+    llm = _LLM()
+    endpoints: list[EndpointEngine] = []
+    agent = await _create(tmp_path, llm, clock=clock, endpoints=endpoints)
+    await agent.start()
+    endpoint = endpoints[0]
+    try:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(
+                app=create_endpoint_app(endpoint, endpoint.settings)
+            ),
+            base_url="http://test",
+            headers={"Authorization": f"Bearer {'x' * 32}"},
+        ) as client:
+            initial = await client.get("/v2/context/session")
+            assert initial.status_code == 200
+            assert initial.json()["available"] is False
+            assert initial.json()["state"] == "empty"
+            assert initial.json()["scenario"] == "user"
+            assert (
+                await client.get("/v2/context/session/segments/inputs")
+            ).status_code == 409
+            assert (await client.get("/v2/context/session/background")).status_code == 409
+
+            handle = await agent.submit_turn(
+                UserTurnRequest("Inspect session context", request_id="u1")
+            )
+            await asyncio.wait_for(llm.started.wait(), 5)
+            active = await client.get("/v2/context/session")
+            assert active.status_code == 200
+            active_body = active.json()
+            assert active_body["available"] is True
+            assert active_body["state"] == "active"
+            assert active_body["turn_id"] == handle.turn_id
+
+            llm.release.set()
+            await asyncio.wait_for(handle.wait(), 5)
+
+            final = await client.get("/v2/context/session")
+            assert final.status_code == 200
+            final_body = final.json()
+            assert final_body["available"] is True
+            assert final_body["state"] == "final"
+            assert final_body["turn_id"] == handle.turn_id
+            assert final_body["window"]["used_message_tokens"] > 0
+
+            seg = await client.get("/v2/context/session/segments/inputs")
+            assert seg.status_code == 200
+            assert seg.json()["turn_id"] == handle.turn_id
+            assert "Inspect session context" in str(seg.json()["messages"])
+
+            unknown_seg = await client.get("/v2/context/session/segments/no_such_seg")
+            assert unknown_seg.status_code == 404
+
+            bg = await client.get("/v2/context/session/background")
+            assert bg.status_code == 200
+            assert bg.json()["turn_id"] == handle.turn_id
+            assert bg.json()["snapshot_available"] is True
+
+            # Advancing CalendarDay clears the previous day's retained snapshot.
+            clock.value = datetime(2026, 9, 16, 9, tzinfo=ZoneInfo("Asia/Shanghai"))
+            rolled = await client.get("/v2/context/session")
+            assert rolled.status_code == 200
+            assert rolled.json()["available"] is False
+            assert rolled.json()["state"] == "empty"
+            assert rolled.json()["day"] == "2026-09-16"
+    finally:
+        await agent.shutdown()

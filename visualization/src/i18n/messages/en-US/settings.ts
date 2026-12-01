@@ -1007,5 +1007,11 @@ export const settingsMessages = {
   "settings.style.minimal.label": "Minimal",
   "settings.style.minimal.desc": "Matte canvas, tapered left guide rail and frameless ink flow",
   "settings.openFirstEntry": "Open first entry",
-  "settings.objectGroupSummary": "{group} · {count}"
+  "settings.objectGroupSummary": "{group} · {count}",
+  "settings.planChangesCount": "Changes ({count})",
+  "settings.planNoChanges": "Identical to the currently saved configuration.",
+  "settings.planScopesLabel": "Included scopes",
+  "settings.planIncludeBudgetHint": "Capture and restore cycle and execution budget limits alongside models",
+  "settings.planEmptyTitle": "No run plans yet",
+  "settings.planEmptyDescription": "Capture your current models, task chains, and budgets as a named plan for one-click switching."
 } as const;

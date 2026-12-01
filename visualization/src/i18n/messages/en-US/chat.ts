@@ -187,5 +187,17 @@ export const chatMessages = {
   "chat.insertBeforeAnchor": "Insert before anchor",
   "chat.insertAfterAnchor": "Insert after anchor",
   "chat.composed": "Composed",
-  "chat.converted": "Converted"
+  "chat.converted": "Converted",
+  "chat.outline.label": "Conversation outline",
+  "chat.outline.openTodayHistory": "Today's history ({count} turns)",
+  "chat.outline.openDayHistory": "Day history · {day} ({count} turns)",
+  "chat.outline.historySubhint": "Click to open turn list & session map",
+  "chat.outline.jumpLatest": "Jump to latest message",
+  "chat.outline.atLatest": "At latest message",
+  "chat.outline.noAnswerYet": "Generating or executing…",
+  "chat.outline.noOutput": "(no text output)",
+  "chat.planActiveMatch": "Active",
+  "chat.planCustomState": "Custom config",
+  "chat.planCurrentLabel": "Current: {name}",
+  "chat.planTooltipMatched": "Run plans · Current: {name}"
 } as const;

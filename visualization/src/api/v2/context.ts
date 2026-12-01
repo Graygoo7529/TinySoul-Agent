@@ -112,6 +112,22 @@ export interface ContextOverview {
   [key: string]: unknown;
 }
 
+export type SessionContextState = "active" | "final" | "empty";
+
+/** Schema: session-context-overview.json (GET /v2/context/session). */
+export type SessionContextOverview =
+  | ({
+      available: true;
+      state: "active" | "final";
+    } & ContextOverview)
+  | {
+      available: false;
+      state: "empty";
+      generation_id: string;
+      scenario: ConfigScenario;
+      day?: string | null;
+    };
+
 /** Schema: context-layout.json window — declared sources, no Turn usage. */
 export interface ContextLayoutWindow {
   reference_window_tokens: number;

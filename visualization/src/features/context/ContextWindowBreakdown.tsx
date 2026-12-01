@@ -1,4 +1,4 @@
-import { useState, type CSSProperties, type ReactElement } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactElement } from "react";
 import { AlertTriangle, ChevronRight, Info, Layers, SlidersHorizontal, Sparkles } from "lucide-react";
 
 import { useI18n } from "../../i18n";
@@ -47,7 +47,7 @@ export function ContextWindowBreakdown({
   onOpenConfigPath?: (configPath: string) => void;
 }): ReactElement {
   const { t } = useI18n();
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [hoveredId, setSmoothHover] = useSmoothHoverId(65);
   const rows = modelRows(model);
 
   return (
@@ -56,7 +56,7 @@ export function ContextWindowBreakdown({
         model={model}
         sticky={stickyTelemetry}
         hoveredId={hoveredId}
-        onHover={setHoveredId}
+        onHover={setSmoothHover}
       />
       {rows.length === 0 ? (
         <EmptyState
@@ -71,7 +71,7 @@ export function ContextWindowBreakdown({
             group={group}
             model={model}
             hoveredId={hoveredId}
-            onHover={setHoveredId}
+            onHover={setSmoothHover}
             onSelectSegment={onSelectSegment}
             onOpenConfigPath={onOpenConfigPath}
           />
@@ -80,6 +80,41 @@ export function ContextWindowBreakdown({
       {model.notes.length > 0 && <PlannedNotes model={model} />}
     </div>
   );
+}
+
+/**
+ * Immediate hover enter + brief leave grace so crossing 2px–6px gaps between
+ * capsules, lanes, or rows glides smoothly without intermediate null flashes.
+ */
+function useSmoothHoverId(clearDelayMs: number): [string | null, (id: string | null) => void] {
+  const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const clearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (clearTimerRef.current !== null) clearTimeout(clearTimerRef.current);
+    };
+  }, []);
+
+  const setHover = useCallback(
+    (next: string | null) => {
+      if (clearTimerRef.current !== null) {
+        clearTimeout(clearTimerRef.current);
+        clearTimerRef.current = null;
+      }
+      if (next !== null) {
+        setHoveredId(next);
+        return;
+      }
+      clearTimerRef.current = setTimeout(() => {
+        clearTimerRef.current = null;
+        setHoveredId(null);
+      }, clearDelayMs);
+    },
+    [clearDelayMs],
+  );
+
+  return [hoveredId, setHover];
 }
 
 // ---------------------------------------------------------------------------
@@ -105,6 +140,9 @@ function WindowTelemetry({
   const atTrigger = live && used + win.reserved >= win.trigger;
   const hoveredRow =
     hoveredId !== null ? (modelRows(model).find((row) => row.id === hoveredId) ?? null) : null;
+  const lastHoveredRowRef = useRef<SegmentRowModel | null>(null);
+  if (hoveredRow !== null) lastHoveredRowRef.current = hoveredRow;
+  const displayHoveredRow = hoveredRow ?? lastHoveredRowRef.current;
 
   const card = (
     <div
@@ -160,44 +198,61 @@ function WindowTelemetry({
 
       <WindowBar model={model} hoveredId={hoveredId} onHover={onHover} />
 
-      <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-fg-faint tabular-nums">
-        <span className="inline-flex items-center gap-1.5">
-          <span className="ctx-reserved inline-block h-2 w-2 rounded-[2px] ring-1 ring-line-strong" />
-          {t("context.reservedShort", { tokens: formatCompactTokens(win.reserved) })}
-        </span>
-        {live ? (
-          <>
-            <span aria-hidden>·</span>
-            <span>
-              {t("context.baselineShort", { tokens: formatCompactTokens(win.fixedBaseline ?? 0) })}
-            </span>
-            <span aria-hidden>·</span>
-            <span className="text-fg-muted">
-              {t("context.elasticPoolShort", { tokens: formatCompactTokens(win.elasticPool ?? 0) })}
-            </span>
-          </>
-        ) : (
-          model.pool !== null && (
+      <div
+        data-testid="context-telemetry-meta"
+        className="relative mt-2.5 h-6 overflow-hidden font-mono text-[11px] tabular-nums"
+      >
+        <div
+          aria-hidden={hoveredRow !== null || undefined}
+          className={`absolute inset-0 flex items-center gap-x-2.5 overflow-hidden whitespace-nowrap text-fg-faint transition-opacity duration-150 ${
+            hoveredRow !== null ? "pointer-events-none opacity-0" : "opacity-100"
+          }`}
+        >
+          <span className="inline-flex shrink-0 items-center gap-1.5">
+            <span className="ctx-reserved inline-block h-2 w-2 rounded-[2px] ring-1 ring-line-strong" />
+            {t("context.reservedShort", { tokens: formatCompactTokens(win.reserved) })}
+          </span>
+          {live ? (
             <>
-              <span aria-hidden>·</span>
-              <span>{t("context.fixedCapsShort", { tokens: formatCompactTokens(model.pool.fixedCaps) })}</span>
-              <span aria-hidden>·</span>
-              <span className="text-fg-muted">
-                {t("context.poolEstimateShort", { tokens: formatCompactTokens(model.pool.estimate) })}
+              <span aria-hidden className="shrink-0">·</span>
+              <span className="shrink-0">
+                {t("context.baselineShort", { tokens: formatCompactTokens(win.fixedBaseline ?? 0) })}
               </span>
-              {model.pool.overcommit > 0 && (
-                <Badge tone="yellow" className="font-mono">
-                  <AlertTriangle size={10} />
-                  {t("context.overcommitShort", {
-                    tokens: formatCompactTokens(model.pool.overcommit),
-                  })}
-                </Badge>
-              )}
+              <span aria-hidden className="shrink-0">·</span>
+              <span className="truncate text-fg-muted">
+                {t("context.elasticPoolShort", { tokens: formatCompactTokens(win.elasticPool ?? 0) })}
+              </span>
             </>
-          )
-        )}
-        {hoveredRow !== null && (
-          <HoverTelemetryChip row={hoveredRow} live={live} reference={reference} />
+          ) : (
+            model.pool !== null && (
+              <>
+                <span aria-hidden className="shrink-0">·</span>
+                <span className="shrink-0">
+                  {t("context.fixedCapsShort", { tokens: formatCompactTokens(model.pool.fixedCaps) })}
+                </span>
+                <span aria-hidden className="shrink-0">·</span>
+                <span className="truncate text-fg-muted">
+                  {t("context.poolEstimateShort", { tokens: formatCompactTokens(model.pool.estimate) })}
+                </span>
+                {model.pool.overcommit > 0 && (
+                  <Badge tone="yellow" className="shrink-0 font-mono">
+                    <AlertTriangle size={10} />
+                    {t("context.overcommitShort", {
+                      tokens: formatCompactTokens(model.pool.overcommit),
+                    })}
+                  </Badge>
+                )}
+              </>
+            )
+          )}
+        </div>
+        {displayHoveredRow !== null && (
+          <HoverTelemetryChip
+            row={displayHoveredRow}
+            active={hoveredRow !== null}
+            live={live}
+            reference={reference}
+          />
         )}
       </div>
 
@@ -221,10 +276,12 @@ function WindowTelemetry({
 
 function HoverTelemetryChip({
   row,
+  active,
   live,
   reference,
 }: {
   row: SegmentRowModel;
+  active: boolean;
   live: boolean;
   reference: number;
 }): ReactElement {
@@ -242,23 +299,28 @@ function HoverTelemetryChip({
       : null;
 
   return (
-    <span
-      data-testid="context-hover-readout"
+    <div
+      data-testid={active ? "context-hover-readout" : undefined}
+      aria-hidden={!active || undefined}
       style={{ "--c": row.presentation.color } as CSSProperties}
-      className="ml-auto inline-flex max-w-full items-center gap-1.5 rounded-md border border-line bg-bg-sunken/80 px-2 py-0.5 text-[11px] text-fg"
+      className={`absolute inset-0 flex items-center justify-between gap-2 rounded-md border border-line bg-bg-sunken/85 px-2 text-[11px] text-fg transition-opacity duration-150 ${
+        active ? "opacity-100" : "pointer-events-none opacity-0"
+      }`}
     >
-      <span
-        aria-hidden
-        className={`h-2 w-2 shrink-0 rounded-full ${
-          row.presentation.texture === "hatch" ? "ctx-lane-hatch" : "ctx-lane-solid"
-        }`}
-      />
-      <span className="truncate font-sans font-medium">{row.presentation.label}</span>
-      <span className="text-fg-muted">
-        {tokens !== null ? `${tokens.toLocaleString()} tokens` : t("context.plan.actualShort")}
+      <span className="inline-flex min-w-0 items-center gap-1.5">
+        <span
+          aria-hidden
+          className={`h-2 w-2 shrink-0 rounded-full ${
+            row.presentation.texture === "hatch" ? "ctx-lane-hatch" : "ctx-lane-solid"
+          }`}
+        />
+        <span className="truncate font-sans font-medium">{row.presentation.label}</span>
       </span>
-      {shareText !== null && <span className="text-fg-faint">· {shareText}</span>}
-    </span>
+      <span className="shrink-0 whitespace-nowrap text-fg-muted">
+        {tokens !== null ? `${tokens.toLocaleString()} tokens` : t("context.plan.actualShort")}
+        {shareText !== null && <span className="text-fg-faint"> · {shareText}</span>}
+      </span>
+    </div>
   );
 }
 
@@ -341,7 +403,7 @@ function WindowBar({
               style={laneStyle(row, Math.max(0.35, pct(tokens, barScale)))}
               title={`${row.presentation.label} · ${tokens.toLocaleString()} tokens (${formatRatio(tokens / Math.max(1, reference))})`}
               className={`ctx-lane h-full shrink-0 border-r border-bg-elev/50 last:border-r-0 ${laneClass(row, model.source)} ${
-                dimmed ? "opacity-35" : active ? "ctx-lane-active" : ""
+                dimmed ? "opacity-45" : active ? "ctx-lane-active" : ""
               }`}
             />
           );
@@ -403,7 +465,7 @@ function CompositionStrip({
               } as CSSProperties
             }
             className={`ctx-lane rounded-[3px] first:rounded-l-full last:rounded-r-full ${laneClass(row, "live")} ${
-              dimmed ? "opacity-35" : active ? "ctx-lane-active" : ""
+              dimmed ? "opacity-45" : active ? "ctx-lane-active" : ""
             }`}
           />
         );

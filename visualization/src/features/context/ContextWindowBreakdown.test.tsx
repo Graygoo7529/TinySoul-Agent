@@ -129,4 +129,39 @@ describe("ContextWindowBreakdown", () => {
     expect(compactActual?.querySelectorAll("[data-segment-id]").length).toBe(4);
     expect(container.querySelector('[data-testid="context-composition"]')).toBeNull();
   });
+
+  it("keeps the telemetry metadata strip fixed-height and smooth across inter-capsule hover gaps", async () => {
+    const model = liveWindowModel(contextOverviewFixture as unknown as ContextOverview);
+    await act(async () => {
+      root.render(<ContextWindowBreakdown model={model} />);
+    });
+
+    const meta = container.querySelector('[data-testid="context-telemetry-meta"]') as HTMLElement;
+    expect(meta.className).toContain("h-6");
+    expect(meta.className).toContain("overflow-hidden");
+
+    const homeRow = container.querySelector('[data-segment-id="home"]') as HTMLElement;
+    const sessionRow = container.querySelector('[data-segment-id="session"]') as HTMLElement;
+
+    await act(async () => {
+      homeRow.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    });
+    expect(meta.className).toContain("h-6");
+    expect(container.querySelector('[data-testid="context-hover-readout"]')?.textContent).toContain(
+      t("context.segmentName.home"),
+    );
+
+    // Crossing a brief gap between rows retains the readout until the next row enters
+    await act(async () => {
+      homeRow.dispatchEvent(new MouseEvent("mouseout", { bubbles: true }));
+    });
+    expect(container.querySelector('[data-testid="context-hover-readout"]')).not.toBeNull();
+
+    await act(async () => {
+      sessionRow.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    });
+    expect(container.querySelector('[data-testid="context-hover-readout"]')?.textContent).toContain(
+      t("context.segmentName.session"),
+    );
+  });
 });

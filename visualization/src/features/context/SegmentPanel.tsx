@@ -38,7 +38,6 @@ import { Button } from "../../components/ui/Button";
 import { Collapsible } from "../../components/ui/Collapsible";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { usePagedSequence } from "../history/usePagedSequence";
-import { openHistoryBrowser } from "../history/entries";
 import { openSettingsPath } from "../settings/uiStore";
 import { useTurnActivity } from "./activity";
 import { pushContextInspect, pushOwnerResource } from "./entries";
@@ -64,6 +63,10 @@ import {
 } from "./segments";
 
 export interface SegmentContext {
+  /** Read from `/v2/context/session` or per-request `/v2/requests/{id}/context`. */
+  source?: "session" | "request";
+  /** Lifecycle of the session snapshot when `source === "session"`. */
+  state?: "active" | "final";
   /** The turn's day, for owner reads that need the binding. */
   day: string | null;
   /** Overview-resolved locators for dynamic refs (e.g. memory:current). */
@@ -86,6 +89,7 @@ export function SegmentPanel({
   context: SegmentContext;
 }): ReactElement {
   useI18n();
+  const isSession = context.source === "session";
   const [fetchClosed, setFetchClosed] = useState(context.closed);
   const activity = useTurnActivity(turnId);
   const closed = activity.closed || fetchClosed;
@@ -93,12 +97,21 @@ export function SegmentPanel({
   const fetchPage = useCallback(
     async (token: string | null, signal: AbortSignal) => {
       try {
-        const page = await contextClients(epoch).context.segment(
-          requestIdForTurn(turnId),
-          segment.id,
-          { continuation: token ?? undefined },
-          { signal },
-        );
+        const page = isSession
+          ? await contextClients(epoch).context.sessionSegment(
+              segment.id,
+              { continuation: token ?? undefined },
+              { signal },
+            )
+          : await contextClients(epoch).context.segment(
+              requestIdForTurn(turnId),
+              segment.id,
+              { continuation: token ?? undefined },
+              { signal },
+            );
+        if (isSession && page.state === "final") {
+          setFetchClosed(true);
+        }
         return { ...page, items: page.messages };
       } catch (error) {
         if (isContextUnavailable(error)) {
@@ -115,18 +128,24 @@ export function SegmentPanel({
         throw error;
       }
     },
-    [epoch, turnId, segment.id],
+    [epoch, isSession, turnId, segment.id],
   );
 
   const seq = usePagedSequence<
     ContextMessage,
     ContextMessagesPage & { items: ContextMessage[] }
-  >(fetchPage, (page) => nextContinuation(page), [epoch, turnId, segment.id]);
+  >(fetchPage, (page) => nextContinuation(page), [epoch, isSession, turnId, segment.id]);
 
   return (
     <div className="space-y-3">
       {closed ? (
-        <ClosedBanner />
+        isSession ? (
+          <div className="rounded-lg border border-line bg-bg-sunken px-3 py-2 text-[12px] text-fg-muted">
+            {t("context.finalReadOnlyHint")}
+          </div>
+        ) : (
+          <ClosedBanner />
+        )
       ) : (
         activity.stale && (
           <RefreshNotice
@@ -155,12 +174,12 @@ export function SegmentPanel({
         {seq.items.length > 0 && <MessageList items={seq.items} />}
         <ContextSequenceStatus
           seq={seq}
-          closed={closed}
+          closed={closed && !isSession}
           empty={
-            closed ? (
+            closed && !isSession ? (
               <EmptyState
                 title={t("context.closedSegmentRead")}
-                description={t("context.turnEndedBodyCapturedDayHistoryHolds")}
+                description={t("context.emptySegment")}
               />
             ) : (
               <EmptyState
@@ -337,7 +356,6 @@ function HeapRefs({
   useI18n();
   const partition = partitionHeapRefs(segment);
   const openRef = (ref: string): (() => void) | undefined => {
-    if (closed) return undefined;
     switch (classifyRef(ref)) {
       case "home":
       case "memory":
@@ -349,7 +367,7 @@ function HeapRefs({
           });
       case "session":
       case "trace":
-        return canInspect(segment)
+        return !closed && canInspect(segment)
           ? () =>
               pushContextInspect(epoch, turnId, ref, {
                 canQuery: canQuery(segment),
@@ -437,10 +455,6 @@ function RootRefs({
           />
         ))}
       </div>
-      {segment.shape === "map" && (
-        <Button variant="outline" onClick={() => openHistoryBrowser(epoch)}>
-          {t("context.browseDay")}</Button>
-      )}
     </section>
   );
 }

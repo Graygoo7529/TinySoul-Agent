@@ -85,6 +85,16 @@ class EndpointServices(Protocol):
         self, request_id: str, page: PageOptions = PageOptions()
     ) -> JsonObject: ...
 
+    async def session_context_overview(self) -> JsonObject: ...
+
+    async def session_context_segment(
+        self, segment_id: str, page: PageOptions = PageOptions()
+    ) -> JsonObject: ...
+
+    async def session_context_background(
+        self, page: PageOptions = PageOptions()
+    ) -> JsonObject: ...
+
     async def context_overview(self, request_id: str) -> JsonObject: ...
 
     async def context_segment(

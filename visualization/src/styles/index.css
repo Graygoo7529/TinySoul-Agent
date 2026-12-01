@@ -2198,8 +2198,88 @@ html[data-ui-style="minimal"] .answer-streaming .md-body > :last-child::after {
   animation: caret-blink 1s step-end infinite;
 }
 
+/* ---- bounded conversation outline rail (`ChatOutlineRail`) across all 3 component styles ---- */
+.chat-outline-tick {
+  display: block;
+  width: 10px;
+  height: 2px;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--fg-faint) 52%, transparent);
+  transition:
+    width 160ms var(--ease-calm),
+    height 160ms var(--ease-calm),
+    background-color 160ms var(--ease-calm),
+    box-shadow 160ms var(--ease-calm);
+}
+.chat-outline-tick[data-tone="warning"] {
+  background: color-mix(in srgb, var(--warning) 75%, transparent);
+}
+.chat-outline-tick[data-tone="danger"] {
+  background: color-mix(in srgb, var(--danger) 75%, transparent);
+}
+.group:hover .chat-outline-tick,
+.chat-outline-tick[data-hovered="true"] {
+  width: 16px;
+  height: 2.5px;
+  background: var(--fg-muted);
+}
+.chat-outline-tick[data-active="true"] {
+  width: 21px;
+  height: 2.5px;
+  background: var(--accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 42%, transparent);
+}
+
+.chat-outline-preview {
+  border-radius: 8px;
+  border: 1px solid var(--line-strong);
+  background: color-mix(in srgb, var(--bg-elev) 94%, transparent);
+  backdrop-filter: blur(12px) saturate(1.25);
+  -webkit-backdrop-filter: blur(12px) saturate(1.25);
+  box-shadow: var(--shadow-pop);
+}
+
+html[data-ui-style="luminous"] .chat-outline-tick {
+  border-radius: 999px;
+}
+html[data-ui-style="luminous"] .chat-outline-preview {
+  border-radius: 13px;
+  border-color: var(--line);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 35%, transparent),
+    var(--shadow-pop);
+}
+html[data-ui-style="luminous"].dark .chat-outline-preview {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    var(--shadow-pop);
+}
+
+html[data-ui-style="minimal"] .chat-outline-tick {
+  border-radius: 0;
+  box-shadow: none;
+}
+html[data-ui-style="minimal"] .chat-outline-preview {
+  border-radius: 8px;
+  border-color: var(--line-strong);
+  background: var(--bg-elev);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+}
+html[data-ui-style="minimal"].dark .chat-outline-preview {
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+
+.ui-reduced-motion .chat-outline-tick,
+.ui-reduced-motion .chat-outline-preview {
+  transition: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .ctx-lane {
+  .ctx-lane,
+  .chat-outline-tick,
+  .chat-outline-preview {
     transition: none;
   }
   html[data-ui-style="luminous"] .answer-card.answer-streaming::before,

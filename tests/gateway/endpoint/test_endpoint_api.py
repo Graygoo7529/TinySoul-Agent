@@ -1337,6 +1337,29 @@ class _EndpointServices:
     ) -> JsonObject:
         raise AgentSDKError("Test service has no Turn")
 
+    async def session_context_overview(self) -> JsonObject:
+        return {
+            "available": False,
+            "state": "empty",
+            "generation_id": "test",
+            "scenario": "user",
+            "day": str(DAY),
+        }
+
+    async def session_context_segment(
+        self, segment_id: str, page: PageOptions = PageOptions()
+    ) -> JsonObject:
+        raise AgentServiceUnavailableError(
+            module="context", kind="context.unavailable"
+        )
+
+    async def session_context_background(
+        self, page: PageOptions = PageOptions()
+    ) -> JsonObject:
+        raise AgentServiceUnavailableError(
+            module="context", kind="context.unavailable"
+        )
+
     async def context_overview(self, request_id: str) -> JsonObject:
         raise AgentSDKError("Test service has no Context")
 

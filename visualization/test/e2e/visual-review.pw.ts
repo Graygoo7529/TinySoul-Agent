@@ -174,10 +174,52 @@ test("representative page visual review", async ({ page }) => {
   await shot(page, "07-trace-session-organize-light", organizeDialog.getByText("基线巡检与方案确认"));
   await organizeDialog.getByRole("button", { name: t("common.close"), exact: true }).click();
   await expect(organizeDialog).toHaveCount(0);
+  const openTraceAside = page.locator('aside[role="dialog"]');
+  if (await openTraceAside.count()) {
+    await openTraceAside.first().getByRole("button", { name: t("common.close"), exact: true }).click();
+    await expect(openTraceAside).toHaveCount(0);
+  }
 
+  // Verify idle Session Context drawer (`本轮最终语境`) and strictly 0px hover height jump.
+  await page.getByRole("button", { name: t("shell.context"), exact: true }).click();
+  const idleContextDrawer = page.locator('aside[role="dialog"]').first();
+  await expect(idleContextDrawer.getByText(t("context.stateFinal"))).toBeVisible({ timeout: BACKEND_WAIT });
+  await page.evaluate(async () => {
+    const finite = document
+      .getAnimations()
+      .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity);
+    await Promise.allSettled(finite.map((animation) => animation.finished));
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+  });
+  const telemetryCard = idleContextDrawer.getByRole("region", { name: t("context.windowHeading") });
+  const beforeHoverBox = await telemetryCard.boundingBox();
+  await idleContextDrawer.locator('[data-segment-id="home"]').hover();
+  await expect(idleContextDrawer.locator('[data-testid="context-hover-readout"]')).toBeVisible();
+  const duringHoverBox = await telemetryCard.boundingBox();
+  expect(duringHoverBox?.height).toBe(beforeHoverBox?.height);
+  await shot(page, "07b-context-final-hover-light", idleContextDrawer.locator('[data-testid="context-hover-readout"]'), false);
+  await idleContextDrawer.getByRole("button", { name: t("common.close"), exact: true }).click();
+  await expect(idleContextDrawer).toHaveCount(0);
+
+  // Verify bounded Conversation Outline (`ChatOutlineRail`) + dual-section floating preview card, and Composer ring popover.
+  const outlineRail = page.locator('[data-testid="chat-outline-rail"]');
+  await expect(outlineRail).toBeVisible({ timeout: BACKEND_WAIT });
+  await outlineRail.locator("[data-outline-turn]").nth(1).hover();
+  await shot(page, "07c-chat-outline-preview-light", page.locator('[data-testid="chat-outline-preview"]'), false);
+  await page.mouse.move(10, 10);
+
+  const ringButton = page.locator('[data-slot="context-usage-ring"] button');
+  await ringButton.hover();
+  await shot(page, "07d-composer-context-ring-light", page.locator('[data-testid="context-ring-popover"]'), false);
+  await page.mouse.move(10, 10);
+
+  // History button defaults to Today's conversations, with one-click navigation to All Days & Session Map.
   await page.getByRole("button", { name: t("shell.history"), exact: true }).click();
+  const todayHistory = page.getByRole("dialog", { name: t("history.todayTitle"), exact: true });
+  await shot(page, "08-history-today-light", todayHistory.getByRole("button", { name: t("history.allDays"), exact: true }));
+  await todayHistory.getByRole("button", { name: t("history.allDays"), exact: true }).click();
   const history = page.getByRole("dialog", { name: t("history.title"), exact: true });
-  await shot(page, "08-history-days-light", history.getByRole("button", { name: t("history.sessionMapDay") }).first());
+  await shot(page, "08b-history-days-light", history.getByRole("button", { name: t("history.sessionMapDay") }).first());
   await history.getByRole("button", { name: t("history.sessionMapDay") }).first().click();
   const sessionMap = page.getByRole("dialog", { name: t("history.sessionMap"), exact: true });
   await shot(page, "09-history-session-map-light", sessionMap.getByText("基线巡检与方案确认"));
@@ -219,7 +261,18 @@ test("representative page visual review", async ({ page }) => {
   await settingsNav.getByRole("button", { name: t("settings.page.actions.title"), exact: true }).click();
   await shot(page, "12-settings-actions-light", page.locator("h1", { hasText: t("settings.page.actions.title") }));
   await settingsNav.getByRole("button", { name: t("settings.page.plans.title"), exact: true }).click();
-  await shot(page, "13-settings-plans-light", page.locator("h1", { hasText: t("settings.page.plans.title") }));
+  await page.getByRole("button", { name: t("settings.newPlan"), exact: true }).first().click();
+  const createPlanModal = page.locator(".fixed").first();
+  await createPlanModal.getByLabel(t("settings.planName")).fill("标准对话方案");
+  await createPlanModal.locator('input[type="text"]').nth(1).fill("默认平衡推理与上下文窗口");
+  await createPlanModal.getByRole("button", { name: t("settings.savePlan"), exact: true }).click();
+  await shot(page, "13-settings-plans-light", page.getByText("标准对话方案").first());
+
+  // Also capture the Composer icon-only PresetEntry + PresetPopover with the newly saved plan.
+  await page.getByTitle(t("shell.chat"), { exact: true }).click();
+  await page.locator('[data-slot="preset-entry"] > button').click();
+  await shot(page, "13b-composer-preset-popover-light", page.getByText("标准对话方案").first(), false);
+  await page.keyboard.press("Escape");
 
   await page.getByTitle(t("shell.home"), { exact: true }).click();
   await expect(page.getByText(t("home.effectiveHint"))).toBeVisible();

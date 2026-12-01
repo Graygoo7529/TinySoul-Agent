@@ -187,5 +187,17 @@ export const chatMessages = {
   "chat.insertBeforeAnchor": "锚点前插入",
   "chat.insertAfterAnchor": "锚点后插入",
   "chat.composed": "生成长文",
-  "chat.converted": "文档转换"
+  "chat.converted": "文档转换",
+  "chat.outline.label": "会话大纲",
+  "chat.outline.openTodayHistory": "今日会话历史（共 {count} 轮）",
+  "chat.outline.openDayHistory": "当日会话目录 · {day}（共 {count} 轮）",
+  "chat.outline.historySubhint": "点击打开右侧会话列表与会话图",
+  "chat.outline.jumpLatest": "回到最新消息",
+  "chat.outline.atLatest": "已位于最新消息",
+  "chat.outline.noAnswerYet": "正在生成或执行中…",
+  "chat.outline.noOutput": "（暂无文本输出）",
+  "chat.planActiveMatch": "当前生效",
+  "chat.planCustomState": "自定义配置",
+  "chat.planCurrentLabel": "当前：{name}",
+  "chat.planTooltipMatched": "运行方案 · 当前匹配：{name}"
 } as const;

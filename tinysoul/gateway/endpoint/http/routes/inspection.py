@@ -14,6 +14,7 @@ from ..schemas import (
     JobDetailResponse,
     JobOutputResponse,
     PageResponse,
+    SessionContextOverviewResponse,
 )
 
 
@@ -88,6 +89,41 @@ def register_inspection_routes(app: FastAPI, engine: EndpointEngine) -> None:
     ):
         return await engine.inspection.turn_interactions(
             request_id, PageOptions(continuation, limit, max_chars)
+        )
+
+    @app.get(
+        "/v2/context/session",
+        response_model=SessionContextOverviewResponse,
+        response_model_exclude_unset=True,
+    )
+    async def session_context():
+        return await engine.inspection.session_context_overview()
+
+    @app.get(
+        "/v2/context/session/segments/{segment_id}",
+        response_model=ContextMessagesResponse,
+        response_model_exclude_none=True,
+        response_model_exclude_unset=True,
+    )
+    async def session_context_segment(
+        segment_id: str,
+        continuation: str | None = None,
+        max_chars: int = DEFAULT_PAGE_CHARS,
+    ):
+        return await engine.inspection.session_context_segment(
+            segment_id, PageOptions(continuation, max_chars=max_chars)
+        )
+
+    @app.get(
+        "/v2/context/session/background",
+        response_model=PageResponse,
+        response_model_exclude_unset=True,
+    )
+    async def session_context_background(
+        continuation: str | None = None, max_chars: int = DEFAULT_PAGE_CHARS
+    ):
+        return await engine.inspection.session_context_background(
+            PageOptions(continuation, max_chars=max_chars)
         )
 
     @app.get(

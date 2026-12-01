@@ -19,6 +19,8 @@ interface InspectorState {
   pop: () => void;
   /** Replace the whole stack (e.g. opening an unrelated resource). */
   open: (entry: InspectorEntry) => void;
+  /** Replace the whole stack with a pre-built multi-level path. */
+  openStack: (entries: InspectorEntry[]) => void;
   /** Close the drawer entirely. */
   close: () => void;
 }
@@ -34,5 +36,6 @@ export const useInspectorStore = create<InspectorState>()((set) => ({
         : state,
     ),
   open: (entry) => set({ entries: [entry] }),
+  openStack: (entries) => set({ entries }),
   close: () => set({ entries: [] }),
 }));

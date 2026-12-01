@@ -12,8 +12,8 @@ import { asObject, asString } from "../trace/model/facts";
 import type { MarkdownOrigin } from "../../components/markdown/codeBlockRegistry";
 
 /** Read installed content or its immutable completion snapshot, never Home.read_top. */
-export function BackgroundPanel({ epoch, turnId, day, active, committed, reflection = false, owner }: {
-  epoch: number; turnId: string; day: string; active: boolean; committed: boolean; reflection?: boolean; owner: "home" | "memory";
+export function BackgroundPanel({ epoch, turnId, day, active, committed, reflection = false, sessionContext = false, owner }: {
+  epoch: number; turnId: string; day: string; active: boolean; committed: boolean; reflection?: boolean; sessionContext?: boolean; owner: "home" | "memory";
 }) {
   const { t } = useI18n();
   const generation = useConnectionStore((s) => s.contextGeneration);
@@ -26,13 +26,16 @@ export function BackgroundPanel({ epoch, turnId, day, active, committed, reflect
     const clients = contextClients(epoch);
     void drainPages<BackgroundResource, BackgroundPage>((continuation) => {
       const params = { max_chars: 65536, ...(continuation ? { continuation } : {}) };
+      if (sessionContext) {
+        return clients.context.sessionBackground(params, { signal: controller.signal });
+      }
       return active ? clients.context.background(requestIdForTurn(turnId), params, { signal: controller.signal })
         : clients.session.background(turnId, { ...params, day }, { signal: controller.signal });
     }, { signal: controller.signal }).then((result) => {
       if (!controller.signal.aborted) { setData({ items: result.items, available: result.pages[0].snapshot_available, source: result.pages[0].source }); setError(null); }
     }).catch((reason: unknown) => { if (!controller.signal.aborted) setError(errorMessage(reason)); });
     return () => controller.abort();
-  }, [epoch, turnId, day, active, committed, reflection, active ? generation : 0]);
+  }, [epoch, turnId, day, active, committed, reflection, sessionContext, active ? generation : 0]);
   const resources = data?.items.filter((item) => item.owner === owner) ?? [];
   return <div className="space-y-3" data-background-source={data?.source}>
     <div className="text-[11px] text-fg-faint">{reflection && !active ? t("context.reflectionRetained") : data?.source === "session" ? t("context.sessionBackground") : t("context.loadedThisTurn")}</div>

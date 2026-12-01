@@ -6,7 +6,11 @@ Chat 以 c479ca0 的主对话体验为视觉基线，并使用 v2 的正式 Sess
 
 `ChatView` 在当前日显示一条连续的阅读流：已完成的 User Turn 按时间顺序排列，当前活动 Turn 接在末尾。`turnController.refreshSessionTurns` 读完 `/v2/session/turns` 的目录分页，再读取每个 Turn 的正式 Session 投影；不可变的已完成正文在同一连接内复用。列表按 Turn ID 去重并稳定挂载同一组件，正式交互从活动投影切换到 Session 时不重新挂载回答或 Activity；刷新或重新连接仍从 owner 恢复正文。
 
-历史日仍使用独立的历史浏览入口。历史 Turn 是只读投影，不能在其中写入 Action 或 Context。
+顶栏右侧认知工作区按从左到右统一排列为 `语境 → 历史 → 整理` 等高图文按钮，与宿主重启/退出操作分隔。「历史」默认打开今日会话列表（栈底保留「全部日期」一键切换）：点击今日已提交轮次时，不切换为孤立单轮只读页，而是收起抽屉并在主实时连续流中平滑锚定高亮该轮；打开归档日或点击旧日任意轮次时，按时间正序挂载整日连续只读流（先由 `/v2/session/turns?day=` 生成整日骨架，优先并发水合锚点邻域轮次，其余远端轮次随视口滚动经 `IntersectionObserver` 懒水合），不能在其中写入 Action 或 Context。
+
+当当前展示日包含至少两轮用户对话且主对话容器宽度充足（`@container >= 900px`）时，视口右缘呈现有界的「会话大纲」（`ChatOutlineRail`）：中间最多展示 10 条对话横线刻度（按视口阅读基准线 `readingY` 判定当前轮，指针进入大纲期间锁定切片下标防止跳动），最顶槽一键弹出当日会话历史列表，最底槽回归最新消息；悬停任一刻度在左侧平滑浮现上下双段式提问/回答预览卡，点击即平滑锚定。
+
+输入框（`Composer`）右下角工具栏由 `ContextUsageRing` 占用环、纯图标 `PresetEntry`（`SlidersHorizontal` 附当前匹配状态微点）与发送/停止按钮组成：占用环经共享单飞状态消费 `/v2/context/session`（刚启动未对话时显示干净空轨圆环，运行或空闲终态按阈值变色并支持悬停迷你构成浮层，点击开关会话语境抽屉）。
 
 Reflection 使用 Agent 保留句柄目录补入当天阅读流。已完成的整理按完成时间插入 Session 提交时间之间，当前根工作位于完成记录之后，待执行请求按受理顺序排列。执行日决定归属，Memory 的目标日只说明整理来源。目录超过保留窗口或 Agent 重启后，不承诺恢复已淘汰的整理，Observation 仅供留存 Trace 查看。
 
@@ -54,11 +58,9 @@ Details 的 Activity 恢复倒序、时间、All/Thinking/Actions/Context/Errors
 
 ## Context Inspector
 
-Chat 右上角 Context Inspector 提供四个子页：当前 Context、Session map、已加载 Home、已加载 Memory。当前 Context 总览将 `GET /v2/requests/{request_id}/context` 映射为统一的 `WindowModel`（`live`），经 `ContextWindowBreakdown` 呈现真实比例的参考窗口条（含斜纹预留区、压缩触发刻线与悬停即时读数芯片）、相对尺度的已用内容构成细条（非零段保留最小可读宽度），以及按 Background / Trace / Working 分组的段本地化名称、预算模式、双水位迷你条（带分隔缝的受保护基线、当前占用与回收目标刻线）、无歧义 `[基线 X]` 胶囊与动态配额读数、占已用内容比例、压缩摘要、空段折叠与配置定位入口；Reflection 情景标明对应情景徽章。进入单段面板后沿用同一池权重分母、预算水位条与基线胶囊摘要，并查看已加载引用（含 `memory:current` 活动记忆读取）与渐进披露正文。Home/Memory 子页共用 background 页读取，活动 Turn 显示已安装内容，完成后显示 Session 中的结束快照并标明来源；无活动 Turn 时可读取最近会话。Session map 与详情面板对后端稳定分组引用与关联提示做本地化映射，同日引用统一简化为日内序号，下级内容已包含成员轮次条目时解释卡内不再重复罗列裸引用芯片。标题、ref 和短正文直接呈现，长正文就地展开，子页切换保留展开状态。它不会调用 `read_top`，也不会改变 Agent 的 Context 或 Home/Memory owner 状态。
+顶栏「语境」与输入框右下角占用环统一打开会话语境抽屉（`ContextInspectorPanel`），顶部采用单行三项 `SegmentedControl`：**会话语境 | 已加载 Home | 已加载 Memory**，始终默认打开「会话语境」，不包含历史追溯或跳转会话历史的入口。会话语境总览消费 `GET /v2/context/session`，在活动 User Turn 期间呈现实时语境（支持按需刷新），空闲时呈现本代当日最新已完成 User Turn 的最终语境快照，刚启动尚未对话时呈现清晰空态；数据映射为统一的 `WindowModel`（`live`），经 `ContextWindowBreakdown` 呈现真实比例的参考窗口条（斜纹预留区、压缩触发刻线，以及下方固定单行高度双层交叉淡入的悬停即时遥测条，配合跨间隙平滑悬停交接保证零布局跳动）、相对尺度的已用内容构成细条、按 Background / Trace / Working 分组的段预算水位条、无歧义 `[基线 X]` 胶囊与配置定位入口。进入单段面板后沿用同一池权重分母读取 `/v2/context/session/segments/{segment_id}` 的已装载消息正文。已加载 Home / Memory 子页优先读取会话语境背景快照，当前进程尚未对话但当日已有已提交会话时回退读取 Session 背景快照；标题、ref 和短正文直接呈现，长正文就地展开，不会调用 `read_top`，也不会改变 Agent 的 Context 或 Home/Memory owner 状态。
 
-抽屉打开时绑定 Turn 和日期，Session map 使用同一来源日；当前 Context 总览不把历史快照解释成活动语境。旧 Session 没有背景正文时明确提示，不能重新读当前文件冒充旧正文。Markdown 链接保留资源、日期与 Turn 来源。
-
-Reflection 结束后不读取 User Session 背景作为替代；已打开面板仅保留最近实际读取的内容，模型请求当时的 Context 从 Details 查看。Memory 整理的 Session map 绑定并标明 target_day，执行日与来源日分开。
+对于运行观察或整理轮的显式单请求检视，`ContextOverviewPanel` 仍通过 `GET /v2/requests/{request_id}/context` 按请求身份读取并标明 Reflection 情景徽章；Reflection 结束后不读取 User Session 背景作为替代。Session map 统一由「历史」抽屉与归档横幅承载，对稳定分组引用与关联提示做本地化映射，同日引用统一简化为日内序号，下级内容已包含成员轮次条目时解释卡内不再重复罗列裸引用芯片。Markdown 链接保留资源、日期与 Turn 来源。
 
 ## 渲染和交互
 

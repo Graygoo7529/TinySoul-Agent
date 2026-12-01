@@ -5,8 +5,10 @@ from __future__ import annotations
 from .budget import SegmentBudgetSpec
 from .config import DEFAULT_TRACE_BUDGET, PLAN_BUDGET_CONFIG
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field, replace
-from datetime import date
+from datetime import date, datetime, timezone
+from typing import Literal
 from uuid import uuid4
 
 from tinysoul.infra.concurrency import CleanupDiagnostic
@@ -224,6 +226,18 @@ class ContextSignalBatch:
         object.__setattr__(self, "signals", signals)
 
 
+@dataclass(frozen=True)
+class RetainedContextSnapshot:
+    """Single-slot in-memory projection of the latest finalized Turn Context."""
+
+    turn_id: str
+    day: date | None
+    captured_at: str
+    overview: JsonObject
+    segments: Mapping[str, tuple[JsonObject, ...]]
+    background: tuple[JsonObject, ...] | None
+
+
 class ContextEngine:
     """Assembled context module entry point for loop integration."""
 
@@ -276,6 +290,7 @@ class ContextEngine:
         )
         self._inputs_segment = InputsSegment()
         self._turn_id = ""
+        self._retained: RetainedContextSnapshot | None = None
         for registration in registrations:
             self.register_segment(registration)
 
@@ -1092,6 +1107,126 @@ class ContextEngine:
             prompt_text.UNKNOWN_INSTALLED_SEGMENT,
         )
 
+    def clear_retained(self) -> None:
+        """Drop the retained single-slot snapshot on day rollover."""
+        self._retained = None
+
+    async def release_day(self) -> tuple[CleanupDiagnostic, ...]:
+        self._retained = None
+        return ()
+
+    def _capture_retained_snapshot(self) -> RetainedContextSnapshot | None:
+        if not self._turn_id or self._segments is None:
+            return None
+        overview = self.installed_overview()
+        projections = self._segments.render()
+        segments: dict[str, tuple[JsonObject, ...]] = {}
+        offset = 0
+        for projection in projections:
+            segments[projection.descriptor.id] = tuple(
+                to_json_object(
+                    {
+                        "message_index": offset + index,
+                        "message": message_projection(message),
+                    }
+                )
+                for index, message in enumerate(projection.messages)
+            )
+            offset += len(projection.messages)
+        background_items = background_projection(self._segments.seal())
+        return RetainedContextSnapshot(
+            turn_id=self._turn_id,
+            day=self._search_day,
+            captured_at=datetime.now(timezone.utc).isoformat(),
+            overview=overview,
+            segments=segments,
+            background=(
+                tuple(to_json_object(item) for item in background_items)
+                if background_items is not None
+                else None
+            ),
+        )
+
+    def session_overview(
+        self, *, day: date | None = None
+    ) -> tuple[Literal["active", "final"], str, JsonObject] | None:
+        if (
+            self._turn_id
+            and self._segments is not None
+            and (day is None or self._search_day == day)
+        ):
+            return (
+                "active",
+                datetime.now(timezone.utc).isoformat(),
+                self.installed_overview(),
+            )
+        if self._retained is not None and (day is None or self._retained.day == day):
+            return ("final", self._retained.captured_at, self._retained.overview)
+        return None
+
+    def session_segment(
+        self,
+        segment_id: str,
+        page: PageOptions = PageOptions(),
+        *,
+        day: date | None = None,
+    ) -> JsonObject:
+        if (
+            self._turn_id
+            and self._segments is not None
+            and (day is None or self._search_day == day)
+        ):
+            return {"state": "active", **self.installed_segment(segment_id, page)}
+        if self._retained is not None and (day is None or self._retained.day == day):
+            messages = self._retained.segments.get(segment_id)
+            if messages is None:
+                raise ContextInspectRequestError(
+                    ContextInspectFailureReason.UNKNOWN_REF,
+                    prompt_text.UNKNOWN_INSTALLED_SEGMENT,
+                )
+            return page.render(
+                messages,
+                owner="context",
+                ref=f"{self._retained.turn_id}:{segment_id}",
+                item_field="messages",
+                base={
+                    "turn_id": self._retained.turn_id,
+                    "segment_id": segment_id,
+                    "state": "final",
+                },
+            )
+        raise ContextContractError("Context segments are unavailable")
+
+    def session_background(
+        self,
+        page: PageOptions = PageOptions(),
+        *,
+        day: date | None = None,
+    ) -> JsonObject:
+        if (
+            self._turn_id
+            and self._segments is not None
+            and (day is None or self._search_day == day)
+        ):
+            return {"state": "active", **self.installed_background(page)}
+        if self._retained is not None and (day is None or self._retained.day == day):
+            items = self._retained.background
+            return page.render(
+                items or (),
+                owner="context",
+                ref=f"{self._retained.turn_id}:background",
+                base={
+                    "turn_id": self._retained.turn_id,
+                    "day": (
+                        self._retained.day.isoformat() if self._retained.day else None
+                    ),
+                    "source": "installed",
+                    "snapshot_available": items is not None,
+                    "state": "final",
+                },
+            )
+        raise ContextContractError("Context segments are unavailable")
+
     def current_facts(self) -> ContextTurnFacts:
         """Capture on the event loop; owners may then read this value off-loop."""
         self._require_turn()
@@ -1136,6 +1271,7 @@ class ContextEngine:
                 if key not in self._core_descriptors
             },
         )
+        self._retained = self._capture_retained_snapshot()
         self._turn_id = ""
         return completion
 
@@ -1144,6 +1280,8 @@ class ContextEngine:
 
         if not self._turn_id:
             return
+        if self._segments is not None:
+            self._retained = None
         self._turn_id = ""
 
     def _require_turn(self) -> None:

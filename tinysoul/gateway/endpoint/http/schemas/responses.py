@@ -196,6 +196,25 @@ class ContextOverviewResponse(ContractResponse):
     )
 
 
+type SessionContextState = Literal["active", "final", "empty"]
+
+
+class SessionContextOverviewResponse(ContractResponse):
+    available: bool
+    state: SessionContextState
+    generation_id: str
+    scenario: ContextScenario
+    day: str | None = None
+    captured_at: str | None = None
+    turn_id: str | None = None
+    measurement: str | None = None
+    window: ContextWindowResponse | None = None
+    segments: list[ContextSegmentResponse] = Field(default_factory=list)
+    resolved_references: dict[str, ResourceLocatorResponse] = Field(
+        default_factory=dict
+    )
+
+
 class PageResponse(ContractResponse):
     ref: str | None = None
     kind: str | None = None

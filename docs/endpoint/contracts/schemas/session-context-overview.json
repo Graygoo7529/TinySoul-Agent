@@ -1,0 +1,503 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "CompactionResponse": {
+      "additionalProperties": true,
+      "properties": {
+        "compressed": {
+          "title": "Compressed",
+          "type": "boolean"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        },
+        "baseline_tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Baseline Tokens"
+        },
+        "dynamic_tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Dynamic Tokens"
+        }
+      },
+      "required": [
+        "compressed",
+        "summary",
+        "baseline_tokens",
+        "dynamic_tokens"
+      ],
+      "title": "CompactionResponse",
+      "type": "object"
+    },
+    "ContextScenario": {
+      "enum": [
+        "user",
+        "home_reflection",
+        "memory_reflection"
+      ],
+      "type": "string"
+    },
+    "ContextSegmentResponse": {
+      "additionalProperties": true,
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "owner": {
+          "title": "Owner",
+          "type": "string"
+        },
+        "slot": {
+          "title": "Slot",
+          "type": "string"
+        },
+        "shape": {
+          "title": "Shape",
+          "type": "string"
+        },
+        "order": {
+          "title": "Order",
+          "type": "integer"
+        },
+        "capabilities": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Capabilities",
+          "type": "array"
+        },
+        "tokens": {
+          "title": "Tokens",
+          "type": "integer"
+        },
+        "budget": {
+          "$ref": "#/$defs/SegmentBudgetResponse"
+        },
+        "compaction": {
+          "$ref": "#/$defs/CompactionResponse"
+        },
+        "root_refs": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Root Refs",
+          "type": "array"
+        },
+        "chars": {
+          "default": 0,
+          "title": "Chars",
+          "type": "integer"
+        },
+        "image_bytes": {
+          "default": 0,
+          "title": "Image Bytes",
+          "type": "integer"
+        },
+        "available_refs": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Available Refs",
+          "type": "array"
+        },
+        "loaded_refs": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Loaded Refs",
+          "type": "array"
+        },
+        "protected_refs": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Protected Refs",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "owner",
+        "slot",
+        "shape",
+        "order",
+        "tokens",
+        "budget",
+        "compaction"
+      ],
+      "title": "ContextSegmentResponse",
+      "type": "object"
+    },
+    "ContextWindowResponse": {
+      "additionalProperties": true,
+      "properties": {
+        "reference_window_tokens": {
+          "title": "Reference Window Tokens",
+          "type": "integer"
+        },
+        "trigger_ratio": {
+          "title": "Trigger Ratio",
+          "type": "number"
+        },
+        "target_ratio": {
+          "title": "Target Ratio",
+          "type": "number"
+        },
+        "trigger_tokens": {
+          "title": "Trigger Tokens",
+          "type": "integer"
+        },
+        "reserved_overhead_tokens": {
+          "title": "Reserved Overhead Tokens",
+          "type": "integer"
+        },
+        "fixed_baseline_tokens": {
+          "title": "Fixed Baseline Tokens",
+          "type": "integer"
+        },
+        "elastic_pool_tokens": {
+          "title": "Elastic Pool Tokens",
+          "type": "integer"
+        },
+        "used_message_tokens": {
+          "title": "Used Message Tokens",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "reference_window_tokens",
+        "trigger_ratio",
+        "target_ratio",
+        "trigger_tokens",
+        "reserved_overhead_tokens",
+        "fixed_baseline_tokens",
+        "elastic_pool_tokens",
+        "used_message_tokens"
+      ],
+      "title": "ContextWindowResponse",
+      "type": "object"
+    },
+    "ResourceLocatorResponse": {
+      "additionalProperties": true,
+      "properties": {
+        "ref": {
+          "title": "Ref",
+          "type": "string"
+        },
+        "day": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Day"
+        },
+        "turn_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Turn Id"
+        },
+        "view": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "View"
+        }
+      },
+      "required": [
+        "ref"
+      ],
+      "title": "ResourceLocatorResponse",
+      "type": "object"
+    },
+    "SegmentBudgetConfigResponse": {
+      "additionalProperties": true,
+      "properties": {
+        "mode": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Mode"
+        },
+        "pool_share": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pool Share"
+        },
+        "min_tokens": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min Tokens"
+        },
+        "max_tokens": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Tokens"
+        },
+        "target_ratio": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Target Ratio"
+        }
+      },
+      "title": "SegmentBudgetConfigResponse",
+      "type": "object"
+    },
+    "SegmentBudgetResponse": {
+      "additionalProperties": true,
+      "properties": {
+        "mode": {
+          "enum": [
+            "fixed",
+            "pool_share",
+            "exempt_unbounded"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "pool_share": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Pool Share"
+        },
+        "target_ratio": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Target Ratio"
+        },
+        "global_reclaim": {
+          "title": "Global Reclaim",
+          "type": "boolean"
+        },
+        "config": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SegmentBudgetConfigResponse"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "effective_max_tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Effective Max Tokens"
+        },
+        "target_tokens": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Target Tokens"
+        }
+      },
+      "required": [
+        "mode",
+        "pool_share",
+        "target_ratio",
+        "global_reclaim",
+        "config",
+        "effective_max_tokens",
+        "target_tokens"
+      ],
+      "title": "SegmentBudgetResponse",
+      "type": "object"
+    },
+    "SessionContextState": {
+      "enum": [
+        "active",
+        "final",
+        "empty"
+      ],
+      "type": "string"
+    }
+  },
+  "additionalProperties": true,
+  "properties": {
+    "available": {
+      "title": "Available",
+      "type": "boolean"
+    },
+    "state": {
+      "$ref": "#/$defs/SessionContextState"
+    },
+    "generation_id": {
+      "title": "Generation Id",
+      "type": "string"
+    },
+    "scenario": {
+      "$ref": "#/$defs/ContextScenario"
+    },
+    "day": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Day"
+    },
+    "captured_at": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Captured At"
+    },
+    "turn_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Turn Id"
+    },
+    "measurement": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Measurement"
+    },
+    "window": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ContextWindowResponse"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "segments": {
+      "items": {
+        "$ref": "#/$defs/ContextSegmentResponse"
+      },
+      "title": "Segments",
+      "type": "array"
+    },
+    "resolved_references": {
+      "additionalProperties": {
+        "$ref": "#/$defs/ResourceLocatorResponse"
+      },
+      "title": "Resolved References",
+      "type": "object"
+    }
+  },
+  "required": [
+    "available",
+    "state",
+    "generation_id",
+    "scenario"
+  ],
+  "title": "SessionContextOverviewResponse",
+  "type": "object"
+}

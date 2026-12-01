@@ -75,5 +75,10 @@ export const historyMessages = {
   "history.observedOrderClue": "输入可见时机、行动与事件",
   "history.eventOrDecision": "事件或决策",
   "history.userAppend": "追加输入",
-  "history.userReplyPrefix": "你的回复：{rest}"
+  "history.userReplyPrefix": "你的回复：{rest}",
+  "history.allDays": "全部日期",
+  "history.todayTitle": "今日会话",
+  "history.openFullDay": "浏览整日对话",
+  "history.turnCount": "共 {count} 轮",
+  "history.loadingDayStream": "正在加载整日对话…"
 } as const;

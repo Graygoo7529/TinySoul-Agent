@@ -10,12 +10,41 @@ import type {
   ContextMessagesPage,
   ContextOverview,
   DisclosurePage,
+  SessionContextOverview,
 } from "../types";
 import type { RequestOptions, V2Transport } from "../transport";
 import type { ContinuationParams } from "./paging";
 
 export class ContextClient {
   constructor(private readonly transport: V2Transport) {}
+
+  /** GET /v2/context/session — user session context (active, final, or empty). */
+  sessionOverview(options?: RequestOptions): Promise<SessionContextOverview> {
+    return this.transport.get<SessionContextOverview>("/context/session", options);
+  }
+
+  /** GET /v2/context/session/segments/{segment_id} — active or final segment messages. */
+  sessionSegment(
+    segmentId: string,
+    params?: ContinuationParams,
+    options?: RequestOptions,
+  ): Promise<ContextMessagesPage & { state?: "active" | "final" }> {
+    return this.transport.get<ContextMessagesPage & { state?: "active" | "final" }>(
+      `/context/session/segments/${encodeURIComponent(segmentId)}`,
+      { ...options, query: { ...params } },
+    );
+  }
+
+  /** GET /v2/context/session/background — active or final installed Heap snapshot. */
+  sessionBackground(
+    params?: ContinuationParams,
+    options?: RequestOptions,
+  ): Promise<BackgroundPage & { state?: "active" | "final" }> {
+    return this.transport.get<BackgroundPage & { state?: "active" | "final" }>(
+      "/context/session/background",
+      { ...options, query: { ...params } },
+    );
+  }
 
   background(requestId: string, params?: ContinuationParams, options?: RequestOptions): Promise<BackgroundPage> {
     return this.transport.get<BackgroundPage>(`/requests/${encodeURIComponent(requestId)}/context/background`,

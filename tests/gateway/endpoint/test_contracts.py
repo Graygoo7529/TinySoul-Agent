@@ -44,6 +44,7 @@ CONTRACT_MODELS: dict[str, type[BaseModel]] = {
     "runtime-status": responses.RuntimeStatusResponse,
     "command-receipt": responses.CommandReceiptResponse,
     "context-overview": responses.ContextOverviewResponse,
+    "session-context-overview": responses.SessionContextOverviewResponse,
     "context-layout": responses.ContextLayoutResponse,
     "context-messages": responses.ContextMessagesResponse,
     "resource-locator": responses.ResourceLocatorResponse,
@@ -66,6 +67,7 @@ CONTRACT_MODELS: dict[str, type[BaseModel]] = {
 EXAMPLE_SCHEMAS = {
     "runtime-status": "runtime-status",
     "context-overview": "context-overview",
+    "session-context-overview": "session-context-overview",
     "config-context": "context-layout",
     "context-trace-page": "page",
     "context-messages": "context-messages",
@@ -121,6 +123,16 @@ def test_examples_validate_and_core_envelopes_reject_empty_objects() -> None:
     for name in ("page", "search-page", "turn-snapshot", "configuration", "job-output"):
         schema = _load(ROOT / "schemas" / f"{name}.json")
         assert list(Draft202012Validator(schema).iter_errors({}))
+    _validate(
+        "session-context-overview",
+        {
+            "available": False,
+            "state": "empty",
+            "generation_id": "generation_empty",
+            "scenario": "user",
+            "day": "2026-11-30",
+        },
+    )
     question = _load(ROOT / "examples/turn-waiting.json")["question"]
     assert isinstance(question, dict)
     QuestionContent.from_json(question)
@@ -561,6 +573,10 @@ async def collect_contract_responses(root: Path) -> dict[str, JsonObject]:
             samples["turn-finished"] = await get("/v2/requests/contract-turn")
             assert samples["turn-finished"]["result"] == result.to_json()
             assert result.to_json()["status"] == "answered"
+            samples["session-context-overview"] = await get("/v2/context/session")
+            assert samples["session-context-overview"]["available"] is True
+            assert samples["session-context-overview"]["state"] == "final"
+            assert samples["session-context-overview"]["turn_id"] == handle.turn_id
             # Completion persists the installed content. Reading it later does
             # not reopen Home, even after the runtime overlay has changed.
             await agent.services.get(HomeService).write_top(

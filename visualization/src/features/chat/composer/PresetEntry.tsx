@@ -1,21 +1,23 @@
 import { useI18n } from "../../../i18n";
 
 /**
- * The Composer run-plan quick entry (implementation plan §5.2).
+ * The Composer run-plan quick entry.
  *
- * Lists every plan with its current declaration match and stored content.
- * Settings and chat share the same comparison and draft confirmation flow.
- * Applying a plan and starting a turn remain separate actions.
+ * Compact icon-only trigger (`SlidersHorizontal`, distinct from TopBar's
+ * Context `Layers` icon) with a match status micro-dot, opening a refined
+ * popover that shares the same comparison and draft confirmation flow as
+ * `Settings → 运行方案`.
  */
 
 import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
+  Check,
   ChevronDown,
-  ChevronUp,
-  Layers,
+  ChevronRight,
   Loader2,
   Settings2,
+  SlidersHorizontal,
 } from "lucide-react";
 
 import type { Preset, PresetSummary } from "../../../api/v2/types";
@@ -33,10 +35,15 @@ import { usePresetApplyFlow } from "../../settings/presets/PresetApplyDialog";
 import {
   decodePresetDefinition,
   parseValidationIssues,
+  presetScopes,
 } from "../../settings/presets/presetsModel";
-import { PresetContent } from "../../settings/presets/PresetChanges";
+import { PresetChanges, PresetContent } from "../../settings/presets/PresetChanges";
 
-export function PresetEntry() {
+export function PresetEntry({
+  onOpenChange,
+}: {
+  onOpenChange?: (open: boolean) => void;
+} = {}) {
   const { t } = useI18n();
   const phase = useConnectionStore((s) => s.phase);
   const clients = useConnectionStore((s) => s.clients);
@@ -46,35 +53,62 @@ export function PresetEntry() {
   const presets = useConfigDraftStore((s) => s.presets);
   const [open, setOpen] = useState(false);
 
-  // Lazy config definitions shared with the settings pages; one load per
-  // connection (see ensureConfigLoaded).
   useEffect(() => {
     if (clients !== null) ensureConfigLoaded(clients);
   }, [clients]);
 
+  const updateOpen = (next: boolean | ((prev: boolean) => boolean)) => {
+    setOpen((prev) => {
+      const value = typeof next === "function" ? next(prev) : next;
+      onOpenChange?.(value);
+      return value;
+    });
+  };
+
   if (!connected) return null;
+
+  const matched = presets?.find((item) => item.matches_current) ?? null;
+  const matchedHasIssues =
+    matched !== null && parseValidationIssues(matched.validation_issues).length > 0;
+  const buttonTitle = matched
+    ? t("chat.planTooltipMatched", { name: matched.name })
+    : t("settings.overview.runPlans");
 
   return (
     <div data-slot="preset-entry" className="relative">
       <button
         type="button"
-        title={t("settings.overview.runPlans")}
-        onClick={() => setOpen((value) => !value)}
-        className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-bg-elev px-2.5 text-[11.5px] font-medium text-fg-muted transition-colors hover:border-line-strong hover:text-fg"
+        title={buttonTitle}
+        aria-label={t("settings.overview.runPlans")}
+        aria-expanded={open}
+        onClick={() => updateOpen((value) => !value)}
+        className={`relative inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors ${
+          open
+            ? "border-accent/40 bg-accent-soft text-accent"
+            : "border-line bg-bg-elev text-fg-muted hover:border-line-strong hover:text-fg"
+        }`}
       >
         {loadPhase === "loading" && presets === null ? (
-          <Loader2 size={12} className="animate-spin-slow" />
+          <Loader2 size={14} className="animate-spin-slow" />
         ) : (
-          <Layers size={12} />
+          <SlidersHorizontal size={14} />
         )}
-        <span className="max-w-28 truncate">{t("settings.overview.runPlans")}</span>
-        <ChevronUp size={11} className={open ? "rotate-180 transition-transform" : "transition-transform"} />
+        {matched !== null && (
+          <span
+            data-testid="preset-match-dot"
+            aria-hidden="true"
+            className={`absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full ring-2 ring-bg-elev ${
+              matchedHasIssues ? "bg-warning" : "bg-success"
+            }`}
+          />
+        )}
       </button>
       {open && (
         <PresetPopover
           presets={presets ?? []}
+          matched={matched}
           loadError={loadError}
-          onClose={() => setOpen(false)}
+          onClose={() => updateOpen(false)}
         />
       )}
     </div>
@@ -83,10 +117,12 @@ export function PresetEntry() {
 
 function PresetPopover({
   presets,
+  matched,
   loadError,
   onClose,
 }: {
   presets: PresetSummary[];
+  matched: PresetSummary | null;
   loadError: string | null;
   onClose: () => void;
 }) {
@@ -105,7 +141,6 @@ function PresetPopover({
     onClose();
   }
 
-  // Dismiss on Escape and on outside pointer-down.
   useEffect(() => {
     if (previewing) return;
     const onKey = (event: KeyboardEvent) => {
@@ -128,30 +163,48 @@ function PresetPopover({
   return (
     <div
       ref={rootRef}
-      className="absolute right-0 bottom-full z-(--z-drawer) mb-2 w-84 max-w-[calc(100vw-2rem)] rounded-xl border border-line bg-bg-elev shadow-pop"
+      className="glass-elev absolute right-0 bottom-full z-(--z-drawer) mb-2 w-88 max-w-[calc(100vw-2rem)] rounded-xl border border-line shadow-pop"
     >
       <div className="flex items-center gap-2 border-b border-line px-3.5 py-2.5">
-        <span className="min-w-0 flex-1 text-[12.5px] font-semibold">
-          {t("settings.overview.runPlans")}</span>
+        <SlidersHorizontal size={13} className="shrink-0 text-accent" />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <span className="truncate text-[12.5px] font-semibold text-fg">
+              {t("settings.overview.runPlans")}
+            </span>
+            {presets.length > 0 && (
+              <span className="truncate text-[10.5px] text-fg-faint">
+                ·{" "}
+                {matched
+                  ? t("chat.planCurrentLabel", { name: matched.name })
+                  : t("chat.planCustomState")}
+              </span>
+            )}
+          </div>
+        </div>
         <Button variant="ghost" size="xs" onClick={() => goToSettings("plans")}>
-          <Settings2 size={12} /> {t("settings.overview.managePlans")}</Button>
+          <Settings2 size={12} /> {t("settings.overview.managePlans")}
+        </Button>
       </div>
 
       {blocker !== null && (
-        <div className="border-b border-line px-3.5 py-2 text-[11px] leading-4 text-fg-faint">
-          {t("chat.planApplyFailed")}{blocker}
+        <div className="border-b border-line bg-bg-sunken/50 px-3.5 py-2 text-[11px] leading-4 text-fg-faint">
+          {t("chat.planApplyFailed")}
+          {blocker}
         </div>
       )}
       {loadError !== null && (
-        <div className="border-b border-line px-3.5 py-2 text-[11px] leading-4 text-warning">
-          {t("chat.configRefreshFailed")}{loadError}
+        <div className="border-b border-line bg-warning-soft/50 px-3.5 py-2 text-[11px] leading-4 text-warning">
+          {t("chat.configRefreshFailed")}
+          {loadError}
         </div>
       )}
 
-      <div className="max-h-72 overflow-y-auto p-1.5">
+      <div className="max-h-80 space-y-1 overflow-y-auto p-2">
         {presets.length === 0 ? (
-          <div className="px-2.5 py-3 text-[12px] text-fg-muted">
-            {t("chat.noPlans")}</div>
+          <div className="rounded-lg border border-dashed border-line px-3 py-4 text-center text-[12px] text-fg-muted">
+            {t("chat.noPlans")}
+          </div>
         ) : (
           presets.map((preset) => (
             <PresetPopoverRow
@@ -193,9 +246,18 @@ function PresetPopoverRow({
   const { t } = useI18n();
   const issueCount = parseValidationIssues(preset.validation_issues).length;
   const applicable = applyDisabledReason === null && issueCount === 0;
+  const scopes = presetScopes(preset);
 
   return (
-    <div className="rounded-lg px-2 py-1.5 transition-colors hover:bg-hover">
+    <div
+      className={`rounded-lg border px-2.5 py-2 transition-colors ${
+        preset.matches_current
+          ? "border-success/35 bg-success-soft/25"
+          : expanded
+            ? "border-line-strong bg-bg-elev"
+            : "border-transparent hover:border-line hover:bg-hover/60"
+      }`}
+    >
       <div className="flex items-center gap-2">
         <button
           type="button"
@@ -204,37 +266,51 @@ function PresetPopoverRow({
           title={expanded ? t("chat.hidePlanDetails") : t("settings.planContent")}
         >
           {expanded ? (
-            <ChevronDown size={12} className="shrink-0 text-fg-faint" />
+            <ChevronDown size={13} className="shrink-0 text-accent" />
           ) : (
-            <ChevronUp size={12} className="shrink-0 text-fg-faint" />
+            <ChevronRight size={13} className="shrink-0 text-fg-faint" />
           )}
           <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-fg">
             {preset.name}
           </span>
         </button>
-        {preset.matches_current && <Badge tone="green">{t("settings.overview.matchesCurrent")}</Badge>}
+        {preset.matches_current && (
+          <Badge tone="green">
+            <Check size={10} /> {t("settings.overview.matchesCurrent")}
+          </Badge>
+        )}
         {issueCount > 0 && (
           <Badge tone="yellow" title={t("chat.planInvalid")}>
             <AlertTriangle size={10} /> {issueCount}
           </Badge>
         )}
-        {(
-          <Button
-            variant="outline"
-            size="xs"
-            disabled={!applicable}
-            loading={applying}
-            title={
-              applyDisabledReason ?? t("chat.reviewPlan")
-            }
-            onClick={onApply}
-          >
-            {t("common.apply")}</Button>
-        )}
+        <Button
+          variant={preset.matches_current ? "ghost" : "outline"}
+          size="xs"
+          disabled={!applicable}
+          loading={applying}
+          title={applyDisabledReason ?? t("chat.reviewPlan")}
+          onClick={onApply}
+        >
+          {t("common.apply")}
+        </Button>
       </div>
+
       {preset.description !== "" && (
-        <div className="mt-0.5 truncate pl-5 text-[11px] text-fg-muted">
+        <div className="mt-0.5 line-clamp-1 pl-5 text-[11px] text-fg-muted">
           {preset.description}
+        </div>
+      )}
+      {scopes.length > 0 && (
+        <div className="mt-1 flex flex-wrap gap-1 pl-5">
+          {scopes.map((scope) => (
+            <span
+              key={scope.id}
+              className="rounded bg-bg-sunken px-1.5 py-px text-[10px] text-fg-faint ring-1 ring-line/70 ring-inset"
+            >
+              {scope.title}
+            </span>
+          ))}
         </div>
       )}
       {expanded && <PresetRowDetail preset={preset} />}
@@ -242,23 +318,28 @@ function PresetPopoverRow({
   );
 }
 
-/** Stored declarations, loaded when a row is expanded. */
+/** Stored declarations & diff preview, loaded when a row is expanded. */
 function PresetRowDetail({ preset }: { preset: PresetSummary }) {
   const { t } = useI18n();
   const clients = useConnectionStore((s) => s.clients);
   const current = useConfigDraftStore((state) => state.saved);
   const [detail, setDetail] = useState<Preset | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [view, setView] = useState<"content" | "changes">("content");
 
   useEffect(() => {
     if (clients === null) return;
     let cancelled = false;
+    setDetail(null);
+    setError(null);
     clients.config.getPreset(preset.id).then(
       (value) => {
         if (!cancelled) setDetail(value);
       },
       (cause: unknown) => {
-        if (!cancelled) setError(cause instanceof Error ? cause.message : String(cause));
+        if (!cancelled) {
+          setError(cause instanceof Error ? cause.message : String(cause));
+        }
       },
     );
     return () => {
@@ -268,19 +349,58 @@ function PresetRowDetail({ preset }: { preset: PresetSummary }) {
 
   if (error !== null) {
     return (
-      <div className="mt-1.5 pl-5 text-[11px] text-danger">
-        {t("chat.planReadFailedDetail")}{error}
+      <div className="mt-2 rounded-md bg-danger-soft px-2.5 py-1.5 text-[11px] text-danger">
+        {t("chat.planReadFailedDetail")} {error}
       </div>
     );
   }
   if (detail === null) {
     return (
-      <div className="mt-1.5 flex items-center gap-1.5 pl-5 text-[11px] text-fg-faint">
-        <Loader2 size={11} className="animate-spin-slow" /> {t("chat.planLoading")}</div>
+      <div className="mt-2 flex items-center gap-1.5 px-2 py-1 text-[11px] text-fg-faint">
+        <Loader2 size={11} className="animate-spin-slow" />
+        {t("chat.planLoading")}
+      </div>
     );
   }
+
   const definition = decodePresetDefinition(detail.definition);
-  return <div className="mt-2 max-h-80 overflow-y-auto pl-5">
-    {definition ? <PresetContent definition={definition} /> : <p>{t("chat.planReadFailed")}</p>}
-  </div>;
+  const changeCount = detail.changes?.length ?? 0;
+
+  return (
+    <div className="mt-2 rounded-lg border border-line bg-bg-sunken/70 p-2.5 text-[11px]">
+      {detail.changes !== undefined && changeCount > 0 && (
+        <div className="mb-2 flex items-center gap-1 border-b border-line/70 pb-1.5">
+          <button
+            type="button"
+            onClick={() => setView("content")}
+            className={`rounded px-2 py-0.5 text-[10.5px] font-medium transition-colors ${
+              view === "content"
+                ? "bg-bg-elev text-accent ring-1 ring-accent/30"
+                : "text-fg-muted hover:text-fg"
+            }`}
+          >
+            {t("settings.planContent")}
+          </button>
+          <button
+            type="button"
+            onClick={() => setView("changes")}
+            className={`rounded px-2 py-0.5 text-[10.5px] font-medium transition-colors ${
+              view === "changes"
+                ? "bg-bg-elev text-accent ring-1 ring-accent/30"
+                : "text-fg-muted hover:text-fg"
+            }`}
+          >
+            {t("settings.planChangesCount", { count: changeCount })}
+          </button>
+        </div>
+      )}
+      {view === "changes" ? (
+        <PresetChanges changes={detail.changes} compact />
+      ) : definition !== null ? (
+        <PresetContent definition={definition} />
+      ) : (
+        <div className="text-fg-faint">{t("chat.planReadFailed")}</div>
+      )}
+    </div>
+  );
 }

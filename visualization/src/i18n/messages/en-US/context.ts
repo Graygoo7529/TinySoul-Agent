@@ -140,5 +140,20 @@ export const contextMessages = {
   "context.baselineBadge": "Baseline {tokens}",
   "context.plannedActualGroup": "Counted as used",
   "context.hoverWindowShare": "{percent} of window",
-  "context.hoverUsedShare": "{percent} of used"
+  "context.hoverUsedShare": "{percent} of used",
+  "context.sessionTitle": "Session context",
+  "context.sessionSubtitle": "Live & latest completed turn context",
+  "context.tab.sessionContext": "Session context",
+  "context.tab.homeShort": "Home",
+  "context.tab.memoryShort": "Memory",
+  "context.stateActive": "Live",
+  "context.stateFinal": "Final snapshot",
+  "context.stateEmpty": "Not started",
+  "context.emptySessionTitle": "No session context yet",
+  "context.emptySessionDescription": "Start a conversation to inspect the live context and the final snapshot of the latest completed turn.",
+  "context.finalReadOnlyHint": "This turn has ended; showing the final installed messages captured at completion.",
+  "context.ringTitle": "Session context usage",
+  "context.ringOpenHint": "Click to inspect session context",
+  "context.ringEmptyHint": "No turn run yet · reference window {tokens}",
+  "context.ringTopSegments": "Top segments"
 } as const;

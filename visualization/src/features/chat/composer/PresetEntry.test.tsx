@@ -143,9 +143,13 @@ async function render(): Promise<void> {
 }
 
 describe("PresetEntry", () => {
-  it("uses a stable title and shows matching marks in the list", async () => {
+  it("renders an icon-only trigger with match dot and shows matching marks in the list", async () => {
     await render();
-    expect(container.querySelector("[data-slot='preset-entry'] > button")?.textContent).toContain(t("settings.page.plans.title"));
+    const trigger = container.querySelector("[data-slot='preset-entry'] > button") as HTMLButtonElement;
+    expect(trigger.textContent?.trim()).toBe("");
+    expect(trigger.getAttribute("aria-label")).toBe(t("settings.overview.runPlans"));
+    expect(trigger.getAttribute("title")).toContain("Balanced");
+    expect(container.querySelector('[data-testid="preset-match-dot"]')).not.toBeNull();
     await openPopover();
     expect(text()).toContain("匹配当前配置");
     await click(button("Thorough"));

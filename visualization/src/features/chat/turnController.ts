@@ -42,6 +42,8 @@ import { presentationStore } from "./presentationStore";
 import { clientsFor, errorMessage, openAcceptedTurn, toast } from "./turnShared";
 
 let activeRead: AbortController | null = null;
+let archivedRead: AbortController | null = null;
+const archivedTurnReads = new Map<string, Promise<void>>();
 let sessionReadSerial = 0;
 let runtimeReadSerial = 0;
 const runtimeReads = new Map<string, AbortController>();
@@ -458,6 +460,189 @@ export async function openSessionTurn(
 }
 
 /**
+ * Open an entire archived day as a continuous chronological read-only stream.
+ * Loads all summaries first so the full day's skeleton and outline appear at
+ * once, hydrates a bounded window around `anchorTurnId` (or the latest turns)
+ * immediately, and lets `ensureArchivedTurnHydrated` hydrate distant turns on scroll.
+ */
+export async function openArchivedDay(
+  epoch: number,
+  day: string,
+  options: { anchorTurnId?: string } = {},
+): Promise<void> {
+  const clients = clientsFor(epoch);
+  if (clients === null) return;
+  cancelTakeoverRetry();
+  activeRead?.abort();
+  archivedRead?.abort();
+  archivedTurnReads.clear();
+  const controller = new AbortController();
+  archivedRead = controller;
+  const readEpoch = useTurnStore
+    .getState()
+    .openArchivedDayStream(day, options.anchorTurnId ?? null);
+
+  let summaries: SessionTurnSummary[] = [];
+  try {
+    const assembler = createPageAssembler<SessionTurnSummary>(
+      (value) => value as SessionTurnSummary,
+    );
+    let continuation: string | null = null;
+    do {
+      const page = await clients.session.turns(
+        { day, limit: 50, continuation: continuation ?? undefined },
+        { signal: controller.signal },
+      );
+      if (controller.signal.aborted || useTurnStore.getState().readEpoch !== readEpoch) {
+        return;
+      }
+      summaries.push(
+        ...assembler.push({
+          items: page.items,
+          content_fragment: page.content_fragment,
+        }),
+      );
+      continuation = nextContinuation(page);
+    } while (continuation !== null);
+  } catch (error) {
+    if (controller.signal.aborted || useTurnStore.getState().readEpoch !== readEpoch) {
+      return;
+    }
+    // Graceful fallback when a mock or partial endpoint only exposes the single-turn route.
+    if (options.anchorTurnId) {
+      await openSessionTurn(epoch, options.anchorTurnId, day);
+      return;
+    }
+    useTurnStore.getState().failArchivedDayStream(readEpoch, errorMessage(error));
+    return;
+  }
+
+  if (summaries.length === 0 && options.anchorTurnId) {
+    await openSessionTurn(epoch, options.anchorTurnId, day);
+    return;
+  }
+
+  if (!useTurnStore.getState().setArchivedDaySummaries(readEpoch, summaries)) {
+    return;
+  }
+
+  // Chronological order: #1 .. #N. Hydrate around anchor (or latest 6 turns) with bounded concurrency.
+  const chronological = [...summaries].reverse();
+  const anchorIdx = options.anchorTurnId
+    ? chronological.findIndex((item) => item.turn_id === options.anchorTurnId)
+    : -1;
+  const start =
+    anchorIdx >= 0
+      ? Math.max(0, anchorIdx - 3)
+      : Math.max(0, chronological.length - 6);
+  const end =
+    anchorIdx >= 0
+      ? Math.min(chronological.length, anchorIdx + 4)
+      : chronological.length;
+  const priority = chronological.slice(start, end);
+
+  const queue = [...priority];
+  const workers = Array.from({ length: Math.min(4, queue.length) }, async () => {
+    while (queue.length > 0) {
+      const next = queue.shift();
+      if (!next || controller.signal.aborted) return;
+      await hydrateArchivedTurnInternal(
+        clients,
+        readEpoch,
+        day,
+        next.turn_id,
+        controller.signal,
+      );
+    }
+  });
+  await Promise.all(workers);
+}
+
+/** Lazy viewport hydration for distant turns in an open archived day stream. */
+export function ensureArchivedTurnHydrated(
+  epoch: number,
+  day: string,
+  turnId: string,
+): Promise<void> {
+  const clients = clientsFor(epoch);
+  const store = useTurnStore.getState();
+  if (
+    clients === null ||
+    store.archivedDay === null ||
+    store.archivedDay.day !== day
+  ) {
+    return Promise.resolve();
+  }
+  const existing = store.archivedDay.projections[turnId];
+  if (existing !== undefined && !existing.loading) {
+    return Promise.resolve();
+  }
+  const key = `${store.readEpoch}:${day}:${turnId}`;
+  const inFlight = archivedTurnReads.get(key);
+  if (inFlight !== undefined) return inFlight;
+
+  const signal = archivedRead?.signal ?? new AbortController().signal;
+  const promise = hydrateArchivedTurnInternal(
+    clients,
+    store.readEpoch,
+    day,
+    turnId,
+    signal,
+  ).finally(() => {
+    archivedTurnReads.delete(key);
+  });
+  archivedTurnReads.set(key, promise);
+  return promise;
+}
+
+async function hydrateArchivedTurnInternal(
+  clients: V2Clients,
+  readEpoch: number,
+  day: string,
+  turnId: string,
+  signal: AbortSignal,
+): Promise<void> {
+  const current = useTurnStore.getState();
+  if (current.readEpoch !== readEpoch) return;
+  const cached = current.archivedDay?.projections[turnId];
+  if (cached && !cached.loading && !cached.unavailable) return;
+
+  current.mergeArchivedDayProjections(readEpoch, {
+    [turnId]: {
+      turnId,
+      day,
+      items: cached?.items ?? [],
+      result: cached?.result ?? null,
+      loading: true,
+      unavailable: false,
+    },
+  });
+
+  const read = await readSessionTurn(clients, turnId, day, signal);
+  if (signal.aborted || useTurnStore.getState().readEpoch !== readEpoch) return;
+  useTurnStore.getState().mergeArchivedDayProjections(readEpoch, {
+    [turnId]:
+      read === null
+        ? {
+            turnId,
+            day,
+            items: [],
+            result: null,
+            loading: false,
+            unavailable: true,
+          }
+        : {
+            turnId,
+            day: read.day ?? day,
+            items: read.items,
+            result: read.result,
+            loading: false,
+            unavailable: read.historyUnavailable,
+          },
+  });
+}
+
+/**
  * Send the composer text with the given intent. The Composer pins the intent
  * (and its target) at submit time (plan §5.1); callers that leave it out get
  * the intent derived from the formal state right now.
@@ -835,6 +1020,9 @@ function failEcho(echoId: string, error: unknown): void {
 export function resetTurnController(): void {
   activeRead?.abort();
   activeRead = null;
+  archivedRead?.abort();
+  archivedRead = null;
+  archivedTurnReads.clear();
   cancelTakeoverRetry();
   sessionReadSerial += 1;
   runtimeReadSerial += 1;

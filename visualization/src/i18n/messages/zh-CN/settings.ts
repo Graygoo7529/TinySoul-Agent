@@ -1007,5 +1007,11 @@ export const settingsMessages = {
   "settings.style.minimal.label": "极简阅读",
   "settings.style.minimal.desc": "纯净哑光画布、左侧导引细线与无框纸面落墨",
   "settings.openFirstEntry": "查看首项",
-  "settings.objectGroupSummary": "{group} · {count}"
+  "settings.objectGroupSummary": "{group} · {count}",
+  "settings.planChangesCount": "与当前差异 ({count})",
+  "settings.planNoChanges": "与当前已保存配置完全一致，无差异项。",
+  "settings.planScopesLabel": "覆盖范围",
+  "settings.planIncludeBudgetHint": "同时捕获并恢复单轮最大 Cycle 数等执行预算限制",
+  "settings.planEmptyTitle": "尚无运行方案",
+  "settings.planEmptyDescription": "将当前模型、任务链与预算保存为命名方案，即可在输入框右下角一键切换。"
 } as const;

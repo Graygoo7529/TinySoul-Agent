@@ -18,7 +18,10 @@ from tinysoul.infra.services import ServiceScope
 from tinysoul.infra.time import CalendarDay
 from tinysoul.kernel.context import ContextEngine
 from tinysoul.kernel.context.builtin.trace import parse_trace_reference
-from tinysoul.kernel.context.errors import ContextContractError
+from tinysoul.kernel.context.errors import (
+    ContextContractError,
+    ContextInspectRequestError,
+)
 from tinysoul.kernel.identity import TurnIdentity, TurnIdentityError
 from tinysoul.kernel.jobs import JobSnapshot
 from tinysoul.kernel.jobs.failures import JobError, JobRequestError
@@ -222,6 +225,94 @@ class AgentRuntimeServices:
 
     def _context_for(self, generation: AgentGeneration, turn_id: str) -> ContextEngine:
         return self._profile_for(generation, turn_id).context
+
+    @asynccontextmanager
+    async def _current_day_generation(
+        self,
+    ) -> AsyncGenerator[tuple[AgentGeneration, CalendarDay]]:
+        self._require_open()
+        try:
+            async with self._handle.read() as generation:
+                self._require_open()
+                if (
+                    self._scheduler.active_turn is None
+                    and generation.day.current_day() != generation.day.active_day
+                ):
+                    transition = await generation.day.preflight(
+                        scope=self._scheduler.scope
+                    )
+                    operations = JoinedOperations()
+                    await operations.run(
+                        lambda: generation.reflection.refresh_availability(
+                            transition, scope=self._scheduler.scope
+                        )
+                    )
+                    operations.check_cancelled()
+                async with generation.day.active_day_lease() as current:
+                    yield generation, current
+        except RuntimeGenerationError as exc:
+            raise AgentClosedError("Agent services are closed") from exc
+        except RuntimeException as exc:
+            module, kind = exc.payload.get("module"), exc.payload.get("kind")
+            raise AgentServiceUnavailableError(
+                module=module if isinstance(module, str) else "agent",
+                kind=kind if isinstance(kind, str) else "agent.service_unavailable",
+            ) from exc
+        except ReflectionError as exc:
+            raise AgentServiceUnavailableError(
+                module="reflection",
+                kind=ReflectionFailureKind.INVARIANT_VIOLATION.value,
+            ) from exc
+
+    async def session_context_overview(self) -> JsonObject:
+        async with self._current_day_generation() as (generation, current):
+            profile = generation.user_turn.profile
+            snapshot = profile.context.session_overview(day=current.value)
+            if snapshot is None:
+                return {
+                    "available": False,
+                    "state": "empty",
+                    "generation_id": self._handle.generation_id,
+                    "scenario": profile.kind.value,
+                    "day": str(current),
+                }
+            state, captured_at, overview = snapshot
+            return {
+                "available": True,
+                "state": state,
+                "generation_id": self._handle.generation_id,
+                "scenario": profile.kind.value,
+                "captured_at": captured_at,
+                **overview,
+            }
+
+    async def session_context_segment(
+        self, segment_id: str, page: PageOptions = PageOptions()
+    ) -> JsonObject:
+        async with self._current_day_generation() as (generation, current):
+            try:
+                return generation.user_turn.profile.context.session_segment(
+                    segment_id, page, day=current.value
+                )
+            except ContextInspectRequestError:
+                raise
+            except ContextContractError as exc:
+                raise AgentServiceUnavailableError(
+                    module="context", kind="context.unavailable"
+                ) from exc
+
+    async def session_context_background(
+        self, page: PageOptions = PageOptions()
+    ) -> JsonObject:
+        async with self._current_day_generation() as (generation, current):
+            try:
+                return generation.user_turn.profile.context.session_background(
+                    page, day=current.value
+                )
+            except ContextContractError as exc:
+                raise AgentServiceUnavailableError(
+                    module="context", kind="context.unavailable"
+                ) from exc
 
     async def context_overview(self, request_id: str) -> JsonObject:
         self._require_open()

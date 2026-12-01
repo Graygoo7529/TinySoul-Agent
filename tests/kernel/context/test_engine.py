@@ -1320,3 +1320,72 @@ def test_builder_validates_background_configuration() -> None:
             .with_compression_target_ratio(0.5)
             .build()
         )
+
+
+async def test_session_snapshot_retains_final_turn_until_next_turn_or_day_release() -> None:
+    source = TextSource()
+    engine = (
+        ContextEngineBuilder(system_text="identity")
+        .with_segment(_registration(source))
+        .build()
+    )
+    day = date(2026, 7, 14)
+
+    assert engine.session_overview(day=day) is None
+    with pytest.raises(ContextContractError):
+        engine.session_segment("inputs", day=day)
+    with pytest.raises(ContextContractError):
+        engine.session_background(day=day)
+
+    turn1 = engine.begin_turn("first prompt", turn_id="2026-07-14/1")
+    await engine.open_segments(day)
+    active_snap = engine.session_overview(day=day)
+    assert active_snap is not None
+    assert active_snap[0] == "active"
+    assert active_snap[2]["turn_id"] == turn1
+
+    engine.end_turn()
+    await engine.close_segments()
+
+    final_snap = engine.session_overview(day=day)
+    assert final_snap is not None
+    state, captured_at, overview = final_snap
+    assert state == "final"
+    assert captured_at
+    assert overview["turn_id"] == turn1
+
+    seg_page = engine.session_segment("inputs", day=day)
+    assert seg_page["state"] == "final"
+    assert seg_page["turn_id"] == turn1
+    assert "first prompt" in str(seg_page["messages"])
+
+    bg_page = engine.session_background(day=day)
+    assert bg_page["state"] == "final"
+    assert bg_page["turn_id"] == turn1
+    bg_items = bg_page["items"]
+    assert isinstance(bg_items, list)
+    assert any(
+        isinstance(item, dict) and item.get("ref") == "home:top/agent/AGENT"
+        for item in bg_items
+    )
+
+    assert engine.session_overview(day=date(2026, 7, 15)) is None
+
+    # Next turn switches to active, and aborting after open_segments discards partial state.
+    turn2 = engine.begin_turn("second prompt", turn_id="2026-07-14/2")
+    await engine.open_segments(day)
+    next_active = engine.session_overview(day=day)
+    assert next_active is not None and next_active[0] == "active"
+    assert next_active[2]["turn_id"] == turn2
+    engine.abort_turn()
+    await engine.close_segments()
+    assert engine.session_overview(day=day) is None
+
+    # Normal completion then deterministic release_day clears retained snapshot.
+    engine.begin_turn("third prompt", turn_id="2026-07-14/3")
+    await engine.open_segments(day)
+    engine.end_turn()
+    await engine.close_segments()
+    assert engine.session_overview(day=day) is not None
+    await engine.release_day()
+    assert engine.session_overview(day=day) is None

@@ -20,6 +20,7 @@ export function SegmentedControl<T extends string>({
   layoutId,
   ariaLabel,
   disabled = false,
+  fullWidth = false,
   className = "",
 }: {
   items: SegmentedItem<T>[];
@@ -28,6 +29,7 @@ export function SegmentedControl<T extends string>({
   layoutId: string;
   ariaLabel: string;
   disabled?: boolean;
+  fullWidth?: boolean;
   className?: string;
 }) {
   const reduced = useReducedMotion();
@@ -35,7 +37,7 @@ export function SegmentedControl<T extends string>({
     <div
       role="group"
       aria-label={ariaLabel}
-      className={`seg-track inline-flex rounded-lg border border-line bg-bg-sunken p-0.5 ${className}`}
+      className={`seg-track ${fullWidth ? "flex w-full" : "inline-flex"} rounded-lg border border-line bg-bg-sunken p-0.5 ${className}`}
     >
       {items.map((item) => {
         const active = item.value === value;
@@ -50,7 +52,7 @@ export function SegmentedControl<T extends string>({
             onClick={() => {
               if (!active) onChange(item.value);
             }}
-            className={`relative rounded-md px-2.5 py-1 text-[12px] font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed ${
+            className={`relative ${fullWidth ? "min-w-0 flex-1 text-center" : ""} rounded-md px-2.5 py-1 text-[12px] font-medium whitespace-nowrap transition-colors disabled:cursor-not-allowed ${
               itemDisabled ? "opacity-45" : ""
             } ${active ? "text-accent" : "text-fg-muted enabled:hover:text-fg"}`}
           >
@@ -61,7 +63,9 @@ export function SegmentedControl<T extends string>({
                 className="seg-pill absolute inset-0 rounded-md bg-bg-elev shadow-xs ring-1 ring-accent/35"
               />
             )}
-            <span className="relative z-10">{item.label}</span>
+            <span className="relative z-10 inline-flex max-w-full items-center justify-center gap-1.5 truncate">
+              {item.label}
+            </span>
           </button>
         );
       })}

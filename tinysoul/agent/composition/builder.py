@@ -623,10 +623,13 @@ class AgentBuilder:
                 / "agent"
                 / "turn-sequence.json",
                 active_day=session.active_day,
-                release_day=tuple(
-                    plugin.release_day
-                    for plugin in plugin_generations
-                    if plugin.release_day is not None
+                release_day=(
+                    user_turn.profile.context.release_day,
+                    *(
+                        plugin.release_day
+                        for plugin in plugin_generations
+                        if plugin.release_day is not None
+                    ),
                 ),
             )
             reflection = ReflectionBuilder(

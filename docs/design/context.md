@@ -92,6 +92,8 @@ Heap 段快照保留本轮实际安装的资源正文、身份与加载来源。
 
 该对象只在唯一 Loop completion pipeline 中传递。Session 在自身边界投影为持久业务记录：输入与行动正文各存一处，时间线引用它们，必要语义 note 单独保存；不从消息布局猜测 call/result 配对。时间线表达 owner 观察与提交顺序，不声称外部因果时间。Context 不生成持久 Summary、平行日志或崩溃续跑协议。
 
+为支持用户对话空闲时查看最新完成轮次的最终语境，`ContextEngine` 在 `end_turn()` 收尾关段前，在所属 `TurnProfile` 内存中保留单槽只读快照 `RetainedContextSnapshot`（含终态 Overview、各段渲染消息及已安装 Background 快照）。下一轮安装就绪后自动切回实时活动视图，新轮完成时原子替换，异常中止（`abort_turn`）不写入半成品；日切由 `AgentDayCoordinator` 的 `release_day` 确定性清空，世代重建与进程重启自然归零，不写入磁盘，也不保存多轮历史语境。
+
 ## 段预算与调度
 
 情景的静态布局描述已激活 generation 注册了哪些段、它们的顺序与预算声明。它与 Turn 注册共用同一组描述，不启动 Turn、打开 provider 或读取文件。窗口同时保留配置上限和首选模型窗口两个来源；布局不是本次模型请求的分配结果。弹性池、实占和折叠摘要只有活动 Turn 的 Overview 才能提供。

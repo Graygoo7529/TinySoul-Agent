@@ -24,6 +24,7 @@ from .engine import (
     ContextEngine,
     ContextEngineBuilder,
     ContextSignalBatch,
+    RetainedContextSnapshot,
 )
 from .config import ContextSettings, parse_context_settings
 from .errors import (
@@ -79,6 +80,7 @@ __all__ = [
     "ContextTurnInput",
     "ContextTurnFacts",
     "ContextSignalBatch",
+    "RetainedContextSnapshot",
     "ContextSettings",
     "ContextSectionUsage",
     "ContextPressureReport",

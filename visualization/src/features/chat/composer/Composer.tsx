@@ -10,6 +10,7 @@ import { useTurnStore } from "../../../store/turnStore";
 import { resolveComposerIntent } from "../interactions";
 import { cancelActiveTurn, sendUserMessage } from "../turnController";
 import { useComposerDraft } from "./composerDraft";
+import { ContextUsageRing } from "./ContextUsageRing";
 import { PresetEntry } from "./PresetEntry";
 
 export function Composer() {
@@ -25,6 +26,7 @@ export function Composer() {
   const setText = useComposerDraft((s) => s.setDraft);
   const [sending, setSending] = useState(false);
   const [stopping, setStopping] = useState(false);
+  const [presetOpen, setPresetOpen] = useState(false);
   const connected = phase === "connected";
   const intent = resolveComposerIntent(status, snapshot, connected, submittedTurnId);
   const readOnly = historyView;
@@ -90,7 +92,8 @@ export function Composer() {
               <span className="block truncate" title={hint}>{hint}</span>
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
-              {!readOnly && <PresetEntry />}
+              {!readOnly && <ContextUsageRing suppressed={presetOpen} />}
+              {!readOnly && <PresetEntry onOpenChange={setPresetOpen} />}
               {intent.kind === "append" && !text.trim() && !readOnly ? (
                 <button onClick={() => void stop()} disabled={stopping}
                   title={stopping ? t("chat.composer.stopping") : t("chat.composer.stop")}

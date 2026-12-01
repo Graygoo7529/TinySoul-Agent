@@ -399,11 +399,13 @@ export function wireConnectedStores(
 export function resetAppStores(): void {
   resetLocalStoreForTests();
   resetContextLayoutCache();
+  resetSessionContextStore();
   useUiPrefsStore.setState(initialUiPrefsState());
   useConnectionStore.getState().reset();
   useTurnStore.getState().reset();
   useAppStore.setState({ toasts: [] });
 }
 import { resetContextLayoutCache } from "../features/context/useContextLayout";
+import { resetSessionContextStore } from "../features/context/sessionContextStore";
 import { resetLocalStoreForTests } from "./localStore/localStore";
 import { initialUiPrefsState, useUiPrefsStore } from "../store/uiPrefsStore";

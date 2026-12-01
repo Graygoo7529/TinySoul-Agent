@@ -1,0 +1,416 @@
+{
+  "available": true,
+  "state": "final",
+  "window": {
+    "reference_window_tokens": 32768,
+    "trigger_ratio": 0.8,
+    "target_ratio": 0.5,
+    "trigger_tokens": 26214,
+    "reserved_overhead_tokens": 16384,
+    "fixed_baseline_tokens": 412,
+    "elastic_pool_tokens": 9418,
+    "used_message_tokens": 1197
+  },
+  "generation_id": "generation_9c99df4808144d6d8228fd3e75625b48",
+  "scenario": "user",
+  "captured_at": "2026-11-29T11:21:39.745294+00:00",
+  "turn_id": "2026-11-29/1",
+  "measurement": "estimated_tokens",
+  "day": "2026-11-29",
+  "segments": [
+    {
+      "id": "identity",
+      "owner": "context",
+      "slot": "background",
+      "shape": "state",
+      "order": 10,
+      "capabilities": [],
+      "tokens": 25,
+      "budget": {
+        "mode": "exempt_unbounded",
+        "pool_share": null,
+        "target_ratio": null,
+        "global_reclaim": false,
+        "config": null,
+        "effective_max_tokens": null,
+        "target_tokens": null
+      },
+      "compaction": {
+        "compressed": false,
+        "summary": "",
+        "baseline_tokens": null,
+        "dynamic_tokens": null
+      },
+      "root_refs": [],
+      "chars": 17,
+      "image_bytes": 0,
+      "available_refs": [],
+      "loaded_refs": [],
+      "protected_refs": []
+    },
+    {
+      "id": "session",
+      "owner": "session",
+      "slot": "background",
+      "shape": "map",
+      "order": 20,
+      "capabilities": [
+        "inspect",
+        "query",
+        "reclaim",
+        "search"
+      ],
+      "tokens": 86,
+      "budget": {
+        "mode": "pool_share",
+        "pool_share": 0.25,
+        "target_ratio": 0.65,
+        "global_reclaim": true,
+        "config": {
+          "mode": "session.context.mode",
+          "pool_share": "session.context.pool_share",
+          "min_tokens": "session.context.min_tokens",
+          "max_tokens": "session.context.max_tokens",
+          "target_ratio": "session.context.target_ratio"
+        },
+        "effective_max_tokens": 4096,
+        "target_tokens": 2662
+      },
+      "compaction": {
+        "compressed": false,
+        "summary": "",
+        "baseline_tokens": 0,
+        "dynamic_tokens": 86
+      },
+      "root_refs": [
+        "session:map"
+      ],
+      "chars": 219,
+      "image_bytes": 0,
+      "available_refs": [],
+      "loaded_refs": [],
+      "protected_refs": []
+    },
+    {
+      "id": "inputs",
+      "owner": "context",
+      "slot": "background",
+      "shape": "state",
+      "order": 30,
+      "capabilities": [],
+      "tokens": 34,
+      "budget": {
+        "mode": "exempt_unbounded",
+        "pool_share": null,
+        "target_ratio": null,
+        "global_reclaim": false,
+        "config": null,
+        "effective_max_tokens": null,
+        "target_tokens": null
+      },
+      "compaction": {
+        "compressed": false,
+        "summary": "",
+        "baseline_tokens": null,
+        "dynamic_tokens": null
+      },
+      "root_refs": [],
+      "chars": 46,
+      "image_bytes": 0,
+      "available_refs": [],
+      "loaded_refs": [],
+      "protected_refs": []
+    },
+    {
+      "id": "journal",
+      "owner": "context",
+      "slot": "background",
+      "shape": "state",
+      "order": 39,
+      "capabilities": [],
+      "tokens": 0,
+      "budget": {
+        "mode": "exempt_unbounded",
+        "pool_share": null,
+        "target_ratio": null,
+        "global_reclaim": false,
+        "config": null,
+        "effective_max_tokens": null,
+        "target_tokens": null
+      },
+      "compaction": {
+        "compressed": false,
+        "summary": "",
+        "baseline_tokens": null,
+        "dynamic_tokens": null
+      },
+      "root_refs": [],
+      "chars": 0,
+      "image_bytes": 0,
+      "available_refs": [],
+      "loaded_refs": [],
+      "protected_refs": []
+    },
+    {
+      "id": "home",
+      "owner": "home",
+      "slot": "background",
+      "shape": "heap",
+      "order": 40,
+      "capabilities": [
+        "reclaim",
+        "select"
+      ],
+      "tokens": 39,
+      "budget": {
+        "mode": "pool_share",
+        "pool_share": 0.15,
+        "target_ratio": 0.65,
+        "global_reclaim": true,
+        "config": {
+          "mode": "home.context.mode",
+          "pool_share": "home.context.pool_share",
+          "min_tokens": "home.context.min_tokens",
+          "max_tokens": "home.context.max_tokens",
+          "target_ratio": "home.context.target_ratio"
+        },
+        "effective_max_tokens": 4096,
+        "target_tokens": 2662
+      },
+      "compaction": {
+        "compressed": false,
+        "summary": "",
+        "baseline_tokens": 39,
+        "dynamic_tokens": 0
+      },
+      "root_refs": [],
+      "chars": 66,
+      "image_bytes": 0,
+      "available_refs": [
+        "home:top/agent/AGENT",
+        "home:top/agent/contract",
+        "home:top/agent/long-contract"
+      ],
+      "loaded_refs": [
+        "home:top/agent/AGENT"
+      ],
+      "protected_refs": [
+        "home:top/agent/AGENT"
+      ]
+    },
+    {
+      "id": "memory",
+      "owner": "memory",
+      "slot": "background",
+      "shape": "state",
+      "order": 50,
+      "capabilities": [],
+      "tokens": 97,
+      "budget": {
+        "mode": "exempt_unbounded",
+        "pool_share": null,
+        "target_ratio": null,
+        "global_reclaim": false,
+        "config": null,
+        "effective_max_tokens": null,
+        "target_tokens": null
+      },
+      "compaction": {
+        "compressed": false,
+        "summary": "",
+        "baseline_tokens": null,
+        "dynamic_tokens": null
+      },
+      "root_refs": [],
+      "chars": 194,
+      "image_bytes": 0,
+      "available_refs": [],
+      "loaded_refs": [
+        "memory:current"
+      ],
+      "protected_refs": [
+        "memory:current"
+      ]
+    },
+    {
+      "id": "trace",
+      "owner": "context",
+      "slot": "trace",
+      "shape": "stack",
+      "order": 10,
+      "capabilities": [
+        "inspect",
+        "query",
+        "reclaim",
+        "search"
+      ],
+      "tokens": 699,
+      "budget": {
+        "mode": "pool_share",
+        "pool_share": 0.6,
+        "target_ratio": 0.6,
+        "global_reclaim": true,
+        "config": {
+          "mode": "context.trace.mode",
+          "pool_share": "context.trace.pool_share",
+          "min_tokens": "context.trace.min_tokens",
+          "max_tokens": "context.trace.max_tokens",
+          "target_ratio": "context.trace.target_ratio"
+        },
+        "effective_max_tokens": 8192,
+        "target_tokens": 4915
+      },
+      "compaction": {
+        "compressed": false,
+        "summary": "",
+        "baseline_tokens": 0,
+        "dynamic_tokens": 699
+      },
+      "root_refs": [
+        "turn:trace/2026-11-29/1"
+      ],
+      "chars": 1626,
+      "image_bytes": 0,
+      "available_refs": [],
+      "loaded_refs": [],
+      "protected_refs": []
+    },
+    {
+      "id": "plan",
+      "owner": "context",
+      "slot": "working",
+      "shape": "state",
+      "order": 10,
+      "capabilities": [],
+      "tokens": 35,
+      "budget": {
+        "mode": "fixed",
+        "pool_share": null,
+        "target_ratio": 0.7,
+        "global_reclaim": false,
+        "config": {
+          "max_tokens": "context.plan_max_tokens",
+          "target_ratio": "context.plan_target_ratio"
+        },
+        "effective_max_tokens": 2048,
+        "target_tokens": 1433
+      },
+      "compaction": {
+        "compressed": false,
+        "summary": "",
+        "baseline_tokens": null,
+        "dynamic_tokens": null
+      },
+      "root_refs": [],
+      "chars": 28,
+      "image_bytes": 0,
+      "available_refs": [],
+      "loaded_refs": [],
+      "protected_refs": []
+    },
+    {
+      "id": "workspace",
+      "owner": "workspace",
+      "slot": "working",
+      "shape": "state",
+      "order": 20,
+      "capabilities": [],
+      "tokens": 72,
+      "budget": {
+        "mode": "fixed",
+        "pool_share": null,
+        "target_ratio": 1.0,
+        "global_reclaim": false,
+        "config": {
+          "max_tokens": "workspace.max_context_tokens"
+        },
+        "effective_max_tokens": 3000,
+        "target_tokens": 3000
+      },
+      "compaction": {
+        "compressed": true,
+        "summary": "1 dir collapsed",
+        "baseline_tokens": null,
+        "dynamic_tokens": null
+      },
+      "root_refs": [],
+      "chars": 179,
+      "image_bytes": 0,
+      "available_refs": [],
+      "loaded_refs": [],
+      "protected_refs": []
+    },
+    {
+      "id": "jobs",
+      "owner": "jobs",
+      "slot": "working",
+      "shape": "state",
+      "order": 30,
+      "capabilities": [],
+      "tokens": 110,
+      "budget": {
+        "mode": "fixed",
+        "pool_share": null,
+        "target_ratio": 0.65,
+        "global_reclaim": false,
+        "config": {
+          "max_tokens": "jobs.max_context_tokens",
+          "target_ratio": "jobs.context_target_ratio"
+        },
+        "effective_max_tokens": 1536,
+        "target_tokens": 998
+      },
+      "compaction": {
+        "compressed": false,
+        "summary": "",
+        "baseline_tokens": null,
+        "dynamic_tokens": null
+      },
+      "root_refs": [],
+      "chars": 234,
+      "image_bytes": 0,
+      "available_refs": [],
+      "loaded_refs": [],
+      "protected_refs": []
+    },
+    {
+      "id": "connections",
+      "owner": "subagent",
+      "slot": "working",
+      "shape": "state",
+      "order": 40,
+      "capabilities": [],
+      "tokens": 0,
+      "budget": {
+        "mode": "fixed",
+        "pool_share": null,
+        "target_ratio": 0.7,
+        "global_reclaim": false,
+        "config": {
+          "max_tokens": "capabilities.subagent.max_connections_tokens",
+          "target_ratio": "capabilities.subagent.connections_target_ratio"
+        },
+        "effective_max_tokens": 1024,
+        "target_tokens": 716
+      },
+      "compaction": {
+        "compressed": false,
+        "summary": "",
+        "baseline_tokens": null,
+        "dynamic_tokens": null
+      },
+      "root_refs": [],
+      "chars": 0,
+      "image_bytes": 0,
+      "available_refs": [],
+      "loaded_refs": [],
+      "protected_refs": []
+    }
+  ],
+  "resolved_references": {
+    "memory:current": {
+      "ref": "memory:current",
+      "day": "2026-11-29"
+    }
+  }
+}

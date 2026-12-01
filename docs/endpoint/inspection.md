@@ -46,6 +46,9 @@ Reply 的 title 在各读取入口中保留核心问题及回答线索；部分�
 | GET 路径 | 参数 | 响应来源与内容 |
 | --- | --- | --- |
 | /days | before?, limit? | items[{day,active}]、next_before；活动及归档日 |
+| /context/session | 无 | 用户会话语境（固定 `scenario=user`）：`available`、`state`（`active \| final \| empty`）、`generation_id`、`day`；`available=true` 时附完整 ContextOverview 字段（含 `turn_id`、`captured_at`、`window`、`segments`、`resolved_references`） |
+| /context/session/segments/{segment_id} | continuation?, max_chars? | 用户会话语境当前活动或最新完成轮终态快照下的段渲染消息页（附 `state`）；`empty` 时返回 409 `context.unavailable` |
+| /context/session/background | continuation?, max_chars? | 用户会话语境当前活动或最新完成轮终态快照下的已安装 Heap 正文页（附 `state`）；`empty` 时返回 409 `context.unavailable` |
 | /requests/{request_id}/interactions | continuation?, limit?, max_chars? | turn_id/generation_id/day/state、items、pending_items；完成后 result |
 | /requests/{request_id}/context | 无 | turn_id/generation_id/scenario/day/captured_at、measurement、window、segments、resolved_references |
 | /requests/{request_id}/context/segments/{segment_id} | continuation?, max_chars? | turn_id/segment_id、messages[{message_index,message}]；可选 next_continuation/content_fragment |
@@ -63,7 +66,7 @@ Interaction role 为 user.input/append/reply、agent.question/reason/action/outp
 
 `measurement=estimated_tokens`。`window` 给出参考窗口、触发/目标比例、触发线、独立任务预留、固定基线实占、弹性池和已安装消息估算；预留不是已用，不含所谓最近一次真实调用。各段 `tokens` 是总渲染估算，`budget` 给出模式、有效额度、目标、比例、全局回收资格及 owner 配置入口，豁免段无额度；`compaction` 给出实际折叠说明，Home 的动态分子单列，不与受保护基线混算。见 [真实 Overview 示例](contracts/examples/context-overview.json)。Session 解释地图中的 thread 使用 `turn_refs`，直接来源与成员分开；关系没有独立来源时返回 `source_refs: []`。
 
-Context segment descriptor 包含 id/owner/slot/shape/order/capabilities/root_refs 与 available/loaded/protected_refs；chars/image_bytes 不是精确 token。正文来自已安装段，不读取最新文件替换它；TaskPrompt 只在具体 LLM 调用中显示。GET inspect 不追加 Action 结果、不解除展示保护。关闭后 409 context.unavailable；历史转 Session 或 Observation。未找到 Turn/归档日返回 404 turn.resource_not_found；未知 Session ref 为 404 unknown_ref。
+Context segment descriptor 包含 id/owner/slot/shape/order/capabilities/root_refs 与 available/loaded/protected_refs；chars/image_bytes 不是精确 token。正文来自已安装段，不读取最新文件替换它；TaskPrompt 只在具体 LLM 调用中显示。GET inspect 不追加 Action 结果、不解除展示保护。按请求读取的 `/requests/{request_id}/context*` 在关段后返回 409 context.unavailable；`/context/session*` 只投射 `user` profile 的活动语境或本代当日最新完成轮的内存终态快照（见 [`session-context-overview.json`](contracts/schemas/session-context-overview.json)），不受后台 Reflection Turn 干扰，跨日切换或新世代激活后清空为 `state=empty`。未找到 Turn/归档日返回 404 turn.resource_not_found；未知 Session/Context ref 为 404 unknown_ref。
 
 段正文的集合字段为 `messages`，不同于资源和 Disclosure 页的 `items`；分页与 JSON fragment 仍复用同一基础协议，不应把段正文交给要求 `items` 的资源页类型。
 

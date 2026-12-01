@@ -1,20 +1,20 @@
 import { useI18n } from "../../i18n";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { History, Layers, LogOut, Power, RefreshCw, Wrench } from "lucide-react";
 import { logout, restartBackend } from "../../app/connection";
 import { useConnectionStore } from "../../store/connectionStore";
-import { openContextDrawer } from "../../features/context/entries";
-import { openHistoryBrowser } from "../../features/history/entries";
+import { useInspectorStore } from "../../store/inspectorStore";
+import { toggleContextDrawer } from "../../features/context/entries";
+import { toggleHistoryBrowser } from "../../features/history/entries";
 import { Badge } from "../ui/Badge";
 import { Button, IconButton } from "../ui/Button";
 import { Modal } from "../ui/Modal";
 import { ReflectionDialog } from "../../features/resources/ReflectionDialog";
 
 /**
- * The top bar: product title, the "turn active" badge, entry points for the
- * history browser (day directory / Session map), the Context drawer (P04)
- * and an explicit host restart, plus the reconnect indicator shown while the
- * connection is down.
+ * The top bar: product title, "turn active" badge, unified cognitive workspace
+ * entries ordered left-to-right (`语境` → `历史` → `整理`), separated from
+ * host lifecycle controls (`重启后端` / `退出登录`), plus reconnect status.
  */
 export function TopBar() {
   const { t } = useI18n();
@@ -22,41 +22,57 @@ export function TopBar() {
   const address = useConnectionStore((s) => s.info?.address.httpBaseUrl ?? "");
   const epoch = useConnectionStore((s) => s.epoch);
   const connected = useConnectionStore((s) => s.phase === "connected");
+  const rootKey = useInspectorStore((s) => s.entries[0]?.key ?? "");
   const [confirmingRestart, setConfirmingRestart] = useState(false);
   const [organizing, setOrganizing] = useState(false);
 
+  const contextActive = rootKey.startsWith("context:");
+  const historyActive = rootKey.startsWith("history:") || rootKey.startsWith("session-map:");
+
   return (
-    <header className="flex h-12 shrink-0 items-center gap-1 border-b border-line bg-bg-elev px-2 sm:gap-2 sm:px-4">
+    <header className="flex h-12 shrink-0 items-center gap-1 border-b border-line bg-bg-elev px-2 sm:gap-1.5 sm:px-4">
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm font-semibold">TinySoul</div>
       </div>
       {connected && status?.turn_active && (
-        <span className="hidden sm:inline-flex"><Badge tone="accent">
-          <span className="animate-pulse-dot">●</span> {t("shell.turnActive")}
-        </Badge></span>
+        <span className="hidden sm:inline-flex">
+          <Badge tone="accent">
+            <span className="animate-pulse-dot">●</span> {t("shell.turnActive")}
+          </Badge>
+        </span>
       )}
       {connected && (
         <span className="hidden max-w-[220px] truncate font-mono text-[11px] text-fg-faint lg:inline">
           {address}
         </span>
       )}
-      <IconButton
-        label={t("shell.history")}
-        onClick={() => openHistoryBrowser(epoch)}
-        disabled={!connected}
-      >
-        <History size={15} />
-      </IconButton>
-      <Button variant="ghost" size="xs" aria-label={t("shell.organize")} disabled={!connected} onClick={() => setOrganizing(true)}>
-        <Wrench size={14} /><span className="hidden sm:inline">{t("shell.organize")}</span>
-      </Button>
-      <IconButton
-        label={t("shell.context")}
-        onClick={() => openContextDrawer(epoch)}
-        disabled={!connected}
-      >
-        <Layers size={15} />
-      </IconButton>
+
+      <div className="flex items-center gap-1" role="toolbar" aria-label="TinySoul">
+        <TopBarActionButton
+          label={t("shell.context")}
+          icon={<Layers size={14} />}
+          active={contextActive}
+          disabled={!connected}
+          onClick={() => toggleContextDrawer(epoch)}
+        />
+        <TopBarActionButton
+          label={t("shell.history")}
+          icon={<History size={14} />}
+          active={historyActive}
+          disabled={!connected}
+          onClick={() => toggleHistoryBrowser(epoch)}
+        />
+        <TopBarActionButton
+          label={t("shell.organize")}
+          icon={<Wrench size={14} />}
+          active={organizing}
+          disabled={!connected}
+          onClick={() => setOrganizing(true)}
+        />
+      </div>
+
+      <span aria-hidden className="mx-0.5 h-4 w-px shrink-0 bg-line" />
+
       <IconButton
         label={t("shell.restartBackend")}
         onClick={() => setConfirmingRestart(true)}
@@ -73,6 +89,39 @@ export function TopBar() {
         <RestartConfirm onClose={() => setConfirmingRestart(false)} />
       )}
     </header>
+  );
+}
+
+function TopBarActionButton({
+  label,
+  icon,
+  active,
+  disabled,
+  onClick,
+}: {
+  label: string;
+  icon: ReactNode;
+  active: boolean;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      aria-pressed={active}
+      disabled={disabled}
+      onClick={onClick}
+      className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium transition-colors disabled:pointer-events-none disabled:opacity-40 ${
+        active
+          ? "bg-accent-soft text-accent ring-1 ring-accent/30 ring-inset"
+          : "text-fg-muted hover:bg-hover hover:text-fg"
+      }`}
+    >
+      {icon}
+      <span className="hidden sm:inline">{label}</span>
+    </button>
   );
 }
 
@@ -107,8 +156,6 @@ function ReconnectIndicator() {
   const phase = useConnectionStore((s) => s.phase);
   const eventsPhase = useConnectionStore((s) => s.eventsPhase);
   if (phase === "connected" && eventsPhase === "live") return null;
-  // The stream's first attach after a fresh handshake is still "connecting";
-  // "reconnecting" is reserved for a dropped stream the client is recovering.
   const label =
     phase === "connecting"
       ? t("connection.connecting")

@@ -75,5 +75,10 @@ export const historyMessages = {
   "history.observedOrderClue": "Input visibility, actions and events",
   "history.eventOrDecision": "Event or decision",
   "history.userAppend": "User append",
-  "history.userReplyPrefix": "Your reply: {rest}"
+  "history.userReplyPrefix": "Your reply: {rest}",
+  "history.allDays": "All days",
+  "history.todayTitle": "Today's conversations",
+  "history.openFullDay": "Open full day",
+  "history.turnCount": "{count} turns",
+  "history.loadingDayStream": "Loading day conversations…"
 } as const;

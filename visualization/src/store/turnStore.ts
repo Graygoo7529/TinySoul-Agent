@@ -71,6 +71,21 @@ export interface RuntimeTurnProjection {
   day: string | null;
 }
 
+/** Continuous read-only conversation stream for an archived day. */
+export interface ArchivedDayStream {
+  day: string;
+  summaries: SessionTurnSummary[];
+  projections: Record<string, SessionTurnProjection>;
+  loading: boolean;
+  error: string | null;
+}
+
+/** Smooth-scroll + highlight request targeting one mounted turn in ChatView. */
+export interface ScrollAnchorRequest {
+  turnId: string;
+  nonce: number;
+}
+
 export interface TurnStoreState {
   requestId: string | null;
   openRequest: (requestId: string, day: string | null) => number;
@@ -112,6 +127,18 @@ export interface TurnStoreState {
   setRuntimeTurns: (turns: TurnSummary[]) => void;
   setRuntimeProjection: (projection: RuntimeTurnProjection) => void;
   focusTurn: (turnId: string | null) => void;
+
+  archivedDay: ArchivedDayStream | null;
+  scrollAnchor: ScrollAnchorRequest | null;
+  requestScrollToTurn: (turnId: string) => void;
+  clearScrollAnchor: () => void;
+  openArchivedDayStream: (day: string, anchorTurnId?: string | null) => number;
+  setArchivedDaySummaries: (readEpoch: number, summaries: SessionTurnSummary[]) => boolean;
+  mergeArchivedDayProjections: (
+    readEpoch: number,
+    projections: Record<string, SessionTurnProjection>,
+  ) => boolean;
+  failArchivedDayStream: (readEpoch: number, error: string) => boolean;
 
   outgoing: OutgoingEcho[];
 
@@ -185,6 +212,8 @@ const initialTurnProjection: {
   takeoverPending: false,
 };
 
+let scrollAnchorNonce = 0;
+
 export const useTurnStore = create<TurnStoreState>()((set, get) => ({
   ...initialTurnProjection,
   readEpoch: 0,
@@ -195,6 +224,8 @@ export const useTurnStore = create<TurnStoreState>()((set, get) => ({
   runtimeReadError: null,
   runtimeProjections: {},
   focusTurnId: null,
+  archivedDay: null,
+  scrollAnchor: null,
   setRuntimeTurns: (runtimeTurns) => set((state) => ({
     runtimeTurns,
     runtimeProjections: Object.fromEntries(Object.entries(state.runtimeProjections).filter(([id]) => runtimeTurns.some((turn) => (turn.turn_id ?? turn.request_id) === id))),
@@ -204,11 +235,83 @@ export const useTurnStore = create<TurnStoreState>()((set, get) => ({
     [projection.snapshot.turn_id ?? projection.snapshot.request_id]: projection,
   } })),
   focusTurn: (focusTurnId) => set({ focusTurnId }),
+  requestScrollToTurn: (turnId) => {
+    scrollAnchorNonce += 1;
+    set({ scrollAnchor: { turnId, nonce: scrollAnchorNonce } });
+  },
+  clearScrollAnchor: () => set({ scrollAnchor: null }),
+  openArchivedDayStream: (day, anchorTurnId = null) => {
+    const readEpoch = get().readEpoch + 1;
+    let scrollAnchor: ScrollAnchorRequest | null = null;
+    if (anchorTurnId) {
+      scrollAnchorNonce += 1;
+      scrollAnchor = { turnId: anchorTurnId, nonce: scrollAnchorNonce };
+    }
+    set({
+      ...initialTurnProjection,
+      turnId: anchorTurnId ?? null,
+      day,
+      source: "session",
+      historyView: true,
+      loading: true,
+      readEpoch,
+      archivedDay: {
+        day,
+        summaries: [],
+        projections: {},
+        loading: true,
+        error: null,
+      },
+      scrollAnchor,
+    });
+    return readEpoch;
+  },
+  setArchivedDaySummaries: (readEpoch, summaries) => {
+    if (readEpoch !== get().readEpoch) return false;
+    set((state) => ({
+      loading: false,
+      archivedDay: state.archivedDay
+        ? { ...state.archivedDay, summaries, loading: false, error: null }
+        : null,
+    }));
+    return true;
+  },
+  mergeArchivedDayProjections: (readEpoch, projections) => {
+    if (readEpoch !== get().readEpoch) return false;
+    set((state) => ({
+      archivedDay: state.archivedDay
+        ? {
+            ...state.archivedDay,
+            projections: { ...state.archivedDay.projections, ...projections },
+          }
+        : null,
+    }));
+    return true;
+  },
+  failArchivedDayStream: (readEpoch, error) => {
+    if (readEpoch !== get().readEpoch) return false;
+    set((state) => ({
+      loading: false,
+      readError: error,
+      archivedDay: state.archivedDay
+        ? { ...state.archivedDay, loading: false, error }
+        : null,
+    }));
+    return false;
+  },
   outgoing: [],
 
   openRequest: (requestId, day) => {
     const readEpoch = get().readEpoch + 1;
-    set({ ...initialTurnProjection, requestId, day, source: "live", loading: true, readEpoch });
+    set({
+      ...initialTurnProjection,
+      requestId,
+      day,
+      source: "live",
+      loading: true,
+      readEpoch,
+      archivedDay: null,
+    });
     return readEpoch;
   },
 
@@ -222,8 +325,7 @@ export const useTurnStore = create<TurnStoreState>()((set, get) => ({
       historyView: options?.history === true,
       loading: true,
       readEpoch,
-      // Echoes bound to another turn stay — a queued new turn's echo
-      // survives the currently displayed turn changing.
+      archivedDay: null,
     });
     return readEpoch;
   },
@@ -232,6 +334,8 @@ export const useTurnStore = create<TurnStoreState>()((set, get) => ({
     set((state) => ({
       ...initialTurnProjection,
       readEpoch: state.readEpoch + 1,
+      archivedDay: null,
+      scrollAnchor: null,
     })),
 
   applySnapshot: (snapshot) =>
@@ -297,6 +401,8 @@ export const useTurnStore = create<TurnStoreState>()((set, get) => ({
       runtimeReadError: null,
       runtimeProjections: {},
       focusTurnId: null,
+      archivedDay: null,
+      scrollAnchor: null,
       outgoing: [],
     })),
 }));
