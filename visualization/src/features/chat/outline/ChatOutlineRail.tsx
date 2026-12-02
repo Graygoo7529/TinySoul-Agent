@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type ReactElement } from "react";
-import { ArrowDown, List } from "lucide-react";
 
 import { tStatus, useI18n } from "../../../i18n";
 import { openDayHistoryDrawer } from "../../history/entries";
@@ -17,11 +16,12 @@ type HoveredSlot =
 /**
  * Right-edge bounded conversation outline rail (`会话大纲`).
  *
- * - Top cap: opens the current day's conversation history drawer.
- * - Middle ticks: at most `MAX_OUTLINE_TURNS` (10) turns, sliding smoothly with
- *   viewport position when idle and freezing while pointer-hovered; hovering
- *   reveals a dual-section prompt/answer preview card to the left.
- * - Bottom cap: returns to the latest message when scrolled up or new activity arrives.
+ * Uses a calm, uniform horizontal-tick visual grammar at rest:
+ * - Top tick: opens the displayed day's conversation history drawer.
+ * - Middle ticks: at most `MAX_OUTLINE_TURNS` (10) turns with compact spacing;
+ *   current viewport position is expressed via composed foreground luminance
+ *   rather than width jumps or glow, while hovering reveals a prompt/answer card.
+ * - Bottom tick: returns to the latest message when scrolled up or new activity arrives.
  */
 export function ChatOutlineRail({
   epoch,
@@ -108,10 +108,11 @@ export function ChatOutlineRail({
       }}
       className="chat-outline-rail pointer-events-auto absolute top-1/2 right-3 z-10 hidden -translate-y-1/2 flex-col items-end select-none @[900px]/chat:flex"
     >
-      {/* Top cap: open day history drawer */}
+      {/* Top cap tick: open day history drawer */}
       <button
         type="button"
         data-testid="chat-outline-history"
+        data-hidden-above={win.hiddenAbove > 0 ? win.hiddenAbove : undefined}
         aria-label={
           activeDayView
             ? t("chat.outline.openTodayHistory", { count: items.length })
@@ -125,14 +126,14 @@ export function ChatOutlineRail({
             openDayHistoryDrawer(epoch, { day, active: activeDayView });
           }
         }}
-        className="chat-outline-cap mb-1 inline-flex h-6 min-w-6 items-center justify-center gap-0.5 rounded-md px-1.5 text-fg-faint transition-colors hover:bg-hover hover:text-fg focus-visible:outline-none"
+        className="group mb-1.5 flex h-3.5 w-7 items-center justify-end pr-1 focus-visible:outline-none"
       >
-        <List size={11} />
-        {win.hiddenAbove > 0 && (
-          <span className="font-mono text-[9.5px] leading-none tabular-nums">
-            +{win.hiddenAbove}
-          </span>
-        )}
+        <span
+          data-cap="history"
+          data-has-hidden={win.hiddenAbove > 0 || undefined}
+          data-hovered={hovered?.kind === "history" || undefined}
+          className="chat-outline-tick"
+        />
       </button>
 
       {/* Bounded <= 10 turn ticks */}
@@ -162,7 +163,7 @@ export function ChatOutlineRail({
               }
               onBlur={leaveSlot}
               onClick={() => onSelectTurn(item.turnId)}
-              className="group flex h-5 w-7 items-center justify-end pr-1 focus-visible:outline-none"
+              className="group flex h-3 w-7 items-center justify-end pr-1 focus-visible:outline-none"
             >
               <span
                 data-active={isActive || undefined}
@@ -175,28 +176,30 @@ export function ChatOutlineRail({
         })}
       </div>
 
-      {/* Bottom cap: return to latest message */}
+      {/* Bottom cap tick: return to latest message */}
       <button
         type="button"
         data-testid="chat-outline-latest"
         aria-label={canJumpLatest ? t("chat.outline.jumpLatest") : t("chat.outline.atLatest")}
-        disabled={!canJumpLatest}
+        aria-disabled={!canJumpLatest}
+        tabIndex={canJumpLatest ? 0 : -1}
         onMouseEnter={() => enterSlot({ kind: "latest" })}
         onFocus={() => enterSlot({ kind: "latest" })}
         onBlur={leaveSlot}
         onClick={() => {
           if (canJumpLatest) onJumpLatest();
         }}
-        className={`chat-outline-cap relative mt-1 inline-flex h-6 min-w-6 items-center justify-center rounded-md px-1.5 transition-colors focus-visible:outline-none ${
-          canJumpLatest
-            ? "text-fg-muted hover:bg-hover hover:text-accent"
-            : "cursor-default text-fg-faint/40"
+        className={`group mt-1.5 flex h-3.5 w-7 items-center justify-end pr-1 focus-visible:outline-none ${
+          canJumpLatest ? "cursor-pointer" : "cursor-default"
         }`}
       >
-        <ArrowDown size={11} />
-        {urgentBottom && !pinned && (
-          <span className="animate-pulse-dot absolute top-1 right-1 h-1.5 w-1.5 rounded-full bg-accent" />
-        )}
+        <span
+          data-cap="latest"
+          data-disabled={!canJumpLatest || undefined}
+          data-urgent={(urgentBottom && !pinned) || undefined}
+          data-hovered={(canJumpLatest && hovered?.kind === "latest") || undefined}
+          className="chat-outline-tick"
+        />
       </button>
 
       {/* Left-floating preview card */}
@@ -206,6 +209,7 @@ export function ChatOutlineRail({
           hoveredTurn={hoveredTurn}
           visibleCount={visibleTurns.length}
           totalCount={items.length}
+          hiddenAbove={win.hiddenAbove}
           day={day}
           activeDayView={activeDayView}
           canJumpLatest={canJumpLatest}
@@ -220,6 +224,7 @@ function OutlineFloatingPreview({
   hoveredTurn,
   visibleCount,
   totalCount,
+  hiddenAbove,
   day,
   activeDayView,
   canJumpLatest,
@@ -228,6 +233,7 @@ function OutlineFloatingPreview({
   hoveredTurn: OutlineTurnItem | null;
   visibleCount: number;
   totalCount: number;
+  hiddenAbove: number;
   day: string | null;
   activeDayView: boolean;
   canJumpLatest: boolean;
@@ -238,12 +244,19 @@ function OutlineFloatingPreview({
     return (
       <div
         data-testid="chat-outline-preview"
-        className="chat-outline-preview pointer-events-none absolute top-0 right-full mr-2.5 w-60 px-3 py-2 text-left"
+        className="chat-outline-preview pointer-events-none absolute top-0 right-full mr-2.5 w-64 px-3 py-2 text-left"
       >
-        <div className="text-[12px] font-medium text-fg">
-          {activeDayView
-            ? t("chat.outline.openTodayHistory", { count: totalCount })
-            : t("chat.outline.openDayHistory", { day: day ?? "", count: totalCount })}
+        <div className="flex items-center justify-between gap-2">
+          <span className="truncate text-[12px] font-medium text-fg">
+            {activeDayView
+              ? t("chat.outline.openTodayHistory", { count: totalCount })
+              : t("chat.outline.openDayHistory", { day: day ?? "", count: totalCount })}
+          </span>
+          {hiddenAbove > 0 && (
+            <span className="shrink-0 font-mono text-[10px] text-fg-muted tabular-nums">
+              {t("chat.outline.hiddenAbove", { count: hiddenAbove })}
+            </span>
+          )}
         </div>
         <div className="mt-0.5 text-[11px] text-fg-faint">
           {t("chat.outline.historySubhint")}

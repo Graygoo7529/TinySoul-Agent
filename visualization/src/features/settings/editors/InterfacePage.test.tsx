@@ -10,6 +10,7 @@ import {
   applyUiPrefsToDocument, REDUCED_MOTION_CLASS, UI_PREFS_DEFAULTS, useUiPrefsStore,
 } from "../../../store/uiPrefsStore";
 import { resetPresentation } from "../presentationController";
+import { AppearancePage } from "./AppearancePage";
 import { InterfacePage } from "./InterfacePage";
 import fixture from "../../../../test/fixtures/contracts/presentation-config.json";
 
@@ -68,44 +69,67 @@ it("projects shared typography, component style and motion into the document", (
   expect(target.classList.contains(REDUCED_MOTION_CLASS)).toBe(false);
 });
 
-it("saves theme, component style, typography and motion through the project client and restores shared defaults", async () => {
-  await act(async () => root.render(<InterfacePage />));
-  await click("深色");
+it("saves theme, component style and typography on AppearancePage and scopes reset to appearance keys", async () => {
+  config.values = { ...config.defaults, locale: "en-US", density: "compact" };
+  await act(async () => root.render(<AppearancePage />));
+  await click(t("settings.theme.dark", undefined, "en-US"));
   expect(config.values.theme).toBe("dark");
   const luminousRadio = container.querySelector('[data-style-option="luminous"]') as HTMLButtonElement | null;
   expect(luminousRadio).not.toBeNull();
   await act(async () => luminousRadio!.click());
   expect(config.values.component_style).toBe("luminous");
-  await click("紧凑");
   const select = container.querySelector("select")!;
   await act(async () => {
     select.value = "serif";
     select.dispatchEvent(new Event("change", { bubbles: true }));
-    (container.querySelector("[role='switch']") as HTMLButtonElement).click();
   });
   expect(config.values.font_sans).toBe("serif");
-  expect(config.values.reduced_motion).toBe(true);
-  expect(container.textContent).toContain(t("settings.savedToProject"));
+  expect(container.textContent).toContain(t("settings.savedToProject", undefined, "en-US"));
   expect(localStorage.getItem("tinysoul-ui-prefs")).toBeNull();
   expect(endpoint.calls("/v2/config/apply", "POST")).toHaveLength(0);
-  await click("恢复项目界面默认");
-  expect(config.values).toEqual(config.defaults);
+
+  // Scoped appearance reset restores theme/style/fonts while preserving interface locale & density.
+  await click(t("settings.resetAppearanceDefaults", undefined, "en-US"));
+  expect(config.values.theme).toBe(config.defaults.theme);
+  expect(config.values.component_style).toBe(config.defaults.component_style);
+  expect(config.values.font_sans).toBe(config.defaults.font_sans);
+  expect(config.values.locale).toBe("en-US");
+  expect(config.values.density).toBe("compact");
   expect(useUiPrefsStore.getState().pending).toEqual({});
 });
 
-it("switches and persists the project-shared interface language", async () => {
+it("saves language, density and motion on InterfacePage and scopes reset to interface keys", async () => {
+  config.values = { ...config.defaults, theme: "dark", component_style: "minimal" };
   await act(async () => root.render(<InterfacePage />));
   await click("English");
   expect(config.values.locale).toBe("en-US");
   expect(useUiPrefsStore.getState().saved.locale).toBe("en-US");
-  expect(container.textContent).toContain(t("settings.language"));
+  await click(t("settings.density.compact", undefined, "en-US"));
+  await act(async () => {
+    (container.querySelector("[role='switch']") as HTMLButtonElement).click();
+  });
+  expect(config.values.density).toBe("compact");
+  expect(config.values.reduced_motion).toBe(true);
+
+  // Scoped interface reset restores locale/density/motion while preserving appearance theme & style.
+  await click(t("settings.resetProjectInterfaceDefaults", undefined, "en-US"));
+  expect(config.values.locale).toBe(config.defaults.locale);
+  expect(config.values.density).toBe(config.defaults.density);
+  expect(config.values.reduced_motion).toBe(config.defaults.reduced_motion);
+  expect(config.values.theme).toBe("dark");
+  expect(config.values.component_style).toBe("minimal");
 });
 
-it("keeps disconnected controls disabled and does not upload rendering defaults", async () => {
+it("keeps disconnected controls disabled on both InterfacePage and AppearancePage without uploading defaults", async () => {
   resetAppStores();
-  await act(async () => root.render(<InterfacePage />));
+  await act(async () => root.render(<AppearancePage />));
   expect(container.querySelector("fieldset")?.disabled).toBe(true);
   await click("深色");
   expect(endpoint.calls(route, "PATCH")).toHaveLength(0);
   expect(container.textContent).toContain("连接项目后");
+
+  await act(async () => root.render(<InterfacePage />));
+  expect(container.querySelector("fieldset")?.disabled).toBe(true);
+  await click("English");
+  expect(endpoint.calls(route, "PATCH")).toHaveLength(0);
 });

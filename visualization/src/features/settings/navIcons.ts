@@ -25,6 +25,7 @@ import {
   ScanSearch,
   Search,
   Server,
+  SlidersHorizontal,
   Terminal,
   Waypoints,
   Workflow,
@@ -59,7 +60,8 @@ export const PAGE_ICONS: Record<SettingsPageId, LucideIcon> = {
   memory: MemoryStick,
   system: Cog,
   network: Network,
-  interface: Palette,
+  interface: SlidersHorizontal,
+  appearance: Palette,
 };
 
 const SettingsFallbackIcon: LucideIcon = Cog;

@@ -14,7 +14,7 @@ import {
   selectDraftCount,
   useConfigDraftStore,
 } from "./draft/store";
-import { SETTINGS_PAGES, type SettingsPageId } from "./pages";
+import { isPresentationPage, SETTINGS_PAGES, type SettingsPageId } from "./pages";
 import { SettingsBottomBar } from "./SettingsBottomBar";
 import { SettingsNav } from "./SettingsNav";
 import {
@@ -29,6 +29,7 @@ import { PhaseBindingsPage } from "./behavior/PhaseBindingsPage";
 import { ReflectionPage } from "./behavior/ReflectionPage";
 import { SearchPoliciesPage } from "./behavior/SearchPoliciesPage";
 import { AcpPage } from "./editors/AcpPage";
+import { AppearancePage } from "./editors/AppearancePage";
 import { ExecutionPage } from "./editors/ExecutionPage";
 import { HomePage } from "./editors/HomePage";
 import { InterfacePage } from "./editors/InterfacePage";
@@ -111,6 +112,7 @@ export function SettingsPage() {
   }, [draftCount]);
 
   const page = useSettingsUiStore((s) => s.page);
+  const presentationPage = isPresentationPage(page);
 
   return (
     <div className="settings-scope h-full min-h-0"><div className="settings-shell">
@@ -118,7 +120,7 @@ export function SettingsPage() {
       <div className="contents">
         <SettingsHeader connected={connected} />
         <div className="settings-content min-h-0 min-w-0 overflow-y-auto">
-          {!connected && page !== "interface" ? (
+          {!connected && !presentationPage ? (
             <ConnectNotice />
           ) : (
             <div key={page} className="settings-page-in">
@@ -126,7 +128,7 @@ export function SettingsPage() {
             </div>
           )}
         </div>
-        {connected && page !== "interface" && <SettingsBottomBar />}
+        {connected && !presentationPage && <SettingsBottomBar />}
       </div>
     </div></div>
   );
@@ -145,9 +147,12 @@ function PageContent({ pageId }: { pageId: keyof typeof SETTINGS_PAGES }) {
     </div>
   );
 
-  // Project presentation has its own loading and save flow, independent of Agent activation.
+  // Project presentation pages share their own loading and save flow, independent of Agent activation.
   if (pageId === "interface") {
     return <InterfacePage />;
+  }
+  if (pageId === "appearance") {
+    return <AppearancePage />;
   }
   const PageComponent = PAGE_COMPONENTS[pageId];
   if (PageComponent === undefined) {
@@ -203,7 +208,7 @@ function SettingsHeader({ connected }: { connected: boolean }) {
           {settingsDescription(def)}
         </div>
       </div>
-      {connected && page !== "interface" && (
+      {connected && !isPresentationPage(page) && (
         <div className="ml-auto flex items-center gap-2">
           {blocker !== null && (
             <span

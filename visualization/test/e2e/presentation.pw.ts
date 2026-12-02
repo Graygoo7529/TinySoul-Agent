@@ -35,7 +35,7 @@ test("shared interface edits persist to project TOML and assets use authenticate
   await page.locator('input[type="password"]').fill(connection.token);
   await page.getByRole("button", { name: t("connection.connect"), exact: true }).click();
   await page.getByTitle(t("shell.settings"), { exact: true }).click();
-  await page.getByRole("button", { name: t("settings.page.interface.title"), exact: true }).last().click();
+  await page.getByRole("button", { name: t("settings.page.appearance.title"), exact: true }).last().click();
   await expect(page.getByRole("button", { name: t("settings.theme.dark"), exact: true })).toBeEnabled();
   await page.getByRole("button", { name: t("settings.theme.dark"), exact: true }).click();
   await expect(page.locator("html")).toHaveClass(/dark/);
@@ -57,6 +57,7 @@ test("shared interface edits persist to project TOML and assets use authenticate
   await expect.poll(() => readFileSync(configPath, "utf-8")).toMatch(/theme\s*=\s*"dark"/);
   expect(readFileSync(configPath, "utf-8")).toMatch(/font_sans\s*=\s*"serif"/);
 
+  await page.getByRole("button", { name: t("settings.page.interface.title"), exact: true }).last().click();
   await page.getByText(t("settings.projectSharedAssets"), { exact: true }).click();
   await page.getByRole("button", { name: /images\/sample.png/ }).click();
   const image = page.getByRole("img", { name: "images/sample.png" });

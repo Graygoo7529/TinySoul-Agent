@@ -151,11 +151,22 @@ describe("ChatOutlineRail", () => {
     });
     expect(onSelect).toHaveBeenCalledWith("2026-11-30/7");
 
+    // Top, middle, and bottom elements all use unified horizontal ticks (no jarring icons)
+    const rail = container.querySelector('[data-testid="chat-outline-rail"]')!;
+    expect(rail.querySelectorAll("svg")).toHaveLength(0);
+    expect(rail.querySelectorAll(".chat-outline-tick")).toHaveLength(12);
+
     // Top cap opens Today's conversation history drawer with DayList underneath
     const topCap = container.querySelector(
       '[data-testid="chat-outline-history"]',
     ) as HTMLButtonElement;
-    expect(topCap.textContent).toContain("+4");
+    expect(topCap.getAttribute("data-hidden-above")).toBe("4");
+    act(() => {
+      topCap.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    });
+    expect(
+      container.querySelector('[data-testid="chat-outline-preview"]')?.textContent,
+    ).toContain(t("chat.outline.hiddenAbove", { count: 4 }));
     act(() => {
       topCap.click();
     });

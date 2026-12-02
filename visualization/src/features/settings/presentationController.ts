@@ -64,12 +64,32 @@ export function updateInterface(changes: Partial<UiPrefs>): void {
   if (!state.saveError) void savePendingInterface();
 }
 
+export const INTERFACE_PREF_KEYS: readonly (keyof UiPrefs)[] = [
+  "locale",
+  "density",
+  "reducedMotion",
+];
+
+export const APPEARANCE_PREF_KEYS: readonly (keyof UiPrefs)[] = [
+  "theme",
+  "componentStyle",
+  "fontSans",
+  "fontSize",
+  "lineHeight",
+  "fontMono",
+];
+
 export function setInterfacePref<K extends keyof UiPrefs>(key: K, value: UiPrefs[K]): void {
   updateInterface({ [key]: value });
 }
 
-export function resetInterfaceDefaults(): void {
-  updateInterface(useUiPrefsStore.getState().defaults);
+export function resetInterfacePrefs(keys: readonly (keyof UiPrefs)[]): void {
+  const defaults = useUiPrefsStore.getState().defaults;
+  const patch: Partial<UiPrefs> = {};
+  for (const key of keys) {
+    (patch as Record<string, unknown>)[key] = defaults[key];
+  }
+  updateInterface(patch);
 }
 
 export async function retryInterfaceSave(): Promise<void> {

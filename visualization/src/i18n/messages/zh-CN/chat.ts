@@ -191,6 +191,7 @@ export const chatMessages = {
   "chat.outline.label": "会话大纲",
   "chat.outline.openTodayHistory": "今日会话历史（共 {count} 轮）",
   "chat.outline.openDayHistory": "当日会话目录 · {day}（共 {count} 轮）",
+  "chat.outline.hiddenAbove": "上方 +{count} 轮",
   "chat.outline.historySubhint": "点击打开右侧会话列表与会话图",
   "chat.outline.jumpLatest": "回到最新消息",
   "chat.outline.atLatest": "已位于最新消息",

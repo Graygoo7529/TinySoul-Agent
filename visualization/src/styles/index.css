@@ -2201,33 +2201,54 @@ html[data-ui-style="minimal"] .answer-streaming .md-body > :last-child::after {
 /* ---- bounded conversation outline rail (`ChatOutlineRail`) across all 3 component styles ---- */
 .chat-outline-tick {
   display: block;
-  width: 10px;
+  width: 12px;
   height: 2px;
   border-radius: 1px;
-  background: color-mix(in srgb, var(--fg-faint) 52%, transparent);
+  background: color-mix(in srgb, var(--fg-faint) 36%, transparent);
   transition:
-    width 160ms var(--ease-calm),
-    height 160ms var(--ease-calm),
-    background-color 160ms var(--ease-calm),
-    box-shadow 160ms var(--ease-calm);
+    width 150ms var(--ease-calm),
+    background-color 150ms var(--ease-calm),
+    opacity 150ms var(--ease-calm);
 }
 .chat-outline-tick[data-tone="warning"] {
-  background: color-mix(in srgb, var(--warning) 75%, transparent);
+  background: color-mix(in srgb, var(--warning) 60%, transparent);
 }
 .chat-outline-tick[data-tone="danger"] {
-  background: color-mix(in srgb, var(--danger) 75%, transparent);
-}
-.group:hover .chat-outline-tick,
-.chat-outline-tick[data-hovered="true"] {
-  width: 16px;
-  height: 2.5px;
-  background: var(--fg-muted);
+  background: color-mix(in srgb, var(--danger) 60%, transparent);
 }
 .chat-outline-tick[data-active="true"] {
-  width: 21px;
-  height: 2.5px;
-  background: var(--accent);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 42%, transparent);
+  background: color-mix(in srgb, var(--fg) 78%, transparent);
+}
+.chat-outline-tick[data-active="true"][data-tone="warning"] {
+  background: color-mix(in srgb, var(--warning) 85%, transparent);
+}
+.chat-outline-tick[data-active="true"][data-tone="danger"] {
+  background: color-mix(in srgb, var(--danger) 85%, transparent);
+}
+.chat-outline-tick[data-cap="history"] {
+  background: color-mix(in srgb, var(--accent) 38%, var(--fg-faint));
+}
+.chat-outline-tick[data-cap="history"][data-has-hidden="true"] {
+  background: color-mix(in srgb, var(--accent) 55%, var(--fg-muted));
+}
+.chat-outline-tick[data-cap="latest"] {
+  background: color-mix(in srgb, var(--accent) 68%, transparent);
+}
+.chat-outline-tick[data-cap="latest"][data-urgent="true"] {
+  background: color-mix(in srgb, var(--accent) 88%, transparent);
+}
+.chat-outline-tick[data-cap="latest"][data-disabled="true"] {
+  background: color-mix(in srgb, var(--fg-faint) 18%, transparent);
+}
+.group:hover .chat-outline-tick:not([data-disabled="true"]),
+.chat-outline-tick[data-hovered="true"]:not([data-disabled="true"]) {
+  width: 16px;
+  background: var(--fg);
+}
+.group:hover .chat-outline-tick[data-cap]:not([data-disabled="true"]),
+.chat-outline-tick[data-cap][data-hovered="true"]:not([data-disabled="true"]) {
+  width: 16px;
+  background: color-mix(in srgb, var(--accent) 65%, var(--fg));
 }
 
 .chat-outline-preview {

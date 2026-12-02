@@ -3,10 +3,9 @@ import { useI18n } from "../../../i18n";
 /**
  * The Composer run-plan quick entry.
  *
- * Compact icon-only trigger (`SlidersHorizontal`, distinct from TopBar's
- * Context `Layers` icon) with a match status micro-dot, opening a refined
- * popover that shares the same comparison and draft confirmation flow as
- * `Settings → 运行方案`.
+ * Clean icon-only trigger (`SlidersHorizontal`, distinct from TopBar's
+ * Context `Layers` icon), opening a refined popover that shares the same
+ * comparison and draft confirmation flow as `Settings → 运行方案`.
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -73,8 +72,6 @@ export function PresetEntry({
 
   const matched = primaryMatchedPreset(presets, draftCount);
   const orderedPresets = sortPresetsForDisplay(presets, draftCount);
-  const matchedHasIssues =
-    matched !== null && parseValidationIssues(matched.validation_issues).length > 0;
   const buttonTitle = matched
     ? t("chat.planTooltipMatched", { name: matched.name })
     : presets !== null && presets.length > 0
@@ -99,15 +96,6 @@ export function PresetEntry({
           <Loader2 size={14} className="animate-spin-slow" />
         ) : (
           <SlidersHorizontal size={14} />
-        )}
-        {matched !== null && (
-          <span
-            data-testid="preset-match-dot"
-            aria-hidden="true"
-            className={`absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full ring-2 ring-bg-elev ${
-              matchedHasIssues ? "bg-warning" : "bg-success"
-            }`}
-          />
         )}
       </button>
       {open && (

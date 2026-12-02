@@ -270,6 +270,82 @@ describe("SettingsPage shell", () => {
       ),
     ).toBeUndefined();
   });
+
+  it("navigates to AppearancePage under Interface & appearance without rendering Agent draft bar, and routes presentation searches", async () => {
+    endpoint.get("/v2/presentation/configs/interface", () =>
+      jsonResponse({
+        id: "interface",
+        path: "configs/interface.toml",
+        values: {
+          locale: "zh-CN",
+          theme: "light",
+          component_style: "etched",
+          font_sans: "inter",
+          font_mono: "jetbrains",
+          font_size: 14,
+          line_height: 1.6,
+          density: "comfortable",
+          reduced_motion: false,
+        },
+        defaults: {
+          locale: "zh-CN",
+          theme: "light",
+          component_style: "etched",
+          font_sans: "inter",
+          font_mono: "jetbrains",
+          font_size: 14,
+          line_height: 1.6,
+          density: "comfortable",
+          reduced_motion: false,
+        },
+      }),
+    );
+
+    await act(async () => {
+      root.render(<SettingsPage />);
+    });
+    await flush();
+
+    const navButtons = [...container.querySelectorAll<HTMLButtonElement>("nav button")];
+    const interfaceIdx = navButtons.findIndex((item) =>
+      item.textContent?.includes(t("settings.page.interface.title")),
+    );
+    const appearanceIdx = navButtons.findIndex((item) =>
+      item.textContent?.includes(t("settings.page.appearance.title")),
+    );
+    expect(interfaceIdx).toBeGreaterThanOrEqual(0);
+    expect(appearanceIdx).toBe(interfaceIdx + 1);
+
+    await act(async () => {
+      navButtons[appearanceIdx]!.click();
+    });
+    await flush();
+    expect(useSettingsUiStore.getState().page).toBe("appearance");
+    expect(container.querySelector('[data-style-option="etched"]')).not.toBeNull();
+    expect(
+      container.querySelector(".settings-shell > .contents > .settings-footer-area"),
+    ).toBeNull();
+
+    // Search for a presentation term routes directly to AppearancePage
+    await act(async () => {
+      useSettingsUiStore.getState().setPage("overview");
+    });
+    const input = container.querySelector(
+      `input[placeholder="${t("settings.nav.searchPlaceholder")}"]`,
+    ) as HTMLInputElement;
+    await act(async () => {
+      setInputValue(input, "luminous");
+    });
+    const hit = [...container.querySelectorAll<HTMLButtonElement>("nav button")].find((item) =>
+      item.textContent?.includes(t("settings.componentStyle")),
+    );
+    expect(hit).toBeDefined();
+    await act(async () => {
+      hit!.click();
+    });
+    await flush();
+    expect(useSettingsUiStore.getState().page).toBe("appearance");
+  });
 });
 
 function setInputValue(input: HTMLInputElement, value: string): void {

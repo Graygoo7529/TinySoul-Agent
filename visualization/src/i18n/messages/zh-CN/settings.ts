@@ -6,7 +6,7 @@ export const settingsMessages = {
   "settings.group.tools": "工具与连接",
   "settings.group.data": "数据与知识",
   "settings.group.system": "系统与诊断",
-  "settings.group.interface": "界面",
+  "settings.group.interface": "界面与外观",
   "settings.page.overview.title": "配置状态",
   "settings.page.overview.description": "运行中的配置、待激活内容和本地修改。",
   "settings.page.plans.title": "运行方案",
@@ -56,7 +56,9 @@ export const settingsMessages = {
   "settings.page.network.title": "网络代理",
   "settings.page.network.description": "根代理设置与各模块已保存配置的路由概览。",
   "settings.page.interface.title": "界面",
-  "settings.page.interface.description": "保存在项目中的共享主题、字体、密度与展示资产。",
+  "settings.page.interface.description": "项目共享语言、布局密度、动画偏好、本地数据与展示资产。",
+  "settings.page.appearance.title": "外观与风格",
+  "settings.page.appearance.description": "项目共享色彩主题、组件表面风格与阅读排版。",
   "settings.appliesAfterActivation": "（重新激活后生效）",
   "settings.current": "（当前）",
   "settings.default": "（默认）",
@@ -1014,5 +1016,6 @@ export const settingsMessages = {
   "settings.planScopesLabel": "覆盖范围",
   "settings.planIncludeBudgetHint": "同时捕获并恢复单轮最大 Cycle 数等执行预算限制",
   "settings.planEmptyTitle": "尚无运行方案",
-  "settings.planEmptyDescription": "将当前模型、任务链与预算保存为命名方案，即可在输入框右下角一键切换。"
+  "settings.planEmptyDescription": "将当前模型、任务链与预算保存为命名方案，即可在输入框右下角一键切换。",
+  "settings.resetAppearanceDefaults": "恢复项目外观默认"
 } as const;

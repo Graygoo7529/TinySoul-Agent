@@ -6,7 +6,7 @@ export const settingsMessages = {
   "settings.group.tools": "Tools & connections",
   "settings.group.data": "Data & knowledge",
   "settings.group.system": "System & diagnostics",
-  "settings.group.interface": "Interface",
+  "settings.group.interface": "Interface & appearance",
   "settings.page.overview.title": "Configuration status",
   "settings.page.overview.description": "Running values, pending activation, and local changes.",
   "settings.page.plans.title": "Run plans",
@@ -56,7 +56,9 @@ export const settingsMessages = {
   "settings.page.network.title": "Network proxy",
   "settings.page.network.description": "Root proxy settings and saved routes for each module.",
   "settings.page.interface.title": "Interface",
-  "settings.page.interface.description": "Project-shared theme, fonts, density, and display assets.",
+  "settings.page.interface.description": "Project-shared language, layout density, motion preferences, local data, and display assets.",
+  "settings.page.appearance.title": "Appearance & style",
+  "settings.page.appearance.description": "Project-shared color theme, component surface style, and reading typography.",
   "settings.appliesAfterActivation": "(applies after activation)",
   "settings.current": "(current)",
   "settings.default": "(default)",
@@ -1014,5 +1016,6 @@ export const settingsMessages = {
   "settings.planScopesLabel": "Included scopes",
   "settings.planIncludeBudgetHint": "Capture and restore cycle and execution budget limits alongside models",
   "settings.planEmptyTitle": "No run plans yet",
-  "settings.planEmptyDescription": "Capture your current models, task chains, and budgets as a named plan for one-click switching."
+  "settings.planEmptyDescription": "Capture your current models, task chains, and budgets as a named plan for one-click switching.",
+  "settings.resetAppearanceDefaults": "Reset project appearance defaults"
 } as const;

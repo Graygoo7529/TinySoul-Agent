@@ -191,6 +191,7 @@ export const chatMessages = {
   "chat.outline.label": "Conversation outline",
   "chat.outline.openTodayHistory": "Today's history ({count} turns)",
   "chat.outline.openDayHistory": "Day history · {day} ({count} turns)",
+  "chat.outline.hiddenAbove": "+{count} earlier above",
   "chat.outline.historySubhint": "Click to open turn list & session map",
   "chat.outline.jumpLatest": "Jump to latest message",
   "chat.outline.atLatest": "At latest message",

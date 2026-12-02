@@ -233,9 +233,11 @@ test("representative page visual review", async ({ page }) => {
 
   const settingsNav = page.locator("main nav").first();
   await settingsNav.getByRole("button", { name: t("settings.page.interface.title"), exact: true }).click();
-  await shot(page, "10a-settings-interface-light", page.locator('[data-style-option="luminous"]'));
+  await shot(page, "10a-settings-interface-light", page.getByText(t("settings.language"), { exact: true }).first());
+  await settingsNav.getByRole("button", { name: t("settings.page.appearance.title"), exact: true }).click();
+  await shot(page, "10a1-settings-appearance-light", page.locator('[data-style-option="luminous"]'));
   await page.getByRole("button", { name: t("settings.theme.dark"), exact: true }).click();
-  await shot(page, "10a2-settings-interface-dark", page.locator('[data-style-option="luminous"]'));
+  await shot(page, "10a2-settings-appearance-dark", page.locator('[data-style-option="luminous"]'));
   await page.getByRole("button", { name: t("settings.theme.light"), exact: true }).click();
 
   await settingsNav.getByRole("button", { name: t("settings.page.context.title"), exact: true }).click();

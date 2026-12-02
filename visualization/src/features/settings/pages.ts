@@ -1,4 +1,4 @@
-import { effectiveLocale, localizeCollection, localizeDocument, localizeField, type Locale } from "../../i18n";
+import { effectiveLocale, localizeCollection, localizeDocument, localizeField, t, type Locale } from "../../i18n";
 /**
  * Settings page registry (implementation plan §15, P10): the six Agent
  * settings groups plus the interface entry, every page's ownership of config
@@ -58,7 +58,8 @@ export type SettingsPageId =
   | "memory"
   | "system"
   | "network"
-  | "interface";
+  | "interface"
+  | "appearance";
 
 export interface SettingsPageDef {
   id: SettingsPageId;
@@ -274,7 +275,13 @@ export const SETTINGS_PAGES: Record<SettingsPageId, SettingsPageDef> = {
     id: "interface",
     group: "interface",
     title: "Interface",
-    description: "Shared project theme, typography, density and presentation assets.",
+    description: "Shared project language, layout density, motion, local data and presentation assets.",
+  },
+  appearance: {
+    id: "appearance",
+    group: "interface",
+    title: "Appearance & Style",
+    description: "Shared project color theme, component surface style and reading typography.",
   },
 };
 
@@ -309,8 +316,13 @@ export const SETTINGS_GROUPS: SettingsGroupDef[] = [
     pages: ["workspace", "context", "session", "home", "memory"],
   },
   { id: "system", title: "System & Diagnostics", pages: ["system", "network"] },
-  { id: "interface", title: "Interface", pages: ["interface"] },
+  { id: "interface", title: "Interface & Appearance", pages: ["interface", "appearance"] },
 ];
+
+/** True for shared project presentation pages (`interface.toml` + `presentation/assets/`). */
+export function isPresentationPage(page: SettingsPageId): boolean {
+  return page === "interface" || page === "appearance";
+}
 
 /** True when `path` is exactly `prefix` or lives under it. */
 export function pathUnder(path: string, prefix: string): boolean {
@@ -379,9 +391,9 @@ export function pageDraftKeys(
 // ---------------------------------------------------------------------------
 
 export interface SettingsSearchHit {
-  /** Stable hit identity (field path or collection id). */
+  /** Stable hit identity (field path, collection id, or presentation key). */
   id: string;
-  kind: "field" | "collection" | "document";
+  kind: "field" | "collection" | "document" | "presentation";
   title: string;
   /** The config path when known (used for focus + routing). */
   path: string | null;
@@ -389,7 +401,87 @@ export interface SettingsSearchHit {
   page: SettingsPageId;
 }
 
-/** Search catalog fields, collections and document fields by title/path/description. */
+interface PresentationSearchEntry {
+  key: string;
+  page: "interface" | "appearance";
+  titleKey:
+    | "settings.language"
+    | "settings.layoutMotion"
+    | "settings.localData"
+    | "settings.projectSharedAssets"
+    | "settings.theme"
+    | "settings.componentStyle"
+    | "settings.typography";
+  keywords: readonly string[];
+}
+
+const PRESENTATION_SEARCH_ENTRIES: readonly PresentationSearchEntry[] = [
+  {
+    key: "presentation.locale",
+    page: "interface",
+    titleKey: "settings.language",
+    keywords: ["locale", "language", "语言", "中文", "english"],
+  },
+  {
+    key: "presentation.layout_motion",
+    page: "interface",
+    titleKey: "settings.layoutMotion",
+    keywords: ["density", "reduced_motion", "motion", "密度", "减少动画", "紧凑", "宽松"],
+  },
+  {
+    key: "presentation.local_data",
+    page: "interface",
+    titleKey: "settings.localData",
+    keywords: ["local data", "storage", "本地数据", "数据目录"],
+  },
+  {
+    key: "presentation.assets",
+    page: "interface",
+    titleKey: "settings.projectSharedAssets",
+    keywords: ["presentation/assets", "shared assets", "共享资产", "展示资产"],
+  },
+  {
+    key: "presentation.theme",
+    page: "appearance",
+    titleKey: "settings.theme",
+    keywords: ["theme", "light", "dark", "主题", "浅色", "深色", "外观"],
+  },
+  {
+    key: "presentation.component_style",
+    page: "appearance",
+    titleKey: "settings.componentStyle",
+    keywords: [
+      "component_style",
+      "component style",
+      "etched",
+      "luminous",
+      "minimal",
+      "组件风格",
+      "科技蚀刻",
+      "温润光泽",
+      "极简阅读",
+    ],
+  },
+  {
+    key: "presentation.typography",
+    page: "appearance",
+    titleKey: "settings.typography",
+    keywords: [
+      "font_sans",
+      "font_mono",
+      "font_size",
+      "line_height",
+      "typography",
+      "排版",
+      "界面字体",
+      "代码字体",
+      "字号",
+      "行高",
+    ],
+  },
+];
+
+/** Search catalog fields, collections, document fields, and presentation preferences. */
 export function searchConfig(
   catalog: SettingsCatalog | null,
   query: string,
@@ -397,54 +489,71 @@ export function searchConfig(
   locale: Locale = effectiveLocale(),
 ): SettingsSearchHit[] {
   const needle = query.trim().toLowerCase();
-  if (needle === "" || catalog === null) return [];
+  if (needle === "") return [];
   const hits: SettingsSearchHit[] = [];
   const matches = (...parts: (string | null | undefined)[]) =>
     parts.some((part) => part?.toLowerCase().includes(needle));
 
-  for (const field of catalog.fields) {
-    const localized = localizeField(field, locale);
-    if (!matches(field.path, field.title, field.description, localized.title, localized.description)) continue;
-    const page = pageForPath(field.path) ?? pageForSurface(field.surface);
-    if (page === null) continue;
-    hits.push({
-      id: `field:${field.path}`,
-      kind: "field",
-      title: localized.title,
-      path: field.path,
-      subtitle: field.path,
-      page: page.id,
-    });
-  }
-  for (const collection of catalog.collections) {
-    const localized = localizeCollection(collection, locale);
-    if (!matches(collection.id, collection.root, collection.title, collection.description, localized.title, localized.description)) {
-      continue;
+  if (catalog !== null) {
+    for (const field of catalog.fields) {
+      const localized = localizeField(field, locale);
+      if (!matches(field.path, field.title, field.description, localized.title, localized.description)) continue;
+      const page = pageForPath(field.path) ?? pageForSurface(field.surface);
+      if (page === null) continue;
+      hits.push({
+        id: `field:${field.path}`,
+        kind: "field",
+        title: localized.title,
+        path: field.path,
+        subtitle: field.path,
+        page: page.id,
+      });
     }
-    const page = pageForPath(collection.root) ?? pageForSurface(collection.surface);
-    if (page === null) continue;
-    hits.push({
-      id: `collection:${collection.id}`,
-      kind: "collection",
-      title: localized.title,
-      path: collection.root,
-      subtitle: collection.root,
-      page: page.id,
-    });
+    for (const collection of catalog.collections) {
+      const localized = localizeCollection(collection, locale);
+      if (!matches(collection.id, collection.root, collection.title, collection.description, localized.title, localized.description)) {
+        continue;
+      }
+      const page = pageForPath(collection.root) ?? pageForSurface(collection.surface);
+      if (page === null) continue;
+      hits.push({
+        id: `collection:${collection.id}`,
+        kind: "collection",
+        title: localized.title,
+        path: collection.root,
+        subtitle: collection.root,
+        page: page.id,
+      });
+    }
+    for (const doc of catalog.documentFields) {
+      const localized = localizeDocument(doc, locale);
+      if (!matches(doc.path, doc.title, doc.description, localized.title, localized.description)) continue;
+      const page = pageForSurface(doc.surface);
+      if (page === null) continue;
+      hits.push({
+        id: `document:${doc.documentSet}:${doc.documentKind}:${doc.path}`,
+        kind: "document",
+        title: localized.title,
+        path: null,
+        subtitle: `${doc.documentKind} · ${doc.path}`,
+        page: page.id,
+      });
+    }
   }
-  for (const doc of catalog.documentFields) {
-    const localized = localizeDocument(doc, locale);
-    if (!matches(doc.path, doc.title, doc.description, localized.title, localized.description)) continue;
-    const page = pageForSurface(doc.surface);
-    if (page === null) continue;
+
+  for (const entry of PRESENTATION_SEARCH_ENTRIES) {
+    const title = t(entry.titleKey, undefined, locale);
+    const sourceTitle = t(entry.titleKey, undefined, "en-US");
+    if (!matches(entry.key, title, sourceTitle, ...entry.keywords)) continue;
     hits.push({
-      id: `document:${doc.documentSet}:${doc.documentKind}:${doc.path}`,
-      kind: "document",
-      title: localized.title,
+      id: `presentation:${entry.key}`,
+      kind: "presentation",
+      title,
       path: null,
-      subtitle: `${doc.documentKind} · ${doc.path}`,
-      page: page.id,
+      subtitle: "presentation/configs/interface.toml",
+      page: entry.page,
     });
   }
+
   return hits.slice(0, limit);
 }
