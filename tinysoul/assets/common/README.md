@@ -21,14 +21,20 @@ frontend using the host's reachable IP, port 1430, and the token from `.auth`.
 
 ## Model presets
 
-New projects use DeepSeek Flash for Phase1, Phase2, and LLM-backed actions.
-In Settings, preview and apply **Claude Opus**, **DeepSeek Flash**, or **GPT Sol**
-to switch all three task profiles together. Each preset restores the full task
+In Settings, preview and apply a preset to switch all three task profiles together:
+
+| Preset | ID | Phase1 | Phase2 | LLM-backed actions |
+| --- | --- | --- | --- | --- |
+| Claude | `claude` | Opus | Opus | Opus |
+| DeepSeek (default) | `deepseek` | Flash | Flash | Flash |
+| GPT | `gpt` | Luna | Sol | Sol |
+
+Each preset restores the full task
 settings (including sampling and retries) and the two phase routes. It does not
 change provider credentials, enable providers, or replace action bindings,
 retrieval policies, or context and turn budgets.
 
-Enable at least one provider bound to the selected model to run a turn.
+Enable at least one provider for each model in the selected preset to run a turn.
 The model can fall back to another enabled provider in its list, not to a
 different model. For example, the Flash route is DeepSeek → OpenCode → Orca.
 

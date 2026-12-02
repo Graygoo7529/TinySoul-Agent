@@ -94,9 +94,8 @@ def test_packaged_model_presets_match_or_switch_all_task_chains(
             assert {change.path for change in changes} == {
                 ("llm", "tasks", profile_id, "models") for profile_id in tasks.profiles()
             }
-            target = changes[0].after
-            assert isinstance(target, list) and len(target) == 1
-            assert all(change.after == target for change in changes)
+            for change in changes:
+                assert isinstance(change.after, list) and len(change.after) == 1
 
 
 def test_project_initializer_accepts_empty_directory_and_rejects_nonempty(

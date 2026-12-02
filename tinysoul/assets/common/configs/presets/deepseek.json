@@ -1,14 +1,14 @@
 {
   "schema_version": 2,
-  "id": "gpt-sol",
-  "name": "GPT Sol",
-  "description": "Phase1、Phase2 和 llm-action 均使用 GPT Sol。",
+  "id": "deepseek",
+  "name": "DeepSeek",
+  "description": "Phase1、Phase2 和 llm-action 均使用 DeepSeek Flash。",
   "included_scopes": ["tasks", "routing", "retrieval"],
   "definition": {
     "values": {
       "llm.tasks": {
         "frame-phase1": {
-          "models": ["gpt-sol"],
+          "models": ["deepseek-flash"],
           "required_capabilities": ["text_input"],
           "answer_format": "json_object",
           "tool_use": "disabled",
@@ -23,7 +23,7 @@
           "prefer_successful_model_seconds": 600
         },
         "frame-phase2": {
-          "models": ["gpt-sol"],
+          "models": ["deepseek-flash"],
           "required_capabilities": ["text_input"],
           "answer_format": "json_object",
           "tool_use": "disabled",
@@ -38,7 +38,7 @@
           "prefer_successful_model_seconds": 600
         },
         "llm-action": {
-          "models": ["gpt-sol"],
+          "models": ["deepseek-flash"],
           "required_capabilities": ["text_input"],
           "answer_format": "json_object",
           "tool_use": "disabled",
@@ -61,5 +61,5 @@
     "include_budgets": false
   },
   "created_at": "2026-12-01T03:14:51+00:00",
-  "updated_at": "2026-12-01T03:14:51+00:00"
+  "updated_at": "2026-12-02T01:46:33+00:00"
 }
