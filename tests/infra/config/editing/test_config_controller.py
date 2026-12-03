@@ -146,6 +146,33 @@ async def test_family_models_and_task_references_save_and_reload_together(
     assert activated_models == model_ids
 
 
+async def test_model_display_fields_round_trip_without_changing_strategy(tmp_path: Path) -> None:
+    root = create_test_project(tmp_path / "project")
+    environment = ConfigEnvironment.from_project_root(root, env={})
+    controller = ConfigController(root=root, environment=environment)
+    preset = await controller.save_preset(name="Current strategy", include_budgets=False)
+    source = "project:configs/llm/models/test.toml"
+    order = "llm.models.test.order"
+    summary = "llm.models.test.summary"
+    await controller.patch((
+        ConfigMutation(source, order, "set", 0),
+        ConfigMutation(source, summary, "set", "General purpose"),
+    ))
+    model = LLMConfigParser().parse(environment.reload().section_tree("llm")).models.get("test")
+    assert (model.order, model.summary) == (0, "General purpose")
+    assert controller.preset(str(preset["id"]))["changes"] == []
+
+    await controller.patch((
+        ConfigMutation(source, order, "delete"),
+        ConfigMutation(source, summary, "delete"),
+    ))
+    fields = controller.status()["fields"]
+    assert isinstance(fields, dict) and order not in fields and summary not in fields
+    model = LLMConfigParser().parse(environment.reload().section_tree("llm")).models.get("test")
+    assert (model.order, model.summary) == (None, "")
+    assert controller.preset(str(preset["id"]))["matches_current"] is True
+
+
 def _project_with_document(root: Path) -> ConfigEnvironment:
     config_dir = root / "configs"
     document_dir = config_dir / "documents"

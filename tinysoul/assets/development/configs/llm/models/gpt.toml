@@ -1,4 +1,6 @@
 [llm.models.gpt-astra]
+summary = "重型旗舰 · 深度复杂推理"
+order = 10
 reasoning_effort = "high"
 family = "GPT"
 collapsed = false
@@ -31,6 +33,8 @@ choices.reasoning_effort = ["low", "medium", "high", "xhigh", "max"]
 reasoning_summary = "auto"
 
 [llm.models.gpt-sol]
+summary = "均衡主力 · 编码与综合任务"
+order = 20
 reasoning_effort = "high"
 family = "GPT"
 collapsed = false
@@ -63,6 +67,8 @@ choices.reasoning_effort = ["low", "medium", "high", "xhigh", "max"]
 reasoning_summary = "auto"
 
 [llm.models.gpt-terra]
+summary = "通用标准 · 兼顾质量与响应"
+order = 30
 reasoning_effort = "high"
 family = "GPT"
 collapsed = false
@@ -93,6 +99,8 @@ choices.reasoning_effort = ["none", "low", "medium", "high", "xhigh", "max"]
 reasoning_summary = "auto"
 
 [llm.models.gpt-luna]
+summary = "高速轻量 · 高频调度与执行"
+order = 40
 reasoning_effort = "high"
 family = "GPT"
 collapsed = false

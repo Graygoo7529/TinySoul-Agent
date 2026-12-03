@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import cast
 
 import pytest
@@ -63,6 +63,19 @@ def test_explicit_model_cache_options_require_declared_capability() -> None:
             adapter=AdapterKind.OPENAI_RESPONSES,
             adapter_options=AdapterOptions({"prompt_cache_mode": "implicit"}),
         )
+
+
+def test_model_display_metadata_contract() -> None:
+    model = _model("test")
+    assert model.summary == "" and model.order is None
+    ranked = replace(model, order=0, summary="General purpose")
+    assert ranked.order == 0 and ranked.summary == "General purpose"
+    for summary in (123, "first\nsecond", "trailing\r"):
+        with pytest.raises(LLMContractError, match="summary"):
+            replace(model, summary=cast(str, summary))
+    for order in (True, -1, 1.5, "2"):
+        with pytest.raises(LLMContractError, match="order"):
+            replace(model, order=cast(int, order))
 
 
 def test_model_spec_rejects_invalid_identity_capabilities_and_provider_chain() -> None:

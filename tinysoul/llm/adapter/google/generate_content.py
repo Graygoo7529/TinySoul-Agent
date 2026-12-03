@@ -64,15 +64,11 @@ class GoogleGenerateContentAdapter:
         if options.get("sampling") != "omit":
             config.temperature = request.temperature
             config.top_p = request.top_p
-        thinking = types.ThinkingConfig(
-            thinking_level=request.model.reasoning_effort.upper()
-            if request.model.reasoning_effort
-            else None,
+        config.thinking_config = _wire_thinking(
+            reasoning_effort=request.model.reasoning_effort,
             thinking_budget=cast(int | None, options.get("thinking_budget_tokens")),
             include_thoughts=cast(bool | None, options.get("include_thoughts")),
         )
-        if thinking.model_dump(exclude_none=True):
-            config.thinking_config = _wire_thinking(thinking)
         if (
             request.answer_format is AnswerFormat.JSON_OBJECT
             and request.model.supports(ModelCapability.JSON_OBJECT_OUTPUT)
@@ -83,6 +79,16 @@ class GoogleGenerateContentAdapter:
         ):
             config.response_mime_type = "application/json"
         if request.tool_use is not ToolUse.DISABLED:
+            forced = request.tool_scope.selection.forced_name
+            require_native_call = (
+                options.get("tool_choice_policy", "native") == "native"
+                and (forced is not None or request.tool_use is ToolUse.REQUIRED)
+            )
+            if require_native_call and config.response_mime_type == "application/json":
+                raise ProviderError(
+                    "Google cannot combine forced function calling with native JSON output",
+                    kind=ProviderErrorKind.CAPABILITY,
+                )
             config.tools = [
                 types.Tool(
                     function_declarations=[
@@ -95,17 +101,13 @@ class GoogleGenerateContentAdapter:
                     ]
                 )
             ]
-            forced = request.tool_scope.selection.forced_name
             config.tool_config = types.ToolConfig(
                 function_calling_config=types.FunctionCallingConfig(
-                    mode="ANY"
-                    if options.get("tool_choice_policy", "native") == "native"
-                    and (forced or request.tool_use is ToolUse.REQUIRED)
-                    else "AUTO",
+                    mode="ANY" if require_native_call else "AUTO",
                     allowed_function_names=[names.to_provider_name(forced)]
-                    if forced
+                    if require_native_call
+                    and forced
                     and len(request.tool_scope.visible_tools()) == 1
-                    and options.get("tool_choice_policy", "native") == "native"
                     else None,
                 )
             )
@@ -250,10 +252,19 @@ class GoogleGenerateContentAdapter:
         )
 
 
-def _wire_thinking(value: types.ThinkingConfig) -> types.ThinkingConfig:
-    # google-genai 2.31.0's nested transformer forwards ThinkingConfig fields
-    # without aliases. Keep the workaround at this single SDK boundary.
-    return cast(
-        types.ThinkingConfig,
-        value.model_dump(mode="json", by_alias=True, exclude_none=True),
-    )
+def _wire_thinking(
+    *,
+    reasoning_effort: str | None,
+    thinking_budget: int | None,
+    include_thoughts: bool | None,
+) -> types.ThinkingConfig | None:
+    # The locked SDK forwards this nested mapping as-is. Its local enum lags
+    # the API (e.g. XHIGH); the model's validated choices govern the level.
+    payload: dict[str, str | int | bool] = {}
+    if reasoning_effort is not None:
+        payload["thinkingLevel"] = reasoning_effort.upper()
+    if thinking_budget is not None:
+        payload["thinkingBudget"] = thinking_budget
+    if include_thoughts is not None:
+        payload["includeThoughts"] = include_thoughts
+    return cast(types.ThinkingConfig, payload) if payload else None

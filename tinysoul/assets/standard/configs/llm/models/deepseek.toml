@@ -1,4 +1,6 @@
 [llm.models.deepseek-pro]
+summary = "深度推理 · 复杂分析与编码"
+order = 10
 reasoning_effort = "high"
 family = "DeepSeek"
 collapsed = false
@@ -22,6 +24,8 @@ choices.reasoning_effort = ["low", "high", "max"]
 native_replay = "content"
 
 [llm.models.deepseek-flash]
+summary = "高速多模态 · 日常主力与调度"
+order = 20
 reasoning_effort = "high"
 family = "DeepSeek"
 collapsed = false

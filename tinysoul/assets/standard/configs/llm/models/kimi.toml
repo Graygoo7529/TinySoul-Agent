@@ -1,4 +1,6 @@
 [llm.models.kimi-coding-latest]
+summary = "高速编码 · 低成本代码专项"
+order = 20
 family = "Kimi"
 collapsed = false
 adapter = "kimi"
@@ -25,6 +27,8 @@ choices.native_replay = ["content"]
 
 
 [llm.models.kimi-latest]
+summary = "旗舰综合 · 长窗口多模态推理"
+order = 10
 reasoning_effort = "max"
 family = "Kimi"
 collapsed = false

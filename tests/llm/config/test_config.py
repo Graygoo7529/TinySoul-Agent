@@ -45,6 +45,24 @@ def test_model_provider_chain_matches_api_mode() -> None:
         LLMConfigParser().parse(tree)
 
 
+@pytest.mark.parametrize(("field", "value"), [
+    ("summary", 5), ("summary", "two\nlines"), ("summary", "two\rlines"),
+    ("order", False), ("order", -1), ("order", 1.5), ("order", "3"),
+])
+def test_invalid_display_metadata_reports_field(field: str, value: object) -> None:
+    tree = _tree(
+        providers={"fake": _provider()},
+        model={
+            "adapter": "openai-chat",
+            "providers": [{"provider": "fake", "provider_model": "example"}],
+            field: value,
+        },
+    )
+    with pytest.raises(ConfigError) as error:
+        LLMConfigParser().parse(tree)
+    assert error.value.key == f"llm.models.model.{field}"
+
+
 def test_model_rejects_unknown_provider() -> None:
     tree = _tree(
         providers={

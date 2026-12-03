@@ -1,4 +1,6 @@
 [llm.models.glm-latest]
+summary = "旗舰主力 · 长窗口推理与工具"
+order = 10
 reasoning_effort = "high"
 family = "GLM"
 collapsed = false

@@ -9,6 +9,8 @@
 # Removing the explicit cache settings leaves Qwen's implicit caching in effect.
 
 [llm.models.qwen-max]
+summary = "旗舰综合 · 复杂推理与多模态"
+order = 10
 family = "Qwen"
 collapsed = false
 adapter = "anthropic-messages"
@@ -40,6 +42,8 @@ choices.prompt_cache_mode = ["explicit"]
 choices.prompt_cache_ttl = ["5m"]
 
 [llm.models.qwen-flash]
+summary = "高速轻量 · 低延迟日常任务"
+order = 20
 family = "Qwen"
 collapsed = false
 adapter = "anthropic-messages"

@@ -206,6 +206,23 @@ description = "Collapsed by default in the model list; referenced models remain 
 value_kind = "boolean"
 
 [[field]]
+path = "llm.models.*.summary"
+surface = "models"
+group = "models.binding"
+title = "Positioning Summary"
+description = "Optional single-line description of the model's role for display and search."
+value_kind = "string"
+
+[[field]]
+path = "llm.models.*.order"
+surface = "models"
+group = "models.binding"
+title = "Display Order"
+description = "Optional non-negative rank within the family. Smaller ranks appear first; unranked models follow, with ties sorted by ID."
+value_kind = "integer"
+importance = "advanced"
+
+[[field]]
 path = "llm.models.*.providers"
 surface = "models"
 group = "models.binding"

@@ -145,7 +145,9 @@ Web/Resource 的启用能力在候选世代构建时检查本机依赖与所需�
 
 设置页与聊天入口共用应用预览弹窗。有本地草稿时在同一弹窗中选择先处理、丢弃后应用或取消；预览与捕获均不包含草稿。应用成功后才清除明确同意放弃的草稿。未知方案为 404 config.preset_not_found，当前不可激活为 409 config.activation_unavailable，其余配置问题为 422 config.invalid。
 
-LLM model 的 `family`（默认空）与 `collapsed`（默认 false）只提供显示元数据，不改变链顺序或模型可用性。模型管理、任务首模型及追加/替换共用带 family 胶囊、搜索和折叠开关的候选列表；明确点选才产生模型 ID 草稿。
+LLM model 的 `family`（默认空）、`collapsed`（默认 false）、`summary` 与 `order` 只提供显示元数据。`summary` 是用于展示或搜索的单行字符串，不接受 CR/LF，空或缺失表示无标签。`order` 是可选非负整数（允许 `0`，不接受布尔值）；同一 family 内越小越靠前，未设置的排在已设置的之后，同权重按 ID 排序。这些字段不改变实际任务链、供应商顺序、可用性或运行方案匹配。
+
+通过现有 `/v2/config/catalog` 发现字段、`GET /v2/config` 读取已配置值；沿用同一模型来源的 `set` / `delete`。清空 `order` 应删除声明，不写 `null`；区分未设置与 `0`。配置草稿及保存/激活仍按原流程处理。
 
 `PATCH /v2/config` 接受 `operations` 数组。每项是：
 

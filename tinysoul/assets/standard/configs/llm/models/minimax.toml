@@ -1,4 +1,6 @@
 [llm.models.minimax-latest]
+summary = "高速多模态 · 自适应思考执行"
+order = 10
 reasoning_effort = "high"
 family = "MiniMax"
 collapsed = false

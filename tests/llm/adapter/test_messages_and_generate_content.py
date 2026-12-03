@@ -16,7 +16,12 @@ from tinysoul.llm.adapter.anthropic.messages import (
     AnthropicMessagesAdapter,
     MessagesClient,
 )
-from tinysoul.llm.adapter.base import ProviderError, ProviderErrorKind, ProviderRequest
+from tinysoul.llm.adapter.base import (
+    ProviderError,
+    ProviderErrorKind,
+    ProviderFailureScope,
+    ProviderRequest,
+)
 from tinysoul.llm.adapter.google.client import GoogleClient
 from tinysoul.llm.adapter.google.generate_content import GoogleGenerateContentAdapter
 from tinysoul.llm.adapter.registry import ProviderRegistry
@@ -283,6 +288,7 @@ async def test_anthropic_sdk_signed_tool_roundtrip_and_cache(summary: str) -> No
 
 
 @pytest.mark.parametrize("summary", ["Plan", ""])
+@pytest.mark.filterwarnings("error:.*not a valid ThinkingLevel:UserWarning")
 async def test_google_sdk_signature_parts_cache_and_usage(summary: str) -> None:
     bodies: list[tuple[str, dict]] = []
     parts = ([{"text": summary, "thought": True}] if summary else []) + [
@@ -345,7 +351,7 @@ async def test_google_sdk_signature_parts_cache_and_usage(summary: str) -> None:
     try:
         first = request(
             ApiMode.GOOGLE_GENERATE_CONTENT,
-            choices={"reasoning_effort": ["high"]},
+            choices={"reasoning_effort": ["xhigh"]},
             include_thoughts=True,
             native_replay="signed",
             prompt_cache_mode="explicit",
@@ -353,7 +359,7 @@ async def test_google_sdk_signature_parts_cache_and_usage(summary: str) -> None:
         )
         first = replace(
             first,
-            model=replace(first.model, reasoning_effort="high"),
+            model=replace(first.model, reasoning_effort="xhigh", summary="Display only", order=0),
             tool_scope=ToolScope(
                 first.tool_scope.tools, ToolSelection(forced_name="core.inspect")
             ),
@@ -367,16 +373,18 @@ async def test_google_sdk_signature_parts_cache_and_usage(summary: str) -> None:
         assert len(bodies) == 3  # one cache create, two generations
         creation, generation = bodies[0][1], bodies[1][1]
         assert creation["ttl"] == "600s"
-        assert creation["toolConfig"]["functionCallingConfig"][
-            "allowedFunctionNames"
-        ] == ["core_inspect"]
+        assert creation["toolConfig"]["functionCallingConfig"] == {
+            "mode": "ANY", "allowedFunctionNames": ["core_inspect"],
+        }
+        assert "Display only" not in json.dumps(bodies)
+        assert "responseMimeType" not in generation["generationConfig"]
         assert creation["systemInstruction"]["parts"][0]["text"] == "Identity"
         assert generation["contents"] == [{"role": "user", "parts": [{"text": "Task"}]}]
         assert "systemInstruction" not in generation and "tools" not in generation
         assert generation["cachedContent"] == "cachedContents/prefix"
         assert (
             generation["generationConfig"]["thinkingConfig"].get("thinkingLevel")
-            == "HIGH"
+            == "XHIGH"
         ), generation
         assert response.usage.output_tokens == 17
         assert response.usage.reasoning_tokens == 7
@@ -769,6 +777,58 @@ async def test_anthropic_sdk_thinking_modes_and_display_header(
     )
 
 
+@pytest.mark.parametrize(
+    ("tool_use", "json_policy", "expected_mode", "expected_mime"),
+    [
+        (ToolUse.DISABLED, "native", None, "application/json"),
+        (ToolUse.OPTIONAL, "native", "AUTO", "application/json"),
+        (ToolUse.REQUIRED, "prompt", "ANY", None),
+        (ToolUse.REQUIRED, "native", "ANY", "application/json"),
+    ],
+)
+async def test_google_json_tool_combinations(
+    monkeypatch, tool_use: ToolUse, json_policy: str, expected_mode: str | None,
+    expected_mime: str | None,
+) -> None:
+    mode = ApiMode.GOOGLE_GENERATE_CONTENT
+    calls = []
+
+    async def respond(_transport, req: httpx.Request) -> httpx.Response:
+        calls.append((req.url.path, json.loads(req.content)))
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "{}"}]}}]})
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", respond)
+    client = GoogleClient(api_key="test", base_url="https://google.test", api_version="v1beta", headers={})
+    adapter = GoogleGenerateContentAdapter(provider=provider(mode), client=client.sdk.aio)
+    try:
+        base = request(mode, json_output_with_tools=json_policy, prompt_cache_mode="explicit")
+        incompatible = expected_mode == "ANY" and expected_mime is not None
+        invocation = replace(
+            base,
+            answer_format=AnswerFormat.JSON_OBJECT,
+            tool_use=tool_use,
+            tool_scope=ToolScope() if tool_use is ToolUse.DISABLED else base.tool_scope,
+            # An incompatible request must not even create an otherwise cacheable prefix.
+            prompt_cache=PromptCache(breakpoints=(PromptCacheBreakpoint("background", 1),))
+            if incompatible else None,
+        )
+        if incompatible:
+            with pytest.raises(ProviderError) as error:
+                await adapter.invoke(invocation)
+            assert error.value.kind is ProviderErrorKind.CAPABILITY
+            assert error.value.scope is ProviderFailureScope.MODEL
+            assert not calls
+        else:
+            await adapter.invoke(invocation)
+            [(path, body)] = calls
+            assert path.endswith(":generateContent")
+            assert body.get("toolConfig", {}).get("functionCallingConfig", {}).get("mode") == expected_mode
+            assert body["generationConfig"].get("responseMimeType") == expected_mime
+    finally:
+        await adapter.close()
+        await client.close()
+
+
 @pytest.mark.parametrize("cache_mode", [None, "implicit"])
 async def test_google_implicit_cache_budget_and_json_do_not_create_resources(
     cache_mode: str | None,
@@ -825,6 +885,7 @@ async def test_google_implicit_cache_budget_and_json_do_not_create_resources(
             "responseMimeType": "application/json",
             "thinkingConfig": {"thinkingBudget": -1, "includeThoughts": False},
         }
+        assert bodies[0]["toolConfig"] == {"functionCallingConfig": {"mode": "AUTO"}}
         assert "cachedContent" not in bodies[0]
         assert "Stable background" in json.dumps(bodies[0]["contents"])
         assert "Task" in json.dumps(bodies[0]["contents"])

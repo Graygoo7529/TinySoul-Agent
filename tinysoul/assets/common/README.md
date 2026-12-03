@@ -27,6 +27,7 @@ In Settings, preview and apply a preset to switch all three task profiles togeth
 | --- | --- | --- | --- | --- |
 | Claude | `claude` | Opus | Opus | Opus |
 | DeepSeek (default) | `deepseek` | Flash | Flash | Flash |
+| Gemini | `gemini` | Hydrogen | Neon | Neon |
 | GPT | `gpt` | Luna | Sol | Sol |
 
 Each preset restores the full task
@@ -37,6 +38,13 @@ retrieval policies, or context and turn budgets.
 Enable at least one provider for each model in the selected preset to run a turn.
 The model can fall back to another enabled provider in its list, not to a
 different model. For example, the Flash route is DeepSeek → OpenCode → Orca.
+
+The Gemini 4 models use only the `google` provider (`GEMINI_API_KEY`).
+Enable it in standard projects; it is already enabled in development projects.
+Carbon is also available for custom task chains. Existing projects are not
+migrated automatically: before removing `gemini-argon`, `gemini-pro`, or
+`gemini-flash`, update references in task chains and saved presets. The new
+models do not inherit Argon's OpenCode fallback.
 
 ## Standard
 

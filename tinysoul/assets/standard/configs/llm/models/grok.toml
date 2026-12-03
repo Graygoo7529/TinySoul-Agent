@@ -1,6 +1,8 @@
 # https://docs.x.ai/developers/models/grok-4.7 (2026-10-23)
 # Uses the common Responses adapter and locally replayed encrypted reasoning.
 [llm.models.grok-latest]
+summary = "旗舰主力 · 多模态推理与代理"
+order = 10
 family = "Grok"
 collapsed = false
 adapter = "openai-responses"

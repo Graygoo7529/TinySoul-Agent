@@ -24,7 +24,7 @@ OpenCode Go 复用现有四类 API mode；模板只定义四个 endpoint、`x-op
 
 模型定义统一来自项目 TOML；前端新增的模型与模板模型使用同一配置解析和注册入口。family 是模型的显示分组，也是创建模型时组织文件的依据；文件名不决定 Adapter、Provider 或可用性。新 family 与首个模型共同保存，后续模型复用该组实际来源；没有 family 的模型显示为未分组，不需要专用的 ungrouped 文件。既有模型的字段编辑和重命名保留来源，调整 family 不自动搬迁文件。
 
-逻辑模型以稳定 ID 被任务链引用，版本和远端名称由当前 TOML 中的 Provider binding 定义。family 和 collapsed 只控制前端候选展示；搜索或展开旧模型后仍可正常选用，运行层不据此排除模型。前端的任务首模型、追加和单行替换共用模型管理页的候选列表，筛选不改变已经配置的链，只有明确选择才写入共享草稿。
+逻辑模型以稳定 ID 被任务链引用，版本和远端名称由当前 TOML 中的 Provider binding 定义。`family`、`collapsed`、单行定位说明 `summary` 和家族内排序权重 `order` 是模型目录的展示元数据。权重从小到大，未指定的排在其后，同权重按 ID 排列。`ProviderRequest.model` 仍持有完整模型定义，但这些字段不进入消息和供应商请求体，不决定容量、模型可用性、重试顺序或运行方案匹配。前端候选列表的筛选与排序不改变已配置的链。
 
 运行方案由配置 owner 保存任务链、路由和可选预算，引用稳定模型 ID。创建和重新保存读取当前配置文件；比较与应用只处理方案声明项。任务按完整 profile 恢复、Action binding 按 consumer 恢复，检索及预算按声明字段覆盖，后来新增的条目保留。应用沿同一配置校验、文件提交和 Generation 加载机制完成；文件与运行态的差异由全局配置状态呈现，不另设方案运行态或版本快照。
 
@@ -229,6 +229,8 @@ Kimi 复用 Chat 的 key 与缓存选项映射；K3 variant 开放 implicit 和 
 Anthropic 可组合 automatic 与显式断点，TTL 为 `5m/1h`，最多四个实际位置。mapper 不标记 thinking，重合末尾由显式 TTL 决定并省略重复 automatic，长 TTL 必须在短 TTL 前。Google 默认 implicit；选择 explicit 时默认取最早的可复用前缀，也可显式选择一个命名边界；切分保留完整工具交换。generation 内按真实模型、前缀、system/tools 与资源选项复用 cachedContents，create 不继承 generation extra_body；远端 TTL 回收资源，close 清本地索引。使用中的资源返回 404 时由既有任务重试预算重建；无合适前缀则普通生成。缓存命中以实际 usage 为证，不能从配置开关推定。[Anthropic 缓存](https://platform.claude.com/docs/en/build-with-claude/prompt-caching)、[Google 缓存](https://ai.google.dev/gemini-api/docs/generate-content/caching)
 
 Anthropic Messages 与 Google GenerateContent 均由真实 SDK adapter 处理。Anthropic 映射 system/messages/tools/thinking/output_config/cache_control，保留 thinking、redacted thinking、tool_use 等 block 的有序回放；JSON object 继续由 TinySoul 现有提示与解释器校验，不伪造空 schema。Google 映射 systemInstruction/contents/tools/toolConfig/thinkingConfig/JSON output，保留 thought、functionCall、thought_signature 等 Part，并由 generation 内的 `GooglePromptCacheStore` 创建、复用和按 TTL 失效显式缓存；运行配置只保存 cache policy，不保存远端资源名。[Anthropic 思考](https://platform.claude.com/docs/en/build-with-claude/thinking)、[Google 思考](https://ai.google.dev/gemini-api/docs/generate-content/thinking)
+
+Google GenerateContent 将实际工具模式与输出约束组合解释：`ANY` 可搭配无原生 JSON MIME 的调用，`AUTO` 可搭配 `application/json`（不保证返回工具调用时另有 JSON 正文）。实际映射要求 `ANY + application/json` 时，adapter 在缓存或生成请求前报告模型能力不匹配，不将必选工具降为可选。Phase 请求工具而不要求 JSON 正文，Action 内部 JSON 任务可禁用工具，两者无需放宽契约。Gemini 4 模板不传采样参数，仅使用隐式缓存；不同模型之间不转移签名。
 
 Anthropic adapter 使用 SDK 流式传输并聚合完整 Message，再转换为单次 `RawResponse`，以支持较大的输出预算。SDK 负责文本、工具参数与签名分片聚合；adapter 读取最终累计 usage，仅在响应有结束原因时交付结果。每次调用持有并关闭自己的响应流，取消、时限与重试继续由 TaskRunner 管理；HTTP 成功后的流内错误仍在 adapter 边界归类。采样配置由 adapter 通过 SDK extra_body 映射，用户扩展字段不能覆盖这些框架参数。[Anthropic 流式聚合](https://platform.claude.com/docs/en/build-with-claude/streaming)
 

@@ -198,6 +198,22 @@ class ModelConfigParser:
                 raise ConfigError(
                     "Model family must be text", key=f"llm.models.{model_id}.family"
                 )
+            summary = model_table.get("summary", "")
+            if not isinstance(summary, str) or "\n" in summary or "\r" in summary:
+                raise ConfigError(
+                    "Model summary must be single-line text",
+                    key=f"llm.models.{model_id}.summary",
+                )
+            order = optional_int_or_none(
+                model_table, "order", default=None, key=f"llm.models.{model_id}"
+            )
+            if order is not None and order < 0:
+                raise ConfigError(
+                    "Model display order must be non-negative",
+                    key=f"llm.models.{model_id}.order",
+                    value=order,
+                    expected="int >= 0",
+                )
             reject_unknown_keys(
                 model_table,
                 {
@@ -210,6 +226,8 @@ class ModelConfigParser:
                     "reasoning_effort",
                     "family",
                     "collapsed",
+                    "summary",
+                    "order",
                 },
                 key=f"llm.models.{model_id}",
             )
@@ -268,6 +286,8 @@ class ModelConfigParser:
                         request_overrides=request_overrides,
                         reasoning_effort=reasoning_effort,
                         family=family,
+                        summary=summary,
+                        order=order,
                         collapsed=required_bool(
                             {"collapsed": model_table.get("collapsed", False)},
                             "collapsed",

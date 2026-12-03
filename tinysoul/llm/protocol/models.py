@@ -204,12 +204,18 @@ class ModelSpec:
     reasoning_effort: str | None = None
     family: str = ""
     collapsed: bool = False
+    summary: str = ""
+    order: int | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.family, str) or type(self.collapsed) is not bool:
             raise LLMContractError(
                 "Model display metadata requires text family and boolean collapsed"
             )
+        if not isinstance(self.summary, str) or "\n" in self.summary or "\r" in self.summary:
+            raise LLMContractError("Model summary must be single-line text")
+        if self.order is not None and (type(self.order) is not int or self.order < 0):
+            raise LLMContractError("Model display order must be a non-negative integer")
         if not isinstance(self.id, str) or not self.id:
             raise LLMContractError("ModelSpec.id must be non-empty")
         try:
