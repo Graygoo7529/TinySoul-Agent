@@ -230,7 +230,9 @@ Anthropic 可组合 automatic 与显式断点，TTL 为 `5m/1h`，最多四个�
 
 Anthropic Messages 与 Google GenerateContent 均由真实 SDK adapter 处理。Anthropic 映射 system/messages/tools/thinking/output_config/cache_control，保留 thinking、redacted thinking、tool_use 等 block 的有序回放；JSON object 继续由 TinySoul 现有提示与解释器校验，不伪造空 schema。Google 映射 systemInstruction/contents/tools/toolConfig/thinkingConfig/JSON output，保留 thought、functionCall、thought_signature 等 Part，并由 generation 内的 `GooglePromptCacheStore` 创建、复用和按 TTL 失效显式缓存；运行配置只保存 cache policy，不保存远端资源名。[Anthropic 思考](https://platform.claude.com/docs/en/build-with-claude/thinking)、[Google 思考](https://ai.google.dev/gemini-api/docs/generate-content/thinking)
 
-Google GenerateContent 将实际工具模式与输出约束组合解释：`ANY` 可搭配无原生 JSON MIME 的调用，`AUTO` 可搭配 `application/json`（不保证返回工具调用时另有 JSON 正文）。实际映射要求 `ANY + application/json` 时，adapter 在缓存或生成请求前报告模型能力不匹配，不将必选工具降为可选。Phase 请求工具而不要求 JSON 正文，Action 内部 JSON 任务可禁用工具，两者无需放宽契约。Gemini 4 模板不传采样参数，仅使用隐式缓存；不同模型之间不转移签名。
+Google GenerateContent 默认使用 `tool_choice_policy=auto`：启用工具时发送 `AUTO` 和完整可见函数声明，保留检索请求与续页的互斥分支、整理动作的嵌套数组上限等参数约束。不改写 Schema，也不在 400 后换模式重发。`AUTO` 约束的是供应商生成方式，不放宽 TinySoul 的 `REQUIRED`：只返回文本不构成有效调用。多工具任务的完整有效响应仅缺指定工具时才可补齐一次；Phase2 协议失败结束当前 Cycle，不会以空动作继续。
+
+显式选择 `native` 且要求工具调用时才发送 `ANY`，适用于服务端能接受的工具集；仅一个可见工具且被指定时才限制函数名。`AUTO` 可搭配 `application/json`，不保证工具调用同时含有效 JSON 正文。实际映射要求 `ANY + application/json` 时，在缓存或生成 I/O 前报告模型能力不匹配。Phase 只请求工具，Action 内部 JSON 任务可禁用工具。Gemini 4 模板不传采样参数，仅使用隐式缓存，不跨模型转移签名。
 
 Anthropic adapter 使用 SDK 流式传输并聚合完整 Message，再转换为单次 `RawResponse`，以支持较大的输出预算。SDK 负责文本、工具参数与签名分片聚合；adapter 读取最终累计 usage，仅在响应有结束原因时交付结果。每次调用持有并关闭自己的响应流，取消、时限与重试继续由 TaskRunner 管理；HTTP 成功后的流内错误仍在 adapter 边界归类。采样配置由 adapter 通过 SDK extra_body 映射，用户扩展字段不能覆盖这些框架参数。[Anthropic 流式聚合](https://platform.claude.com/docs/en/build-with-claude/streaming)
 

@@ -348,7 +348,7 @@ _GOOGLE = ApiModeSpec(
         *_BASE,
         *_EFFORT,
         option("prompt_cache_boundaries", "string_list"),
-        option("tool_choice_policy", "enum", "native", "auto"),
+        replace(option("tool_choice_policy", "enum", "native", "auto"), default="auto"),
         option("json_output_with_tools", "enum", "native", "prompt"),
         replace(
             option("thinking_budget_tokens", "integer", minimum=-1),

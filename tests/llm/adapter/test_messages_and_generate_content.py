@@ -12,6 +12,7 @@ from google import genai
 from google.genai import types
 
 from tests.support.anthropic import anthropic_sse_response
+from tinysoul.infra.json import JsonObject
 from tinysoul.llm.adapter.anthropic.messages import (
     AnthropicMessagesAdapter,
     MessagesClient,
@@ -354,6 +355,7 @@ async def test_google_sdk_signature_parts_cache_and_usage(summary: str) -> None:
             choices={"reasoning_effort": ["xhigh"]},
             include_thoughts=True,
             native_replay="signed",
+            tool_choice_policy="native",
             prompt_cache_mode="explicit",
             prompt_cache_ttl=600,
         )
@@ -778,16 +780,18 @@ async def test_anthropic_sdk_thinking_modes_and_display_header(
 
 
 @pytest.mark.parametrize(
-    ("tool_use", "json_policy", "expected_mode", "expected_mime"),
+    ("tool_use", "tool_policy", "json_policy", "expected_mode", "expected_mime"),
     [
-        (ToolUse.DISABLED, "native", None, "application/json"),
-        (ToolUse.OPTIONAL, "native", "AUTO", "application/json"),
-        (ToolUse.REQUIRED, "prompt", "ANY", None),
-        (ToolUse.REQUIRED, "native", "ANY", "application/json"),
+        (ToolUse.DISABLED, None, "native", None, "application/json"),
+        (ToolUse.OPTIONAL, "native", "native", "AUTO", "application/json"),
+        (ToolUse.REQUIRED, None, "native", "AUTO", "application/json"),
+        (ToolUse.REQUIRED, "auto", "native", "AUTO", "application/json"),
+        (ToolUse.REQUIRED, "native", "prompt", "ANY", None),
+        (ToolUse.REQUIRED, "native", "native", "ANY", "application/json"),
     ],
 )
 async def test_google_json_tool_combinations(
-    monkeypatch, tool_use: ToolUse, json_policy: str, expected_mode: str | None,
+    monkeypatch, tool_use: ToolUse, tool_policy: str | None, json_policy: str, expected_mode: str | None,
     expected_mime: str | None,
 ) -> None:
     mode = ApiMode.GOOGLE_GENERATE_CONTENT
@@ -801,7 +805,10 @@ async def test_google_json_tool_combinations(
     client = GoogleClient(api_key="test", base_url="https://google.test", api_version="v1beta", headers={})
     adapter = GoogleGenerateContentAdapter(provider=provider(mode), client=client.sdk.aio)
     try:
-        base = request(mode, json_output_with_tools=json_policy, prompt_cache_mode="explicit")
+        base = request(
+            mode, json_output_with_tools=json_policy, prompt_cache_mode="explicit",
+            **({"tool_choice_policy": tool_policy} if tool_policy is not None else {}),
+        )
         incompatible = expected_mode == "ANY" and expected_mime is not None
         invocation = replace(
             base,
@@ -824,6 +831,64 @@ async def test_google_json_tool_combinations(
             assert path.endswith(":generateContent")
             assert body.get("toolConfig", {}).get("functionCallingConfig", {}).get("mode") == expected_mode
             assert body["generationConfig"].get("responseMimeType") == expected_mime
+    finally:
+        await adapter.close()
+        await client.close()
+
+
+async def test_google_required_tools_preserve_complex_schemas_in_auto_mode(monkeypatch) -> None:
+    # Representative of a new request vs continuation and a bounded batch.
+    # These are declarations, not hints to simplify when a tool is required.
+    union: JsonObject = {
+        "type": "object",
+        "oneOf": [
+            {"properties": {"query": {"type": "string"}}, "required": ["query"]},
+            {"properties": {"cursor": {"type": "integer"}}, "required": ["cursor"]},
+        ],
+    }
+    batch: JsonObject = {
+        "type": "object",
+        "properties": {
+            "items": {
+                "type": "array", "maxItems": 32,
+                "items": {
+                    "type": "array", "minItems": 1, "maxItems": 64,
+                    "items": {"type": "string"},
+                },
+            },
+        },
+        "required": ["items"],
+    }
+    bodies = []
+
+    async def respond(_transport, req: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(req.content))
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [
+            {"functionCall": {"name": "lookup", "args": {"query": "test"}}},
+        ]}, "finishReason": "STOP"}]})
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", respond)
+    mode = ApiMode.GOOGLE_GENERATE_CONTENT
+    client = GoogleClient(api_key="test", base_url="https://google.test", api_version="v1beta", headers={})
+    adapter = GoogleGenerateContentAdapter(provider=provider(mode), client=client.sdk.aio)
+    try:
+        tools = (
+            ToolSpec("lookup", "Look up an item", union, ToolKind.ACTION),
+            ToolSpec("record", "Record a batch", batch, ToolKind.ACTION),
+        )
+        result = await adapter.invoke(replace(
+            request(mode), answer_format=AnswerFormat.NONE,
+            tool_use=ToolUse.REQUIRED, tool_scope=ToolScope(tools),
+        ))
+        [body] = bodies
+        assert body["toolConfig"] == {"functionCallingConfig": {"mode": "AUTO"}}
+        assert "responseMimeType" not in body["generationConfig"]
+        declarations = [
+            types.FunctionDeclaration.model_validate(raw)
+            for raw in body["tools"][0]["functionDeclarations"]
+        ]
+        assert {f.name: f.parameters_json_schema for f in declarations} == {"lookup": union, "record": batch}
+        assert [(c.name, c.arguments) for c in result.tool_calls] == [("lookup", {"query": "test"})]
     finally:
         await adapter.close()
         await client.close()

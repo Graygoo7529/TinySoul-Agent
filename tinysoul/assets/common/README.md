@@ -46,6 +46,13 @@ migrated automatically: before removing `gemini-argon`, `gemini-pro`, or
 `gemini-flash`, update references in task chains and saved presets. The new
 models do not inherit Argon's OpenCode fallback.
 
+If an existing project's `configs/llm/models/gemini.toml` explicitly sets
+`tool_choice_policy = "native"`, change it to `"auto"` for the affected models
+and apply or reload the configuration. No project reset is needed. The default
+`auto` sends the full tool schemas without forcing Google's `ANY` mode, which
+can reject complex Phase2 tools. You can still choose `native` for a compatible
+tool set; TinySoul checks required tool calls in either mode.
+
 ## Standard
 
 The standard profile starts with every LLM provider disabled, so the backend and frontend can run before credentials are configured:

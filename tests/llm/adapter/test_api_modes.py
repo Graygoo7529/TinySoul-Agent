@@ -255,6 +255,11 @@ def test_four_modes_have_composed_rules_and_truthful_runtime_support() -> None:
     with pytest.raises(ConfigError, match="budget"):
         anthropic.validate_options({"thinking": "enabled"}, key="options")
     google = adapter_spec(AdapterKind.GOOGLE_GENERATE_CONTENT)
+    tool_policy = next(
+        option for option in google.effective_options() if option.id == "tool_choice_policy"
+    )
+    assert tool_policy.default == "auto"
+    assert set(tool_policy.choices) == {"auto", "native"} and not tool_policy.fixed
     google.validate_options(
         {
             "thinking_budget_tokens": -1,

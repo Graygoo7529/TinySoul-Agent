@@ -81,7 +81,7 @@ class GoogleGenerateContentAdapter:
         if request.tool_use is not ToolUse.DISABLED:
             forced = request.tool_scope.selection.forced_name
             require_native_call = (
-                options.get("tool_choice_policy", "native") == "native"
+                options.get("tool_choice_policy") == "native"
                 and (forced is not None or request.tool_use is ToolUse.REQUIRED)
             )
             if require_native_call and config.response_mime_type == "application/json":
