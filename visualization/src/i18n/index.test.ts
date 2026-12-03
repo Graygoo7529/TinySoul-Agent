@@ -30,12 +30,24 @@ import { runtimeMessages as enRuntime } from "./messages/en-US/runtime";
 import { resourcesMessages as zhResources } from "./messages/zh-CN/resources";
 import { resourcesMessages as enResources } from "./messages/en-US/resources";
 
-const catalog = decodeCatalog({ fields: [{
-  path: "llm.models.*.reasoning_effort",
-  surface: "models", group: "models.adapter_options",
-  title: "Reasoning Effort", description: "Reasoning preference.", value_kind: "enum",
-  choices: [{ value: "high", label: "High" }],
-}] });
+const catalog = decodeCatalog({ fields: [
+  {
+    path: "llm.models.*.reasoning_effort",
+    surface: "models", group: "models.adapter_options",
+    title: "Reasoning Effort", description: "Reasoning preference.", value_kind: "enum",
+    choices: [{ value: "high", label: "High" }],
+  },
+  {
+    path: "llm.models.*.summary",
+    surface: "models", group: "models.binding",
+    title: "Positioning Summary", description: "Role summary.", value_kind: "string",
+  },
+  {
+    path: "llm.models.*.order",
+    surface: "models", group: "models.binding",
+    title: "Display Order", description: "Family order.", value_kind: "integer",
+  },
+] });
 
 describe("settings presentation localization", () => {
   it("localizes catalog metadata after wildcard matching without changing values or the catalog", () => {
@@ -55,6 +67,8 @@ describe("settings presentation localization", () => {
     expect(translated.description).toBe(field?.description);
     expect(translated.choices[1]).toEqual(edited.choices[1]);
     expect(localizeField(edited, "en-US")).toEqual(edited);
+    expect(translatedField(catalog, "llm.models.gemini-neon.summary")?.title).toBe("定位标签");
+    expect(translatedField(catalog, "llm.models.gemini-neon.order")?.title).toBe("显示顺序");
   });
 
   it("routes both Chinese and source-language searches to the same stable field", () => {

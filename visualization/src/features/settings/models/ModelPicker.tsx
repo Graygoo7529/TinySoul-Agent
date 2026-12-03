@@ -1,3 +1,4 @@
+import type { JsonValue } from "../../../api/v2/types";
 import { hueForId } from "../../../utils/hue";
 import { useI18n } from "../../../i18n";
 import type { CSSProperties } from "react";
@@ -10,12 +11,38 @@ import { inputClass } from "./modelControls";
 import { useConfigDraftStore } from "../draft/store";
 import { adapterRule } from "../draft/catalog";
 
+/** Rank within a model family: non-negative integers sort ascending; unset models follow. */
+export function modelOrderRank(value: Record<string, JsonValue>): number {
+  const raw = value.order;
+  return typeof raw === "number" && Number.isInteger(raw) && raw >= 0
+    ? raw
+    : Number.POSITIVE_INFINITY;
+}
+
+/** Canonical model display order: named families first, then `order` ascending, then `id`. */
+export function compareModels(a: ProjectedObject, b: ProjectedObject): number {
+  const byFamily = familyOrder(stringField(a.value, "family"), stringField(b.value, "family"));
+  if (byFamily !== 0) return byFamily;
+  const rankA = modelOrderRank(a.value);
+  const rankB = modelOrderRank(b.value);
+  if (rankA !== rankB) return rankA < rankB ? -1 : 1;
+  return a.id.localeCompare(b.id);
+}
+
 /** The same candidate list is used for model navigation and task selection. */
-export function ModelSelectionList({ models, value, onSelect, disabledIds = [] }: {
+export function ModelSelectionList({
+  models,
+  value,
+  onSelect,
+  disabledIds = [],
+  unbounded = false,
+}: {
   models: ProjectedObject[];
   value: string | null;
   onSelect: (id: string) => void;
   disabledIds?: readonly string[];
+  /** When hosted in the persistent `LlmModelsPage` sidebar, let `<aside>` own scrolling. */
+  unbounded?: boolean;
 }) {
   const { t } = useI18n();
   const [query, setQuery] = useState("");
@@ -29,10 +56,11 @@ export function ModelSelectionList({ models, value, onSelect, disabledIds = [] }
   const needle = query.trim().toLocaleLowerCase();
   const visible = models.filter((model) => {
     const group = stringField(model.value, "family");
+    const summary = stringField(model.value, "summary");
     return (showUnavailable || available(model)) && (family === null || family === group)
-      && (needle !== "" ? `${model.id} ${group}`.toLocaleLowerCase().includes(needle)
+      && (needle !== "" ? `${model.id} ${group} ${summary}`.toLocaleLowerCase().includes(needle)
         : showCollapsed || model.value.collapsed !== true);
-  }).sort((a, b) => familyOrder(stringField(a.value, "family"), stringField(b.value, "family")) || a.id.localeCompare(b.id));
+  }).sort(compareModels);
 
   return <div className="min-w-0" data-slot="model-selection-list">
     <div className="space-y-2 border-b border-line p-3">
@@ -56,24 +84,31 @@ export function ModelSelectionList({ models, value, onSelect, disabledIds = [] }
       <label className="flex items-center gap-1.5 text-[11px] text-fg-muted">
         <input type="checkbox" checked={showUnavailable} onChange={(event) => setShowUnavailable(event.target.checked)} />{t("settings.showUnconnectedModels")}</label>
     </div>
-    <div className="max-h-80 space-y-1 overflow-y-auto p-2">
+    <div className={unbounded ? "space-y-1 p-2" : "max-h-80 space-y-1 overflow-y-auto p-2"}>
       {visible.map((model, index) => {
         const group = stringField(model.value, "family");
+        const summary = stringField(model.value, "summary");
         const disabled = disabledIds.includes(model.id);
+        const selected = value === model.id;
         return <div key={model.id}>
           {(index === 0 || group !== stringField(visible[index - 1].value, "family")) &&
             <div className={`px-2 py-1 text-[11px] font-semibold ${group !== "" ? "fam-head" : ""} text-fg-faint`}
               style={group !== "" ? { "--fh": String(hueForId(group)) } as CSSProperties : undefined}>
               {group || t("settings.ungrouped")}</div>}
-          <button type="button" disabled={disabled} aria-pressed={value === model.id}
+          <button type="button" disabled={disabled} aria-pressed={selected}
             onClick={() => onSelect(model.id)}
-            className={`flex w-full flex-wrap items-center gap-1.5 rounded-md px-2 py-2 text-left text-[12px] disabled:opacity-45 ${value === model.id ? "bg-active text-accent" : "hover:bg-hover"}`}>
-            {value === model.id && <Check size={12} />}
+            className={`flex w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-md px-2 py-2 text-left text-[12px] disabled:opacity-45 ${selected ? "bg-active text-accent" : "hover:bg-hover"}`}>
+            {selected && <Check size={12} className="shrink-0" />}
             <span className="min-w-0 flex-1 break-all font-mono">{model.id}</span>
             {model.value.collapsed === true && <Badge tone="gray">{t("settings.collapsedByDefault")}</Badge>}
             {!available(model) && <Badge tone="yellow">{t("settings.notCallable")}</Badge>}
             {model.isNew ? <Badge tone="accent">{t("settings.newBadge")}</Badge> : model.dirty && <Badge tone="accent">{t("common.modified")}</Badge>}
             {disabled && <span className="text-[10px]">{t("settings.inTaskChain")}</span>}
+            {summary !== "" && (
+              <span className={`w-full truncate text-[11px] ${selected ? "pl-[18px] text-accent/80" : "text-fg-faint"}`}>
+                {summary}
+              </span>
+            )}
           </button>
         </div>;
       })}
@@ -104,13 +139,16 @@ export function ModelPicker({ models, value, onSelect, disabledIds, disabled = f
   useEffect(() => {
     if (open) panel.current?.querySelector("input")?.focus();
   }, [open]);
+  const selectedModel = !adding && value ? models.find((model) => model.id === value) : undefined;
+  const selectedSummary = selectedModel ? stringField(selectedModel.value, "summary") : "";
   return <>
     <button ref={trigger} type="button" disabled={disabled} aria-label={label} aria-haspopup="dialog" aria-expanded={open}
       onClick={() => setOpen(true)} className="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-line bg-bg px-2.5 py-1.5 text-[12px] disabled:opacity-50">
       {adding && <Plus size={12} />}
       <span className="min-w-0 flex-1 truncate text-left font-mono">{adding ? t("settings.addModel") : value || t("settings.selectModel")}</span>
-      {!adding && value && !models.some((model) => model.id === value) && <Badge tone="yellow">{t("settings.overview.sourceMissing")}</Badge>}
-      {!adding && <ChevronDown size={12} />}
+      {selectedSummary !== "" && <span className="max-w-48 truncate text-[11px] text-fg-faint">{selectedSummary}</span>}
+      {!adding && value && selectedModel === undefined && <Badge tone="yellow">{t("settings.overview.sourceMissing")}</Badge>}
+      {!adding && <ChevronDown size={12} className="shrink-0 text-fg-faint" />}
     </button>
     {open && <Modal title={adding ? t("settings.addModel") : t("settings.selectModel")} onClose={close}>
       <div ref={panel} role="dialog" aria-label={label}>

@@ -39,6 +39,7 @@ import {
   FieldRow,
   FieldSection,
   NumberInput,
+  OptionalNumberInput,
   SelectInput,
   TextInput,
   Toggle,
@@ -212,11 +213,22 @@ export function ModelEditor({
         adapter={adapter}
         bindings={readBindings(object.value.providers)}
       />
-      <SettingsDisclosure title={t("settings.listDisplay")} className="m-3" paths={[`${ROOT}.${object.id}.family`, `${ROOT}.${object.id}.collapsed`]}>
+      <SettingsDisclosure
+        title={t("settings.listDisplay")}
+        className="m-3"
+        paths={[
+          `${ROOT}.${object.id}.family`,
+          `${ROOT}.${object.id}.summary`,
+          `${ROOT}.${object.id}.order`,
+          `${ROOT}.${object.id}.collapsed`,
+        ]}
+      >
+        <div className="divide-y divide-line">
         <FieldRow
           title={field("family").meta?.title ?? "Family"}
           description={field("family").meta?.description}
           dirty={field("family").dirty}
+          fieldPath={`${ROOT}.${object.id}.family`}
         >
           <TextInput
             ariaLabel={t("settings.family")}
@@ -229,9 +241,63 @@ export function ModelEditor({
           />
         </FieldRow>
         <FieldRow
+          title={field("summary").meta?.title ?? "Positioning Summary"}
+          description={field("summary").meta?.description}
+          dirty={field("summary").dirty}
+          fieldPath={`${ROOT}.${object.id}.summary`}
+        >
+          <TextInput
+            ariaLabel={field("summary").meta?.title ?? "Positioning Summary"}
+            value={stringField(object.value, "summary")}
+            placeholder={t("settings.modelSummaryPlaceholder")}
+            disabled={field("summary").lock !== null}
+            onCommit={(value) => {
+              const normalized = value.replace(/[\r\n]+/g, " ").trim();
+              const currentSummary = stringField(object.value, "summary");
+              if (normalized === "") {
+                if (object.value.summary !== undefined || field("summary").dirty) {
+                  clearObjectField(ROOT, object, "summary", writeSource);
+                }
+              } else if (normalized !== currentSummary) {
+                setObjectField(ROOT, object, "summary", normalized, writeSource);
+              }
+            }}
+          />
+        </FieldRow>
+        <FieldRow
+          title={field("order").meta?.title ?? "Display Order"}
+          description={field("order").meta?.description}
+          dirty={field("order").dirty}
+          fieldPath={`${ROOT}.${object.id}.order`}
+        >
+          <OptionalNumberInput
+            ariaLabel={field("order").meta?.title ?? "Display Order"}
+            integer
+            min={0}
+            placeholder={t("settings.orderAutoById")}
+            clearLabel={t("settings.clearOrder")}
+            value={
+              typeof object.value.order === "number" &&
+              Number.isInteger(object.value.order) &&
+              object.value.order >= 0
+                ? object.value.order
+                : null
+            }
+            disabled={field("order").lock !== null}
+            onCommit={(value) => {
+              if (value === null) {
+                clearObjectField(ROOT, object, "order", writeSource);
+              } else {
+                setObjectField(ROOT, object, "order", value, writeSource);
+              }
+            }}
+          />
+        </FieldRow>
+        <FieldRow
           title={field("collapsed").meta?.title ?? "Collapsed"}
           description={field("collapsed").meta?.description}
           dirty={field("collapsed").dirty}
+          fieldPath={`${ROOT}.${object.id}.collapsed`}
         >
           <Toggle
             ariaLabel={t("settings.collapsed")}
@@ -242,6 +308,7 @@ export function ModelEditor({
             }
           />
         </FieldRow>
+        </div>
       </SettingsDisclosure>
       <RequestOverridesSection object={object} writeSource={writeSource} />
 

@@ -115,6 +115,8 @@ function makeCatalog(): ConfigCatalog {
       field("llm.models.*.capabilities", "string_list"),
       field("llm.models.*.collapsed", "boolean"),
       field("llm.models.*.family", "string"),
+      field("llm.models.*.summary", "string"),
+      field("llm.models.*.order", "integer", { importance: "advanced" }),
       field("llm.tasks.*.models", "reference_list"),
     ],
     document_fields: [],
@@ -758,6 +760,133 @@ describe("LlmModelsPage", () => {
     expect(container.textContent).toContain(t("settings.featureCapabilities"));
     expect(exactDivs("模型能力")).toHaveLength(1);
   });
+
+  it("opens the highest-ranked family model from unselected overview, shows summary in header, and stages set/delete for summary and order", async () => {
+    const geminiSource = "project:configs/llm/models/gemini.toml";
+    store().createSource(geminiSource);
+    store().setValue(geminiSource, "llm.models.gemini-hydrogen", {
+      family: "Gemini",
+      summary: "高速轻量 · 日常高频执行",
+      order: 30,
+      adapter: "kimi",
+      providers: [{ provider: "kimi", provider_model: "gemini-4-hydrogen" }],
+    });
+    store().setValue(geminiSource, "llm.models.gemini-carbon", {
+      family: "Gemini",
+      summary: "重型旗舰 · 深度长程推理",
+      order: 10,
+      adapter: "kimi",
+      providers: [{ provider: "kimi", provider_model: "gemini-4-carbon" }],
+    });
+
+    await act(async () => root.render(<LlmModelsPage />));
+    await flush();
+
+    // Clicking the Gemini overview pill opens gemini-carbon (order 10) instead of alphabetical hydrogen
+    const geminiPill = [...container.querySelectorAll<HTMLButtonElement>("main button")].find(
+      (btn) => btn.textContent?.includes("Gemini"),
+    );
+    expect(geminiPill).toBeDefined();
+    await act(async () => geminiPill!.click());
+    await flush();
+
+    expect(container.querySelector("main h2")?.textContent).toBe("gemini-carbon");
+    expect(container.querySelector(".settings-object-header")?.textContent).toContain(
+      "重型旗舰 · 深度长程推理",
+    );
+
+    // Select saved model kimi-k2 via focusPath targeting `.order` so listDisplay auto-expands
+    await act(async () => {
+      useSettingsUiStore.getState().navigateTo("llm-models", "llm.models.kimi-k2.order");
+    });
+    await flush();
+    await flush();
+
+    const disclosure = container.querySelector<HTMLDetailsElement>(
+      'details[data-settings-paths*="llm.models.kimi-k2.order"]',
+    )!;
+    expect(disclosure.open).toBe(true);
+
+    const summaryInput = disclosure.querySelector<HTMLInputElement>(
+      'input[aria-label="定位标签"]',
+    )!;
+    const orderInput = disclosure.querySelector<HTMLInputElement>(
+      'input[aria-label="显示顺序"]',
+    )!;
+    expect(summaryInput).not.toBeNull();
+    expect(orderInput).not.toBeNull();
+
+    // Stage summary (trimming surrounding whitespace) and order = 0
+    await act(async () => {
+      setInputValue(summaryInput, "  均衡主力 · 长上下文  ");
+      setInputValue(orderInput, "0");
+    });
+    await act(async () => {
+      summaryInput.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      orderInput.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+    });
+    expect(draftOperations(store())).toContainEqual({
+      op: "set",
+      source_id: MODELS_KIMI_SOURCE,
+      path: "llm.models.kimi-k2.summary",
+      value: "均衡主力 · 长上下文",
+    });
+    expect(draftOperations(store())).toContainEqual({
+      op: "set",
+      source_id: MODELS_KIMI_SOURCE,
+      path: "llm.models.kimi-k2.order",
+      value: 0,
+    });
+
+    // Clear summary and order on a saved model -> stages delete ops
+    const savedWithMeta = makeSaved();
+    savedWithMeta.fields["llm.models.kimi-k2.summary"] = {
+      value: "旧定位",
+      source: MODELS_KIMI_SOURCE,
+      writable: true,
+    };
+    savedWithMeta.fields["llm.models.kimi-k2.order"] = {
+      value: 20,
+      source: MODELS_KIMI_SOURCE,
+      writable: true,
+    };
+    const kimiSource = savedWithMeta.sources.find((s) => s.id === MODELS_KIMI_SOURCE)!;
+    kimiSource.values = {
+      ...kimiSource.values,
+      "llm.models.kimi-k2.summary": "旧定位",
+      "llm.models.kimi-k2.order": 20,
+    };
+    await act(async () => {
+      store().reset();
+      store().applySnapshots({
+        saved: savedWithMeta,
+        active: savedWithMeta,
+        catalogRaw: makeCatalog(),
+        presets: [],
+      });
+    });
+    await flush();
+
+    await act(async () => {
+      setInputValue(summaryInput, "   ");
+    });
+    await act(async () => {
+      summaryInput.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+      disclosure
+        .querySelector<HTMLButtonElement>(`button[aria-label="${t("settings.clearOrder")}"]`)!
+        .click();
+    });
+    expect(draftOperations(store())).toContainEqual({
+      op: "delete",
+      source_id: MODELS_KIMI_SOURCE,
+      path: "llm.models.kimi-k2.summary",
+    });
+    expect(draftOperations(store())).toContainEqual({
+      op: "delete",
+      source_id: MODELS_KIMI_SOURCE,
+      path: "llm.models.kimi-k2.order",
+    });
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -887,5 +1016,64 @@ describe("shared model candidate list", () => {
     await act(async () => container.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click());
     await act(async () => buttonByText("kimi-old").click());
     expect(select).toHaveBeenCalledExactlyOnceWith("kimi-old");
+  });
+
+  it("orders models by family, non-negative order rank, then ID, and matches summary in search and picker triggers", async () => {
+    store().setValue(MODELS_KIMI_SOURCE, "llm.models.kimi-flash", {
+      family: "Kimi",
+      summary: "高速轻量 · 低延迟执行",
+      order: 30,
+      adapter: "kimi",
+      providers: [],
+    });
+    store().setValue(MODELS_KIMI_SOURCE, "llm.models.kimi-pro", {
+      family: "Kimi",
+      summary: "重型旗舰 · 深度推理",
+      order: 10,
+      adapter: "kimi",
+      providers: [],
+    });
+    store().setValue(MODELS_KIMI_SOURCE, "llm.models.kimi-archived", {
+      family: "Kimi",
+      summary: "归档编码专精",
+      order: 20,
+      collapsed: true,
+      adapter: "kimi",
+      providers: [],
+    });
+    // kimi-k2 in makeSaved() has family="Kimi" and no `order`, so it sorts after ranked Kimi models;
+    // glm-latest has family="" (ungrouped), so it sorts after all named families.
+    await act(async () =>
+      root.render(
+        <ModelSelectionList
+          models={projectCollection(store(), "llm.models")}
+          value="kimi-pro"
+          onSelect={() => undefined}
+        />,
+      ),
+    );
+
+    const renderedIds = () =>
+      [...container.querySelectorAll("[data-slot='model-selection-list'] span.font-mono")].map(
+        (el) => el.textContent,
+      );
+    expect(renderedIds()).toEqual(["kimi-pro", "kimi-flash", "kimi-k2", "glm-latest"]);
+    expect(container.textContent).toContain("重型旗舰 · 深度推理");
+    expect(container.textContent).toContain("高速轻量 · 低延迟执行");
+
+    // Searching by summary keyword finds both visible and collapsed models
+    const search = container.querySelector<HTMLInputElement>(
+      `input[aria-label="${t("settings.searchModels")}"]`,
+    )!;
+    await act(async () => setInputValue(search, "编码专精"));
+    expect(renderedIds()).toEqual(["kimi-archived"]);
+
+    // Task chain ModelPicker trigger displays selected model summary inline
+    store().setValue(MODELS_KIMI_SOURCE, "llm.models.kimi-k2.summary", "均衡主力 · 长上下文");
+    await act(async () => root.render(<LlmTaskChainsPage />));
+    await selectObjectRow("default");
+    const trigger = container.querySelector<HTMLButtonElement>('button[aria-label="Model 1"]')!;
+    expect(trigger.textContent).toContain("kimi-k2");
+    expect(trigger.textContent).toContain("均衡主力 · 长上下文");
   });
 });

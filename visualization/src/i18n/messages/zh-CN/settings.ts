@@ -601,7 +601,7 @@ export const settingsMessages = {
   "settings.preferSuccessfulModel": "优先使用成功模型",
   "settings.preferSuccessfulProvider": "优先使用成功提供方",
   "settings.searchModels": "搜索模型",
-  "settings.searchModelsPlaceholder": "搜索模型 ID / family…",
+  "settings.searchModelsPlaceholder": "搜索模型 ID / 分组 / 定位标签…",
   "settings.modelFamily": "模型 family",
   "settings.showUnconnectedModels": "显示尚未接入调用的模型",
   "settings.collapsedByDefault": "默认折叠",
@@ -1017,5 +1017,8 @@ export const settingsMessages = {
   "settings.planIncludeBudgetHint": "同时捕获并恢复单轮最大 Cycle 数等执行预算限制",
   "settings.planEmptyTitle": "尚无运行方案",
   "settings.planEmptyDescription": "将当前模型、任务链与预算保存为命名方案，即可在输入框右下角一键切换。",
-  "settings.resetAppearanceDefaults": "恢复项目外观默认"
+  "settings.resetAppearanceDefaults": "恢复项目外观默认",
+  "settings.modelSummaryPlaceholder": "简短定位，如：均衡主力 · 编码与多步代理",
+  "settings.orderAutoById": "未设置（按 ID 排序）",
+  "settings.clearOrder": "清除显示顺序"
 } as const;

@@ -30,18 +30,20 @@ export function FieldRow({
   title,
   description,
   dirty = false,
+  fieldPath,
   actions,
   children,
 }: {
   title: ReactNode;
   description?: ReactNode;
   dirty?: boolean;
+  fieldPath?: string;
   actions?: ReactNode;
   children: ReactNode;
 }) {
   const { t } = useI18n();
   return (
-    <div className={`settings-field-row gap-2 ${fieldRowPadding}`}>
+    <div data-field-path={fieldPath} className={`settings-field-row gap-2 ${fieldRowPadding}`}>
       <div className="min-w-0">
         <div className="flex items-center gap-1.5 text-[12px] font-medium text-fg">
           {title}
@@ -196,6 +198,96 @@ export function NumberInput({
         className={`${inputClass} min-w-0 flex-1 font-mono ${invalid ? "border-danger" : ""}`}
       />
       {suffix && <span className="shrink-0 text-[10px] text-fg-faint">{suffix}</span>}
+    </div>
+  );
+}
+
+/** Optional numeric input: clearing the text or clicking clear commits `null`. */
+export function OptionalNumberInput({
+  value,
+  onCommit,
+  integer = false,
+  min,
+  max,
+  placeholder,
+  clearLabel,
+  disabled = false,
+  ariaLabel,
+}: {
+  value: number | null;
+  onCommit: (value: number | null) => void;
+  integer?: boolean;
+  min?: number;
+  max?: number;
+  placeholder?: string;
+  clearLabel: string;
+  disabled?: boolean;
+  ariaLabel?: string;
+}) {
+  const formatted = value === null ? "" : String(value);
+  const [draft, setDraft] = useState(formatted);
+  const [invalid, setInvalid] = useState(false);
+  useEffect(() => {
+    setDraft(formatted);
+    setInvalid(false);
+  }, [formatted]);
+  const commit = () => {
+    const trimmed = draft.trim();
+    if (trimmed === "") {
+      setDraft("");
+      setInvalid(false);
+      if (value !== null) onCommit(null);
+      return;
+    }
+    const parsed = Number(trimmed);
+    const valid =
+      Number.isFinite(parsed) &&
+      (!integer || Number.isSafeInteger(parsed)) &&
+      (min === undefined || parsed >= min) &&
+      (max === undefined || parsed <= max);
+    if (!valid) {
+      setInvalid(true);
+      return;
+    }
+    setDraft(String(parsed));
+    setInvalid(false);
+    if (parsed !== value) onCommit(parsed);
+  };
+  return (
+    <div className="flex min-w-0 items-center gap-1.5">
+      <input
+        aria-label={ariaLabel}
+        inputMode={integer ? "numeric" : "decimal"}
+        value={draft}
+        placeholder={placeholder}
+        disabled={disabled}
+        aria-invalid={invalid}
+        onChange={(event) => {
+          setDraft(event.target.value);
+          setInvalid(false);
+        }}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") commit();
+          if (event.key === "Escape") {
+            setDraft(formatted);
+            setInvalid(false);
+          }
+        }}
+        className={`${inputClass} min-w-0 flex-1 font-mono ${invalid ? "border-danger" : ""}`}
+      />
+      {(value !== null || draft !== "") && !disabled && (
+        <IconButton
+          label={clearLabel}
+          onClick={() => {
+            setDraft("");
+            setInvalid(false);
+            if (value !== null) onCommit(null);
+          }}
+        >
+          <X size={13} />
+        </IconButton>
+      )}
     </div>
   );
 }

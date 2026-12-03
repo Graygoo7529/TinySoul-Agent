@@ -1,5 +1,5 @@
 import { localizeCollection, useI18n } from "../../../../i18n";
-import { ModelSelectionList } from "../ModelPicker";
+import { compareModels, ModelSelectionList } from "../ModelPicker";
 import {
   useEffect,
   useMemo,
@@ -101,21 +101,24 @@ export function LlmModelsPage() {
   const currentDeletable = objectDeletable(current, deletePolicy) && writeSource !== null;
   const families = [...new Set(objects.map((item) => stringField(item.value, "family")).filter(Boolean))].sort();
 
-  const items = objects.map((item) => ({
+  const sortedObjects = useMemo(() => [...objects].sort(compareModels), [objects]);
+  const items = sortedObjects.map((item) => ({
     id: item.id,
+    summary: stringField(item.value, "summary") || undefined,
     dirty: item.dirty,
     isNew: item.isNew,
     group: stringField(item.value, "family") || undefined,
   }));
+  const defaultDescription =
+    collection?.description ||
+    t("settings.providerModelsWithCapabilitiesAndRequestOptions");
+  const currentSummary = current !== null ? stringField(current.value, "summary") : "";
 
   return (
     <>
       <ObjectEditorLayout
         title={t("settings.models")}
-        description={
-          collection?.description ||
-          t("settings.providerModelsWithCapabilitiesAndRequestOptions")
-        }
+        description={currentSummary || defaultDescription}
         items={items}
         selected={selected}
         onSelect={setSelected}
@@ -128,7 +131,7 @@ export function LlmModelsPage() {
             ? t("settings.newModel")
             : t("settings.modelsReadOnly")
         }
-        renderList={(select) => <ModelSelectionList models={objects} value={selected} onSelect={select} />}
+        renderList={(select) => <ModelSelectionList models={objects} value={selected} onSelect={select} unbounded />}
         headerBadges={
           current !== null && (
             <>

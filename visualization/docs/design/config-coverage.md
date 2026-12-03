@@ -56,6 +56,8 @@ LLM Provider 按 API mode 提供入口，共用凭据；不枚举专属 adapter�
 | `llm.models.<id>` 键 | 同上 ID 规则；新模型写入所选 family 的实际来源，新 family 创建 `configs/llm/models/<family-name>.toml` | 可增删改 | 任务链与用途引用的对象 |
 | `.adapter` | 单选，来自 `rules.llm.adapters` | 可写 | 通用 API adapter 或专属 adapter；Provider 只需支持其 API mode |
 | `.family` | string（默认空），仅显示元数据 | 可写 | 列表分组，不影响可用性 |
+| `.summary` | string（单行可选，默认空），仅显示元数据 | 可写（清空生成 `delete`） | 模型档位与适用场景定位标签，供候选列表副标题、详情页头、任务链触发器展示及关键词搜索 |
+| `.order` | integer（可选非负整数 `>= 0`），仅显示元数据 | 可写（清空生成 `delete`，区分 `0` 与未设置） | 同一 `family` 内的显示排序权重（越小越靠前，未设置排后，同权重按 ID 排序） |
 | `.collapsed` | boolean（默认 false），仅显示元数据 | 可写 | 列表默认折叠，不影响可用性 |
 | `.providers` | 有序 `{provider, provider_model}` 列表，非空 | 整体提交；`provider_model` 是远端模型名，非 Provider ID | Provider Chain 顺序 |
 | `.context_window_tokens` | integer | 可写 | 模型标称窗口；与全局上限取较小值后作为压缩比例的分母 |
@@ -354,13 +356,13 @@ Endpoint：`GET/POST /v2/config/presets`、`GET/PUT/DELETE /v2/config/presets/{i
 - `workspace.max_context_tokens`、`jobs.max_context_tokens`、`jobs.context_target_ratio`、`capabilities.subagent.max_connections_tokens`、`capabilities.subagent.connections_target_ratio`
 - 每个 retrieval policy 的 `max_steps`、`max_snapshot_chars`、`page.max_items`、`page.max_chars`，以及已开放 select/rerank 的 `max_input_chars`
 
-**不包含**：LLM 模型目录（含 family/collapsed）、Provider 连接与凭据、`infra.model_services.*`、Home/Memory `embedding_use`、各类路径、`system_text`、Reflection 调度、visibility、retrieval 的 sources/operations/allowed_context、知识正文、本地外观。方案内的 `null` 表示恢复 owner 默认，不是 `set(null)`（PATCH 协议禁止 null 值）。
+**不包含**：LLM 模型目录（含 family/summary/order/collapsed）、Provider 连接与凭据、`infra.model_services.*`、Home/Memory `embedding_use`、各类路径、`system_text`、Reflection 调度、visibility、retrieval 的 sources/operations/allowed_context、知识正文、本地外观。方案内的 `null` 表示恢复 owner 默认，不是 `set(null)`（PATCH 协议禁止 null 值）。
 
 创建表单只有名称、说明和包含预算；重新保存只选择是否包含预算。捕获统一读取当前配置文件，不提供 active/saved/draft 来源选择。未应用草稿不进入方案，也不因捕获而丢失。
 
 方案详情分“方案内容 / 应用变化”两页：内容直接呈现有序模型链、参数、路由与全部声明预算；变化由后端按声明范围返回当前值→方案值。`matches_current` 表达当前配置是否满足声明，不推断唯一运行中方案。设置和聊天共用 `PresetApplyDialog`，每次应用先重新读取差异，只提交 `{preset_id}`；空差异仍可应用。存在草稿时在同一弹窗明确处理，失败保留，成功后清理。后来新增的任务/consumer 不参与旧方案差异，应用仍保留它们。待激活状态由全局配置状态页管理。
 
-模型管理页与任务首模型、追加、替换共用 `ModelSelectionList`；任务行通过 `ModelPicker` 弹出候选。family 胶囊、搜索和折叠开关只过滤列表，任务行保持实际模型 ID。默认隐藏 collapsed 候选，搜索可找到并显示折叠标记；未分组也是可筛选项。首模型须明确选择；追加去重、单行替换保持其它位置及顺序。编辑均进入既有共享草稿，新 family 文件、模型和任务引用可同批提交，不额外建立模型选择提交流程。
+模型管理页与任务首模型、追加、替换共用 `ModelSelectionList` 与 `compareModels`（具名 family 优先、未分组置底；同 family 内按非负整数 `order` 升序排列，未设 `order` 排后并以模型 ID 兜底）；任务行通过 `ModelPicker` 弹出候选并内联提示已选模型的 `summary`。候选行双行紧凑呈现模型 ID 与 `summary` 定位标签；family 胶囊、关键词搜索（同时匹配 ID、family 与 `summary`）和折叠开关只过滤列表，任务行保持实际模型 ID。默认隐藏 collapsed 候选，搜索可找到并显示折叠标记；未分组也是可筛选项。首模型须明确选择；追加去重、单行替换保持其它位置及顺序。编辑均进入既有共享草稿，新 family 文件、模型和任务引用可同批提交，不额外建立模型选择提交流程。
 
 ## 9. 与计划及现有前端文档的不一致点
 

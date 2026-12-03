@@ -260,6 +260,14 @@ test("representative page visual review", async ({ page }) => {
 
   await settingsNav.getByRole("button", { name: t("settings.page.llm-models.title"), exact: true }).click();
   await shot(page, "11-settings-llm-models-light", page.locator("h1", { hasText: t("settings.page.llm-models.title") }));
+  await page.locator("main").getByRole("button", { name: /Gemini ·/ }).click();
+  await expect(page.locator("main h2")).toHaveText("gemini-carbon");
+  await page.locator("main summary", { hasText: t("settings.listDisplay") }).click();
+  await page.locator(`button[aria-label="${t("settings.collapsed")}"]`).scrollIntoViewIfNeeded();
+  await shot(page, "11b-settings-llm-model-detail-light", page.locator('input[aria-label="定位标签"]'));
+  await settingsNav.getByRole("button", { name: t("settings.page.llm-tasks.title"), exact: true }).click();
+  await page.locator('aside button', { hasText: "frame-phase2" }).click();
+  await shot(page, "11c-settings-llm-tasks-light", page.locator('button[aria-label="Model 1"]'));
   await settingsNav.getByRole("button", { name: t("settings.page.actions.title"), exact: true }).click();
   await shot(page, "12-settings-actions-light", page.locator("h1", { hasText: t("settings.page.actions.title") }));
   await settingsNav.getByRole("button", { name: t("settings.page.web.title"), exact: true }).click();

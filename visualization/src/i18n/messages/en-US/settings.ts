@@ -601,7 +601,7 @@ export const settingsMessages = {
   "settings.preferSuccessfulModel": "Successful model preference",
   "settings.preferSuccessfulProvider": "Successful provider preference",
   "settings.searchModels": "Search models",
-  "settings.searchModelsPlaceholder": "Search model ID / family…",
+  "settings.searchModelsPlaceholder": "Search model ID / family / role…",
   "settings.modelFamily": "Model family",
   "settings.showUnconnectedModels": "Show models not connected for calls",
   "settings.collapsedByDefault": "Collapsed by default",
@@ -1017,5 +1017,8 @@ export const settingsMessages = {
   "settings.planIncludeBudgetHint": "Capture and restore cycle and execution budget limits alongside models",
   "settings.planEmptyTitle": "No run plans yet",
   "settings.planEmptyDescription": "Capture your current models, task chains, and budgets as a named plan for one-click switching.",
-  "settings.resetAppearanceDefaults": "Reset project appearance defaults"
+  "settings.resetAppearanceDefaults": "Reset project appearance defaults",
+  "settings.modelSummaryPlaceholder": "Short role tag, e.g. Balanced coding & agentic workhorse",
+  "settings.orderAutoById": "Unset (sorted by ID)",
+  "settings.clearOrder": "Clear display order"
 } as const;
