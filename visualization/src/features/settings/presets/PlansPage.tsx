@@ -2,7 +2,6 @@ import { t, useI18n } from "../../../i18n";
 import { useEffect, useState } from "react";
 import {
   AlertTriangle,
-  Check,
   Loader2,
   Pencil,
   Plus,
@@ -25,7 +24,7 @@ import { useSettingsUiStore } from "../uiStore";
 import { pageForPath } from "../pages";
 import { createPreset, deletePreset, recapturePreset, renamePreset } from "./presetsController";
 import { usePresetApplyFlow } from "./PresetApplyDialog";
-import { PresetChanges, PresetContent } from "./PresetChanges";
+import { PresetChanges, PresetContent, PresetMatchBadge } from "./PresetChanges";
 import {
   decodePresetDefinition,
   parseValidationIssues,
@@ -141,7 +140,7 @@ export function PlanListRow({
   isPrimaryMatch?: boolean;
   onSelect: () => void;
 }) {
-  const { t } = useI18n();
+  useI18n();
   const scopes = presetScopes(preset);
   const issueCount = parseValidationIssues(preset.validation_issues).length;
   return (
@@ -167,12 +166,7 @@ export function PlanListRow({
       <div className="flex flex-wrap items-center gap-1.5 text-[13px] font-semibold text-fg">
         <span className="min-w-0 flex-1 truncate">{preset.name}</span>
         {isEffectiveActive && (
-          <Badge tone="green">
-            <Check size={10} />{" "}
-            {isPrimaryMatch
-              ? t("chat.planActiveMatch")
-              : t("settings.overview.matchesCurrent")}
-          </Badge>
+          <PresetMatchBadge isPrimaryMatch={isPrimaryMatch} />
         )}
         {issueCount > 0 && (
           <Badge tone="yellow">
@@ -301,12 +295,7 @@ function PlanDetail({
               {t("settings.applyPlan")}
             </Button>
             {isEffectiveActive && (
-              <Badge tone="green">
-                <Check size={10} />{" "}
-                {isPrimaryMatch
-                  ? t("chat.planActiveMatch")
-                  : t("settings.overview.matchesCurrent")}
-              </Badge>
+              <PresetMatchBadge isPrimaryMatch={isPrimaryMatch} />
             )}
             {blocker && <span className="text-[11px] text-warning">{blocker}</span>}
           </div>

@@ -64,7 +64,7 @@ Details 的 Activity 恢复倒序、时间、All/Thinking/Actions/Context/Errors
 
 ## 渲染和交互
 
-- 用户消息、Agent 回答、动作摘要和等待问题沿用主对话的卡片、Markdown、动画和滚动锚点。
+- 用户消息、Agent 回答、动作摘要和等待问题沿用主对话的卡片、Markdown、动画和滚动锚点；Agent 回答与独立思考行的圆形头像统一使用静态同款 `<TinySoulBot mode="avatar" />` 小机器人面孔，与侧栏顶部无外框灵动角色保持形象一致。
 - 新 Turn 的初始气泡固定在顶部输入槽；从本地发送、回执绑定到正式输入及 Session 接管保持同一节点和表现 key，只入场一次。不同 Turn 保持独立槽位；未读取其运行快照前不提前展示 LiveStatus。追加与回复保留各自交互位置。
 - `ConversationRows` 负责交互行与回答呈现，`ChatView` 负责当天布局与操作入口，`useConversationScroll` 管理滚动。最新 Turn 在顶沿下 20px 停泊；运行中不追逐卡片底部，仅长回答打字时跟随正文。滚轮和触摸交还用户控制。
 - 回答在活动卡收束后流入，再从 terminal 样式过渡为文档；Session 接管时保持已显示交互的表现身份。历史正文和 reduced-motion 不重播这些动画。

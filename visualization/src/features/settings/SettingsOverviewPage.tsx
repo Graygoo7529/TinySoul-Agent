@@ -37,6 +37,7 @@ import {
   primaryMatchedPreset,
   sortPresetsForDisplay,
 } from "./presets/presetsModel";
+import { PresetMatchBadge } from "./presets/PresetChanges";
 import { useSettingsUiStore } from "./uiStore";
 
 /**
@@ -253,11 +254,7 @@ function PresetRow({
             {preset.name}
           </span>
           {isEffectiveActive && (
-            <Badge tone="green">
-              {isPrimaryMatch
-                ? t("chat.planActiveMatch")
-                : t("settings.overview.matchesCurrent")}
-            </Badge>
+            <PresetMatchBadge isPrimaryMatch={isPrimaryMatch} />
           )}
           {issueCount > 0 && (
             <Badge

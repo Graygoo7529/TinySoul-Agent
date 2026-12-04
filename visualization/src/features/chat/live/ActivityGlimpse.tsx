@@ -147,10 +147,10 @@ export function glimpseBody(data: ActionGlimpseData) {
       return <div className="space-y-0.5">{discovery.pages.slice(0, SEARCH_GLIMPSE_ITEMS).map((page, index) => {
         if (page.title === null) return null;
         const stateClass = page.state === "visited"
-          ? "bg-success-soft text-success"
+          ? "bg-success/[0.07] text-success ring-1 ring-inset ring-success/24 dark:bg-success/[0.09]"
           : page.state === "failed"
-            ? "bg-danger-soft text-danger"
-            : "bg-hover text-fg-faint";
+            ? "bg-danger/[0.07] text-danger ring-1 ring-inset ring-danger/24 dark:bg-danger/[0.09]"
+            : "bg-bg-sunken/75 text-fg-faint ring-1 ring-inset ring-line/80";
         return <div key={page.url ?? index} className="flex min-w-0 items-start gap-1.5 text-[11px]">
           <span className={`shrink-0 rounded px-1 py-px text-[9px] ${stateClass}`}>
             {webPageStateLabel(page.state)}
@@ -204,12 +204,12 @@ type ChipTone = "accent" | "green" | "gray" | "red";
 
 function Chip({ text, tone = "gray" }: { text: string; tone?: ChipTone }) {
   const className = tone === "accent"
-    ? "bg-accent-soft text-accent"
+    ? "bg-accent/[0.07] text-accent ring-1 ring-inset ring-accent/25 dark:bg-accent/[0.10]"
     : tone === "green"
-      ? "bg-success-soft text-success"
+      ? "bg-success/[0.07] text-success ring-1 ring-inset ring-success/24 dark:bg-success/[0.09]"
       : tone === "red"
-        ? "bg-danger-soft text-danger"
-        : "bg-hover text-fg-muted";
+        ? "bg-danger/[0.07] text-danger ring-1 ring-inset ring-danger/24 dark:bg-danger/[0.09]"
+        : "bg-bg-sunken/75 text-fg-muted ring-1 ring-inset ring-line/85 dark:bg-white/[0.04]";
   return <span className={`rounded px-1.5 py-px font-mono text-[9px] ${className}`}>{text}</span>;
 }
 

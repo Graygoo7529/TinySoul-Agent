@@ -2422,14 +2422,211 @@ html[data-reduce-motion="true"] .effort-override-sheath::before {
   animation: none;
 }
 
+/* ---- Frameless `<TinySoulBot />` mascot micro-expressions & aurora glow ---- */
+@keyframes soul-bot-blink {
+  0%,
+  93%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.12);
+  }
+}
+
+@keyframes soul-bot-scan {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  28% {
+    transform: translateX(-1.35px);
+  }
+  72% {
+    transform: translateX(1.35px);
+  }
+}
+
+@keyframes soul-bot-spark-pulse {
+  0%,
+  100% {
+    opacity: 0.58;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.16);
+  }
+}
+
+@keyframes soul-bot-spark-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-1.1px);
+  }
+}
+
+@keyframes soul-bot-hop {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  32% {
+    transform: translateY(-1.6px) rotate(-5deg) scale(1.04);
+  }
+  68% {
+    transform: translateY(0.35px) rotate(2deg) scale(0.99);
+  }
+  100% {
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+}
+
+@keyframes soul-bot-spark-spin {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  45% {
+    transform: rotate(180deg) scale(1.26);
+  }
+  100% {
+    transform: rotate(180deg) scale(1.06);
+  }
+}
+
+.soul-bot-svg {
+  transition:
+    filter 200ms var(--ease-calm),
+    color 200ms var(--ease-calm);
+}
+.dark .soul-bot-svg[data-mood]:not([data-mood="offline"]) {
+  filter: drop-shadow(0 0 6px rgba(var(--accent-rgb), 0.16));
+}
+.soul-bot-svg[data-mood="executing"],
+.soul-bot-svg[data-reaction="sparkle"] {
+  filter: drop-shadow(0 0 6px rgba(var(--accent-rgb), 0.2));
+}
+.dark .soul-bot-svg[data-mood="executing"],
+.dark .soul-bot-svg[data-reaction="sparkle"] {
+  filter: drop-shadow(0 0 9px rgba(var(--accent-rgb), 0.3));
+}
+
+.soul-bot-head {
+  transform-box: view-box;
+  transform-origin: 12px 13.5px;
+  transition: transform 220ms var(--ease-calm);
+}
+.soul-bot-eyes {
+  transform-box: view-box;
+  transform-origin: 12px 13.45px;
+}
+.soul-bot-spark {
+  transform-box: view-box;
+  transform-origin: 12px 3px;
+  transition:
+    transform 220ms var(--ease-calm),
+    opacity 200ms var(--ease-calm);
+}
+
+.soul-bot-spark-idle {
+  opacity: 0.85;
+}
+.soul-bot-spark-bright {
+  opacity: 1;
+  transform: scale(1.14);
+}
+.soul-bot-spark-thinking {
+  animation: soul-bot-spark-pulse 2.2s ease-in-out infinite;
+}
+.soul-bot-spark-waiting {
+  animation: soul-bot-spark-bob 2s ease-in-out infinite;
+}
+.soul-bot-spark-spin {
+  animation: soul-bot-spark-spin 620ms var(--ease-calm) both;
+}
+
+.soul-bot-eyes-idle {
+  animation: soul-bot-blink 8.2s ease-in-out infinite;
+}
+.soul-bot-eyes-thinking {
+  animation: soul-bot-scan 3.2s ease-in-out infinite;
+}
+
+.soul-bot-mood-waiting {
+  transform: rotate(-6deg);
+}
+.soul-bot-react-happy {
+  animation: soul-bot-hop 520ms var(--ease-calm);
+}
+.soul-bot-react-wink {
+  transform: translateY(-0.6px) rotate(6deg);
+}
+.soul-bot-react-sparkle {
+  transform: translateY(-0.8px) scale(1.03);
+}
+
+.soul-bot-trigger:hover .soul-bot-svg:not([data-mood="offline"]):not([data-reaction]) .soul-bot-head,
+.soul-bot-trigger:focus-visible .soul-bot-svg:not([data-mood="offline"]):not([data-reaction]) .soul-bot-head {
+  transform: translateY(-1px) rotate(-5deg);
+}
+.soul-bot-trigger:hover .soul-bot-svg:not([data-mood="offline"]):not([data-reaction]) .soul-bot-spark,
+.soul-bot-trigger:focus-visible .soul-bot-svg:not([data-mood="offline"]):not([data-reaction]) .soul-bot-spark {
+  opacity: 1;
+  transform: scale(1.16);
+}
+
+html[data-ui-style="minimal"] .soul-bot-svg {
+  --soul-stop-1: var(--accent);
+  --soul-stop-2: var(--accent);
+  --soul-stop-3: var(--accent);
+  filter: none !important;
+}
+html[data-ui-style="minimal"] .soul-bot-visor {
+  fill: none;
+}
+html[data-ui-style="minimal"] .soul-bot-glint {
+  display: none;
+}
+
+.ui-reduced-motion .soul-bot-head,
+.ui-reduced-motion .soul-bot-spark,
+html[data-reduce-motion="true"] .soul-bot-head,
+html[data-reduce-motion="true"] .soul-bot-spark {
+  transition: none;
+}
+.ui-reduced-motion .soul-bot-eyes-idle,
+.ui-reduced-motion .soul-bot-eyes-thinking,
+.ui-reduced-motion .soul-bot-spark-thinking,
+.ui-reduced-motion .soul-bot-spark-waiting,
+.ui-reduced-motion .soul-bot-spark-spin,
+.ui-reduced-motion .soul-bot-react-happy,
+html[data-reduce-motion="true"] .soul-bot-eyes-idle,
+html[data-reduce-motion="true"] .soul-bot-eyes-thinking,
+html[data-reduce-motion="true"] .soul-bot-spark-thinking,
+html[data-reduce-motion="true"] .soul-bot-spark-waiting,
+html[data-reduce-motion="true"] .soul-bot-spark-spin,
+html[data-reduce-motion="true"] .soul-bot-react-happy {
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ctx-lane,
   .chat-outline-tick,
-  .chat-outline-preview {
+  .chat-outline-preview,
+  .soul-bot-head,
+  .soul-bot-spark {
     transition: none;
   }
   .aurora-sheath::before,
   .effort-override-sheath::before,
+  .soul-bot-eyes-idle,
+  .soul-bot-eyes-thinking,
+  .soul-bot-spark-thinking,
+  .soul-bot-spark-waiting,
+  .soul-bot-spark-spin,
+  .soul-bot-react-happy,
   html[data-ui-style="luminous"] .answer-card.answer-streaming::before,
   .answer-streaming .md-body > :last-child::after {
     animation: none;

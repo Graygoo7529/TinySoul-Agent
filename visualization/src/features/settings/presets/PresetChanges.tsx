@@ -1,5 +1,5 @@
 import { t, useI18n, translatedField } from "../../../i18n";
-import { ArrowRight, ExternalLink } from "lucide-react";
+import { ArrowRight, Check, ExternalLink } from "lucide-react";
 import type { JsonValue, PresetChange } from "../../../api/v2/types";
 import { isPlainRecord } from "../draft/model";
 import { useConfigDraftStore } from "../draft/store";
@@ -8,6 +8,41 @@ import { pageForPath } from "../pages";
 import { settingsTitle } from "../labels";
 import { InlineDisclosure } from "../../../components/ui/Collapsible";
 import { budgetSummary, type PresetDefinitionView } from "./presetsModel";
+
+/**
+ * Shared match badge for Run Plans across Composer popover, Settings overview,
+ * and PlansPage: primary active preset uses a pure aurora-indigo sheath
+ * capsule (`✦ 当前生效`), while secondary coinciding presets degrade to a calm
+ * neutral hairline pill (`✓ 匹配当前配置`).
+ */
+export function PresetMatchBadge({ isPrimaryMatch }: { isPrimaryMatch: boolean }) {
+  const { t } = useI18n();
+  if (isPrimaryMatch) {
+    return (
+      <span className="aurora-sheath-calm relative inline-flex shrink-0 items-center gap-1 rounded-full border bg-accent/[0.06] px-2 py-0.5 text-[11px] leading-4 font-medium whitespace-nowrap text-accent dark:bg-accent/[0.11]">
+        <svg
+          width={9.5}
+          height={9.5}
+          viewBox="0 0 10 10"
+          aria-hidden="true"
+          className="shrink-0"
+        >
+          <path
+            d="M5 0.6 L6.12 3.88 L9.4 5 L6.12 6.12 L5 9.4 L3.88 6.12 L0.6 5 L3.88 3.88 Z"
+            fill="currentColor"
+          />
+        </svg>
+        {t("chat.planActiveMatch")}
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-line bg-bg-sunken/70 px-2 py-0.5 text-[10.5px] leading-4 font-medium whitespace-nowrap text-fg-muted dark:bg-white/[0.04]">
+      <Check size={10} strokeWidth={2} className="shrink-0 text-fg-faint" />
+      {t("settings.overview.matchesCurrent")}
+    </span>
+  );
+}
 
 function valueText(value: JsonValue): string {
   if (value === null) return t("settings.defaultValue");
@@ -101,7 +136,7 @@ export function PresetChanges({
                   <span className="inline-flex flex-wrap items-center gap-1">
                     <ArrowRight size={11} className="shrink-0 text-fg-faint" />
                     {change.before === null && change.after !== null && (
-                      <span className="rounded bg-success-soft px-1.5 py-0.5 font-sans text-[10px] font-medium text-success">
+                      <span className="rounded bg-success/[0.07] px-1.5 py-0.5 font-sans text-[10px] font-medium text-success ring-1 ring-success/25 ring-inset dark:bg-success/[0.09] dark:ring-success/28">
                         {t("settings.newBadge")}
                       </span>
                     )}

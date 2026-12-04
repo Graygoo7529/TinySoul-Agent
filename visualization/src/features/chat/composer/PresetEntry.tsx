@@ -11,7 +11,6 @@ import { useI18n } from "../../../i18n";
 import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
-  Check,
   ChevronDown,
   ChevronRight,
   Loader2,
@@ -39,7 +38,11 @@ import {
   primaryMatchedPreset,
   sortPresetsForDisplay,
 } from "../../settings/presets/presetsModel";
-import { PresetChanges, PresetContent } from "../../settings/presets/PresetChanges";
+import {
+  PresetChanges,
+  PresetContent,
+  PresetMatchBadge,
+} from "../../settings/presets/PresetChanges";
 
 export function PresetEntry({
   open: controlledOpen,
@@ -295,12 +298,7 @@ function PresetPopoverRow({
           </Badge>
         )}
         {isEffectiveActive ? (
-          <Badge tone="green">
-            <Check size={10} />{" "}
-            {isPrimaryMatch
-              ? t("chat.planActiveMatch")
-              : t("settings.overview.matchesCurrent")}
-          </Badge>
+          <PresetMatchBadge isPrimaryMatch={isPrimaryMatch} />
         ) : (
           <Button
             variant="outline"

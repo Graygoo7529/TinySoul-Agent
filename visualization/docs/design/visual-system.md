@@ -79,9 +79,9 @@ Context 窗口条、已用构成细条与段预算行由前端 `segmentPresentat
 
 ### 通用组件细节
 
-- **NavRail**：整列采用纤巧镂空线性图标（`strokeWidth={1.65}`）；顶部徽标与激活 tab 均使用通透浮起底配 `.aurora-sheath-calm` 1px 静谧极光微光细框（`minimal` 风格自动降级为单色细线）。
+- **NavRail**：顶部悬浮无外框灵动角色 `<TinySoulBot mode="mascot" />`（圆润流线头罩、双圆角胶囊眼与头顶四芒灵魂星点，随空闲轻眨、思考巡视、执行聚光、等待歪头、离线小憩切换神情，悬停微倾回应、点击轮换纯表情彩蛋）；导航列采用纤巧镂空线性图标（`strokeWidth={1.65}`），激活 tab 使用通透浮起底配 `.aurora-sheath-calm` 1px 静谧极光微光细框（`minimal` 风格自动降级为单色细线）。
 - **按钮**：primary（aurora 渐变底白字）/ secondary / ghost / danger / outline 五变体，xs/sm/md 三档高度；发送/停止按钮用 shadow-brand；分段切换统一使用带微光细框弹簧胶囊（`.seg-pill.aurora-sheath-calm`）的 `SegmentedControl`。
-- **Badge**：soft 底 + 同色文字，十色调全 token 化；domain、状态、level 固定映射（见 `components/trace/semantic.tsx`）。
+- **Badge**：极淡透明色底 + `1px` 同色系内描边（`ring-1 ring-inset`）清透铭牌质感，十色调全 token 化；运行方案主匹配使用纯极光星芒胶囊（`PresetMatchBadge` `✦ 当前生效`）与中性次级胶囊区分；domain、状态、level 固定映射（见 `components/trace/semantic.tsx`）。
 - **Composer**：e1 抬升输入卡（shadow-card），focus-within 时 accent 边框 + 统一焦点环；提示符 `>` 随组件风格呈现终端绿光、靛蓝微光或克制单色；左下留作输入提示与附件扩展区，右下按 `2 + 2` 竖线分组排列运行方案轻胶囊、恒宽推理强度按钮（覆盖态 `.aurora-sheath` 流光细边）、会话语境 SVG 占用环与发送/停止按钮。
 - **会话大纲（`ChatOutlineRail`）**：对话容器右缘有界刻度轨（最多 10 条横线刻度 + 顶槽历史入口 + 底槽回最新 + 左浮问答双段预览卡），随 `data-ui-style` 自适应切换直角仪器微刻线（`etched`）、圆润柔光胶囊与镜面高光卡（`luminous`）或素墨细横线与无影纸卡（`minimal`）。
 - **输入框**：bg-elev + line 边框；focus 时 accent 边框 + `--focus-ring`，不用 outline。

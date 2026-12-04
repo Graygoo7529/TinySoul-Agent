@@ -1,7 +1,7 @@
+import { useEffect, useRef, useState } from "react";
 import { useI18n, type MessageId } from "../../i18n";
 import {
   Activity,
-  Bot,
   Brain,
   FolderTree,
   House,
@@ -11,10 +11,97 @@ import {
   Sun,
 } from "lucide-react";
 import { useAppStore } from "../../store/appStore";
-import { useConnectionStore } from "../../store/connectionStore";
+import { selectActiveTurnId, useConnectionStore } from "../../store/connectionStore";
+import { useTurnStore } from "../../store/turnStore";
 import { useUiPrefs, useUiPrefsStore } from "../../store/uiPrefsStore";
+import { presentationStore } from "../../features/chat/presentationStore";
 import { setInterfacePref } from "../../features/settings/presentationController";
+import {
+  TinySoulBot,
+  type TinySoulBotMood,
+  type TinySoulBotReaction,
+} from "../ui/TinySoulBot";
 import type { AppTab } from "../../types";
+
+const REACTION_ORDER: readonly TinySoulBotReaction[] = ["happy", "wink", "sparkle"];
+const REACTION_DURATION_MS = 850;
+
+function NavRailMascot({
+  connected,
+  unreachable,
+}: {
+  connected: boolean;
+  unreachable: boolean;
+}) {
+  const turnActive = useConnectionStore(
+    (s) => Boolean(s.status?.turn_active) && s.status?.runtime.activity !== "idle",
+  );
+  const activeTurnId = useConnectionStore(selectActiveTurnId);
+  const waitingForUser = useTurnStore((s) => {
+    const snap =
+      activeTurnId !== null && s.snapshot?.turn_id !== activeTurnId
+        ? (s.runtimeProjections[activeTurnId]?.snapshot ?? s.snapshot)
+        : s.snapshot;
+    if (!snap || snap.state !== "waiting") return false;
+    return (
+      snap.question !== null ||
+      snap.budget_request !== null ||
+      snap.wait_reason === "user" ||
+      snap.wait_reason === "budget"
+    );
+  });
+  const activePhase = presentationStore((s) =>
+    activeTurnId !== null ? (s.entries[activeTurnId]?.activity.headline.phase ?? null) : null,
+  );
+
+  const [reaction, setReaction] = useState<TinySoulBotReaction | null>(null);
+  const reactionIndexRef = useRef(0);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
+    };
+  }, []);
+
+  const mood: TinySoulBotMood =
+    !connected || unreachable
+      ? "offline"
+      : !turnActive
+        ? "idle"
+        : waitingForUser
+          ? "waiting"
+          : activePhase === "phase3"
+            ? "executing"
+            : "thinking";
+
+  const handlePoke = () => {
+    const next = REACTION_ORDER[reactionIndexRef.current % REACTION_ORDER.length]!;
+    reactionIndexRef.current += 1;
+    setReaction(next);
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+    }
+    timerRef.current = window.setTimeout(() => {
+      setReaction(null);
+      timerRef.current = null;
+    }, REACTION_DURATION_MS);
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={handlePoke}
+      aria-label="TinySoul"
+      data-testid="nav-rail-mascot"
+      className="soul-bot-trigger relative mb-3.5 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 outline-none focus-visible:ring-2 focus-visible:ring-accent/35"
+    >
+      <TinySoulBot mode="mascot" size={24} mood={mood} reaction={reaction} />
+    </button>
+  );
+}
 
 const navItems: { tab: AppTab; label: MessageId; icon: typeof MessageSquareText }[] = [
   { tab: "chat", label: "shell.chat", icon: MessageSquareText },
@@ -35,9 +122,7 @@ export function NavRail() {
 
   return (
     <nav className="flex w-[52px] shrink-0 flex-col items-center border-r border-line bg-bg-elev py-3">
-      <div className="aurora-sheath-calm relative mb-4 flex h-8 w-8 items-center justify-center rounded-lg border bg-bg-elev text-accent dark:bg-white/[0.04]">
-        <Bot size={17} strokeWidth={1.6} />
-      </div>
+      <NavRailMascot connected={connected} unreachable={unreachable} />
       <div className="flex flex-col gap-1.5">
         {navItems.map(({ tab, label, icon: Icon }) => {
           const active = activeTab === tab;

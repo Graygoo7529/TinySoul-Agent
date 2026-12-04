@@ -2,11 +2,12 @@ import { t, useI18n } from "../../../i18n";
 /** Baseline conversation presentation over v2 interactions and question snapshots. */
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { Bot, Check, Loader2, PanelRightOpen } from "lucide-react";
+import { Check, Loader2, PanelRightOpen } from "lucide-react";
 import type { Interaction, TurnQuestion, TurnSnapshot } from "../../../api/v2/types";
 import { Badge, type BadgeTone } from "../../../components/ui/Badge";
 import { turnStatusText } from "../../../components/trace/labels";
 import { Button } from "../../../components/ui/Button";
+import { TinySoulBot } from "../../../components/ui/TinySoulBot";
 import { formatDuration } from "../../../utils/format";
 import { openTurnProcess } from "../../trace/entries";
 import { useConnectionStore } from "../../../store/connectionStore";
@@ -227,7 +228,7 @@ export function AgentRow({ children }: { children: ReactNode }) {
   return (
     <div className="flex gap-2.5">
       <div className="bg-accent-grad mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white shadow-brand">
-        <Bot size={15} />
+        <TinySoulBot mode="avatar" size={16} />
       </div>
       <div className="min-w-0 flex-1 space-y-2">
         {children}
@@ -295,7 +296,7 @@ function AgentReason({ text, origin, nested }: { text: string; origin: MarkdownO
   return (
     <div className="flex gap-2.5">
       {!nested && <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line text-fg-faint">
-        <Bot size={14} />
+        <TinySoulBot mode="avatar" size={15} />
       </div>}
       <div className="thinking-md min-w-0 flex-1 px-1 py-1">
         <Markdown origin={origin}>{text}</Markdown>

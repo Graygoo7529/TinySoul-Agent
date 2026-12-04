@@ -80,6 +80,10 @@ test("representative page visual review", async ({ page }) => {
 
   await connect(page);
   await shot(page, "01-chat-empty-light", page.getByText(t("chat.startConversation")));
+  await page.getByTestId("nav-rail-mascot").click();
+  await expect(page.locator('[data-tinysoul-bot="mascot"][data-reaction="happy"]')).toHaveCount(1);
+  await shot(page, "01b-nav-mascot-happy-light", page.getByText(t("chat.startConversation")), false);
+  await page.waitForTimeout(900);
 
   const composer = page.getByPlaceholder(t("chat.composer.newTurn"));
   await composer.fill(plainText);
