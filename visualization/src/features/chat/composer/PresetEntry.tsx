@@ -96,14 +96,14 @@ export function PresetEntry({
         onClick={() => updateOpen((value) => !value)}
         className={`relative inline-flex h-7 max-w-38 items-center gap-1.5 rounded-lg border px-2.5 text-[11.5px] font-medium transition-colors ${
           open
-            ? "border-accent/40 bg-accent-soft text-accent"
-            : "border-line bg-bg-elev text-fg-muted hover:border-line-strong hover:text-fg"
+            ? "aurora-sheath-calm bg-bg-elev text-accent dark:bg-white/[0.04]"
+            : "aurora-sheath-hover border-line bg-bg-elev text-fg-muted hover:text-fg"
         }`}
       >
         {loadPhase === "loading" && presets === null ? (
           <Loader2 size={13} className="shrink-0 animate-spin-slow" />
         ) : (
-          <SlidersHorizontal size={13} className="shrink-0" />
+          <SlidersHorizontal size={13} strokeWidth={1.7} className="shrink-0" />
         )}
         <span className="truncate">{pillLabel}</span>
       </button>
@@ -170,7 +170,7 @@ function PresetPopover({
   return (
     <div
       ref={rootRef}
-      className="glass-elev animate-glass-in absolute bottom-full left-0 z-(--z-drawer) mb-2 w-88 max-w-[calc(100vw-2rem)] rounded-xl border border-line shadow-pop"
+      className="glass-elev animate-glass-in absolute right-0 bottom-full z-(--z-drawer) mb-2 w-88 max-w-[calc(100vw-2rem)] rounded-xl border border-line shadow-pop"
     >
       <div className="flex items-center gap-2 border-b border-line px-3.5 py-2.5">
         <SlidersHorizontal size={13} className="shrink-0 text-accent" />
@@ -263,11 +263,11 @@ function PresetPopoverRow({
 
   return (
     <div
-      className={`rounded-lg border px-2.5 py-2 transition-colors ${
+      className={`relative rounded-lg border px-2.5 py-2 transition-colors ${
         isPrimaryMatch
-          ? "border-success/40 border-l-[2.5px] border-l-success bg-success-soft/25"
+          ? "aurora-sheath-calm bg-bg-elev dark:bg-white/[0.03]"
           : isEffectiveActive
-            ? "border-success/25 bg-success-soft/10"
+            ? "border-line-strong/80 bg-bg-elev/80"
             : expanded
               ? "border-line-strong bg-bg-elev"
               : "border-transparent hover:border-line hover:bg-hover/60"

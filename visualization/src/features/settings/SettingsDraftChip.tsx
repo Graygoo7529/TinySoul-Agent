@@ -15,10 +15,10 @@ export function SettingsDraftChip({ onOpen }: { onOpen: () => void }) {
   return (
     <button
       onClick={onOpen}
-      className="absolute bottom-3 left-3 z-(--z-overlay) inline-flex items-center gap-1.5 rounded-full border border-line bg-bg-elev px-3 py-1.5 text-[12px] font-medium text-fg shadow-pop transition-colors hover:border-accent/50 hover:text-accent"
+      className="aurora-sheath-calm absolute bottom-3 left-3 z-(--z-overlay) inline-flex items-center gap-1.5 rounded-full border bg-bg-elev px-3 py-1.5 text-[12px] font-medium text-accent shadow-pop transition-colors hover:text-accent-strong"
       title={t("settings.pendingHint")}
     >
-      <Settings size={13} />
+      <Settings size={13} strokeWidth={1.7} />
       {draftCount} {t("settings.unsavedCountUnit")}</button>
   );
 }

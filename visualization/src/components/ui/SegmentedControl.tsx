@@ -60,7 +60,7 @@ export function SegmentedControl<T extends string>({
               <motion.span
                 layoutId={reduced ? undefined : layoutId}
                 transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                className="seg-pill absolute inset-0 rounded-md bg-bg-elev shadow-xs ring-1 ring-accent/35"
+                className="seg-pill aurora-sheath-calm absolute inset-0 rounded-md border bg-bg-elev shadow-xs"
               />
             )}
             <span className="relative z-10 inline-flex max-w-full items-center justify-center gap-1.5 truncate">

@@ -280,7 +280,7 @@ test("representative page visual review", async ({ page }) => {
   await createPlanModal.getByRole("button", { name: t("settings.savePlan"), exact: true }).click();
   await shot(page, "13-settings-plans-light", page.getByText("标准对话方案").locator("visible=true").first());
 
-  // Capture Composer bottom-left PresetEntry pill + PresetPopover, then live ReasoningEffortEntry + sliders.
+  // Capture Composer bottom-right 2+2 PresetEntry pill + PresetPopover, then live ReasoningEffortEntry + sliders.
   await page.getByTitle(t("shell.chat"), { exact: true }).click();
   await page.locator('[data-slot="preset-entry"] > button').click();
   await shot(

@@ -149,17 +149,19 @@ export function PlanListRow({
       type="button"
       onClick={onSelect}
       className={`group relative w-full rounded-xl border px-3.5 py-2.5 text-left transition-colors ${
-        selected
-          ? "border-accent/50 bg-accent-soft/45 shadow-xs"
-          : isPrimaryMatch
-            ? "border-success/35 bg-success-soft/15 hover:border-success/50"
+        isPrimaryMatch
+          ? selected
+            ? "aurora-sheath-calm bg-accent/[0.045] dark:bg-white/[0.045]"
+            : "aurora-sheath-calm bg-bg-elev dark:bg-white/[0.03]"
+          : selected
+            ? "border-accent/45 bg-accent/[0.05] shadow-2xs"
             : "border-line bg-bg-elev hover:border-line-strong hover:bg-hover/60"
       }`}
     >
-      {selected && (
+      {selected && !isPrimaryMatch && (
         <span
           aria-hidden="true"
-          className="absolute inset-y-2 left-0 w-[3px] rounded-r-full bg-accent"
+          className="absolute inset-y-2 left-0 w-[2.5px] rounded-r-full bg-accent/80"
         />
       )}
       <div className="flex flex-wrap items-center gap-1.5 text-[13px] font-semibold text-fg">

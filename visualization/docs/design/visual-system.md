@@ -23,7 +23,7 @@
 
 ### 强调色：aurora 渐变
 
-`--accent-grad`（135° 深靛 `#4f46e5` → 蓝 `#2563eb`，无紫、白字对比达标）是唯一的品牌渐变，用于品牌触点：Maintenance/发送等 primary 按钮、Agent 头像、NavRail logo。炫酷感由运动渐变承担：text-shine 流光标题、live-border 呼吸边框经 `--hue-violet` 在 accent→violet→info 间流动。品牌件配 `--shadow-brand`（顶部内高光 + 靛色晕）。
+`--accent-grad`（135° 深靛 `#4f46e5` → 蓝 `#2563eb`，无紫、白字对比达标）用于 primary 主操作按钮、发送按钮与 Agent 头像。镂空微光描边分级承担精致状态表达：动态流光 `.aurora-sheath`（6s 平缓渐变，仅用于推理强度即时覆盖与顶栏运行中轮次徽章）、静谧折射 `.aurora-sheath-calm`（静态 1px 镂空极光细框，用于 `NavRail` 镂空徽标与选中项、`SegmentedControl` 弹簧滑块、运行方案当前生效卡片、设置侧栏与对象列表选中行、能力多选铭牌及浮动草稿芯片），以及 `.aurora-sheath-hover`（悬停唤醒细框）；LiveStatus 另有 `text-shine` 流光标题与 `live-border` 呼吸边框。品牌实心主按钮配 `--shadow-brand`（顶部内高光 + 靛色晕）。
 
 ### 行动域色（domain hues）
 
@@ -79,10 +79,10 @@ Context 窗口条、已用构成细条与段预算行由前端 `segmentPresentat
 
 ### 通用组件细节
 
-- **NavRail**：激活 tab 为 bg-active + 左侧 3px accent 指示条；logo 为 aurora 渐变 + shadow-brand。
-- **按钮**：primary（aurora 渐变底白字）/ secondary / ghost / danger / outline 五变体，xs/sm/md 三档高度；发送/停止按钮用 shadow-brand；分段切换统一使用带弹簧胶囊（`.seg-pill`）的 `SegmentedControl`。
+- **NavRail**：整列采用纤巧镂空线性图标（`strokeWidth={1.65}`）；顶部徽标与激活 tab 均使用通透浮起底配 `.aurora-sheath-calm` 1px 静谧极光微光细框（`minimal` 风格自动降级为单色细线）。
+- **按钮**：primary（aurora 渐变底白字）/ secondary / ghost / danger / outline 五变体，xs/sm/md 三档高度；发送/停止按钮用 shadow-brand；分段切换统一使用带微光细框弹簧胶囊（`.seg-pill.aurora-sheath-calm`）的 `SegmentedControl`。
 - **Badge**：soft 底 + 同色文字，十色调全 token 化；domain、状态、level 固定映射（见 `components/trace/semantic.tsx`）。
-- **Composer**：e1 抬升输入卡（shadow-card），focus-within 时 accent 边框 + 统一焦点环；提示符 `>` 随组件风格呈现终端绿光、靛蓝微光或克制单色；右下角并排三枚 `32×32` 控件（会话语境 SVG 占用环、带匹配微点的运行方案纯图标触发器、发送/停止按钮）。
+- **Composer**：e1 抬升输入卡（shadow-card），focus-within 时 accent 边框 + 统一焦点环；提示符 `>` 随组件风格呈现终端绿光、靛蓝微光或克制单色；左下留作输入提示与附件扩展区，右下按 `2 + 2` 竖线分组排列运行方案轻胶囊、恒宽推理强度按钮（覆盖态 `.aurora-sheath` 流光细边）、会话语境 SVG 占用环与发送/停止按钮。
 - **会话大纲（`ChatOutlineRail`）**：对话容器右缘有界刻度轨（最多 10 条横线刻度 + 顶槽历史入口 + 底槽回最新 + 左浮问答双段预览卡），随 `data-ui-style` 自适应切换直角仪器微刻线（`etched`）、圆润柔光胶囊与镜面高光卡（`luminous`）或素墨细横线与无影纸卡（`minimal`）。
 - **输入框**：bg-elev + line 边框；focus 时 accent 边框 + `--focus-ring`，不用 outline。
 - **JSON 树**：等宽 12.5px，key=info、字符串=success、数字=accent、布尔=warning、null=faint；嵌套层级用 hairline 导轨线（`.jt-children` 左边线），行悬停微亮；`defaultExpanded` 全展开（LLM 面板内 JSON 默认展开），Raw/诊断视图显式传 false 保持折叠。

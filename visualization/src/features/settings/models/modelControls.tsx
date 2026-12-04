@@ -611,9 +611,9 @@ export function ChoiceToggles({
                   : [...values, option.value],
               )
             }
-            className={`rounded-md border px-2 py-1 font-mono text-[11px] transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+            className={`relative rounded-md border px-2 py-1 font-mono text-[11px] transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
               active
-                ? "border-accent/50 bg-accent-soft text-accent"
+                ? "aurora-sheath-calm bg-accent/[0.05] text-accent dark:bg-white/[0.04]"
                 : "border-line bg-bg-elev text-fg-muted hover:bg-hover"
             }`}
           >

@@ -92,13 +92,13 @@ export function ReasoningEffortEntry({
         onClick={() => updateOpen((value) => !value)}
         className={`relative inline-flex h-7 w-7 items-center justify-center rounded-lg border transition-colors ${
           open
-            ? "border-accent/40 bg-accent-soft text-accent"
+            ? "aurora-sheath-calm bg-bg-elev text-accent dark:bg-white/[0.04]"
             : hasAnyOverride
-              ? "effort-override-sheath bg-bg-elev text-accent hover:text-accent-strong"
-              : "border-line bg-bg-elev text-fg-muted hover:border-line-strong hover:text-fg"
+              ? "aurora-sheath effort-override-sheath bg-bg-elev text-accent hover:text-accent-strong"
+              : "aurora-sheath-hover border-line bg-bg-elev text-fg-muted hover:text-fg"
         }`}
       >
-        <Zap size={13} />
+        <Zap size={13} strokeWidth={1.7} />
       </button>
       {open && (
         <ReasoningEffortPopover
@@ -220,7 +220,7 @@ function ReasoningEffortPopover({
       ref={rootRef}
       role="dialog"
       aria-label={t("chat.effort.title")}
-      className="glass-elev animate-glass-in absolute bottom-full left-0 z-(--z-drawer) mb-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-line shadow-pop"
+      className="glass-elev animate-glass-in absolute right-0 bottom-full z-(--z-drawer) mb-2 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-line shadow-pop"
     >
       {fallbackChain === null ? (
         <>

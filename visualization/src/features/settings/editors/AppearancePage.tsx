@@ -113,9 +113,9 @@ export function AppearancePage() {
                     onClick={() => {
                       if (!selected) setInterfacePref("componentStyle", style);
                     }}
-                    className={`group flex flex-col overflow-hidden rounded-xl border p-2.5 text-left transition-[border-color,box-shadow,background-color] duration-150 focus-ring ${
+                    className={`group relative flex flex-col overflow-hidden rounded-xl border p-2.5 text-left transition-[border-color,box-shadow,background-color] duration-150 focus-ring ${
                       selected
-                        ? "border-accent bg-accent-soft/20 shadow-selection-glow"
+                        ? "aurora-sheath-calm bg-bg-elev dark:bg-white/[0.03]"
                         : "border-line bg-bg-elev enabled:hover:border-line-strong enabled:hover:bg-hover/40"
                     }`}
                   >

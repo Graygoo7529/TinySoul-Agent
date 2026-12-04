@@ -139,8 +139,10 @@ export function ObjectEditorLayout({
               <button
                 type="button"
                 onClick={() => { onSelect(item.id); close(); }}
-                className={`w-full rounded-md px-2.5 py-2 text-left transition-colors ${
-                  selected === item.id ? "bg-active text-accent" : "hover:bg-hover"
+                className={`relative w-full rounded-md border px-2.5 py-2 text-left transition-colors ${
+                  selected === item.id
+                    ? "aurora-sheath-calm bg-bg-elev text-accent dark:bg-white/[0.04]"
+                    : "border-transparent hover:bg-hover"
                 }`}
               >
                 <div className="flex items-center gap-1.5">

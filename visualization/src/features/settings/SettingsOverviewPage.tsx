@@ -235,14 +235,18 @@ function PresetRow({
   return (
     <button
       type="button"
-      className={`flex w-full items-center gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors ${
+      className={`relative flex w-full items-center gap-2.5 rounded-lg border px-3 py-2 text-left transition-colors ${
         isPrimaryMatch
-          ? "border-success/35 bg-success-soft/15 hover:border-success/50"
-          : "border-line hover:bg-hover"
+          ? "aurora-sheath-calm bg-bg-elev dark:bg-white/[0.03]"
+          : "border-line bg-bg-elev hover:border-line-strong hover:bg-hover/60"
       }`}
       onClick={onOpen}
     >
-      <SlidersHorizontal size={14} className="shrink-0 text-fg-faint" />
+      <SlidersHorizontal
+        size={14}
+        strokeWidth={1.7}
+        className={`shrink-0 ${isPrimaryMatch ? "text-accent" : "text-fg-faint"}`}
+      />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
           <span className="truncate text-[13px] font-medium text-fg">

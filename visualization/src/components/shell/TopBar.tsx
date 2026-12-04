@@ -6,7 +6,6 @@ import { useConnectionStore } from "../../store/connectionStore";
 import { useInspectorStore } from "../../store/inspectorStore";
 import { toggleContextDrawer } from "../../features/context/entries";
 import { toggleHistoryBrowser } from "../../features/history/entries";
-import { Badge } from "../ui/Badge";
 import { Button, IconButton } from "../ui/Button";
 import { Modal } from "../ui/Modal";
 import { ReflectionDialog } from "../../features/resources/ReflectionDialog";
@@ -35,10 +34,8 @@ export function TopBar() {
         <div className="truncate text-sm font-semibold">TinySoul</div>
       </div>
       {connected && status?.turn_active && (
-        <span className="hidden sm:inline-flex">
-          <Badge tone="accent">
-            <span className="animate-pulse-dot">●</span> {t("shell.turnActive")}
-          </Badge>
+        <span className="aurora-sheath relative hidden items-center gap-1.5 rounded-full border bg-bg-elev px-2.5 py-0.5 text-[11px] font-medium text-accent sm:inline-flex dark:bg-white/[0.04]">
+          <span className="animate-pulse-dot">●</span> {t("shell.turnActive")}
         </span>
       )}
       {connected && (
@@ -50,21 +47,21 @@ export function TopBar() {
       <div className="flex items-center gap-1" role="toolbar" aria-label="TinySoul">
         <TopBarActionButton
           label={t("shell.context")}
-          icon={<Layers size={14} />}
+          icon={<Layers size={14} strokeWidth={1.65} />}
           active={contextActive}
           disabled={!connected}
           onClick={() => toggleContextDrawer(epoch)}
         />
         <TopBarActionButton
           label={t("shell.history")}
-          icon={<History size={14} />}
+          icon={<History size={14} strokeWidth={1.65} />}
           active={historyActive}
           disabled={!connected}
           onClick={() => toggleHistoryBrowser(epoch)}
         />
         <TopBarActionButton
           label={t("shell.organize")}
-          icon={<Wrench size={14} />}
+          icon={<Wrench size={14} strokeWidth={1.65} />}
           active={organizing}
           disabled={!connected}
           onClick={() => setOrganizing(true)}
@@ -113,10 +110,10 @@ function TopBarActionButton({
       aria-pressed={active}
       disabled={disabled}
       onClick={onClick}
-      className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[12px] font-medium transition-colors disabled:pointer-events-none disabled:opacity-40 ${
+      className={`relative inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium transition-colors disabled:pointer-events-none disabled:opacity-40 ${
         active
-          ? "bg-accent-soft text-accent ring-1 ring-accent/30 ring-inset"
-          : "text-fg-muted hover:bg-hover hover:text-fg"
+          ? "aurora-sheath-calm bg-bg-elev text-accent dark:bg-white/[0.04]"
+          : "border-transparent text-fg-muted hover:bg-hover hover:text-fg"
       }`}
     >
       {icon}

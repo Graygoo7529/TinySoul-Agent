@@ -112,13 +112,13 @@ export function SettingsNav() {
                       <button
                         key={pageId}
                         onClick={() => { setPage(pageId); close(); }}
-                        className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12px] transition-colors ${
+                        className={`relative flex w-full items-center gap-2 rounded-md border px-2.5 py-1.5 text-left text-[12px] transition-colors ${
                           active
-                            ? "bg-active font-medium text-accent"
-                            : "text-fg-muted hover:bg-hover hover:text-fg"
+                            ? "aurora-sheath-calm bg-bg-elev font-medium text-accent dark:bg-white/[0.04]"
+                            : "border-transparent text-fg-muted hover:bg-hover hover:text-fg"
                         }`}
                       >
-                        <Icon size={14} strokeWidth={1.75} className={`shrink-0 ${active ? "" : "opacity-75"}`} />
+                        <Icon size={14} strokeWidth={active ? 1.8 : 1.65} className={`shrink-0 ${active ? "" : "opacity-80"}`} />
                         <span className="min-w-0 flex-1 truncate">{settingsTitle(def)}</span>
                         {count > 0 && (
                           <Badge tone="accent" title={t("settings.nav.unsavedChanges", { count })}>

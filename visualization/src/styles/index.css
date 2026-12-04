@@ -2297,7 +2297,7 @@ html[data-ui-style="minimal"].dark .chat-outline-preview {
   transition: none !important;
 }
 
-/* ---- Composer live reasoning-effort override sheath (1px calm aurora rim) ---- */
+/* ---- Graded 1px hollow aurora rims (`.aurora-sheath` / `-calm` / `-hover`) ---- */
 @keyframes effort-sheath-flow {
   0%,
   100% {
@@ -2308,14 +2308,17 @@ html[data-ui-style="minimal"].dark .chat-outline-preview {
   }
 }
 
+.aurora-sheath,
 .effort-override-sheath {
-  border-color: color-mix(in srgb, var(--accent) 26%, var(--line));
+  border-color: color-mix(in srgb, var(--accent) 20%, var(--line));
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
 }
+.dark .aurora-sheath,
 .dark .effort-override-sheath {
-  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
-  box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.1);
+  border-color: color-mix(in srgb, var(--accent) 24%, var(--line));
+  box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.11);
 }
+.aurora-sheath::before,
 .effort-override-sheath::before {
   content: "";
   position: absolute;
@@ -2324,10 +2327,10 @@ html[data-ui-style="minimal"].dark .chat-outline-preview {
   padding: 1px;
   background: linear-gradient(
     125deg,
-    color-mix(in srgb, var(--accent) 82%, var(--line)),
-    color-mix(in srgb, var(--hue-violet) 72%, var(--line)),
-    color-mix(in srgb, var(--info) 76%, var(--line)),
-    color-mix(in srgb, var(--accent) 82%, var(--line))
+    color-mix(in srgb, var(--accent) 84%, var(--line)),
+    color-mix(in srgb, var(--hue-violet) 74%, var(--line)),
+    color-mix(in srgb, var(--info) 78%, var(--line)),
+    color-mix(in srgb, var(--accent) 84%, var(--line))
   );
   background-size: 240% 240%;
   -webkit-mask:
@@ -2338,22 +2341,83 @@ html[data-ui-style="minimal"].dark .chat-outline-preview {
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
   mask-composite: exclude;
-  opacity: 0.78;
+  opacity: 0.82;
   pointer-events: none;
   animation: effort-sheath-flow 6s ease-in-out infinite;
 }
+.aurora-sheath:hover::before,
 .effort-override-sheath:hover::before {
-  opacity: 0.94;
+  opacity: 0.96;
 }
+
+.aurora-sheath-calm {
+  border-color: color-mix(in srgb, var(--accent) 18%, var(--line));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 1px 2px rgba(15, 23, 42, 0.035);
+}
+.dark .aurora-sheath-calm {
+  border-color: color-mix(in srgb, var(--accent) 22%, var(--line));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 0 8px rgba(var(--accent-rgb), 0.075);
+}
+.aurora-sheath-calm::before,
+.aurora-sheath-hover::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent) 72%, var(--line)),
+    color-mix(in srgb, var(--hue-violet) 60%, var(--line)),
+    color-mix(in srgb, var(--info) 66%, var(--line))
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+  transition: opacity 160ms var(--ease-calm);
+}
+.aurora-sheath-calm::before {
+  opacity: 0.72;
+}
+.aurora-sheath-calm:hover::before {
+  opacity: 0.92;
+}
+.aurora-sheath-hover::before {
+  opacity: 0;
+}
+.aurora-sheath-hover:hover:not(:disabled)::before,
+.aurora-sheath-hover:focus-visible::before {
+  opacity: 0.74;
+}
+
+html[data-ui-style="minimal"] .aurora-sheath,
+html[data-ui-style="minimal"].dark .aurora-sheath,
 html[data-ui-style="minimal"] .effort-override-sheath,
-html[data-ui-style="minimal"].dark .effort-override-sheath {
+html[data-ui-style="minimal"].dark .effort-override-sheath,
+html[data-ui-style="minimal"] .aurora-sheath-calm,
+html[data-ui-style="minimal"].dark .aurora-sheath-calm {
   border-color: color-mix(in srgb, var(--accent) 52%, var(--line));
   box-shadow: none;
 }
-html[data-ui-style="minimal"] .effort-override-sheath::before {
+html[data-ui-style="minimal"] .aurora-sheath::before,
+html[data-ui-style="minimal"] .effort-override-sheath::before,
+html[data-ui-style="minimal"] .aurora-sheath-calm::before,
+html[data-ui-style="minimal"] .aurora-sheath-hover::before {
   display: none;
 }
+.ui-reduced-motion .aurora-sheath::before,
 .ui-reduced-motion .effort-override-sheath::before,
+html[data-reduce-motion="true"] .aurora-sheath::before,
 html[data-reduce-motion="true"] .effort-override-sheath::before {
   animation: none;
 }
@@ -2364,6 +2428,7 @@ html[data-reduce-motion="true"] .effort-override-sheath::before {
   .chat-outline-preview {
     transition: none;
   }
+  .aurora-sheath::before,
   .effort-override-sheath::before,
   html[data-ui-style="luminous"] .answer-card.answer-streaming::before,
   .answer-streaming .md-body > :last-child::after {

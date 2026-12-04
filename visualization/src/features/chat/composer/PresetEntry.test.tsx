@@ -143,7 +143,7 @@ async function render(): Promise<void> {
 }
 
 describe("PresetEntry", () => {
-  it("renders a compact left-aligned plan pill with the matched plan name and shows matching marks in the list", async () => {
+  it("renders a compact right-aligned plan pill with the matched plan name and shows matching marks in the list", async () => {
     await render();
     const trigger = container.querySelector("[data-slot='preset-entry'] > button") as HTMLButtonElement;
     expect(trigger.textContent?.trim()).toBe("Balanced");
@@ -152,7 +152,7 @@ describe("PresetEntry", () => {
     expect(container.querySelector('[data-testid="preset-match-dot"]')).toBeNull();
     await openPopover();
     const popover = container.querySelector("[data-slot='preset-entry'] > div") as HTMLDivElement;
-    expect(popover.className).toContain("left-0");
+    expect(popover.className).toContain("right-0");
     expect(text()).toContain(t("chat.planActiveMatch"));
     await click(button("Thorough"));
     expect(text()).toContain("loop.user.max_cycles");
