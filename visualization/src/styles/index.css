@@ -2297,12 +2297,74 @@ html[data-ui-style="minimal"].dark .chat-outline-preview {
   transition: none !important;
 }
 
+/* ---- Composer live reasoning-effort override sheath (1px calm aurora rim) ---- */
+@keyframes effort-sheath-flow {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+.effort-override-sheath {
+  border-color: color-mix(in srgb, var(--accent) 26%, var(--line));
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+.dark .effort-override-sheath {
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--line));
+  box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.1);
+}
+.effort-override-sheath::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    125deg,
+    color-mix(in srgb, var(--accent) 82%, var(--line)),
+    color-mix(in srgb, var(--hue-violet) 72%, var(--line)),
+    color-mix(in srgb, var(--info) 76%, var(--line)),
+    color-mix(in srgb, var(--accent) 82%, var(--line))
+  );
+  background-size: 240% 240%;
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0.78;
+  pointer-events: none;
+  animation: effort-sheath-flow 6s ease-in-out infinite;
+}
+.effort-override-sheath:hover::before {
+  opacity: 0.94;
+}
+html[data-ui-style="minimal"] .effort-override-sheath,
+html[data-ui-style="minimal"].dark .effort-override-sheath {
+  border-color: color-mix(in srgb, var(--accent) 52%, var(--line));
+  box-shadow: none;
+}
+html[data-ui-style="minimal"] .effort-override-sheath::before {
+  display: none;
+}
+.ui-reduced-motion .effort-override-sheath::before,
+html[data-reduce-motion="true"] .effort-override-sheath::before {
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .ctx-lane,
   .chat-outline-tick,
   .chat-outline-preview {
     transition: none;
   }
+  .effort-override-sheath::before,
   html[data-ui-style="luminous"] .answer-card.answer-streaming::before,
   .answer-streaming .md-body > :last-child::after {
     animation: none;

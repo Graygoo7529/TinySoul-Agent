@@ -39,6 +39,7 @@ import {
 } from "../objectEditing";
 import { ModelEditor } from "./ModelEditor";
 import { NewModelModal } from "./NewModelModal";
+import { readTaskReasoningEfforts } from "../reasoningEffortModel";
 
 export const ROOT = "llm.models";
 
@@ -213,13 +214,28 @@ export function LlmModelsPage() {
           const references = modelReferences(tasks, renaming.id);
           stageObjectRename(ROOT, renaming, newId, objectSource(renaming));
           if (updateReferences) {
-            for (const reference of references) {
-              const task = tasks.find((item) => item.id === reference.owner);
+            const owners = new Set(references.map((item) => item.owner));
+            for (const owner of owners) {
+              const task = tasks.find((item) => item.id === owner);
               if (task === undefined) continue;
               const models = stringListField(task.value, "models").map((id) =>
                 id === renaming.id ? newId : id,
               );
               setObjectField("llm.tasks", task, "models", models, tasksCreateSource);
+              const efforts = readTaskReasoningEfforts(task.value);
+              if (Object.prototype.hasOwnProperty.call(efforts, renaming.id)) {
+                const nextEfforts: Record<string, string> = {};
+                for (const [modelKey, effort] of Object.entries(efforts)) {
+                  nextEfforts[modelKey === renaming.id ? newId : modelKey] = effort;
+                }
+                setObjectField(
+                  "llm.tasks",
+                  task,
+                  "reasoning_efforts",
+                  nextEfforts,
+                  tasksCreateSource,
+                );
+              }
             }
           }
           setSelected(newId);

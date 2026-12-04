@@ -1020,5 +1020,10 @@ export const settingsMessages = {
   "settings.resetAppearanceDefaults": "Reset project appearance defaults",
   "settings.modelSummaryPlaceholder": "Short role tag, e.g. Balanced coding & agentic workhorse",
   "settings.orderAutoById": "Unset (sorted by ID)",
-  "settings.clearOrder": "Clear display order"
+  "settings.clearOrder": "Clear display order",
+  "settings.allowEffortOverride": "Allow live effort override in chat",
+  "settings.allowEffortOverrideHint": "Expose this task chain in the chat composer for temporary reasoning-effort overrides without altering run plans.",
+  "settings.taskChainEffortDefault": "Model default ({effort})",
+  "settings.taskChainEffortRemote": "Provider",
+  "settings.taskChainModelEffortLabel": "{model} baseline effort"
 } as const;

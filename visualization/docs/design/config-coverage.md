@@ -28,7 +28,7 @@ PATCH 的 `path` 不表示任意深的 TOML 树路径：
 - `PATCH /v2/config`（或 SDK `patch_config()`）：候选校验 + 保存文件，返回 `state=saved, pending_reload=true`，**不替换当前 Generation**。
 - `POST /v2/config/reload` / `POST /v2/config/apply`：激活已保存配置，重建运行世代。仅在 Agent idle 且无排队根 work 时可激活，否则 `409 config.activation_unavailable`；候选保存不受此限制。
 - apply 接受 `operations`（与 PATCH 相同语义）或 `preset_id`，二选一；成功返回 `state=active, generation_id, pending_reload=false` 及 `changed_fields/changed_sources/matching_presets`，可附带 `cleanup_diagnostics`（旧资源清理提示，不改变应用成功语义）。
-- `GET /v2/config?view=saved|active`：两者均含 `activity`（can_reload 及原因）、`sources`、effective `fields`（每项含 `value/source/writable/redacted?`）、Runtime generation/activation、`runtime.llm.providers` 凭据就绪投影（`credential_state: configured|missing`）、`process_shell`。
+- `GET /v2/config?view=saved|active`：两者均含 `activity`（can_reload 及原因）、`sources`、effective `fields`（每项含 `value/source/writable/redacted?`）、Runtime generation/activation、`runtime.llm.providers` 凭据就绪投影（`credential_state: configured|missing`）、`active` 视图下活动代的 `runtime.llm.reasoning_effort_control/choices/overrides` 投影（校验 `active.runtime.generation_id === active.generation_id` 一致性后水合）、`process_shell`。
 - `GET /v2/config/catalog`：surfaces、field groups、collections、field/document descriptors、choices、references，以及 `rules.llm.adapters`（各 adapter 支持的 adapter_options 规则）。
 - `GET /v2/config/actions?scenario=user|home_reflection|memory_reflection`：当前 Generation 的 Action catalog 投影，含 visibility/selection 解析值与来源、granted/supported/available、runtime policy、tool.schema、execution、model_uses（含 binding）、retrieval，以及文档编辑的 `source/editable_paths`。
 
@@ -87,6 +87,8 @@ Anthropic 模型能力读取是显式的只读请求，前端只呈现所选 pro
 | 路径 | 类型/约束 | 默认（模板 frame-phase1/2/llm-action） | 影响 |
 | --- | --- | --- | --- |
 | `llm.tasks.<id>.models` | 非空引用列表，指向 `llm.models` | 按模板 | 依次尝试的模型 |
+| `.allow_effort_override` | boolean | `true`（代码缺省 `false`，官方模板默认三条链均开启） | 是否允许在 Chat Composer 对此任务链模型做按世代即时强度覆盖 |
+| `.reasoning_efforts` | 原子 `object`（`<model_id> -> <effort>`） | 未设置（沿用各模型自身默认档位） | 按链内模型覆盖持久基准推理强度；删改/重命名模型同步清理或迁移键，全空时生成 `delete` |
 | `.required_capabilities` | string_list，链内每个模型须满足 | `["text_input"]` | 候选过滤 |
 | `.answer_format` | enum：none / text / json_object | json_object | 输出协议 |
 | `.tool_use` | enum：disabled / optional / required | disabled | 工具调用策略 |

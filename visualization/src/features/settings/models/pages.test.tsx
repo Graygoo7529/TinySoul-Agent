@@ -118,6 +118,8 @@ function makeCatalog(): ConfigCatalog {
       field("llm.models.*.summary", "string"),
       field("llm.models.*.order", "integer", { importance: "advanced" }),
       field("llm.tasks.*.models", "reference_list"),
+      field("llm.tasks.*.allow_effort_override", "boolean"),
+      field("llm.tasks.*.reasoning_efforts", "object"),
     ],
     document_fields: [],
     rules: { llm: {
@@ -698,6 +700,9 @@ describe("LlmModelsPage", () => {
   });
 
   it("rename with references stages the move and rewrites the task chain", async () => {
+    store().setValue(TASKS, "llm.tasks.default.reasoning_efforts", {
+      "glm-latest": "high",
+    });
     await renderSelected("glm-latest");
     await act(async () => {
       buttonByText(t("settings.rename")).click();
@@ -731,6 +736,12 @@ describe("LlmModelsPage", () => {
       source_id: TASKS,
       path: "llm.tasks.default.models",
       value: ["kimi-k2", "glm-latest-2"],
+    });
+    expect(operations).toContainEqual({
+      op: "set",
+      source_id: TASKS,
+      path: "llm.tasks.default.reasoning_efforts",
+      value: { "glm-latest-2": "high" },
     });
     const create = operations.find(
       (operation) =>
@@ -995,6 +1006,92 @@ describe("LlmTaskChainsPage", () => {
     await selectObjectRow("default");
     expect(container.textContent).toContain(t("settings.usedBy"));
     expect(container.textContent).toContain("loop.cycle.phase1_task_profile");
+  });
+
+  it("stages allow_effort_override, per-model reasoning_efforts baselines, and prunes orphan keys on model removal", async () => {
+    const saved = makeSaved();
+    saved.fields["llm.models.kimi-k2.reasoning_effort"] = {
+      value: "high",
+      source: MODELS_KIMI_SOURCE,
+      writable: true,
+    };
+    saved.fields["llm.models.kimi-k2.adapter_options.choices.reasoning_effort"] = {
+      value: ["low", "medium", "high"],
+      source: MODELS_KIMI_SOURCE,
+      writable: true,
+    };
+    saved.fields["llm.tasks.default.reasoning_efforts"] = {
+      value: { "kimi-k2": "medium" },
+      source: TASKS,
+      writable: true,
+    };
+    saved.sources.find((s) => s.id === TASKS)!.values["llm.tasks.default.reasoning_efforts"] = {
+      "kimi-k2": "medium",
+    };
+    store().applySnapshots({ saved, active: saved, catalogRaw: makeCatalog(), presets: [] });
+
+    await act(async () => {
+      root.render(<LlmTaskChainsPage />);
+    });
+    await flush();
+    await selectObjectRow("default");
+
+    // `kimi-k2` has declared effort choices -> select is rendered; `glm-latest` has none -> select omitted.
+    const kimiSelect = container.querySelector<HTMLSelectElement>(
+      `select[aria-label="${t("settings.taskChainModelEffortLabel", { model: "kimi-k2" })}"]`,
+    );
+    const glmSelect = container.querySelector<HTMLSelectElement>(
+      `select[aria-label="${t("settings.taskChainModelEffortLabel", { model: "glm-latest" })}"]`,
+    );
+    expect(kimiSelect).not.toBeNull();
+    expect(glmSelect).toBeNull();
+    expect(kimiSelect!.value).toBe("medium");
+    expect(kimiSelect!.options[0]?.textContent).toBe(
+      t("settings.taskChainEffortDefault", { effort: "高" }),
+    );
+
+    // Toggle `allow_effort_override` on
+    const overrideSwitch = container.querySelector<HTMLButtonElement>(
+      'button[role="switch"]',
+    )!;
+    expect(overrideSwitch.getAttribute("aria-checked")).toBe("false");
+    await act(async () => overrideSwitch.click());
+    expect(draftOperations(store())).toContainEqual({
+      op: "set",
+      source_id: TASKS,
+      path: "llm.tasks.default.allow_effort_override",
+      value: true,
+    });
+
+    // Change baseline effort to `low`
+    await act(async () => {
+      kimiSelect!.value = "low";
+      kimiSelect!.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(draftOperations(store())).toContainEqual({
+      op: "set",
+      source_id: TASKS,
+      path: "llm.tasks.default.reasoning_efforts",
+      value: { "kimi-k2": "low" },
+    });
+
+    // Removing `kimi-k2` from the chain prunes its `reasoning_efforts` entry and emits a clean `delete`
+    const firstRow = container.querySelector('[aria-label="模型位置 1"]')!;
+    const removeBtn = firstRow.querySelector<HTMLButtonElement>(
+      `button[aria-label="${t("common.remove")}"]`,
+    )!;
+    await act(async () => removeBtn.click());
+    expect(draftOperations(store())).toContainEqual({
+      op: "set",
+      source_id: TASKS,
+      path: "llm.tasks.default.models",
+      value: ["glm-latest"],
+    });
+    expect(draftOperations(store())).toContainEqual({
+      op: "delete",
+      source_id: TASKS,
+      path: "llm.tasks.default.reasoning_efforts",
+    });
   });
 });
 

@@ -42,8 +42,10 @@ import {
 import { PresetChanges, PresetContent } from "../../settings/presets/PresetChanges";
 
 export function PresetEntry({
+  open: controlledOpen,
   onOpenChange,
 }: {
+  open?: boolean;
   onOpenChange?: (open: boolean) => void;
 } = {}) {
   const { t } = useI18n();
@@ -54,24 +56,30 @@ export function PresetEntry({
   const loadError = useConfigDraftStore((s) => s.loadError);
   const presets = useConfigDraftStore((s) => s.presets);
   const draftCount = useConfigDraftStore(selectDraftCount);
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = controlledOpen ?? uncontrolledOpen;
 
   useEffect(() => {
     if (clients !== null) ensureConfigLoaded(clients);
   }, [clients]);
 
   const updateOpen = (next: boolean | ((prev: boolean) => boolean)) => {
-    setOpen((prev) => {
-      const value = typeof next === "function" ? next(prev) : next;
-      onOpenChange?.(value);
-      return value;
-    });
+    const resolved = typeof next === "function" ? next(open) : next;
+    if (controlledOpen === undefined) {
+      setUncontrolledOpen(resolved);
+    }
+    onOpenChange?.(resolved);
   };
 
   if (!connected) return null;
 
   const matched = primaryMatchedPreset(presets, draftCount);
   const orderedPresets = sortPresetsForDisplay(presets, draftCount);
+  const pillLabel = matched
+    ? matched.name
+    : presets !== null && presets.length > 0
+      ? t("chat.planShortCustom")
+      : t("settings.overview.runPlans");
   const buttonTitle = matched
     ? t("chat.planTooltipMatched", { name: matched.name })
     : presets !== null && presets.length > 0
@@ -86,17 +94,18 @@ export function PresetEntry({
         aria-label={t("settings.overview.runPlans")}
         aria-expanded={open}
         onClick={() => updateOpen((value) => !value)}
-        className={`relative inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors ${
+        className={`relative inline-flex h-7 max-w-38 items-center gap-1.5 rounded-lg border px-2.5 text-[11.5px] font-medium transition-colors ${
           open
             ? "border-accent/40 bg-accent-soft text-accent"
             : "border-line bg-bg-elev text-fg-muted hover:border-line-strong hover:text-fg"
         }`}
       >
         {loadPhase === "loading" && presets === null ? (
-          <Loader2 size={14} className="animate-spin-slow" />
+          <Loader2 size={13} className="shrink-0 animate-spin-slow" />
         ) : (
-          <SlidersHorizontal size={14} />
+          <SlidersHorizontal size={13} className="shrink-0" />
         )}
+        <span className="truncate">{pillLabel}</span>
       </button>
       {open && (
         <PresetPopover
@@ -161,7 +170,7 @@ function PresetPopover({
   return (
     <div
       ref={rootRef}
-      className="glass-elev absolute right-0 bottom-full z-(--z-drawer) mb-2 w-88 max-w-[calc(100vw-2rem)] rounded-xl border border-line shadow-pop"
+      className="glass-elev animate-glass-in absolute bottom-full left-0 z-(--z-drawer) mb-2 w-88 max-w-[calc(100vw-2rem)] rounded-xl border border-line shadow-pop"
     >
       <div className="flex items-center gap-2 border-b border-line px-3.5 py-2.5">
         <SlidersHorizontal size={13} className="shrink-0 text-accent" />

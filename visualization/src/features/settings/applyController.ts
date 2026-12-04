@@ -22,25 +22,77 @@ import {
   hasApiCode,
   isTinySoulApiError,
 } from "../../api/v2/errors";
-import type { JsonValue } from "../../api/v2/types";
+import type { Configuration, JsonValue } from "../../api/v2/types";
 import { useAppStore } from "../../store/appStore";
-import { buildOperations } from "./draft/model";
+import { buildOperations, isPlainRecord } from "./draft/model";
 import {
   useConfigDraftStore,
   type ApplyFailure,
 } from "./draft/store";
+import { useRuntimeEffortStore } from "./models/reasoningEffortModel";
+
+async function syncRuntimeEfforts(
+  clients: V2Clients,
+  initialActive: Configuration,
+): Promise<Configuration> {
+  let active = initialActive;
+  const runtime = active.runtime;
+  if (isPlainRecord(runtime)) {
+    const runtimeGenId =
+      typeof runtime.generation_id === "string" ? runtime.generation_id : null;
+    if (runtimeGenId === null || runtimeGenId === active.generation_id) {
+      useRuntimeEffortStore
+        .getState()
+        .syncFromActiveRuntime(active.generation_id || null, runtime.llm);
+      return active;
+    }
+    // Concurrent generation switch between config.view("active") and runtime_status():
+    // re-read both until they belong to the same generation (bounded to one retry).
+    const freshActive = await clients.config.get("active");
+    active = freshActive;
+    const freshRuntime = freshActive.runtime;
+    if (
+      isPlainRecord(freshRuntime) &&
+      freshRuntime.generation_id === freshActive.generation_id
+    ) {
+      useRuntimeEffortStore
+        .getState()
+        .syncFromActiveRuntime(freshActive.generation_id, freshRuntime.llm);
+      return active;
+    }
+  }
+
+  if (active.generation_id !== "") {
+    const efforts = await clients.health.getReasoningEfforts().catch(() => null);
+    if (efforts !== null) {
+      if (efforts.generation_id !== active.generation_id) {
+        active = await clients.config.get("active");
+      }
+      if (efforts.generation_id === active.generation_id) {
+        useRuntimeEffortStore.getState().applyResponse(efforts);
+        return active;
+      }
+    }
+  }
+
+  useRuntimeEffortStore
+    .getState()
+    .syncUnsupported(active.generation_id || null);
+  return active;
+}
 
 /** Load (or refresh) saved + active views, the catalog and the plan list. */
 export async function loadConfig(clients: V2Clients): Promise<boolean> {
   const store = useConfigDraftStore.getState();
   store.setLoading();
   try {
-    const [saved, active, catalog, presetList] = await Promise.all([
+    const [saved, rawActive, catalog, presetList] = await Promise.all([
       clients.config.get("saved"),
       clients.config.get("active"),
       clients.config.catalog(),
       clients.config.listPresets(),
     ]);
+    const active = await syncRuntimeEfforts(clients, rawActive);
     useConfigDraftStore.getState().applySnapshots({
       saved,
       active,

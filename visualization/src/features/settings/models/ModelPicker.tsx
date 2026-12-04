@@ -143,7 +143,7 @@ export function ModelPicker({ models, value, onSelect, disabledIds, disabled = f
   const selectedSummary = selectedModel ? stringField(selectedModel.value, "summary") : "";
   return <>
     <button ref={trigger} type="button" disabled={disabled} aria-label={label} aria-haspopup="dialog" aria-expanded={open}
-      onClick={() => setOpen(true)} className="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-line bg-bg px-2.5 py-1.5 text-[12px] disabled:opacity-50">
+      onClick={() => setOpen(true)} className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md border border-line bg-bg px-2.5 text-[12px] transition-colors hover:border-line-strong disabled:opacity-50">
       {adding && <Plus size={12} />}
       <span className="min-w-0 flex-1 truncate text-left font-mono">{adding ? t("settings.addModel") : value || t("settings.selectModel")}</span>
       {selectedSummary !== "" && <span className="max-w-48 truncate text-[11px] text-fg-faint">{selectedSummary}</span>}

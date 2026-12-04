@@ -143,14 +143,16 @@ async function render(): Promise<void> {
 }
 
 describe("PresetEntry", () => {
-  it("renders a clean icon-only trigger without indicator dots and shows matching marks in the list", async () => {
+  it("renders a compact left-aligned plan pill with the matched plan name and shows matching marks in the list", async () => {
     await render();
     const trigger = container.querySelector("[data-slot='preset-entry'] > button") as HTMLButtonElement;
-    expect(trigger.textContent?.trim()).toBe("");
+    expect(trigger.textContent?.trim()).toBe("Balanced");
     expect(trigger.getAttribute("aria-label")).toBe(t("settings.overview.runPlans"));
     expect(trigger.getAttribute("title")).toContain("Balanced");
     expect(container.querySelector('[data-testid="preset-match-dot"]')).toBeNull();
     await openPopover();
+    const popover = container.querySelector("[data-slot='preset-entry'] > div") as HTMLDivElement;
+    expect(popover.className).toContain("left-0");
     expect(text()).toContain(t("chat.planActiveMatch"));
     await click(button("Thorough"));
     expect(text()).toContain("loop.user.max_cycles");
@@ -160,6 +162,8 @@ describe("PresetEntry", () => {
   it("shows an empty state with a route to manage plans", async () => {
     listedPresets = [];
     await render();
+    const trigger = container.querySelector("[data-slot='preset-entry'] > button") as HTMLButtonElement;
+    expect(trigger.textContent?.trim()).toBe(t("settings.overview.runPlans"));
     await openPopover();
     expect(text()).toContain("尚未创建运行方案");
     await click(button(t("settings.overview.managePlans")));
@@ -199,6 +203,7 @@ describe("PresetEntry", () => {
     await act(async () =>
       useConfigDraftStore.getState().setValue("project:tinysoul.toml", "execution.enabled", false),
     );
+    expect(trigger.textContent?.trim()).toBe(t("chat.planShortCustom"));
     expect(container.querySelector('[data-testid="preset-match-dot"]')).toBeNull();
     expect(text()).toContain(t("chat.planCustomState"));
     const applyButtons = [...container.querySelectorAll<HTMLButtonElement>("button")].filter(

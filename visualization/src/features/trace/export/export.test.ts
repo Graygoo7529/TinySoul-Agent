@@ -253,10 +253,29 @@ describe("buildTraceExport", () => {
     expect(attemptMeta2.response_path).toBeNull();
     expect(attemptMeta2.http_status).toBe(429);
     expect(attemptMeta2.provider_failure_kind).toBe("rate_limit");
+    expect(attemptMeta2.reasoning_effort).toBeNull();
+    expect(attemptMeta2.reasoning_effort_source).toBeNull();
     const partialNarrative = file(bundle, "/turn.md");
     expect(partialNarrative).toContain("LLMFailure · HTTP 503");
     expect(partialNarrative).toContain("HTTP 429 · rate\\_limit");
     expectLinksToResolve(bundle);
+
+    const withEffort = buildTraceExport("effort-meta", null, window([
+      event("llm.task.started", 1, { task_id: "task_effort", profile: "frame-phase1" }, "phase1", "cycle_1"),
+      event("llm.provider.started", 2, {
+        task_id: "task_effort",
+        attempt: 1,
+        model_id: "gemini-neon",
+        provider_id: "google",
+        reasoning_effort: "xhigh",
+        reasoning_effort_source: "live_override",
+      }, "phase1", "cycle_1"),
+      event("llm.model.response", 3, { task_id: "task_effort", attempt: 1, answer_text: "ok", tool_calls: [] }, "phase1", "cycle_1"),
+    ]));
+    const effortMeta = JSON.parse(file(withEffort, "/cycles/001/phase1/llm/tasks/001/attempts/001/meta.json")) as JsonObject;
+    expect(effortMeta.reasoning_effort).toBe("xhigh");
+    expect(effortMeta.reasoning_effort_source).toBe("live_override");
+    expectLinksToResolve(withEffort);
 
     const empty = buildTraceExport("empty", null, window([]));
     expect(empty.manifest.cycle_count).toBe(0);

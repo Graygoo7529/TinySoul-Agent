@@ -26,6 +26,7 @@ import memoryFragment from "../../../test/fixtures/contracts/memory-fragment.jso
 import modelObservation from "../../../test/fixtures/contracts/model-observation.json";
 import preset from "../../../test/fixtures/contracts/preset.json";
 import questionReply from "../../../test/fixtures/contracts/question-reply.json";
+import reasoningEfforts from "../../../test/fixtures/contracts/reasoning-efforts.json";
 import runtimeStatus from "../../../test/fixtures/contracts/runtime-status.json";
 import searchEvidence from "../../../test/fixtures/contracts/search-evidence.json";
 import turnFinished from "../../../test/fixtures/contracts/turn-finished.json";
@@ -40,7 +41,12 @@ import type { HomeContentPage, HomeDiffPage } from "./home";
 import type { JobDetail, JobOutputPage } from "./job";
 import type { MemoryDocumentPage } from "./memory";
 import type { ResourceResolve } from "./resources";
-import type { AcpDirectory, McpServersPage, RuntimeStatus } from "./runtime";
+import type {
+  AcpDirectory,
+  McpServersPage,
+  RuntimeReasoningEfforts,
+  RuntimeStatus,
+} from "./runtime";
 import type { SearchPage } from "./search";
 import type {
   CommandReceipt,
@@ -325,6 +331,14 @@ describe("contract fixtures: runtime, capabilities and events", () => {
     expect(Array.isArray(acp.connections)).toBe(true);
     const mcp = bundle.mcp as McpServersPage;
     expect(Array.isArray(mcp.items)).toBe(true);
+  });
+
+  it("reasoning-efforts carries generation_id, supported, choices and overrides", () => {
+    const efforts = reasoningEfforts as RuntimeReasoningEfforts;
+    expect(efforts.generation_id).toBe("generation_example");
+    expect(efforts.supported).toBe(true);
+    expect(efforts.choices.example).toEqual(["low", "high"]);
+    expect(efforts.overrides["frame-phase1"]?.example).toBe("low");
   });
 
   it("model-observation is an event envelope, not a page", () => {

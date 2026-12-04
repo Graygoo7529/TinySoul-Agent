@@ -488,6 +488,8 @@ export function buildTraceExport(
         provider_model: asNonEmptyString(latestPayloadValue(attemptEvents(attempt), "provider_model")),
         adapter: asNonEmptyString(latestPayloadValue(attemptEvents(attempt), "adapter")),
         max_output_tokens: latestPayloadValue(attemptEvents(attempt), "max_output_tokens"),
+        reasoning_effort: asNonEmptyString(latestPayloadValue(attemptEvents(attempt), "reasoning_effort")),
+        reasoning_effort_source: asNonEmptyString(latestPayloadValue(attemptEvents(attempt), "reasoning_effort_source")),
         status,
         http_status: attemptFailure === undefined ? null : asHttpStatus(attemptFailure.payload.http_status),
         provider_failure_kind: attemptFailure === undefined ? null : asNonEmptyString(attemptFailure.payload.provider_error_kind),

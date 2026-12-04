@@ -22,6 +22,7 @@ import {
 } from "./applyController";
 import { draftKey } from "./draft/model";
 import { selectDraftCount, useConfigDraftStore } from "./draft/store";
+import { useRuntimeEffortStore } from "./models/reasoningEffortModel";
 
 const EMPTY_CATALOG = {
   surfaces: [],
@@ -109,6 +110,82 @@ describe("loadConfig", () => {
     expect(store().loadError).toContain("network down");
     // Drafts survive a failed refresh.
     expect(selectDraftCount(store())).toBe(1);
+  });
+
+  it("hydrates runtime reasoning-effort state and reconciles generation races", async () => {
+    const views = configViews as { saved: unknown; active: Record<string, unknown> };
+    let activeCall = 0;
+    // First test normal consistent active.runtime hydration:
+    const consistent = makeClients({
+      views: {
+        active: {
+          ...views.active,
+          generation_id: "gen_a",
+          runtime: {
+            generation_id: "gen_a",
+            llm: {
+              reasoning_effort_control: true,
+              reasoning_effort_choices: { "gemini-neon": ["low", "high"] },
+              reasoning_effort_overrides: { "frame-phase1": { "gemini-neon": "low" } },
+            },
+          },
+        },
+      },
+    });
+    expect(await loadConfig(consistent.clients)).toBe(true);
+    expect(useRuntimeEffortStore.getState()).toMatchObject({
+      generationId: "gen_a",
+      supported: true,
+      choices: { "gemini-neon": ["low", "high"] },
+      overrides: { "frame-phase1": { "gemini-neon": "low" } },
+    });
+
+    // Now simulate a concurrent generation switch between config.view("active") and runtime_status():
+    const { transport } = createTestTransport((request) => {
+      const pathname = new URL(request.url).pathname;
+      if (pathname === "/v2/config/catalog") return jsonResponse(EMPTY_CATALOG);
+      if (pathname === "/v2/config/presets") return jsonResponse({ presets: [] });
+      if (pathname === "/v2/config") {
+        const view = new URL(request.url).searchParams.get("view");
+        if (view !== "active") return jsonResponse(views.saved);
+        activeCall += 1;
+        if (activeCall === 1) {
+          return jsonResponse({
+            ...views.active,
+            generation_id: "gen_old",
+            runtime: {
+              generation_id: "gen_new",
+              llm: {
+                reasoning_effort_control: true,
+                reasoning_effort_choices: { "gemini-neon": ["low", "medium", "high"] },
+                reasoning_effort_overrides: {},
+              },
+            },
+          });
+        }
+        return jsonResponse({
+          ...views.active,
+          generation_id: "gen_new",
+          runtime: {
+            generation_id: "gen_new",
+            llm: {
+              reasoning_effort_control: true,
+              reasoning_effort_choices: { "gemini-neon": ["low", "medium", "high"] },
+              reasoning_effort_overrides: {},
+            },
+          },
+        });
+      }
+      return errorResponse(404, "test.unrouted", { url: request.url });
+    });
+    expect(await loadConfig(createV2Clients(transport))).toBe(true);
+    expect(store().active?.generation_id).toBe("gen_new");
+    expect(useRuntimeEffortStore.getState()).toMatchObject({
+      generationId: "gen_new",
+      supported: true,
+      choices: { "gemini-neon": ["low", "medium", "high"] },
+      overrides: {},
+    });
   });
 });
 

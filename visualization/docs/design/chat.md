@@ -10,7 +10,7 @@ Chat 以 c479ca0 的主对话体验为视觉基线，并使用 v2 的正式 Sess
 
 当当前展示日包含至少两轮用户对话且主对话容器宽度充足（`@container >= 900px`）时，视口右缘呈现有界的「会话大纲」（`ChatOutlineRail`）：中间最多展示 10 条对话横线刻度（按视口阅读基准线 `readingY` 判定当前轮，指针进入大纲期间锁定切片下标防止跳动），最顶槽一键弹出当日会话历史列表，最底槽回归最新消息；悬停任一刻度在左侧平滑浮现上下双段式提问/回答预览卡，点击即平滑锚定。
 
-输入框（`Composer`）右下角工具栏由 `ContextUsageRing` 占用环、纯图标 `PresetEntry`（`SlidersHorizontal` 附当前匹配状态微点）与发送/停止按钮组成：占用环经共享单飞状态消费 `/v2/context/session`（刚启动未对话时显示干净空轨圆环，运行或空闲终态按阈值变色并支持悬停迷你构成浮层，点击开关会话语境抽屉）。
+输入框（`Composer`）底部栏按左控制、右状态与发送对称排布：左下角并列呈现运行方案轻胶囊（`PresetEntry`，展示当前匹配方案名或自定义状态）与恒宽纯图标推理强度入口（`ReasoningEffortEntry`，消费活动 Generation 的 `supported / choices / overrides` 投影：存在即时覆盖时以 1px 低对比度极光流光细描边点亮边框，弹出浮层按阶段同屏呈现已开启 `allow_effort_override` 任务链的离散胶囊滑块，非首选备选模型收折于与强度数值严格对齐的固定尾槽 `›` 二级子视图，变更经 `PATCH / DELETE /v2/runtime/reasoning-efforts` 提交而不改写持久 TOML 与运行方案）；右下角由发送快捷键提示、`ContextUsageRing` 占用环与发送/停止按钮组成，占用环经共享单飞状态消费 `/v2/context/session`（刚启动未对话时显示干净空轨圆环，运行或空闲终态按阈值变色并支持悬停迷你构成浮层，点击开关会话语境抽屉）。两个左下角浮层互斥展开并抑制占用环悬停浮层。
 
 Reflection 使用 Agent 保留句柄目录补入当天阅读流。已完成的整理按完成时间插入 Session 提交时间之间，当前根工作位于完成记录之后，待执行请求按受理顺序排列。执行日决定归属，Memory 的目标日只说明整理来源。目录超过保留窗口或 Agent 重启后，不承诺恢复已淘汰的整理，Observation 仅供留存 Trace 查看。
 
@@ -48,7 +48,7 @@ Phase 边界只驱动抬头与计时，不添加 Understanding/Planning/Executin
 
 `ProcessPanel` 按真实 scope 顺序组织 Cycle/Phase，首个 Action 产生前也能显示模型任务。Action 执行按 execution/result 所属阶段定位。阶段卡片保留推理预览、控制请求和模型 context 按钮；模型详情在同一 Inspector 导航栈中向左展开，窄屏覆盖显示。活动 Turn 定期刷新有界 Trace，历史读取明确显示留存窗口与缺失情况。
 
-Working Context 显示最后一次留存模型请求中的 plan 快照，并标明捕获时点。Job 状态由 Turn snapshot 提供；历史 Activity 复用 `ActivityBuffer`。Trace 导出通过桌面保存对话框生成 ZIP 目录包，按 turn/cycle/phase/task/attempt 定位模型请求与响应；request 使用 provider-neutral messages、tools 和 tool selection 投影，保留固定窗口边界与截断标记，不承诺未留存的历史记录。
+Working Context 显示最后一次留存模型请求中的 plan 快照，并标明捕获时点。Job 状态由 Turn snapshot 提供；历史 Activity 复用 `ActivityBuffer`。Trace 导出通过桌面保存对话框生成 ZIP 目录包，按 turn/cycle/phase/task/attempt 定位模型请求与响应；attempt 的 `meta.json` 如实投影 `llm.provider.started` 中的 `reasoning_effort` 与 `reasoning_effort_source`（缺失时记录 `null`，不反向推断）；request 使用 provider-neutral messages、tools 和 tool selection 投影，保留固定窗口边界与截断标记，不承诺未留存的历史记录。
 
 目录包只有一个 `turn-trace-<turn-id>/` 根目录，所有索引路径均相对此根目录。入口 `turn.md` 先给出 Cycle/Phase 状态及 Action 结果总览表，再从同一固定事件窗口按 sequence 生成可读时间线：展示 Phase1–3 的已观测状态、模型文本与工具意图摘录、task/provider 结果、Action 准备和执行状态及 Turn 输出，并链接完整证据。概览对 provider/task 生命周期合并重复段落，并对模型正文、上下文和失败信息使用固定摘录上限；完整 request/response 与 action 文件仍是细节证据。`cycle.json` 保留阶段生命周期事件；无 cycle scope 的事件不计入 cycle 数量。
 

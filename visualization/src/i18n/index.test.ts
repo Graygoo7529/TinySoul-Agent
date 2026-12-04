@@ -69,6 +69,20 @@ describe("settings presentation localization", () => {
     expect(localizeField(edited, "en-US")).toEqual(edited);
     expect(translatedField(catalog, "llm.models.gemini-neon.summary")?.title).toBe("定位标签");
     expect(translatedField(catalog, "llm.models.gemini-neon.order")?.title).toBe("显示顺序");
+    const taskCatalog = decodeCatalog({ fields: [
+      {
+        path: "llm.tasks.*.allow_effort_override",
+        surface: "task_chains", group: "tasks.routing",
+        title: "Allow Live Effort Override", description: "Allow override.", value_kind: "boolean",
+      },
+      {
+        path: "llm.tasks.*.reasoning_efforts",
+        surface: "task_chains", group: "tasks.routing",
+        title: "Reasoning Effort Baselines", description: "Per-model baselines.", value_kind: "object",
+      },
+    ] });
+    expect(translatedField(taskCatalog, "llm.tasks.frame-phase1.allow_effort_override")?.title).toBe("允许对话即时调节强度");
+    expect(translatedField(taskCatalog, "llm.tasks.frame-phase1.reasoning_efforts")?.title).toBe("模型强度基准");
   });
 
   it("routes both Chinese and source-language searches to the same stable field", () => {

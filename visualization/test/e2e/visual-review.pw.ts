@@ -278,13 +278,128 @@ test("representative page visual review", async ({ page }) => {
   await createPlanModal.getByLabel(t("settings.planName")).fill("标准对话方案");
   await createPlanModal.locator('input[type="text"]').nth(1).fill("默认平衡推理与上下文窗口");
   await createPlanModal.getByRole("button", { name: t("settings.savePlan"), exact: true }).click();
-  await shot(page, "13-settings-plans-light", page.getByText("标准对话方案").first());
+  await shot(page, "13-settings-plans-light", page.getByText("标准对话方案").locator("visible=true").first());
 
-  // Also capture the Composer icon-only PresetEntry + PresetPopover with the newly saved plan.
+  // Capture Composer bottom-left PresetEntry pill + PresetPopover, then live ReasoningEffortEntry + sliders.
   await page.getByTitle(t("shell.chat"), { exact: true }).click();
   await page.locator('[data-slot="preset-entry"] > button').click();
-  await shot(page, "13b-composer-preset-popover-light", page.getByText("标准对话方案").first(), false);
+  await shot(
+    page,
+    "13b-composer-preset-popover-light",
+    page.locator('[data-slot="preset-entry"] > div').getByText("标准对话方案").first(),
+    false,
+  );
   await page.keyboard.press("Escape");
+
+  // ScriptedLLM in backend_server.py has no ReasoningEffortControl (`supported=false`), so verify
+  // `[data-slot="reasoning-effort-entry"]` stays hidden by default, then project an active generation
+  // with multi-chain choices & fallbacks to visually verify alignment, sliders, sub-panel, and sheath.
+  await expect(page.locator('[data-slot="reasoning-effort-entry"]')).toHaveCount(0);
+  let mockedOverrides: Record<string, Record<string, string>> = {
+    "frame-phase1": { "gemini-hydrogen": "low" },
+  };
+  const mockedChoices = {
+    "gemini-hydrogen": ["minimal", "low", "medium", "high"],
+    "gemini-neon": ["minimal", "low", "medium", "high"],
+    "claude-opus": ["low", "medium", "high", "max"],
+  };
+  await page.route("**/v2/config?view=active", async (route) => {
+    const response = await route.fetch();
+    const body = (await response.json()) as Record<string, unknown>;
+    const fields = (body.fields ?? {}) as Record<string, unknown>;
+    fields["llm.tasks.frame-phase1.models"] = {
+      value: ["gemini-hydrogen"],
+      source: "project:configs/llm/tasks.toml",
+      writable: true,
+    };
+    fields["llm.tasks.frame-phase2.models"] = {
+      value: ["gemini-neon", "claude-opus", "deepseek-pro"],
+      source: "project:configs/llm/tasks.toml",
+      writable: true,
+    };
+    fields["llm.tasks.llm-action.models"] = {
+      value: ["gemini-neon"],
+      source: "project:configs/llm/tasks.toml",
+      writable: true,
+    };
+    const runtime = ((body.runtime ?? {}) as Record<string, unknown>);
+    const llm = ((runtime.llm ?? {}) as Record<string, unknown>);
+    llm.reasoning_effort_control = true;
+    llm.reasoning_effort_choices = mockedChoices;
+    llm.reasoning_effort_overrides = mockedOverrides;
+    runtime.llm = llm;
+    body.runtime = runtime;
+    await route.fulfill({ response, json: body });
+  });
+  await page.route("**/v2/runtime/reasoning-efforts*", async (route) => {
+    if (route.request().method() === "PATCH") {
+      const payload = JSON.parse(route.request().postData() ?? "{}") as {
+        generation_id: string;
+        overrides: { profile: string; model_id: string; effort: string | null }[];
+      };
+      for (const item of payload.overrides ?? []) {
+        const map = { ...(mockedOverrides[item.profile] ?? {}) };
+        if (item.effort === null) delete map[item.model_id];
+        else map[item.model_id] = item.effort;
+        if (Object.keys(map).length === 0) delete mockedOverrides[item.profile];
+        else mockedOverrides[item.profile] = map;
+      }
+    } else if (route.request().method() === "DELETE") {
+      mockedOverrides = {};
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        generation_id: "visual_gen",
+        supported: true,
+        choices: mockedChoices,
+        overrides: mockedOverrides,
+      }),
+    });
+  });
+
+  await page.reload();
+  await expect(page.locator('[data-slot="reasoning-effort-entry"] > button')).toBeVisible({ timeout: BACKEND_WAIT });
+  await expect(page.locator('[data-slot="reasoning-effort-entry"] > button')).toHaveClass(/effort-override-sheath/);
+  await shot(page, "13c0-composer-sheath-closed-light", page.locator('[data-slot="reasoning-effort-entry"] > button'));
+  await page.getByTitle(t("shell.switchToDark"), { exact: true }).click();
+  await shot(page, "13c1-composer-sheath-closed-dark", page.locator('[data-slot="reasoning-effort-entry"] > button'));
+  await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();
+  await page.locator('[data-slot="reasoning-effort-entry"] > button').click();
+  const effortDialog = page.getByRole("dialog", { name: t("chat.effort.title"), exact: true });
+  await expect(effortDialog).toBeVisible();
+  // Verify pixel-strict right-edge alignment across all task-chain effort labels (with & without fallback `›`)
+  const rightEdges = await effortDialog
+    .locator('[data-slot="effort-value-label"]')
+    .evaluateAll((nodes) => nodes.map((el) => Math.round(el.getBoundingClientRect().right)));
+  expect(new Set(rightEdges).size).toBe(1);
+  await shot(page, "13c-composer-effort-primary-light", effortDialog, false);
+
+  await effortDialog.locator('[data-slot="open-fallbacks"]').click();
+  await shot(
+    page,
+    "13d-composer-effort-fallbacks-light",
+    effortDialog.getByText("#2", { exact: true }),
+    false,
+  );
+  await effortDialog.locator('[data-slot="back-to-primary"]').click();
+  await page.keyboard.press("Escape");
+
+  await page.getByTitle(t("shell.switchToDark"), { exact: true }).click();
+  await page.locator('[data-slot="reasoning-effort-entry"] > button').click();
+  await shot(
+    page,
+    "13e-composer-effort-primary-dark",
+    page.getByRole("dialog", { name: t("chat.effort.title"), exact: true }),
+    false,
+  );
+  await page.keyboard.press("Escape");
+  await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();
+  await page.unroute("**/v2/config?view=active");
+  await page.unroute("**/v2/runtime/reasoning-efforts*");
+  await page.reload();
+  await expect(page.locator(".answer-card")).toHaveCount(3, { timeout: BACKEND_WAIT });
 
   await page.getByTitle(t("shell.home"), { exact: true }).click();
   await expect(page.getByText(t("home.effectiveHint"))).toBeVisible();

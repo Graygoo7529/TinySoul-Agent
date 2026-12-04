@@ -3,6 +3,8 @@ export type FieldText = readonly [title: string, description: string];
 
 export const choiceText: Record<string, Record<string, string>> = {
   "llm.models.*.reasoning_effort": {
+    none: "关闭",
+    minimal: "极低",
     low: "低",
     medium: "中",
     high: "高",
@@ -183,6 +185,8 @@ export const fieldText: Record<string, FieldText> = {
   "llm.models.*.request_overrides.top_p": ["覆盖核采样概率", "覆盖任务的 top_p，范围 0–1；通常只调整温度或 top_p 之一。"],
   "llm.models.*.request_overrides.max_output_tokens": ["输出预算值覆盖", "仅在选择此模型时覆盖任务链的输出 token 上限。"],
   "llm.tasks.*.models": ["模型顺序", "按顺序尝试模型；后续模型在重试或切换后使用。"],
+  "llm.tasks.*.allow_effort_override": ["允许对话即时调节强度", "开启后可在对话框左下角临时覆盖此任务链内模型的思考强度，不影响持久配置与运行方案。"],
+  "llm.tasks.*.reasoning_efforts": ["模型强度基准", "按链内模型覆盖默认思考强度；未指定时沿用模型自身默认档位。"],
   "llm.tasks.*.required_capabilities": ["必需能力", "此任务链使用的每个模型都必须提供的能力。"],
   "llm.tasks.*.answer_format": ["回答格式", "任务链默认请求的回答格式。"],
   "llm.tasks.*.tool_use": ["工具调用策略", "此任务默认禁用、允许或要求模型生成工具调用。"],

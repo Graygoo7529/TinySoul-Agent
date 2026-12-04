@@ -12,6 +12,7 @@ import { cancelActiveTurn, sendUserMessage } from "../turnController";
 import { useComposerDraft } from "./composerDraft";
 import { ContextUsageRing } from "./ContextUsageRing";
 import { PresetEntry } from "./PresetEntry";
+import { ReasoningEffortEntry } from "./ReasoningEffortEntry";
 
 export function Composer() {
   useI18n();
@@ -26,7 +27,7 @@ export function Composer() {
   const setText = useComposerDraft((s) => s.setDraft);
   const [sending, setSending] = useState(false);
   const [stopping, setStopping] = useState(false);
-  const [presetOpen, setPresetOpen] = useState(false);
+  const [openPopover, setOpenPopover] = useState<"preset" | "effort" | null>(null);
   const connected = phase === "connected";
   const intent = resolveComposerIntent(status, snapshot, connected, submittedTurnId);
   const readOnly = historyView;
@@ -88,24 +89,46 @@ export function Composer() {
               className="composer-input block w-full flex-1 resize-none bg-transparent text-sm leading-6 outline-none placeholder:text-fg-faint disabled:cursor-not-allowed" />
           </div>
           <div className="flex items-center justify-between gap-2 px-2.5 pb-2">
-            <div className="min-w-0 px-1 text-[11px] text-fg-faint">
-              <span className="block truncate" title={hint}>{hint}</span>
-            </div>
-            <div className="flex shrink-0 items-center gap-1.5">
-              {!readOnly && <ContextUsageRing suppressed={presetOpen} />}
-              {!readOnly && <PresetEntry onOpenChange={setPresetOpen} />}
-              {intent.kind === "append" && !text.trim() && !readOnly ? (
-                <button onClick={() => void stop()} disabled={stopping}
-                  title={stopping ? t("chat.composer.stopping") : t("chat.composer.stop")}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-danger text-white shadow-sm transition-colors hover:bg-danger/90 disabled:opacity-60">
-                  <Square size={13} />
-                </button>
-              ) : (
-                <button onClick={() => void send()} disabled={!canSend} title={t("chat.composer.send")}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-accent-grad text-white shadow-brand transition-colors hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40">
-                  <Send size={14} className={sending ? "animate-pulse-dot" : ""} />
-                </button>
+            <div className="flex min-w-0 items-center gap-1.5">
+              {!readOnly && (
+                <PresetEntry
+                  open={openPopover === "preset"}
+                  onOpenChange={(next) => setOpenPopover(next ? "preset" : null)}
+                />
               )}
+              {!readOnly && (
+                <ReasoningEffortEntry
+                  open={openPopover === "effort"}
+                  onOpenChange={(next) => setOpenPopover(next ? "effort" : null)}
+                />
+              )}
+              {(readOnly || !connected) && (
+                <span className="truncate px-1 text-[11px] text-fg-faint" title={hint}>
+                  {hint}
+                </span>
+              )}
+            </div>
+            <div className="flex min-w-0 items-center gap-2">
+              {!readOnly && connected && (
+                <span className="min-w-0 truncate px-1 text-[11px] text-fg-faint" title={hint}>
+                  {hint}
+                </span>
+              )}
+              <div className="flex shrink-0 items-center gap-1.5">
+                {!readOnly && <ContextUsageRing suppressed={openPopover !== null} />}
+                {intent.kind === "append" && !text.trim() && !readOnly ? (
+                  <button onClick={() => void stop()} disabled={stopping}
+                    title={stopping ? t("chat.composer.stopping") : t("chat.composer.stop")}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-danger text-white shadow-sm transition-colors hover:bg-danger/90 disabled:opacity-60">
+                    <Square size={13} />
+                  </button>
+                ) : (
+                  <button onClick={() => void send()} disabled={!canSend} title={t("chat.composer.send")}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-accent-grad text-white shadow-brand transition-colors hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40">
+                    <Send size={14} className={sending ? "animate-pulse-dot" : ""} />
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>

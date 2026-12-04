@@ -1,8 +1,10 @@
 /**
- * Runtime status, capabilities directory and Reflection availability.
- * Schemas: runtime-status.json. Reflection availability and the ACP/MCP
- * directory have no exported schema; fields follow docs/endpoint/reflection.md,
- * docs/endpoint/inspection.md and examples/runtime-status.json,
+ * Runtime status, live reasoning-effort overrides, capabilities directory and
+ * Reflection availability.
+ * Schemas: runtime-status.json, reasoning-efforts.json. Reflection availability
+ * and the ACP/MCP directory have no exported schema; fields follow
+ * docs/endpoint/reflection.md, docs/endpoint/inspection.md and
+ * examples/runtime-status.json, examples/reasoning-efforts.json,
  * examples/capabilities.json.
  */
 
@@ -58,6 +60,21 @@ export interface RuntimeStatus {
 export interface HealthStatus {
   ok: boolean;
   [key: string]: unknown;
+}
+
+/** Schema: reasoning-efforts.json (GET/PATCH/DELETE /v2/runtime/reasoning-efforts). */
+export interface RuntimeReasoningEfforts {
+  generation_id: string;
+  supported: boolean;
+  choices: Record<string, string[]>;
+  overrides: Record<string, Record<string, string>>;
+}
+
+/** One entry in PATCH /v2/runtime/reasoning-efforts `overrides`. */
+export interface ReasoningEffortOverridePatch {
+  profile: string;
+  model_id: string;
+  effort: string | null;
 }
 
 /** GET /v2/reflection availability projection (docs/endpoint/reflection.md,

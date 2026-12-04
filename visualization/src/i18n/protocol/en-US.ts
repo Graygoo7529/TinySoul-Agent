@@ -52,5 +52,8 @@ export const protocolMessages = {
   "protocol.runtime.requested": "Requested",
   "protocol.runtime.started": "Started",
   "protocol.runtime.unknown": "Unknown",
-  "protocol.runtime.not_executed": "Not executed"
+  "protocol.runtime.not_executed": "Not executed",
+  "protocol.runtime.generation_mismatch": "Runtime generation changed",
+  "protocol.runtime.effort_control_unavailable": "Runtime effort control is unavailable",
+  "protocol.runtime.invalid_reasoning_effort": "Invalid reasoning effort override"
 } as const;

@@ -150,6 +150,13 @@ const initialState = {
   cleanupDiagnostics: null as JsonValue[] | null,
 };
 
+const resetHooks = new Set<() => void>();
+
+/** Register a companion store reset so `useConfigDraftStore.getState().reset()` clears coupled runtime state. */
+export function registerConfigResetHook(fn: () => void): void {
+  resetHooks.add(fn);
+}
+
 export const useConfigDraftStore = create<ConfigDraftState>()((set) => ({
   ...initialState,
 
@@ -301,7 +308,10 @@ export const useConfigDraftStore = create<ConfigDraftState>()((set) => ({
 
   dismissCleanupDiagnostics: () => set({ cleanupDiagnostics: null }),
 
-  reset: () => set({ ...initialState }),
+  reset: () => {
+    set({ ...initialState });
+    for (const hook of resetHooks) hook();
+  },
 }));
 
 // ---------------------------------------------------------------------------

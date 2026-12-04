@@ -52,5 +52,8 @@ export const protocolMessages = {
   "protocol.runtime.requested": "已请求",
   "protocol.runtime.started": "已开始",
   "protocol.runtime.unknown": "未知",
-  "protocol.runtime.not_executed": "未执行"
+  "protocol.runtime.not_executed": "未执行",
+  "protocol.runtime.generation_mismatch": "运行代已更新",
+  "protocol.runtime.effort_control_unavailable": "当前运行态不支持即时调节强度",
+  "protocol.runtime.invalid_reasoning_effort": "推理强度覆盖无效"
 } as const;

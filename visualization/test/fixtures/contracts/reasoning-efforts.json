@@ -1,0 +1,6 @@
+{
+  "generation_id": "generation_example",
+  "supported": true,
+  "choices": {"example": ["low", "high"]},
+  "overrides": {"frame-phase1": {"example": "low"}}
+}
