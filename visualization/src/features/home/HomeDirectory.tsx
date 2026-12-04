@@ -173,7 +173,7 @@ export function HomeDirectory({ epoch }: { epoch: number }): ReactElement {
                     key={item.ref}
                     item={item}
                     badge={
-                      <Badge tone={item.guidanceKind === "domain" ? "blue" : "teal"}>
+                      <Badge tone={item.guidanceKind === "domain" ? "blue" : "teal"} className="rounded-full px-2 text-[10px]">
                         {item.guidanceKind}
                       </Badge>
                     }
@@ -239,8 +239,10 @@ function DirectoryRow({
     type="button"
     onClick={onSelect}
     title={item.ref}
-    className={`flex h-6.5 w-full items-center gap-1.5 rounded-md px-2 text-left text-[12.5px] ${
-      selected ? "bg-accent-soft text-accent" : "text-fg-muted hover:bg-hover"
+    className={`relative flex h-7 w-full items-center gap-1.5 rounded-md border px-2 text-left text-[12.5px] transition-colors ${
+      selected
+        ? "aurora-sheath-calm bg-bg-elev font-medium text-accent dark:bg-white/[0.04]"
+        : "border-transparent text-fg-muted hover:bg-hover"
     }`}
     style={{ paddingLeft: `${depth * 12 + 8}px` }}
   >
@@ -303,7 +305,7 @@ function SkillGroupRows({
           <ChevronRight size={12} className="shrink-0 text-fg-faint" />
         )}
         <span className="min-w-0 flex-1 truncate font-medium">{group.name}</span>
-        <Badge tone="purple">skill</Badge>
+        <Badge tone="purple" className="rounded-full px-2 text-[10px]">skill</Badge>
       </button>
       {open && (
         <div className="space-y-0.5">

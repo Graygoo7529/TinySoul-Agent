@@ -11,7 +11,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
 
 import type { JsonValue, McpServersPage } from "../../../api/v2/types";
-import { Badge } from "../../../components/ui/Badge";
+import { Badge, StatusPill } from "../../../components/ui/Badge";
 import { SectionCard } from "../../../components/ui/Card";
 import { Collapsible } from "../../../components/ui/Collapsible";
 import { useConnectionStore } from "../../../store/connectionStore";
@@ -288,11 +288,11 @@ function McpRuntimeSummary() {
             >
               <span className="font-mono text-fg">{item.server_id}</span>
               {!item.enabled ? (
-                <Badge tone="gray">{t("settings.disabled")}</Badge>
+                <StatusPill variant="inactive">{t("settings.disabled")}</StatusPill>
               ) : item.connected ? (
-                <Badge tone="green">{t("connection.connected")}</Badge>
+                <StatusPill variant="ready">{t("connection.connected")}</StatusPill>
               ) : (
-                <Badge tone="yellow">{t("connection.notConnected")}</Badge>
+                <StatusPill variant="warning">{t("connection.notConnected")}</StatusPill>
               )}
               {item.discovered && (
                 <Badge tone={item.stale ? "yellow" : "blue"}>

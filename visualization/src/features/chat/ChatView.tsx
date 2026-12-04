@@ -252,7 +252,7 @@ function ConversationTurn({
         />
       )}
       {hasAgentContent && (
-        <AgentRow>
+        <AgentRow active={current && !status}>
           {activity && detail && (
             <LiveStatus
               epoch={epoch}

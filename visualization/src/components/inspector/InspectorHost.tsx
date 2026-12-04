@@ -287,7 +287,7 @@ function PanelHeader({
     <header className="flex items-center gap-1.5 border-b border-line bg-bg-elev px-3 py-2.5">
       {onBack && (
         <IconButton label={t("common.back")} onClick={onBack}>
-          <ArrowLeft size={15} />
+          <ArrowLeft size={15} strokeWidth={1.7} />
         </IconButton>
       )}
       <div className="min-w-0 flex-1 pl-1">
@@ -310,11 +310,11 @@ function PanelHeader({
           active={expanded}
           onClick={onToggleExpand}
         >
-          {expanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
+          {expanded ? <Minimize2 size={15} strokeWidth={1.7} /> : <Maximize2 size={15} strokeWidth={1.7} />}
         </IconButton>
       )}
       <IconButton label={t("common.close")} onClick={onClose}>
-        <X size={15} />
+        <X size={15} strokeWidth={1.7} />
       </IconButton>
     </header>
   );
@@ -344,7 +344,7 @@ function CopyIconButton({ text }: { text: string }) {
         }
       }}
     >
-      {copied ? <Check size={15} className="text-success" /> : <Copy size={15} />}
+      {copied ? <Check size={15} strokeWidth={1.85} className="text-success" /> : <Copy size={15} strokeWidth={1.7} />}
     </IconButton>
   );
 }

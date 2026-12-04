@@ -15,7 +15,7 @@ import { useEffect, useRef, useState, type ReactElement } from "react";
 import { ArrowRight } from "lucide-react";
 
 import type { TurnSnapshot } from "../../../api/v2/types";
-import { Badge } from "../../../components/ui/Badge";
+import { Badge, StatusPill } from "../../../components/ui/Badge";
 import { CopyButton } from "../../../components/ui/CopyButton";
 import { useAppStore } from "../../../store/appStore";
 import { useConnectionStore } from "../../../store/connectionStore";
@@ -128,11 +128,11 @@ export function OverviewStrip({
       <span className="flex items-center gap-1.5">
         <span className="text-fg-faint">Agent</span>
         {status === null ? (
-          <Badge tone="gray">{t("runtime.noStatus")}</Badge>
+          <StatusPill variant="inactive">{t("runtime.noStatus")}</StatusPill>
         ) : status.ready ? (
-          <Badge tone="green">{t("common.ready")}</Badge>
+          <StatusPill variant="ready">{t("common.ready")}</StatusPill>
         ) : (
-          <Badge tone="yellow">{t("common.starting")}</Badge>
+          <StatusPill variant="warning">{t("common.starting")}</StatusPill>
         )}
       </span>
       {status !== null && (

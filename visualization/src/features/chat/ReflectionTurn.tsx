@@ -61,7 +61,7 @@ export function ReflectionTurn({ epoch, summary, projection, latest }: {
         </details> : <div className="mt-1.5"><Markdown density="compact">{origin.instructions_excerpt}</Markdown></div>)}
       </div>
     </div>
-    <AgentRow>
+    <AgentRow active={active}>
       {hasProcess && <LiveStatus epoch={epoch} turnId={id} day={day} activity={activity}
         mode={active ? "live" : "settled"} status={presentation?.status} />}
       {!hasProcess && active && <div className="text-[12px] text-fg-faint">{summary.state === "queued" ? t("chat.reflection.waiting") : t("chat.reflection.preparing")}</div>}

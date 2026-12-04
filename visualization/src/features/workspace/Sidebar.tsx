@@ -356,8 +356,10 @@ function TreeNodeRow({
         }}
       >
         <div
-          className={`flex h-6.5 w-full items-center rounded-md pr-1 text-[12.5px] transition-colors ${
-            selected ? "bg-accent-soft text-accent" : "text-fg-muted hover:bg-hover"
+          className={`relative flex h-7 w-full items-center rounded-md border pr-1 text-[12.5px] transition-colors ${
+            selected
+              ? "aurora-sheath-calm bg-bg-elev font-medium text-accent dark:bg-white/[0.04]"
+              : "border-transparent text-fg-muted hover:bg-hover"
           }`}
           style={{ paddingLeft: `${depth * 12 + 2}px` }}
         >
@@ -415,8 +417,10 @@ function TreeNodeRow({
     <button
       type="button"
       onClick={() => select(ref)}
-      className={`flex h-6.5 w-full items-center gap-1.5 rounded-md px-1 text-left text-[12.5px] transition-colors ${
-        selected ? "bg-accent-soft text-accent" : "text-fg-muted hover:bg-hover"
+      className={`relative flex h-7 w-full items-center gap-1.5 rounded-md border px-1.5 text-left text-[12.5px] transition-colors ${
+        selected
+          ? "aurora-sheath-calm bg-bg-elev font-medium text-accent dark:bg-white/[0.04]"
+          : "border-transparent text-fg-muted hover:bg-hover"
       }`}
       style={{ paddingLeft: `${depth * 12 + 22}px` }}
       title={

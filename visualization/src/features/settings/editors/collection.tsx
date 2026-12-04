@@ -12,7 +12,7 @@ import { useState, type ReactNode } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
 import type { JsonValue } from "../../../api/v2/types";
-import { Badge } from "../../../components/ui/Badge";
+import { Badge, StatusPill } from "../../../components/ui/Badge";
 import { Button, IconButton } from "../../../components/ui/Button";
 import { SectionCard } from "../../../components/ui/Card";
 import { EmptyState } from "../../../components/ui/EmptyState";
@@ -238,8 +238,10 @@ function CollectionListRow({
     <button
       type="button"
       onClick={onSelect}
-      className={`flex items-center gap-1.5 rounded-md px-2 py-1.5 text-left font-mono text-[12px] transition-colors ${
-        selected ? "glow-selected text-accent" : "text-fg hover:bg-hover"
+      className={`relative flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-left font-mono text-[12px] transition-colors ${
+        selected
+          ? "aurora-sheath-calm bg-bg-elev text-accent dark:bg-white/[0.04]"
+          : "border-transparent text-fg hover:bg-hover"
       }`}
     >
       <span className="min-w-0 flex-1 truncate">{id}</span>
@@ -248,9 +250,9 @@ function CollectionListRow({
       ) : draft !== undefined ? (
         <Badge tone="accent">{t("settings.draftBadge")}</Badge>
       ) : enabled ? (
-        <Badge tone="green">{t("settings.enabledBadge")}</Badge>
+        <StatusPill variant="ready">{t("settings.enabledBadge")}</StatusPill>
       ) : (
-        <Badge tone="gray">{t("settings.overview.close")}</Badge>
+        <StatusPill variant="inactive">{t("settings.overview.close")}</StatusPill>
       )}
     </button>
   );

@@ -21,7 +21,7 @@ import {
   X
 } from "lucide-react";
 import type { JsonValue } from "../../../api/v2/types";
-import { Badge } from "../../../components/ui/Badge";
+import { Badge, StatusPill } from "../../../components/ui/Badge";
 import { IconButton } from "../../../components/ui/Button";
 import { SectionCard } from "../../../components/ui/Card";
 import { inputChrome } from "../fieldChrome";
@@ -144,9 +144,9 @@ export function CredentialValueEditor({
       ) : draftSet ? (
         <Badge tone="accent" title={t("settings.credentialSetStaged")}>{t("settings.pendingApply")}</Badge>
       ) : stored ? (
-        <Badge tone="green" title={t("settings.credentialExists")}>{t("settings.configured")}</Badge>
+        <StatusPill variant="ready" title={t("settings.credentialExists")}>{t("settings.configured")}</StatusPill>
       ) : (
-        <Badge tone="gray" title={t("settings.credentialMissing")}>{t("settings.notSet")}</Badge>
+        <StatusPill variant="inactive" title={t("settings.credentialMissing")}>{t("settings.notSet")}</StatusPill>
       )}
       {editing ? (
         <>

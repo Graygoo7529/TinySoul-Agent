@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { NavRail } from "../shell/NavRail";
 import { PresetMatchBadge } from "../../features/settings/presets/PresetChanges";
+import { StatusPill } from "./Badge";
 import { TinySoulBot } from "./TinySoulBot";
+import { prismForId } from "../../utils/hue";
 import { useAppStore } from "../../store/appStore";
 import { useConnectionStore } from "../../store/connectionStore";
 import { useTurnStore } from "../../store/turnStore";
@@ -42,13 +44,22 @@ afterEach(() => {
 });
 
 describe("TinySoulBot & NavRailMascot", () => {
-  it("renders a clean monochrome avatar without gradient defs", () => {
+  it("renders monochrome avatar and dimensional chat modes cleanly", () => {
     act(() => {
-      root.render(<TinySoulBot mode="avatar" size={16} />);
+      root.render(
+        <div>
+          <TinySoulBot mode="avatar" size={16} />
+          <TinySoulBot mode="chat" size={21} active={true} />
+        </div>,
+      );
     });
-    const svg = container.querySelector('svg[data-tinysoul-bot="avatar"]');
-    expect(svg).not.toBeNull();
-    expect(svg?.querySelector("defs")).toBeNull();
+    const avatar = container.querySelector('svg[data-tinysoul-bot="avatar"]');
+    expect(avatar).not.toBeNull();
+    expect(avatar?.querySelector("defs")).toBeNull();
+    const chat = container.querySelector('svg[data-tinysoul-bot="chat"]');
+    expect(chat).not.toBeNull();
+    expect(chat?.getAttribute("data-active")).toBe("true");
+    expect(chat?.querySelector(".soul-bot-screen")).not.toBeNull();
   });
 
   it("reflects live runtime moods and cycles click Easter-egg reactions without switching tabs", () => {
@@ -136,19 +147,25 @@ describe("TinySoulBot & NavRailMascot", () => {
   });
 });
 
-describe("PresetMatchBadge", () => {
-  it("distinguishes primary aurora active capsule from neutral secondary match", () => {
+describe("PresetMatchBadge, StatusPill & Prism palette", () => {
+  it("distinguishes primary aurora active capsule, status pills, and family prism colors", () => {
     act(() => {
       root.render(
         <div>
           <PresetMatchBadge isPrimaryMatch={true} />
           <PresetMatchBadge isPrimaryMatch={false} />
+          <StatusPill variant="ready">Ready</StatusPill>
+          <StatusPill variant="inactive">Readonly</StatusPill>
         </div>,
       );
     });
-    const spans = container.querySelectorAll("span");
-    expect(spans).toHaveLength(2);
+    const spans = container.querySelectorAll(":scope > div > span");
+    expect(spans).toHaveLength(4);
     expect(spans[0]!.className).toContain("aurora-sheath-calm");
     expect(spans[1]!.className).not.toContain("aurora-sheath-calm");
+    expect(spans[2]!.querySelector(".bg-success")).not.toBeNull();
+    expect(spans[3]!.querySelector(".bg-success")).toBeNull();
+    expect(prismForId("Claude").dot).not.toBe(prismForId("DeepSeek").dot);
+    expect(prismForId("Gemini").dot).not.toBe(prismForId("GPT").dot);
   });
 });

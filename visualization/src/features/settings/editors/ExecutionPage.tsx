@@ -6,7 +6,7 @@ import { NetworkPolicyField } from "./NetworkPolicyEditor";
  * the saved configuration and activates through the shared apply lifecycle.
  */
 
-import { Badge } from "../../../components/ui/Badge";
+import { StatusPill } from "../../../components/ui/Badge";
 import { SectionCard } from "../../../components/ui/Card";
 import { InlineDisclosure } from "../../../components/ui/Collapsible";
 import { activeValue } from "../draft/model";
@@ -95,7 +95,7 @@ function RunningStrip() {
       title={t("settings.currentlyInEffect")}
       description={t("settings.valuesOfTheRunningGenerationChangesBelowActivateOn")}
       actions={
-        enabled ? <Badge tone="green">{t("settings.enabled")}</Badge> : <Badge tone="gray">{t("settings.disabled")}</Badge>
+        enabled ? <StatusPill variant="ready">{t("settings.enabled")}</StatusPill> : <StatusPill variant="inactive">{t("settings.disabled")}</StatusPill>
       }
     >
       <div className="flex flex-wrap items-center gap-2 text-[12px] text-fg-muted">

@@ -14,7 +14,7 @@ import { protocolText, t, useI18n } from "../../../i18n";
 import type { ReactElement } from "react";
 import { AlertTriangle } from "lucide-react";
 
-import { Badge, type BadgeTone } from "../../../components/ui/Badge";
+import { StatusPill, type StatusPillVariant } from "../../../components/ui/Badge";
 import { Collapsible } from "../../../components/ui/Collapsible";
 import { JsonTree } from "../../../components/ui/JsonTree";
 import {
@@ -84,14 +84,14 @@ export function ActionDetailPanel({
   return <ActionDetail epoch={epoch} turnId={turnId} day={day} trace={trace} truncated={window.truncated} />;
 }
 
-const STATUS_TONES: Record<string, BadgeTone> = {
-  success: "green",
-  failed: "red",
-  timeout: "yellow",
-  running: "blue",
-  cancelled: "gray",
-  not_executed: "gray",
-  unknown: "gray",
+const STATUS_PILL_VARIANTS: Record<string, StatusPillVariant> = {
+  success: "ready",
+  failed: "danger",
+  timeout: "warning",
+  running: "info",
+  cancelled: "inactive",
+  not_executed: "inactive",
+  unknown: "inactive",
 };
 
 function ActionDetail({
@@ -125,9 +125,11 @@ function ActionDetail({
     <div className="space-y-3">
       {truncated && <TruncationNotice />}
 
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
         <span className="text-[13px] font-medium">{action}</span>
-        <Badge tone={STATUS_TONES[status.kind] ?? "gray"}>{status.label}</Badge>
+        <StatusPill variant={STATUS_PILL_VARIANTS[status.kind] ?? "inactive"}>
+          {status.label}
+        </StatusPill>
       </div>
 
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-[12px]">

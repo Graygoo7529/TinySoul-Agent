@@ -9,7 +9,7 @@
 import { t, useI18n, message, tStatus } from "../../../i18n";
 import { findRequestIdForTurn } from "../../../store/turnStore";
 import { useState, type ReactElement, type ReactNode } from "react";
-import { Brain, ChevronRight, Download, Loader2, CheckCircle2, CircleDashed, XCircle, AlertTriangle } from "lucide-react";
+import { Brain, Check, ChevronRight, Download, Loader2, CheckCircle2, CircleDashed, XCircle, AlertTriangle } from "lucide-react";
 import {
   formatDuration,
 } from "../../../utils/format";
@@ -22,7 +22,7 @@ import { WorkingZone } from "../../chat/live/LiveStatus";
 import { SectionCard } from "../../../components/ui/Card";
 import { asString, type CycleProcess, type PhaseProcess } from "../model/facts";
 import { Markdown } from "../../../components/markdown/Markdown";
-import { Badge, type BadgeTone } from "../../../components/ui/Badge";
+import { Badge, StatusPill, type StatusPillVariant } from "../../../components/ui/Badge";
 import { Collapsible } from "../../../components/ui/Collapsible";
 import { Tabs } from "../../../components/ui/Tabs";
 import {
@@ -166,14 +166,14 @@ export function ProcessPanel({
 
 
 
-const STATUS_TONES: Record<string, BadgeTone> = {
-  success: "green",
-  failed: "red",
-  timeout: "yellow",
-  running: "blue",
-  cancelled: "gray",
-  not_executed: "gray",
-  unknown: "gray",
+const STATUS_PILL_VARIANTS: Record<string, StatusPillVariant> = {
+  success: "ready",
+  failed: "danger",
+  timeout: "warning",
+  running: "info",
+  cancelled: "inactive",
+  not_executed: "inactive",
+  unknown: "inactive",
 };
 
 function ProcessTree({
@@ -298,9 +298,9 @@ function ProcessTree({
                 {task.consumer || shortId(task.taskId)}
               </span>
               {task.status !== null && (
-                <Badge tone={task.status === "failed" ? "red" : "green"}>
+                <StatusPill variant={task.status === "failed" ? "danger" : "ready"}>
                   {tStatus(task.status)}
-                </Badge>
+                </StatusPill>
               )}
             </button>
           ))}
@@ -469,11 +469,27 @@ function PhaseCard({ phase, onOpenTask, onOpenAction, children }: {
       {/* The intent line and the action summary badges stay visible in both
           states — expanding only adds, never shrinks the card. */}
       {preview && <div className="truncate bg-bg-sunken px-3 pb-2 pl-8 text-[11px] text-fg-faint italic">{preview}</div>}
-      {phase.actions.length > 0 && <div className="flex flex-wrap gap-1 bg-bg-sunken px-3 pb-2 pl-8">
-        {phase.actions.map((action) => <Badge key={action.firstSequence} tone={STATUS_TONES[actionTraceStatus(action).kind]}>
-          {action.call?.action ?? action.result?.action} {actionTraceStatus(action).label}
-        </Badge>)}
-      </div>}
+      {phase.actions.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 bg-bg-sunken px-3 pb-2.5 pl-8">
+          {phase.actions.map((action) => {
+            const actionName = action.call?.action ?? action.result?.action ?? "action";
+            const status = actionTraceStatus(action);
+            const domain = actionName.split(".")[0] ?? "";
+            return (
+              <StatusPill
+                key={action.firstSequence}
+                variant={STATUS_PILL_VARIANTS[status.kind] ?? "inactive"}
+                className="py-px font-normal"
+              >
+                <span className={`font-mono text-[11px] font-medium ${domainTextClass(domain)}`}>
+                  {actionName}
+                </span>{" "}
+                <span className="text-[10.5px] text-fg-muted">{status.label}</span>
+              </StatusPill>
+            );
+          })}
+        </div>
+      )}
       {open && <div className="space-y-3 border-t border-line bg-bg-elev px-3 py-3">
         {reasoning && <div className="rounded-r-lg border-l-2 border-accent/40 bg-bg-sunken/60 px-3 py-2">
           <div className="mb-0.5 flex items-center gap-1 text-[10px] font-semibold tracking-wide text-accent uppercase"><Brain size={10} /> {t("trace.reasoning")}</div>
@@ -556,11 +572,23 @@ function actionDuration(trace: ActionTrace): number | null {
 }
 
 function ActionStatusIcon({ kind }: { kind: string }): ReactElement {
-  if (kind === "success") return <CheckCircle2 size={11} className="shrink-0 text-success" />;
-  if (kind === "failed") return <XCircle size={11} className="shrink-0 text-danger" />;
-  if (kind === "timeout") return <AlertTriangle size={11} className="shrink-0 text-warning" />;
-  if (kind === "running") return <Loader2 size={11} className="shrink-0 animate-spin-slow text-accent" />;
-  return <CircleDashed size={11} className="shrink-0 text-fg-faint" />;
+  if (kind === "success") {
+    return (
+      <span className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-success/12 text-success dark:bg-success/16">
+        <Check size={9.5} strokeWidth={2.3} />
+      </span>
+    );
+  }
+  if (kind === "failed") {
+    return (
+      <span className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-danger/12 text-danger dark:bg-danger/16">
+        <XCircle size={11} strokeWidth={1.9} />
+      </span>
+    );
+  }
+  if (kind === "timeout") return <AlertTriangle size={11.5} strokeWidth={1.85} className="shrink-0 text-warning" />;
+  if (kind === "running") return <Loader2 size={11.5} strokeWidth={1.85} className="shrink-0 animate-spin-slow text-accent" />;
+  return <CircleDashed size={11.5} strokeWidth={1.75} className="shrink-0 text-fg-faint" />;
 }
 
 function ActionRow({
@@ -627,7 +655,13 @@ function ActionRow({
         <span className={`shrink-0 font-medium ${domainTextClass(domain)}`}>
           {action}
         </span>
-        <Badge tone={STATUS_TONES[status.kind] ?? "gray"}>{status.label}</Badge>
+        {status.kind === "success" ? (
+          <span className="shrink-0 text-[10.5px] text-fg-faint">{status.label}</span>
+        ) : (
+          <StatusPill variant={STATUS_PILL_VARIANTS[status.kind] ?? "inactive"}>
+            {status.label}
+          </StatusPill>
+        )}
         {summary !== null && (
           <span className="min-w-0 flex-1 truncate text-[11px] text-fg-faint">
             {summary}

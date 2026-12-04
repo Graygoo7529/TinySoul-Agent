@@ -23,7 +23,7 @@
 
 ### 强调色：aurora 渐变
 
-`--accent-grad`（135° 深靛 `#4f46e5` → 蓝 `#2563eb`，无紫、白字对比达标）用于 primary 主操作按钮、发送按钮与 Agent 头像。镂空微光描边分级承担精致状态表达：动态流光 `.aurora-sheath`（6s 平缓渐变，仅用于推理强度即时覆盖与顶栏运行中轮次徽章）、静谧折射 `.aurora-sheath-calm`（静态 1px 镂空极光细框，用于 `NavRail` 镂空徽标与选中项、`SegmentedControl` 弹簧滑块、运行方案当前生效卡片、设置侧栏与对象列表选中行、能力多选铭牌及浮动草稿芯片），以及 `.aurora-sheath-hover`（悬停唤醒细框）；LiveStatus 另有 `text-shine` 流光标题与 `live-border` 呼吸边框。品牌实心主按钮配 `--shadow-brand`（顶部内高光 + 靛色晕）。
+`--accent-grad`（135° 深靛 `#4f46e5` → 蓝 `#2563eb`，无紫、白字对比达标）用于 primary 主操作按钮与发送按钮。镂空微光描边分级承担精致状态表达：动态流光 `.aurora-sheath`（6s 平缓渐变，仅用于推理强度即时覆盖与顶栏运行中轮次徽章）、静谧折射 `.aurora-sheath-calm`（静态 1px 镂空极光细框，用于 `NavRail` 选中项、对话微晶 Agent 头像底托、`SegmentedControl` 与 `Tabs` 激活块、运行方案当前生效卡片、设置侧栏与 Home/Workspace/Memory 目录选中行、能力多选铭牌及浮动草稿芯片），以及 `.aurora-sheath-hover`（悬停唤醒细框）；LiveStatus 另有 `text-shine` 流光标题与 `live-border` 呼吸边框。品牌实心主按钮配 `--shadow-brand`（顶部内高光 + 靛色晕）。
 
 ### 行动域色（domain hues）
 
@@ -79,9 +79,9 @@ Context 窗口条、已用构成细条与段预算行由前端 `segmentPresentat
 
 ### 通用组件细节
 
-- **NavRail**：顶部悬浮无外框灵动角色 `<TinySoulBot mode="mascot" />`（圆润流线头罩、双圆角胶囊眼与头顶四芒灵魂星点，随空闲轻眨、思考巡视、执行聚光、等待歪头、离线小憩切换神情，悬停微倾回应、点击轮换纯表情彩蛋）；导航列采用纤巧镂空线性图标（`strokeWidth={1.65}`），激活 tab 使用通透浮起底配 `.aurora-sheath-calm` 1px 静谧极光微光细框（`minimal` 风格自动降级为单色细线）。
-- **按钮**：primary（aurora 渐变底白字）/ secondary / ghost / danger / outline 五变体，xs/sm/md 三档高度；发送/停止按钮用 shadow-brand；分段切换统一使用带微光细框弹簧胶囊（`.seg-pill.aurora-sheath-calm`）的 `SegmentedControl`。
-- **Badge**：极淡透明色底 + `1px` 同色系内描边（`ring-1 ring-inset`）清透铭牌质感，十色调全 token 化；运行方案主匹配使用纯极光星芒胶囊（`PresetMatchBadge` `✦ 当前生效`）与中性次级胶囊区分；domain、状态、level 固定映射（见 `components/trace/semantic.tsx`）。
+- **NavRail**：顶部悬浮无外框灵动角色 `<TinySoulBot mode="mascot" />`（圆润外壳嵌套电子眼屏、水灵双圆角胶囊眼与头顶四芒灵魂星点，随空闲轻眨、思考巡视、执行聚光、等待歪头、离线小憩切换神情，悬停微倾回应、点击轮换纯表情彩蛋）；导航列采用纤巧镂空线性图标（`strokeWidth={1.65}`），激活 tab 使用通透浮起底配 `.aurora-sheath-calm` 1px 静谧极光微光细框（`minimal` 风格自动降级为单色细线）。
+- **按钮与分段器**：primary（aurora 渐变底白字）/ secondary / ghost / danger / outline 五变体，xs/sm/md 三档高度；发送/停止按钮用 shadow-brand；分段切换（`SegmentedControl` 与 `Tabs`）统一使用带 `.aurora-sheath-calm` 微光细框的激活滑块；`EmptyState` 图标统一承载于 `44×44` 通透微晶圆角底座。
+- **三级状态签（`StatusPill` / `PresetMatchBadge` / `Badge`）**：常态就绪、可写、已配置、已启用与连通状态使用圆角细线微点胶囊 `StatusPill`（干净通透底配 `5px` 语义微点或语义图标）；运行方案主匹配使用纯极光四芒星胶囊 `PresetMatchBadge`（`✦ 当前生效`）；领域与计数铭牌使用极淡透明色底配 `1px` 同色系内描边的 `Badge`；模型族与提供方标识使用明暗独立调校的极光宝石光谱（`prismForId`）。
 - **Composer**：e1 抬升输入卡（shadow-card），focus-within 时 accent 边框 + 统一焦点环；提示符 `>` 随组件风格呈现终端绿光、靛蓝微光或克制单色；左下留作输入提示与附件扩展区，右下按 `2 + 2` 竖线分组排列运行方案轻胶囊、恒宽推理强度按钮（覆盖态 `.aurora-sheath` 流光细边）、会话语境 SVG 占用环与发送/停止按钮。
 - **会话大纲（`ChatOutlineRail`）**：对话容器右缘有界刻度轨（最多 10 条横线刻度 + 顶槽历史入口 + 底槽回最新 + 左浮问答双段预览卡），随 `data-ui-style` 自适应切换直角仪器微刻线（`etched`）、圆润柔光胶囊与镜面高光卡（`luminous`）或素墨细横线与无影纸卡（`minimal`）。
 - **输入框**：bg-elev + line 边框；focus 时 accent 边框 + `--focus-ring`，不用 outline。

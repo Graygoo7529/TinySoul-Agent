@@ -8,7 +8,7 @@ import {
 import { useState } from "react";
 
 import type { PresetSummary } from "../../api/v2/types";
-import { Badge } from "../../components/ui/Badge";
+import { Badge, StatusPill } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { SectionCard } from "../../components/ui/Card";
 import { JsonTree } from "../../components/ui/JsonTree";
@@ -65,10 +65,10 @@ export function SettingsOverviewPage() {
     `${source.id} ${source.path ?? ""}`.toLocaleLowerCase().includes(sourceQuery.trim().toLocaleLowerCase()));
   return (
     <div className="settings-form mx-auto flex max-w-3xl flex-col gap-4 p-5">
-      <SectionCard title={translate("settings.overview.running")} actions={<Badge tone={activity.can_reload ? "green" : "yellow"}>
-        {activity.can_reload ? translate("settings.overview.canApply") : translate("settings.overview.busy")}</Badge>}>
+      <SectionCard title={translate("settings.overview.running")} actions={<StatusPill variant={activity.can_reload ? "ready" : "warning"}>
+        {activity.can_reload ? translate("settings.overview.canApply") : translate("settings.overview.busy")}</StatusPill>}>
         <div className="flex flex-wrap items-center gap-2 text-[13px] text-fg-muted">
-          <CheckCircle2 size={16} className="shrink-0 text-accent" />
+          <CheckCircle2 size={16} strokeWidth={1.7} className="shrink-0 text-accent" />
           <span>{saved.pending_reload ? translate("settings.overview.pending") : translate("settings.overview.current")}</span>
         </div>
         {!activity.can_reload && <p className="mt-2 text-[12px] text-fg-muted">{activityReasonText(activity.reason)}</p>}

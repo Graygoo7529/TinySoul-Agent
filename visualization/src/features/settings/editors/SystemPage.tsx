@@ -7,7 +7,7 @@ import { useI18n } from "../../../i18n";
  */
 
 import type { JsonObject } from "../../../api/v2/types";
-import { Badge } from "../../../components/ui/Badge";
+import { Badge, StatusPill } from "../../../components/ui/Badge";
 import { SectionCard } from "../../../components/ui/Card";
 import { isPlainRecord, savedValue } from "../draft/model";
 import { useConfigDraftStore } from "../draft/store";
@@ -116,9 +116,9 @@ function SourcesCard() {
             <span className="flex shrink-0 items-center gap-1">
               {!source.exists && <Badge tone="yellow">{t("settings.overview.sourceMissing")}</Badge>}
               {source.writable ? (
-                <Badge tone="green">{t("settings.writable")}</Badge>
+                <StatusPill variant="ready">{t("settings.writable")}</StatusPill>
               ) : (
-                <Badge tone="gray">{t("settings.overview.sourceReadonly")}</Badge>
+                <StatusPill variant="inactive">{t("settings.overview.sourceReadonly")}</StatusPill>
               )}
             </span>
           </div>

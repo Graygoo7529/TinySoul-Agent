@@ -2,9 +2,9 @@ import { t, useI18n } from "../../../i18n";
 /** Baseline conversation presentation over v2 interactions and question snapshots. */
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { Check, Loader2, PanelRightOpen } from "lucide-react";
+import { Check, CheckCircle2, Loader2, PanelRightOpen } from "lucide-react";
 import type { Interaction, TurnQuestion, TurnSnapshot } from "../../../api/v2/types";
-import { Badge, type BadgeTone } from "../../../components/ui/Badge";
+import { StatusPill } from "../../../components/ui/Badge";
 import { turnStatusText } from "../../../components/trace/labels";
 import { Button } from "../../../components/ui/Button";
 import { TinySoulBot } from "../../../components/ui/TinySoulBot";
@@ -67,12 +67,20 @@ export function TurnFooter({
   const hideDuplicateStatus = settledHeaderShown && normalSettled;
   const showStatusBadge = status !== null && !hideDuplicateStatus;
   const quietRow = !showStatusBadge && outcomes.length === 0;
-  const tone: BadgeTone = status === "failed" ? "red" : normalSettled ? "green" : "gray";
   return (
     <div className="flex flex-wrap items-center gap-2 px-1 text-[11px] text-fg-faint" data-turn-footer>
       {showStatusBadge && (
         <>
-          <Badge tone={tone}>{turnStatusText(status)}</Badge>
+          {normalSettled ? (
+            <span className="inline-flex items-center gap-1 font-medium text-fg-muted">
+              <CheckCircle2 size={12} strokeWidth={1.75} className="shrink-0 text-success/85" />
+              {turnStatusText(status)}
+            </span>
+          ) : (
+            <StatusPill variant={status === "failed" ? "danger" : status === "exhausted" ? "warning" : "inactive"}>
+              {turnStatusText(status)}
+            </StatusPill>
+          )}
           {elapsedMs !== undefined && (
             <span title={t("chat.elapsedTimeCapturedActivity")}>{formatDuration(0, elapsedMs / 1000)}</span>
           )}
@@ -219,16 +227,22 @@ function AgentOutput({
   origin: MarkdownOrigin;
 }) {
   return (
-    <AgentRow><AnswerCard text={text} stream={stream} origin={origin} /></AgentRow>
+    <AgentRow active={stream}><AnswerCard text={text} stream={stream} origin={origin} /></AgentRow>
   );
 }
 
 /** One baseline Agent column across the activity → answer transition. */
-export function AgentRow({ children }: { children: ReactNode }) {
+export function AgentRow({
+  children,
+  active = false,
+}: {
+  children: ReactNode;
+  active?: boolean;
+}) {
   return (
     <div className="flex gap-2.5">
-      <div className="bg-accent-grad mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-white shadow-brand">
-        <TinySoulBot mode="avatar" size={16} />
+      <div className="aurora-sheath-calm relative mt-0.5 flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-xl border bg-bg-elev bg-gradient-to-br from-accent/[0.06] via-hue-violet/[0.03] to-info/[0.05] shadow-2xs dark:bg-white/[0.04]">
+        <TinySoulBot mode="chat" size={21} active={active} />
       </div>
       <div className="min-w-0 flex-1 space-y-2">
         {children}
@@ -295,8 +309,8 @@ function AgentReason({ text, origin, nested }: { text: string; origin: MarkdownO
   if (!text.trim()) return null;
   return (
     <div className="flex gap-2.5">
-      {!nested && <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line text-fg-faint">
-        <TinySoulBot mode="avatar" size={15} />
+      {!nested && <div className="mt-0.5 flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-xl border border-line bg-bg-elev/75 text-fg-muted">
+        <TinySoulBot mode="avatar" size={18} />
       </div>}
       <div className="thinking-md min-w-0 flex-1 px-1 py-1">
         <Markdown origin={origin}>{text}</Markdown>

@@ -1,7 +1,6 @@
 import type { JsonValue } from "../../../api/v2/types";
-import { hueForId } from "../../../utils/hue";
+import { prismStyleForId } from "../../../utils/hue";
 import { useI18n } from "../../../i18n";
-import type { CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Plus } from "lucide-react";
 import { Badge } from "../../../components/ui/Badge";
@@ -69,12 +68,20 @@ export function ModelSelectionList({
       <div className="flex flex-wrap gap-1" aria-label={t("settings.modelFamily")}>
         {[null, ...families].map((item) => {
           const tinted = item !== null && item !== "";
+          const active = family === item;
           return <button type="button" key={item === null ? "all" : `family:${item}`}
-            aria-pressed={family === item} onClick={() => setFamily(item)}
-            style={tinted ? { "--fh": String(hueForId(item)) } as CSSProperties : undefined}
+            aria-pressed={active} onClick={() => setFamily(item)}
+            style={tinted ? prismStyleForId(item) : undefined}
             className={tinted
-              ? `fam-chip rounded-full border px-2 py-0.5 text-[11px] ${family === item ? "fam-chip-on" : ""}`
-              : `rounded-full border px-2 py-0.5 text-[11px] ${family === item ? "border-accent bg-accent-soft text-accent" : "border-line text-fg-muted hover:bg-hover"}`}>
+              ? `fam-chip inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-medium ${active ? "fam-chip-on" : ""}`
+              : `relative inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors ${active ? "aurora-sheath-calm bg-bg-elev text-accent dark:bg-white/[0.04]" : "border-line bg-bg-elev text-fg-muted hover:bg-hover"}`}>
+            {tinted && (
+              <span
+                aria-hidden="true"
+                className="h-1.5 w-1.5 shrink-0 rounded-full"
+                style={{ background: "var(--prism-dot)" }}
+              />
+            )}
             {item === null ? t("settings.all") : item || t("settings.ungrouped")}
           </button>;
         })}
@@ -92,8 +99,8 @@ export function ModelSelectionList({
         const selected = value === model.id;
         return <div key={model.id}>
           {(index === 0 || group !== stringField(visible[index - 1].value, "family")) &&
-            <div className={`px-2 py-1 text-[11px] font-semibold ${group !== "" ? "fam-head" : ""} text-fg-faint`}
-              style={group !== "" ? { "--fh": String(hueForId(group)) } as CSSProperties : undefined}>
+            <div className={`px-2 py-1 text-[11px] font-semibold ${group !== "" ? "fam-head" : "text-fg-faint"}`}
+              style={group !== "" ? prismStyleForId(group) : undefined}>
               {group || t("settings.ungrouped")}</div>}
           <button type="button" disabled={disabled} aria-pressed={selected}
             onClick={() => onSelect(model.id)}

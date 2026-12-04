@@ -1,4 +1,5 @@
 import { localizeCollection, useI18n } from "../../../../i18n";
+import { prismForId } from "../../../../utils/hue";
 import { compareModels, ModelSelectionList } from "../ModelPicker";
 import {
   useEffect,
@@ -123,6 +124,7 @@ export function LlmModelsPage() {
         items={items}
         selected={selected}
         onSelect={setSelected}
+        groupTint={(group) => prismForId(group).dot}
         onAdd={() => {
           setCreating(true);
         }}

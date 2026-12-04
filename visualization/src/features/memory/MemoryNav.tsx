@@ -198,14 +198,15 @@ function KnowledgeNav({
               action={
                 <div className="flex flex-col items-center gap-2">
                   <Button
-                    variant="primary"
+                    variant="outline"
                     size="sm"
+                    className="aurora-sheath-calm relative text-accent"
                     onClick={() => useAppStore.getState().setActiveTab("chat")}
                   >
-                    <MessagesSquare size={13} />
+                    <MessagesSquare size={13} strokeWidth={1.65} />
                     {t("memory.startConversation")}</Button>
                   <Button variant="outline" size="sm" onClick={onOrganize}>
-                    <Sparkles size={13} />
+                    <Sparkles size={13} strokeWidth={1.65} />
                     {t("memory.organize")}</Button>
                 </div>
               }
@@ -227,10 +228,10 @@ function KnowledgeNav({
                 type="button"
                 onClick={() => useMemoryPage.getState().select(item.ref)}
                 title={item.ref}
-                className={`flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-left text-[12.5px] ${
+                className={`relative flex w-full items-center gap-1.5 rounded-md border px-2 py-1.5 text-left text-[12.5px] transition-colors ${
                   selectedLink === item.ref
-                    ? "glow-selected text-accent"
-                    : "text-fg-muted hover:bg-hover"
+                    ? "aurora-sheath-calm bg-bg-elev font-medium text-accent dark:bg-white/[0.04]"
+                    : "border-transparent text-fg-muted hover:bg-hover"
                 }`}
               >
                 <KindIcon size={12} className={`shrink-0 ${meta.iconClass}`} />

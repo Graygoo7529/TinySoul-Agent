@@ -64,11 +64,11 @@ Details 的 Activity 恢复倒序、时间、All/Thinking/Actions/Context/Errors
 
 ## 渲染和交互
 
-- 用户消息、Agent 回答、动作摘要和等待问题沿用主对话的卡片、Markdown、动画和滚动锚点；Agent 回答与独立思考行的圆形头像统一使用静态同款 `<TinySoulBot mode="avatar" />` 小机器人面孔，与侧栏顶部无外框灵动角色保持形象一致。
+- 用户消息、Agent 回答、动作摘要和等待问题沿用主对话的卡片、Markdown、动画和滚动锚点；Agent 回答与活动卡片左侧采用 `30×30` 通透微晶极光细描边底托承载立体双层眼屏 `<TinySoulBot mode="chat" />`（活动或流式输出时头顶灵魂星点轻呼吸，收束后静态常驻），独立历史思考行采用细线底托配单色 `<TinySoulBot mode="avatar" />`。
 - 新 Turn 的初始气泡固定在顶部输入槽；从本地发送、回执绑定到正式输入及 Session 接管保持同一节点和表现 key，只入场一次。不同 Turn 保持独立槽位；未读取其运行快照前不提前展示 LiveStatus。追加与回复保留各自交互位置。
 - `ConversationRows` 负责交互行与回答呈现，`ChatView` 负责当天布局与操作入口，`useConversationScroll` 管理滚动。最新 Turn 在顶沿下 20px 停泊；运行中不追逐卡片底部，仅长回答打字时跟随正文。滚轮和触摸交还用户控制。
 - 回答在活动卡收束后流入，再从 terminal 样式过渡为文档；Session 接管时保持已显示交互的表现身份。历史正文和 reduced-motion 不重播这些动画。
-- 完成栏使用正式状态与交互记录中的 Action 统计；当同一挂载轮次上方已展示折叠态 `LiveStatus` 且终态为正常完成时，完成栏省略重复的状态徽章与耗时（异常终态及失败/超时动作计数始终保留），无历史 `LiveStatus` 的 Session 轮次完整展示完成栏。历史 Session 未提供的耗时和模型用量不以零值代替，留存模型详情从 Trace 按需读取。
+- 完成栏使用正式状态与交互记录中的 Action 统计；正常完成状态以静默镂空勾标与文字呈现（异常终态使用 `<StatusPill />` 胶囊提示）；当同一挂载轮次上方已展示折叠态 `LiveStatus` 且终态为正常完成时，完成栏省略重复的状态词与耗时（异常终态及失败/超时动作计数始终保留），无历史 `LiveStatus` 的 Session 轮次完整展示完成栏。历史 Session 未提供的耗时和模型用量不以零值代替，留存模型详情从 Trace 按需读取。
 - 活动动作只显示有限的语义摘要；完整输入输出、失败诊断和模型消息在 Trace 中按需展开。
 - Trace 的阶段状态、已接受域和耗时来自真实 Phase 事件，模型 token 只统计留存响应，并标明统计范围。
 - 新增功能通过现有 Chat/Trace/Context 组件接入，禁止引入第二套 Turn/Chat 状态机或平行的 v1 事件派生模型。

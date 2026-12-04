@@ -1,8 +1,9 @@
 import { t, useI18n } from "../../../i18n";
 import { useEffect, useState } from "react";
+import { ArrowRight, CornerDownRight, Sparkles } from "lucide-react";
 
 import type { NetworkProxyAddress, NetworkRouteStatus, NetworkStatus } from "../../../api/v2/types";
-import { Badge } from "../../../components/ui/Badge";
+import { StatusPill } from "../../../components/ui/Badge";
 import { SectionCard } from "../../../components/ui/Card";
 import { useConnectionStore } from "../../../store/connectionStore";
 import { useConfigDraftStore } from "../draft/store";
@@ -83,9 +84,20 @@ function NetworkRouteRow({ route, root = false }: { route: NetworkRouteStatus; r
     <div className={`space-y-1.5 ${root ? "rounded-lg border border-line bg-bg px-3 py-2" : "px-3 py-2.5"}`}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="break-all font-mono text-[11px] text-fg">{route.path}</span>
-        <Badge tone={route.mode === "override" ? "accent" : route.mode === "direct" ? "gray" : "green"}>
+        <StatusPill
+          variant={route.mode === "override" ? "aurora" : route.mode === "direct" ? "info" : "inactive"}
+          icon={
+            route.mode === "override" ? (
+              <Sparkles size={10} strokeWidth={1.9} className="shrink-0" />
+            ) : route.mode === "direct" ? (
+              <ArrowRight size={10} strokeWidth={1.9} className="shrink-0" />
+            ) : (
+              <CornerDownRight size={10} strokeWidth={1.9} className="shrink-0 text-fg-faint" />
+            )
+          }
+        >
           {modeLabel}
-        </Badge>
+        </StatusPill>
         {route.source !== "" && <span className="break-all text-[10px] text-fg-faint">{route.source}</span>}
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-fg-muted">

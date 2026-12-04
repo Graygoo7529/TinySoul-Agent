@@ -252,7 +252,8 @@ function ActionResultBody({
   return (
     <div className="flex min-w-0 items-baseline gap-2">
       <StatusIcon
-        size={11}
+        size={11.5}
+        strokeWidth={1.8}
         className={`mt-[2px] shrink-0 ${
           status === "success"
             ? "text-success"
@@ -310,6 +311,18 @@ export function ActionStepStatusIcon({
   animate?: boolean;
 }) {
   const config = actionStepStatusConfig(status);
+  const badge =
+    status === "succeeded" ? (
+      <span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-success/12 text-success dark:bg-success/16">
+        <Check size={9.5} strokeWidth={2.3} />
+      </span>
+    ) : (
+      <config.Icon
+        size={12}
+        strokeWidth={1.8}
+        className={config.spin ? "animate-spin-slow" : ""}
+      />
+    );
   if (animate) {
     return (
       <motion.span
@@ -317,17 +330,16 @@ export function ActionStepStatusIcon({
         initial={{ opacity: 0, scale: 0.6 }}
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.2, ease: EASE_CALM }}
-        className={`mt-[3px] inline-flex shrink-0 ${config.color}`}
+        className={`mt-[2.5px] inline-flex shrink-0 ${config.color}`}
       >
-        <config.Icon size={12} className={config.spin ? "animate-spin-slow" : ""} />
+        {badge}
       </motion.span>
     );
   }
   return (
-    <config.Icon
-      size={12}
-      className={`mt-[3px] shrink-0 ${config.color} ${config.spin ? "animate-spin-slow" : ""}`}
-    />
+    <span className={`mt-[2.5px] inline-flex shrink-0 ${config.color}`}>
+      {badge}
+    </span>
   );
 }
 

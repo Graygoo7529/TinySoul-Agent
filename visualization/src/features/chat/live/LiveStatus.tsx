@@ -20,6 +20,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Brain,
+  Check,
   CheckCircle2,
   ChevronRight,
   Circle,
@@ -614,16 +615,20 @@ export function WorkingZone({ working }: { working: WorkingState }) {
 export function TodoIcon({ status }: { status: string }) {
   switch (status) {
     case "done":
-      return <CheckCircle2 size={13} className="shrink-0 text-success" />;
+      return (
+        <span className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-success/12 text-success dark:bg-success/16">
+          <Check size={9.5} strokeWidth={2.3} />
+        </span>
+      );
     case "in_progress":
-      return <Loader2 size={13} className="shrink-0 animate-spin-slow text-accent" />;
+      return <Loader2 size={13} strokeWidth={1.8} className="shrink-0 animate-spin-slow text-accent" />;
     case "cancelled":
-      return <XCircle size={13} className="shrink-0 text-fg-faint" />;
+      return <XCircle size={13} strokeWidth={1.7} className="shrink-0 text-fg-faint" />;
     case "blocked":
     case "skipped":
-      return <AlertTriangle size={13} className="shrink-0 text-warning" />;
+      return <AlertTriangle size={13} strokeWidth={1.75} className="shrink-0 text-warning" />;
     default:
-      return <Circle size={13} className="shrink-0 text-fg-faint" />;
+      return <Circle size={13} strokeWidth={1.65} className="shrink-0 text-fg-faint" />;
   }
 }
 

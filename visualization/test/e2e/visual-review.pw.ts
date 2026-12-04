@@ -173,6 +173,9 @@ test("representative page visual review", async ({ page }) => {
   await expect(page.locator(".answer-streaming, .answer-settling")).toHaveCount(0, { timeout: BACKEND_WAIT });
   await page.locator("main").getByRole("button", { name: t("common.details"), exact: true }).last().click();
   const traceDrawer = page.locator('aside[role="dialog"]').first();
+  await traceDrawer.getByRole("button", { name: t("trace.processTab"), exact: true }).click();
+  await shot(page, "07a-trace-process-tree-light", traceDrawer.getByText("core.session.organize").first(), false);
+  await traceDrawer.getByRole("button", { name: t("trace.overviewTab"), exact: true }).click();
   await traceDrawer.getByRole("button", { name: /core\.session\.organize/ }).first().click();
   const organizeDialog = page.getByRole("dialog", { name: "core.session.organize", exact: true });
   await shot(page, "07-trace-session-organize-light", organizeDialog.getByText("基线巡检与方案确认"));
@@ -262,8 +265,14 @@ test("representative page visual review", async ({ page }) => {
   await settingsNav.getByRole("button", { name: t("settings.page.workspace.title"), exact: true }).click();
   await shot(page, "10e-settings-workspace-light", page.getByRole("button", { name: t("settings.openContextWindow") }));
 
+  await settingsNav.getByRole("button", { name: t("settings.page.llm-providers.title"), exact: true }).click();
+  await shot(page, "11a-settings-llm-providers-light", page.locator("h1", { hasText: t("settings.page.llm-providers.title") }));
+
   await settingsNav.getByRole("button", { name: t("settings.page.llm-models.title"), exact: true }).click();
   await shot(page, "11-settings-llm-models-light", page.locator("h1", { hasText: t("settings.page.llm-models.title") }));
+  await page.getByTitle(t("shell.switchToDark"), { exact: true }).click();
+  await shot(page, "11a2-settings-llm-models-dark", page.locator("h1", { hasText: t("settings.page.llm-models.title") }));
+  await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();
   await page.locator("main").getByRole("button", { name: /Gemini ·/ }).click();
   await expect(page.locator("main h2")).toHaveText("gemini-carbon");
   await page.locator("main summary", { hasText: t("settings.listDisplay") }).click();
@@ -276,6 +285,10 @@ test("representative page visual review", async ({ page }) => {
   await shot(page, "12-settings-actions-light", page.locator("h1", { hasText: t("settings.page.actions.title") }));
   await settingsNav.getByRole("button", { name: t("settings.page.web.title"), exact: true }).click();
   await shot(page, "12b-settings-web-light", page.getByText(t("settings.kimiWebService"), { exact: true }));
+  await settingsNav.getByRole("button", { name: t("settings.page.system.title"), exact: true }).click();
+  await shot(page, "12c-settings-system-light", page.getByText(t("settings.configurationSources"), { exact: true }));
+  await settingsNav.getByRole("button", { name: t("settings.page.network.title"), exact: true }).click();
+  await shot(page, "12d-settings-network-light", page.getByText("infra.network", { exact: true }));
   await settingsNav.getByRole("button", { name: t("settings.page.plans.title"), exact: true }).click();
   await page.getByRole("button", { name: t("settings.newPlan"), exact: true }).first().click();
   const createPlanModal = page.locator(".fixed").first();

@@ -20,7 +20,7 @@ import type {
   McpServerEntry,
   McpServersPage,
 } from "../../../api/v2/types";
-import { Badge } from "../../../components/ui/Badge";
+import { Badge, StatusPill } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import { Collapsible } from "../../../components/ui/Collapsible";
 import { EmptyState } from "../../../components/ui/EmptyState";
@@ -305,9 +305,9 @@ function ServerTools({
                   current === tool.name ? null : tool.name,
                 )
               }
-              className={`flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left transition-colors ${
+              className={`relative flex w-full items-center gap-2 rounded-lg border px-3 py-2 text-left transition-colors ${
                 selectedTool === tool.name
-                  ? "border-accent/50 bg-accent-soft"
+                  ? "aurora-sheath-calm bg-bg-elev dark:bg-white/[0.04]"
                   : "border-line bg-bg-elev hover:border-line-strong hover:bg-hover"
               }`}
             >
@@ -318,10 +318,10 @@ function ServerTools({
                 {tool.description}
               </span>
               {tool.callable ? (
-                <Badge tone="green">{t("runtime.callable")}</Badge>
+                <StatusPill variant="ready">{t("runtime.callable")}</StatusPill>
               ) : (
-                <Badge tone="red" title={tool.unavailable ?? "unavailable"}>
-                  {t("settings.unavailable")}</Badge>
+                <StatusPill variant="danger" title={tool.unavailable ?? "unavailable"}>
+                  {t("settings.unavailable")}</StatusPill>
               )}
             </button>
             {selectedTool === tool.name && (

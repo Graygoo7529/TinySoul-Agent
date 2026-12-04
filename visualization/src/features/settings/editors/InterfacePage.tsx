@@ -8,7 +8,7 @@ import { useI18n, message, resolveText, effectiveLocale, type UiText } from "../
 import { useEffect, useState, type ReactNode } from "react";
 
 import { SectionCard } from "../../../components/ui/Card";
-import { Badge } from "../../../components/ui/Badge";
+import { StatusPill } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import { SegmentedControl } from "../../../components/ui/SegmentedControl";
 import { isTauri } from "@tauri-apps/api/core";
@@ -299,9 +299,9 @@ function LocalDataSection() {
       description={t("settings.localDataDescription")}
       actions={
         store.mode === "tauri" ? (
-          <Badge tone="green">{t("settings.localDataEnabled")}</Badge>
+          <StatusPill variant="ready">{t("settings.localDataEnabled")}</StatusPill>
         ) : (
-          <Badge tone="yellow">{t("settings.localDataBrowserMode")}</Badge>
+          <StatusPill variant="info">{t("settings.localDataBrowserMode")}</StatusPill>
         )
       }
     >

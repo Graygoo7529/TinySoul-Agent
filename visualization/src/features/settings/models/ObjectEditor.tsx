@@ -15,7 +15,7 @@ import { Button, IconButton } from "../../../components/ui/Button";
 import { EmptyState } from "../../../components/ui/EmptyState";
 import { Modal } from "../../../components/ui/Modal";
 import { inputClass } from "./modelControls";
-import { hueForId } from "../../../utils/hue";
+import { prismForId } from "../../../utils/hue";
 import { SettingsPicker } from "../SettingsPicker";
 import { useSettingsUiStore } from "../uiStore";
 import { objectIdError, type ObjectReference } from "./collectionDrafts";
@@ -146,13 +146,17 @@ export function ObjectEditorLayout({
                 }`}
               >
                 <div className="flex items-center gap-1.5">
+                  {colorizeIds && (
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 w-1.5 shrink-0 rounded-full"
+                      style={{ background: prismForId(item.id).dot }}
+                    />
+                  )}
                   <span
-                    className="truncate font-mono text-[11px] font-medium"
-                    style={
-                      colorizeIds && selected !== item.id
-                        ? { color: `hsl(${hueForId(item.id)} 30% 58%)` }
-                        : undefined
-                    }
+                    className={`truncate font-mono text-[11.5px] font-medium ${
+                      selected === item.id ? "text-accent" : "text-fg"
+                    }`}
                   >
                     {item.id}
                   </span>
@@ -250,7 +254,11 @@ function UnselectedOverview({
               type="button"
               onClick={() => onSelect(group.firstId)}
               style={tint !== undefined ? ({ "--gt": tint } as CSSProperties) : undefined}
-              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-bg-elev px-2.5 py-1 text-[11px] font-medium text-fg-muted transition-colors hover:border-line-strong hover:bg-hover hover:text-fg"
+              className={`inline-flex items-center gap-1.5 rounded-full border bg-bg-elev px-2.5 py-1 text-[11px] font-medium text-fg-muted transition-colors hover:text-fg dark:bg-white/[0.03] ${
+                tint !== undefined
+                  ? "obj-overview-pill"
+                  : "border-line hover:border-line-strong hover:bg-hover"
+              }`}
             >
               {tint !== undefined && (
                 <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: tint }} />

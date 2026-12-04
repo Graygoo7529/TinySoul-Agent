@@ -19,11 +19,15 @@ export function StatusBar() {
   const degraded = unreachable || eventsPhase === "reconnecting";
 
   return (
-    <footer className="flex h-7 shrink-0 items-center gap-3 overflow-hidden border-t border-line bg-bg-elev px-3 text-[11px] text-fg-muted tabular-nums whitespace-nowrap">
+    <footer className="flex h-7 shrink-0 items-center gap-2.5 overflow-hidden border-t border-line bg-bg-elev px-3 text-[11px] text-fg-muted tabular-nums whitespace-nowrap">
       <span className="flex shrink-0 items-center gap-1.5">
         <span
           className={`h-1.5 w-1.5 rounded-full ${
-            connected ? (degraded ? "bg-warning" : "bg-success") : "bg-danger"
+            connected
+              ? degraded
+                ? "bg-warning ring-2 ring-warning/20"
+                : "bg-success ring-2 ring-success/20"
+              : "bg-danger ring-2 ring-danger/20"
           }`}
         />
         {connected
@@ -42,13 +46,16 @@ export function StatusBar() {
       </span>
       {connected && status && (
         <>
+          <span aria-hidden="true" className="hidden h-2.5 w-px shrink-0 bg-line sm:inline-block" />
           <span className={status.ready ? "hidden text-fg-faint sm:inline" : "hidden text-warning sm:inline"}>
             {status.ready ? tStatus("ready") : tStatus("starting")}
           </span>
-          <span className="hidden text-fg-faint sm:inline">{status.active_day}</span>
+          <span aria-hidden="true" className="hidden h-2.5 w-px shrink-0 bg-line sm:inline-block" />
+          <span className="hidden font-mono text-[10.5px] text-fg-faint sm:inline">{status.active_day}</span>
+          <span aria-hidden="true" className="hidden h-2.5 w-px shrink-0 bg-line sm:inline-block" />
           <span
             className={`hidden sm:inline ${
-              status.turn_active ? "text-accent" : "text-fg-faint"
+              status.turn_active ? "font-medium text-accent" : "text-fg-faint"
             }`}
           >
             {snapshot !== null && status.turn_active

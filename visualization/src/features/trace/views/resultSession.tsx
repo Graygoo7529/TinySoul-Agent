@@ -4,7 +4,7 @@
 
 import { ArrowRight } from "lucide-react";
 import { useI18n } from "../../../i18n";
-import { Badge } from "../../../components/ui/Badge";
+import { Badge, StatusPill } from "../../../components/ui/Badge";
 import { Collapsible } from "../../../components/ui/Collapsible";
 import { asObject, asString, asStringArray } from "../model/facts";
 import { DiffGlimpse } from "../../chat/live/ActivityGlimpse";
@@ -56,10 +56,10 @@ export function SessionOrganizeView({ result, params, nav }: ResultViewProps) {
       created !== null &&
       typeof created[rawId] === "string"
     ) {
-      return <Badge tone="green">{t("trace.organizeCreated")}</Badge>;
+      return <Badge tone="green" className="rounded-full px-2 text-[10.5px]">{t("trace.organizeCreated")}</Badge>;
     }
     if (resolved !== null && changedSet.has(resolved)) {
-      return <Badge tone="yellow">{t("trace.organizeRevised")}</Badge>;
+      return <Badge tone="yellow" className="rounded-full px-2 text-[10.5px]">{t("trace.organizeRevised")}</Badge>;
     }
     return null;
   };
@@ -256,7 +256,7 @@ export function ReflectionWriteView({ action, result, params, nav }: ResultViewP
         <div className="flex items-baseline gap-2">
           <span className="shrink-0 text-[11px] text-fg-faint">{t("trace.committed")}</span>
           <ReferenceButton reference={link} onOpen={nav.openReference} />
-          {result.written === true && <Badge tone="green">{t("chat.written")}</Badge>}
+          {result.written === true && <StatusPill variant="ready">{t("chat.written")}</StatusPill>}
         </div>
       )}
       {markdown !== null && markdown.trim() !== "" &&
@@ -292,11 +292,11 @@ export function ReflectionWriteView({ action, result, params, nav }: ResultViewP
                       <span className="text-[12px] text-fg-muted">{t("trace.item")}{index + 1}</span>
                     )}
                   </span>
-                  {item.reviewed === true && <Badge tone="green">{t("trace.reviewed")}</Badge>}
+                  {item.reviewed === true && <StatusPill variant="ready">{t("trace.reviewed")}</StatusPill>}
                   {item.reviewed === false && (
-                    <Badge tone="gray" title={reason ?? undefined}>
+                    <StatusPill variant="inactive" title={reason ?? undefined}>
                       {t("trace.notReviewed")}{reason !== null ? `: ${reason}` : ""}
-                    </Badge>
+                    </StatusPill>
                   )}
                   {decision !== null && (
                     <Badge tone={decision === "accept" ? "green" : "yellow"}>
