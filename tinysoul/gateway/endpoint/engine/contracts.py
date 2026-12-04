@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from contextlib import AbstractAsyncContextManager
 from typing import Protocol
 
@@ -15,6 +16,7 @@ from tinysoul.kernel.interaction import QuestionAnswer
 from tinysoul.kernel.jobs import JobSnapshot
 from tinysoul.kernel.loop.interaction.inbox import InboxReceipt
 from tinysoul.kernel.registration import ServiceRegistry
+from tinysoul.llm.execution.effort import EffortUpdate
 from tinysoul.plugins.reflection import ReflectionRequest
 from tinysoul.plugins.workspace.inspection.models import WorkspaceBlobRead
 
@@ -30,6 +32,16 @@ class EndpointServices(Protocol):
     def registry(self) -> ServiceRegistry: ...
 
     def runtime_status(self, *, credentials: bool = False) -> JsonObject: ...
+
+    def reasoning_effort_overrides(self) -> JsonObject: ...
+
+    async def update_reasoning_effort_overrides(
+        self, updates: Sequence[EffortUpdate], *, generation_id: str
+    ) -> JsonObject: ...
+
+    async def clear_reasoning_effort_overrides(
+        self, *, generation_id: str, profile: str | None = None
+    ) -> JsonObject: ...
 
     async def action_catalog(self, *, scenario: str = "user") -> JsonObject: ...
 

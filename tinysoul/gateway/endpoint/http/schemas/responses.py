@@ -81,6 +81,13 @@ class RuntimeStatusResponse(ContractResponse):
     event_journal: JsonObject
 
 
+class ReasoningEffortsResponse(ContractResponse):
+    generation_id: str
+    supported: bool
+    choices: dict[str, list[str]]
+    overrides: dict[str, dict[str, str]]
+
+
 class ResourceLocatorResponse(ContractResponse):
     ref: str
     day: str | None = None

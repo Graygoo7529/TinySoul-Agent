@@ -11,6 +11,8 @@ from starlette.responses import Response
 
 from tinysoul.agent.errors import (
     AgentClosedError,
+    AgentEffortControlUnavailableError,
+    AgentGenerationMismatchError,
     AgentQueueFullError,
     AgentSDKError,
     AgentServiceStaleError,
@@ -127,7 +129,12 @@ def create_endpoint_app(
         code = "agent.command_rejected"
         status = 409
         details: JsonObject = {"error_type": type(error).__name__}
-        if isinstance(error, AgentServiceStaleError):
+        if isinstance(error, AgentGenerationMismatchError):
+            code = "runtime.generation_mismatch"
+            details["active_generation_id"] = error.active_generation_id
+        elif isinstance(error, AgentEffortControlUnavailableError):
+            code = "runtime.effort_control_unavailable"
+        elif isinstance(error, AgentServiceStaleError):
             code = "service.stale"
         elif isinstance(error, AgentQueueFullError):
             code = "agent.queue_full"

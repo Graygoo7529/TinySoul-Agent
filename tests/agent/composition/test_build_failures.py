@@ -409,24 +409,24 @@ async def test_generation_closes_owned_llm_on_build_failure_and_never_closes_bor
 ) -> None:
     closed: list[str] = []
 
-    class OwnedLLM(FakeLLM):
+    from tinysoul.llm.execution.task import LLMTaskRunner
+
+    class BorrowedLLM(FakeLLM):
         async def close(self):
-            closed.append("owned")
+            closed.append("borrowed")
             return ()
 
-    owned = OwnedLLM(())
+    original_close = LLMTaskRunner.close
 
-    async def build_llm(*args, **kwargs):
-        return owned
+    async def record_close(runner: LLMTaskRunner):
+        closed.append("owned")
+        return await original_close(runner)
 
     failure = RuntimeError("home construction failed")
 
-    def build_home(*args, **kwargs):
-        raise failure
-
     config = _test_config(tmp_path)
     builder = standard_agent(tmp_path).with_config_environment(config)
-    monkeypatch.setattr(builder, "_build_llm", build_llm)
+    monkeypatch.setattr(LLMTaskRunner, "close", record_close)
     from tinysoul.plugins.home.plugin import HomePlugin
 
     async def fail_home(*args, **kwargs):
@@ -440,7 +440,7 @@ async def test_generation_closes_owned_llm_on_build_failure_and_never_closes_bor
     assert closed == ["owned"]
 
     monkeypatch.setattr(HomePlugin, "build_generation", original)
-    borrowed = OwnedLLM(())
+    borrowed = BorrowedLLM(())
     app = (
         await standard_agent(tmp_path)
         .with_config_environment(config)

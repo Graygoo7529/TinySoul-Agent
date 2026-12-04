@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field, replace
 from datetime import datetime
@@ -13,7 +13,7 @@ import httpx2
 import pytest
 from fastapi.testclient import TestClient
 
-from tinysoul.agent import ReflectionRequest, TurnHandle, TurnSnapshot, UserTurnRequest
+from tinysoul.agent import AgentEffortControlUnavailableError, EffortUpdate, ReflectionRequest, TurnHandle, TurnSnapshot, UserTurnRequest
 from tinysoul.agent.errors import (
     AgentSDKError,
     AgentServiceStaleError,
@@ -1285,6 +1285,19 @@ class _EndpointServices:
 
     def request_directory(self) -> JsonObject:
         return {"items": [], "completed_limit": 0}
+
+    def reasoning_effort_overrides(self) -> JsonObject:
+        return {"generation_id": "test", "supported": False, "choices": {}, "overrides": {}}
+
+    async def update_reasoning_effort_overrides(
+        self, updates: Sequence[EffortUpdate], *, generation_id: str
+    ) -> JsonObject:
+        raise AgentEffortControlUnavailableError("Test service has no effort control")
+
+    async def clear_reasoning_effort_overrides(
+        self, *, generation_id: str, profile: str | None = None
+    ) -> JsonObject:
+        raise AgentEffortControlUnavailableError("Test service has no effort control")
 
     async def workspace_manifest(self, day: CalendarDay | None = None) -> JsonObject:
         async with self.registry.get(WorkspaceService).operation() as service:

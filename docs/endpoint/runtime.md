@@ -14,6 +14,22 @@ Turn 内的 Search/Inspect 通过 Agent 的 Action 执行与事件返回，不�
 
 重叠的 restart 请求加入同一次 SDK 重启，完成后返回当前 runtime；操作已结束后再次请求可以发起新重启。取消一个请求等待者不撤销底层已开始的重启，也不解除成功的新绑定。客户端断开是否取消服务端请求由传输决定，不据此推断 Agent 已停止；客户端可重连后查询状态，不自动重试重启请求。
 
+## 运行态推理强度
+
+`GET /v2/runtime/reasoning-efforts` 读取活动代；响应是 `{generation_id, supported, choices, overrides}`。`choices` 按模型 ID 返回可用档位数组，缺失表示无档位；`overrides` 仅含实际覆盖项。结合活动配置的 `allow_effort_override`、`models`、`reasoning_efforts` 及模型默认值解释。自定义 runner 没有代内控制能力时返回 `supported=false`、两个空对象，不宣称能够调节。
+
+`PATCH /v2/runtime/reasoning-efforts` 是增量原子更新，例如：
+
+```json
+{"generation_id":"generation_example","overrides":[{"profile":"frame-phase1","model_id":"deepseek-flash","effort":"low"}]}
+```
+
+条目必须属于允许调节的任务链；按完整模型配置校验实际档位。`effort:null` 或回到基准值表示移除该条临时覆盖；字符串 `"none"` 是不同于 null 的具体档位。未列出的条目不变。`DELETE /v2/runtime/reasoning-efforts?generation_id=<id>` 清空所有临时值，附加 `profile=<id>` 仅清该链；仅重置备选时 PATCH 所选条目的 null。两种写入成功均返回完整快照。
+
+所有写请求必带目标世代。活动或等待中的 Turn 不阻塞更新；修改影响后续逻辑 Task，而不改变在途请求、重试、回退或补齐。失败的配置激活保留原覆盖，成功换代或 restart 清空；不写 TOML、不改变 `matches_current`。SDK `Agent.reasoning_effort_overrides()`、`update_reasoning_effort_overrides`（`EffortUpdate` 序列）和 `clear_reasoning_effort_overrides` 使用同一控制入口。
+
+过期写入返回 `409 runtime.generation_mismatch`（`details.active_generation_id`）；不支持写入返回 `409 runtime.effort_control_unavailable`。未绑定运行代沿用 `409 service.unavailable`。非法条目返回 `422 runtime.invalid_reasoning_effort`，`details.reason` 为 `unknown_profile`、`override_not_allowed`、`model_not_in_chain`、`invalid_effort` 或 `duplicate_entry`，附 profile 及相关 model_id；批内没有部分写入。缺少必填字段或空 PATCH 数组走标准请求格式校验。
+
 ## 结构化 Turn
 
 `POST /v2/requests` 创建独立根请求，已有活动或等待 Turn 时排队；text 中的斜杠命令保持普通文本，不进入终端解析器。

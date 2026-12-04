@@ -5,6 +5,8 @@ from .composition.assembly import AgentAssembly, AgentRuntime
 from .composition.builder import AgentBuilder, standard_agent
 from .errors import (
     AgentClosedError,
+    AgentEffortControlUnavailableError,
+    AgentGenerationMismatchError,
     AgentQueueFullError,
     AgentSDKError,
     AgentServiceStaleError,
@@ -19,6 +21,7 @@ from .handles import (
     RequestFailure, TurnHandle, TurnState, TurnResult, TurnSnapshot, TurnKind,
 )
 from tinysoul.kernel.jobs import JobSnapshot
+from tinysoul.llm.execution.effort import EffortOverrideError, EffortRejection, EffortUpdate
 from .requests import UserTurnRequest
 from tinysoul.plugins.reflection.models import (
     ReflectionRequest,
@@ -66,6 +69,11 @@ __all__ = [
     "ObservationSubscription",
     "ServiceRegistry",
     "AgentSDKError",
+    "AgentEffortControlUnavailableError",
+    "AgentGenerationMismatchError",
+    "EffortUpdate",
+    "EffortOverrideError",
+    "EffortRejection",
     "AgentServiceStaleError",
     "AgentServiceUnavailableError",
     "HomeService",

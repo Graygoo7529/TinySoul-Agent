@@ -9,6 +9,7 @@ from tinysoul.infra.json import JsonObject
 from tinysoul.infra.time import CalendarDay, CalendarDayError
 from tinysoul.kernel.interaction import QuestionAnswer
 from tinysoul.kernel.loop.interaction.inbox import InboxReceipt
+from tinysoul.llm.execution.effort import EffortOverrideError, EffortUpdate
 from tinysoul.plugins.reflection import (
     ReflectionRequest,
     ReflectionScope,
@@ -52,6 +53,25 @@ class EndpointRuntimeEngine:
             "latest_event_sequence": self._context.events.latest_sequence,
             "event_journal": self._context.events.journal_status(),
         }
+
+    def reasoning_efforts(self) -> JsonObject:
+        return self._context.services.reasoning_effort_overrides()
+
+    async def patch_reasoning_efforts(self, generation_id: str, updates: tuple[EffortUpdate, ...]) -> JsonObject:
+        try:
+            return await self._context.services.update_reasoning_effort_overrides(
+                updates, generation_id=generation_id
+            )
+        except EffortOverrideError as exc:
+            raise _effort_error(exc) from exc
+
+    async def clear_reasoning_efforts(self, generation_id: str, profile: str | None) -> JsonObject:
+        try:
+            return await self._context.services.clear_reasoning_effort_overrides(
+                generation_id=generation_id, profile=profile
+            )
+        except EffortOverrideError as exc:
+            raise _effort_error(exc) from exc
 
     async def restart(self) -> JsonObject:
         """Request host controlled Agent generation replacement."""
@@ -177,6 +197,15 @@ class EndpointRuntimeEngine:
             )
         snapshot = await self._context.services.stop_job(request_id, job_id)
         return snapshot.to_json()
+
+
+def _effort_error(error: EffortOverrideError) -> EndpointRequestError:
+    return EndpointRequestError(
+        status_code=422, code="runtime.invalid_reasoning_effort",
+        message="The requested reasoning effort update is invalid.",
+        details={"reason": error.reason.value, "profile": error.profile,
+                 **({"model_id": error.model_id} if error.model_id is not None else {})},
+    )
 
 
 def _parse_target_day(kind: str, target_day: str) -> CalendarDay | None:

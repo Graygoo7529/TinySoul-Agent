@@ -26,6 +26,7 @@ from tinysoul.kernel.registration import (
     ServiceRegistry,
 )
 from tinysoul.llm.config.types import LLMConfig, ProviderCredentialStatus
+from tinysoul.llm.execution.effort import ReasoningEffortControl
 from tinysoul.plugins.reflection import ReflectionEngine, ReflectionSettings
 from tinysoul.plugins.workspace import WorkspaceEngine
 
@@ -66,6 +67,7 @@ class AgentGeneration:
     jobs: JobControl
     agent_settings: AgentSettings
     reflection_settings: ReflectionSettings
+    effort_control: ReasoningEffortControl | None = None
     resources: AsyncResourceScope = field(default_factory=AsyncResourceScope)
     reflection_profiles: tuple[TurnProfile, ...] = ()
     plugin_generations: tuple[PluginGeneration, ...] = ()

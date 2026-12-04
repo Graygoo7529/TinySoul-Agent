@@ -70,6 +70,7 @@ from .context_window import (
     ModelContextPressureError,
     RequestTokenEstimator,
 )
+from .effort import ReasoningEffortControl, TaskModel
 from .model_chain import (
     Clock,
     LLMRouteState,
@@ -218,6 +219,7 @@ class LLMTaskRunner:
         self._models = models
         self._providers = providers
         self._tasks = tasks
+        self.effort_control = ReasoningEffortControl(tasks, models)
         self._interpreter = interpreter or ResponseInterpreter()
         self._capability_policy = capability_policy or CapabilityPolicy()
         self._call_validator = call_validator or TaskCallValidator()
@@ -294,7 +296,8 @@ class LLMTaskRunner:
     async def _run_cancellable_task(self, call: TaskCall) -> TaskResult:
         """One cancellation boundary covers provider I/O and every backoff."""
         _check_cancellation(call)
-        task = asyncio.create_task(self._run_task(call))
+        live = self.effort_control.for_profile(call.profile)
+        task = asyncio.create_task(self._run_task(call, live))
         try:
             while not task.done():
                 if call.cancellation is None:
@@ -317,12 +320,13 @@ class LLMTaskRunner:
                     continue
             raise
 
-    async def _run_task(self, call: TaskCall) -> TaskResult:
+    async def _run_task(self, call: TaskCall, live: dict[str, str]) -> TaskResult:
         try:
             _check_cancellation(call)
             task = self._tasks.get(call.profile)
+            models = self.effort_control.task_models(task, live)
             attempts = count(1)
-            first = await self._run_step(call, task, attempts)
+            first = await self._run_step(call, task, models, attempts)
             forced = call.tool_scope.selection.forced_name
             if (
                 not forced
@@ -349,6 +353,7 @@ class LLMTaskRunner:
                     settings=replace(call.settings, answer_format=AnswerFormat.NONE),
                 ),
                 task,
+                models,
                 attempts,
             )
             if second.failure is not None:
@@ -432,7 +437,7 @@ class LLMTaskRunner:
             ) from exc
 
     async def _run_step(
-        self, call: TaskCall, task: TaskSpec, attempts: count[int]
+        self, call: TaskCall, task: TaskSpec, models: dict[str, TaskModel], attempts: count[int]
     ) -> TaskResult:
         attempted_models: set[str] = set()
 
@@ -440,7 +445,7 @@ class LLMTaskRunner:
             prefer = model_id not in attempted_models
             attempted_models.add(model_id)
             return await self._run_model(
-                call, task, model_id, attempts, use_provider_preference=prefer
+                call, task, models[model_id], attempts, use_provider_preference=prefer
             )
 
         return await self._chain_runner.run(
@@ -486,13 +491,13 @@ class LLMTaskRunner:
         self,
         call: TaskCall,
         task: TaskSpec,
-        model_id: str,
+        selected: TaskModel,
         attempts: count[int],
         *,
         use_provider_preference: bool,
     ) -> TaskResult:
         _check_cancellation(call)
-        model = self._models.get(model_id)
+        model = selected.model
         settings = self._resolve_settings(call, task)
         answer_format = settings.answer_format
         if answer_format is None:
@@ -545,7 +550,7 @@ class LLMTaskRunner:
                 result = await self._try_provider(
                     call,
                     task,
-                    model,
+                    selected,
                     binding,
                     provider,
                     attempts,
@@ -594,7 +599,7 @@ class LLMTaskRunner:
         self,
         call: TaskCall,
         task: TaskSpec,
-        model: ModelSpec,
+        selected: TaskModel,
         binding: ModelProviderBinding,
         provider: ProviderAdapter,
         attempts: count[int],
@@ -605,6 +610,7 @@ class LLMTaskRunner:
         top_p: float | None,
         max_output_tokens: int | None,
     ) -> TaskResult:
+        model = selected.model
         for provider_attempt in range(
             1, task.chain.retry_policy.max_retries_per_provider + 2
         ):
@@ -658,6 +664,10 @@ class LLMTaskRunner:
                 ObservationLevel.VERBOSE,
                 "Starting provider attempt.",
                 {
+                    **({
+                        "reasoning_effort": model.reasoning_effort,
+                        "reasoning_effort_source": selected.source.value,
+                    } if model.reasoning_effort is not None else {}),
                     "profile": task.profile,
                     "model_id": model.id,
                     "provider_id": binding.provider_id,
@@ -790,12 +800,12 @@ class LLMTaskRunner:
         self,
         call: TaskCall,
         task: TaskSpec,
-        model_id: str,
+        selected: TaskModel,
         attempts: count[int],
         *,
         use_provider_preference: bool,
     ) -> TaskResult:
-        model = self._models.get(model_id)
+        model = selected.model
         payload: JsonObject = {
             "profile": task.profile,
             "model_id": model.id,
@@ -811,7 +821,7 @@ class LLMTaskRunner:
             result = await self._try_model(
                 call,
                 task,
-                model_id,
+                selected,
                 attempts,
                 use_provider_preference=use_provider_preference,
             )

@@ -12,8 +12,9 @@ from dataclasses import dataclass, replace
 from tinysoul.infra.config import ConfigError, reject_unknown_keys
 from tinysoul.infra.json import JsonObject, to_json_object
 
+from ..errors import LLMContractError
 from ..protocol.adapter_types import AdapterKind, ApiMode
-from ..protocol.models import AdapterOptions
+from ..protocol.models import AdapterOptions, ModelSpec
 
 
 @dataclass(frozen=True)
@@ -258,6 +259,31 @@ class AdapterSpec:
                 for branch in self.variants
             ],
         }
+
+
+def selectable_reasoning_efforts(model: ModelSpec) -> tuple[str, ...]:
+    """A candidate can constrain other selected options, not just effort itself."""
+    spec = adapter_spec(model.adapter)
+    options = model.adapter_options
+    result: list[str] = []
+    candidates = list(options.available_choices("reasoning_effort") or ())
+    # A choice rule may itself declare the only choices, conditional on effort.
+    for rule in options.choice_rules:
+        condition = rule["when"]
+        if isinstance(condition, Mapping):
+            effort = condition.get("reasoning_effort")
+            if isinstance(effort, str) and effort not in candidates:
+                candidates.append(effort)
+    for candidate in candidates:
+        if "\n" in candidate or "\r" in candidate:
+            continue
+        try:
+            replace(model, reasoning_effort=candidate)
+            spec.validate_options(options.values, key="adapter_options", reasoning_effort=candidate)
+        except (LLMContractError, ConfigError):
+            continue
+        result.append(candidate)
+    return tuple(result)
 
 
 def option(

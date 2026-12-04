@@ -1,4 +1,5 @@
 from __future__ import annotations
+import asyncio
 from dataclasses import dataclass, replace
 import pytest
 from tinysoul.llm.protocol.cache import PromptCache
@@ -9,6 +10,7 @@ from tinysoul.llm.protocol.messages import (
     UserMessage,
 )
 from tinysoul.llm.execution.model_chain import TaskSpecTable
+from tinysoul.llm.execution.effort import EffortUpdate
 from tinysoul.llm.protocol.routing import ModelChain, RetryPolicy, TaskSpec
 from tinysoul.llm.protocol.models import (
     AdapterOptions,
@@ -82,6 +84,59 @@ async def test_supplement_model_switch_keeps_raw_responses_and_both_logical_ids(
     assert result.raw_response and result.raw_response.model_id == "b"
     assert result.raw_response.tool_calls == (ToolCallRecord("id", forced.name, {}),)
     assert result.raw_response.usage.input_tokens is None
+
+
+async def test_logical_task_pins_effort_through_supplement_retry_and_fallback() -> None:
+    from tinysoul.llm.adapter import ProviderError, ProviderErrorKind
+
+    entered, release = asyncio.Event(), asyncio.Event()
+    other = _tool()
+    required = replace(other, name="select")
+
+    class Provider(FakeProvider):
+        async def invoke(self, request: ProviderRequest) -> RawResponse:
+            self.requests.append(request)
+            index = len(self.requests)
+            if index == 1:
+                entered.set()
+                await release.wait()
+            if index in (2, 3):
+                raise ProviderError("unavailable", kind=ProviderErrorKind.TRANSIENT)
+            tool = other if index == 1 else required
+            return RawResponse("", request.model.id, "fake", tool_calls=(ToolCallRecord("id", tool.name, {}),))
+
+    base = _models("a", "b")
+    models = ModelRegistry([
+        replace(base.get(m), capabilities=frozenset({ModelCapability.TEXT_INPUT, ModelCapability.TOOL_CALLING}),
+                reasoning_effort="high", adapter_options=AdapterOptions({"choices": {"reasoning_effort": ["none", "low", "high"]}}))
+        for m in ("a", "b")
+    ])
+    settings = CallSettings(answer_format=AnswerFormat.NONE, tool_use=ToolUse.REQUIRED)
+    primary = TaskSpec("primary", ModelChain("primary", ("a", "b")), settings,
+                       reasoning_efforts={"b": "low"}, allow_effort_override=True)
+    secondary = TaskSpec("other", ModelChain("other", ("b",)), settings)
+    provider = Provider("fake")
+    observations = RecordingObservations()
+    runner = LLMTaskRunner(models=models, tasks=TaskSpecTable([primary, secondary]),
+                           providers=ProviderRegistry([provider]), observations=observations)
+    call = TaskCall(profile="primary", messages=MessageStack.of(UserMessage.from_text("choose")),
+                    tool_scope=ToolScope((other, required), ToolSelection(forced_name=required.name)))
+    running = asyncio.create_task(runner.invoke(call))
+    try:
+        await asyncio.wait_for(entered.wait(), 3)
+        runner.effort_control.update([EffortUpdate("primary", m, "none") for m in ("a", "b")])
+    finally:
+        release.set()
+    assert (await running).status is TaskResultStatus.SUCCESS
+    assert (await runner.invoke(call)).status is TaskResultStatus.SUCCESS
+    assert (await runner.invoke(replace(call, profile="other"))).status is TaskResultStatus.SUCCESS
+    assert [(r.model.id, r.model.reasoning_effort) for r in provider.requests] == [
+        ("a", "high"), ("a", "high"), ("a", "high"), ("b", "low"), ("b", "none"), ("b", "high"),
+    ]
+    assert [e.payload["reasoning_effort_source"] for e in observations.events if e.name == "llm.provider.started"] == [
+        "model", "model", "model", "task", "runtime_override", "model",
+    ]
+    assert models.get("b").reasoning_effort == "high"
 
 
 def test_runner_reports_chain_head_capabilities_by_default() -> None:

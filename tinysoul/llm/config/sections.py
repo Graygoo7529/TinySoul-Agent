@@ -9,7 +9,7 @@ from tinysoul.infra.config import ConfigError, reject_unknown_keys
 from tinysoul.infra.network import parse_network
 from tinysoul.llm.protocol.routing import ModelChain, RetryPolicy, TaskSpec
 
-from ..adapter.catalog import adapter_spec
+from ..adapter.catalog import adapter_spec, selectable_reasoning_efforts
 from ..errors import LLMContractError
 from ..execution.model_chain import TaskSpecTable
 from ..execution.registry import ModelRegistry
@@ -371,6 +371,8 @@ class TaskConfigParser:
                 task_table,
                 {
                     "models",
+                    "reasoning_efforts",
+                    "allow_effort_override",
                     "required_capabilities",
                     "answer_format",
                     "tool_use",
@@ -402,6 +404,18 @@ class TaskConfigParser:
                         key=f"llm.tasks.{profile}.models",
                         value=model_id,
                     )
+            effort_key = f"llm.tasks.{profile}.reasoning_efforts"
+            efforts: dict[str, str] = {}
+            for model_id, effort in as_table(task_table.get("reasoning_efforts", {}), key=effort_key).items():
+                if model_id not in model_ids:
+                    raise ConfigError("Model is outside this task chain", key=f"{effort_key}.{model_id}")
+                choices = selectable_reasoning_efforts(models.get(model_id))
+                if not isinstance(effort, str) or effort not in choices:
+                    raise ConfigError(
+                        "Reasoning effort is not selectable", key=f"{effort_key}.{model_id}",
+                        value=effort, expected=" | ".join(choices),
+                    )
+                efforts[model_id] = effort
             required_capabilities = optional_capability_set(
                 task_table,
                 "required_capabilities",
@@ -421,6 +435,10 @@ class TaskConfigParser:
                 tasks.register(
                     TaskSpec(
                         profile=profile,
+                        reasoning_efforts=efforts,
+                        allow_effort_override=required_bool(
+                            task_table, "allow_effort_override", key=f"llm.tasks.{profile}"
+                        ) if "allow_effort_override" in task_table else False,
                         chain=self._parse_model_chain(
                             profile=profile,
                             model_ids=model_ids,

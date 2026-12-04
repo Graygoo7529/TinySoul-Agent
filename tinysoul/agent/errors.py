@@ -29,6 +29,16 @@ class AgentServiceStaleError(AgentSDKError):
     """The service's generation or CalendarDay no longer owns active resources."""
 
 
+class AgentGenerationMismatchError(AgentServiceStaleError):
+    def __init__(self, active_generation_id: str) -> None:
+        super().__init__("The target generation is no longer active")
+        self.active_generation_id = active_generation_id
+
+
+class AgentEffortControlUnavailableError(AgentSDKError):
+    """A host-provided LLM runner does not expose generation-owned effort control."""
+
+
 class AgentServiceUnavailableError(AgentSDKError):
     """Owner preparation failed during an SDK call, without requiring a Trap."""
 

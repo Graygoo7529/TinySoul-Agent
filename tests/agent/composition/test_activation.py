@@ -14,7 +14,7 @@ from tinysoul.gateway.endpoint import EndpointSettings
 from tinysoul.gateway.endpoint.host import mount_endpoint
 from tinysoul.gateway.endpoint.http import create_endpoint_app
 from tinysoul.infra.config import ConfigEnvironment
-from tinysoul.infra.json import to_json_object
+from tinysoul.infra.json import JsonObject, to_json_object
 from tinysoul.kernel.loop import LoopSettings, TurnSettings
 from tinysoul.llm.failures import LLMFailureKind
 from tinysoul.llm.protocol.tools import ToolCallRecord, ToolKind
@@ -31,6 +31,124 @@ from tests.agent.composition.support import (
 )
 
 pytestmark = pytest.mark.integration
+
+
+async def test_live_efforts_use_active_generation_while_waiting_and_reset_only_on_publication(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from tests.llm.execution.support import FakeProvider
+    from tinysoul.agent import Agent, EffortUpdate, UserTurnRequest
+    from tinysoul.gateway.endpoint.host import EndpointHost
+    from tinysoul.llm.adapter import ProviderRequest
+    from tinysoul.llm.adapter.registry import ProviderRegistry
+    from tinysoul.llm.protocol.responses import RawResponse
+
+    class AskingProvider(FakeProvider):
+        async def invoke(self, request: ProviderRequest) -> RawResponse:
+            call = (
+                ToolCallRecord("select", "select_action_domains", {"domains": ["core"]})
+                if request.tool_scope.selection.forced_name else
+                ToolCallRecord("ask", "core.ask", {"question": "Continue?"})
+            )
+            return RawResponse("", request.model.id, "test", tool_calls=(call,))
+
+    async def build_registry(*args, **kwargs):
+        return ProviderRegistry([AskingProvider("test")])
+
+    monkeypatch.setattr("tinysoul.agent.composition.builder.build_provider_registry", build_registry)
+    root = create_test_project(tmp_path / "project")
+    env = ConfigEnvironment.from_project_root(root, env={}, overrides={
+        "reflection.schedule.enabled": False, "workspace.watch.enabled": False,
+        "llm.models.test.adapter_options.choices.reasoning_effort": ["none", "low", "high"],
+    })
+    agent = await Agent.assemble(standard_agent(root).with_config_environment(env).build())
+    url = "/v2/runtime/reasoning-efforts"
+    first, second = "frame-phase1", "frame-phase2"
+    source = "project:configs/llm/tasks.toml"
+    host = EndpointHost(settings=EndpointSettings(token="x" * 32), available=lambda: agent.runtime.is_available)
+    endpoint = host.bind(agent.runtime)
+    try:
+        await agent.start()
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=create_endpoint_app(endpoint, endpoint.settings)),
+                                     base_url="http://test", headers={"Authorization": "Bearer " + "x" * 32}) as client:
+            changes: list[JsonObject] = [
+                {"op": "set", "source_id": source, "path": f"llm.tasks.{profile}.allow_effort_override", "value": True}
+                for profile in (first, second)
+            ]
+            changes.append({"op": "set", "source_id": source, "path": f"llm.tasks.{first}.reasoning_efforts",
+                            "value": {"test": "low"}})
+            (await client.post("/v2/config/apply", json={"operations": changes})).raise_for_status()
+            preset = (await client.post("/v2/config/presets", json={"name": "Test"})).raise_for_status().json()
+            before = (await client.get(url)).raise_for_status().json()
+            gen = before["generation_id"]
+            assert before == agent.reasoning_effort_overrides()
+            assert before["supported"] and before["choices"] == {"test": ["none", "low", "high"]}
+            files = {p: p.read_bytes() for p in (root / "configs").rglob("*") if p.is_file()}
+
+            async def patch(*items, generation=gen):
+                return await client.patch(url, json={"generation_id": generation, "overrides": list(items)})
+
+            def entry(profile, effort, model="test"):
+                return {"profile": profile, "model_id": model, "effort": effort}
+
+            turn = await agent.submit_turn(UserTurnRequest("Ask a question"))
+            async with asyncio.timeout(8):
+                while turn.question is None:
+                    assert not turn.done
+                    await asyncio.sleep(0.01)
+            changed = (await patch(entry(first, "none"), entry(second, "high"))).raise_for_status().json()
+            assert changed["overrides"] == {first: {"test": "none"}, second: {"test": "high"}}
+            for invalid, reason in [
+                (entry(first, "low"), "duplicate_entry"), (entry(second, "bogus"), "invalid_effort"),
+                (entry("missing", None), "unknown_profile"), (entry("llm-action", "low"), "override_not_allowed"),
+                (entry(first, "low", "absent"), "model_not_in_chain"),
+            ]:
+                failure = await patch(entry(first, None), invalid)
+                assert failure.status_code == 422 and failure.json()["error"]["details"]["reason"] == reason
+                assert agent.reasoning_effort_overrides() == changed
+            assert (await client.patch(url, json={"overrides": [entry(first, None)]})).status_code == 422
+            assert (await client.delete(url)).status_code == 422
+            active = (await client.get("/v2/config?view=active")).raise_for_status().json()
+            assert active["runtime"]["llm"]["reasoning_effort_overrides"] == changed["overrides"]
+            assert "llm" not in (await client.get("/v2/status")).json()["runtime"]
+            assert (await client.get(f"/v2/config/presets/{preset['id']}")).json()["matches_current"]
+            assert all(p.read_bytes() == content for p, content in files.items())
+            assert (await patch(entry(first, "low"))).json()["overrides"] == {second: {"test": "high"}}
+            assert (await client.delete(url, params={"generation_id": gen, "profile": second})).json()["overrides"] == {}
+            (await patch(entry(first, "high"))).raise_for_status()
+            assert await agent.cancel_request(turn.request_id)
+            await asyncio.wait_for(turn.wait(), 5)
+
+            with monkeypatch.context() as scoped:
+                async def fail(self, *, scope):
+                    raise RuntimeException(reason=RUNTIME_STARTUP_FAILED, message="test preflight failure")
+                scoped.setattr(AgentDayCoordinator, "preflight", fail)
+                assert (await client.post("/v2/config/reload")).status_code == 500
+            assert agent.reasoning_effort_overrides()["overrides"] == {first: {"test": "high"}}
+            # Saving a different static baseline affects preset comparison, not the active override.
+            baseline_key = f"llm.tasks.{first}.reasoning_efforts"
+            (await client.patch("/v2/config", json={"operations": [
+                {"op": "delete", "source_id": source, "path": baseline_key}
+            ]})).raise_for_status()
+            assert not (await client.get(f"/v2/config/presets/{preset['id']}")).json()["matches_current"]
+            assert agent.reasoning_effort_overrides()["overrides"] == {first: {"test": "high"}}
+            (await client.post("/v2/config/apply", json={"preset_id": preset["id"]})).raise_for_status()
+            new = (await client.get(url)).json()
+            assert new["generation_id"] != gen and new["overrides"] == {}
+            restored = (await client.get("/v2/config?view=active")).json()["fields"]
+            assert restored[baseline_key]["value"] == {"test": "low"}
+            for stale in (await patch(entry(first, "high")), await client.delete(url, params={"generation_id": gen})):
+                assert stale.status_code == 409
+                assert stale.json()["error"]["code"] == "runtime.generation_mismatch"
+                assert stale.json()["error"]["details"]["active_generation_id"] == new["generation_id"]
+            await agent.update_reasoning_effort_overrides(
+                [EffortUpdate(first, "test", "none")], generation_id=new["generation_id"]
+            )
+            assert (await client.get(url)).json()["overrides"] == {first: {"test": "none"}}
+            await agent.restart()
+            assert agent.reasoning_effort_overrides()["overrides"] == {}
+    finally:
+        await agent.shutdown()
 
 
 async def test_context_layout_tracks_publication_not_saved_or_failed_candidates(

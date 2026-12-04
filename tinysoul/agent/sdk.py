@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
@@ -17,6 +17,7 @@ from tinysoul.kernel.interaction import QuestionAnswer
 from tinysoul.kernel.jobs import JobSnapshot
 from tinysoul.kernel.loop.interaction.inbox import InboxLimits, InboxReceipt
 from tinysoul.kernel.registration import ServiceRegistry
+from tinysoul.llm.execution.effort import EffortUpdate
 from tinysoul.plugins.reflection.models import ReflectionRequest
 from tinysoul.runtime.events import EnvironmentEvent, EventReceipt
 from tinysoul.runtime.sources import SourceStatus
@@ -273,6 +274,23 @@ class Agent:
 
     def runtime_status(self) -> JsonObject:
         return self._running_runtime().service_access.runtime_status()
+
+    def reasoning_effort_overrides(self) -> JsonObject:
+        return self._running_runtime().service_access.reasoning_effort_overrides()
+
+    async def update_reasoning_effort_overrides(
+        self, updates: Sequence[EffortUpdate], *, generation_id: str
+    ) -> JsonObject:
+        return await self._running_runtime().service_access.update_reasoning_effort_overrides(
+            updates, generation_id=generation_id
+        )
+
+    async def clear_reasoning_effort_overrides(
+        self, *, generation_id: str, profile: str | None = None
+    ) -> JsonObject:
+        return await self._running_runtime().service_access.clear_reasoning_effort_overrides(
+            generation_id=generation_id, profile=profile
+        )
 
     def turn_jobs(self, request_id: str) -> tuple[JobSnapshot, ...] | None:
         return self._running_runtime().service_access.turn_jobs(request_id)

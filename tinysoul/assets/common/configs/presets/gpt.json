@@ -8,6 +8,7 @@
     "values": {
       "llm.tasks": {
         "frame-phase1": {
+          "allow_effort_override": true,
           "models": ["gpt-luna"],
           "required_capabilities": ["text_input"],
           "answer_format": "json_object",
@@ -23,6 +24,7 @@
           "prefer_successful_model_seconds": 600
         },
         "frame-phase2": {
+          "allow_effort_override": true,
           "models": ["gpt-sol"],
           "required_capabilities": ["text_input"],
           "answer_format": "json_object",
@@ -38,6 +40,7 @@
           "prefer_successful_model_seconds": 600
         },
         "llm-action": {
+          "allow_effort_override": true,
           "models": ["gpt-sol"],
           "required_capabilities": ["text_input"],
           "answer_format": "json_object",
@@ -61,5 +64,5 @@
     "include_budgets": false
   },
   "created_at": "2026-12-01T03:14:51+00:00",
-  "updated_at": "2026-12-02T01:46:33+00:00"
+  "updated_at": "2026-12-03T15:58:00+00:00"
 }

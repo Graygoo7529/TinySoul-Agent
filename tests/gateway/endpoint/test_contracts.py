@@ -42,6 +42,7 @@ from tinysoul.runtime import ObservationLevel
 ROOT = Path(__file__).parents[3] / "docs" / "endpoint" / "contracts"
 CONTRACT_MODELS: dict[str, type[BaseModel]] = {
     "runtime-status": responses.RuntimeStatusResponse,
+    "reasoning-efforts": responses.ReasoningEffortsResponse,
     "command-receipt": responses.CommandReceiptResponse,
     "context-overview": responses.ContextOverviewResponse,
     "session-context-overview": responses.SessionContextOverviewResponse,
@@ -66,6 +67,7 @@ CONTRACT_MODELS: dict[str, type[BaseModel]] = {
 }
 EXAMPLE_SCHEMAS = {
     "runtime-status": "runtime-status",
+    "reasoning-efforts": "reasoning-efforts",
     "context-overview": "context-overview",
     "session-context-overview": "session-context-overview",
     "config-context": "context-layout",
@@ -278,6 +280,13 @@ async def collect_contract_responses(root: Path) -> dict[str, JsonObject]:
                 "/v2/presentation/configs/interface"
             )
             samples["presentation-assets"] = await get("/v2/presentation/assets")
+            samples["reasoning-efforts"] = await get("/v2/runtime/reasoning-efforts")
+            assert samples["reasoning-efforts"]["supported"] is False  # injected _ContractLLM
+            denied = await client.patch("/v2/runtime/reasoning-efforts", json={
+                "generation_id": samples["reasoning-efforts"]["generation_id"],
+                "overrides": [{"profile": "frame-phase1", "model_id": "test", "effort": "high"}],
+            })
+            assert denied.status_code == 409 and denied.json()["error"]["code"] == "runtime.effort_control_unavailable"
 
             applied = await post(
                 "/v2/config/apply",

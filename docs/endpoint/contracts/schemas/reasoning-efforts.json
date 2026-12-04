@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": true,
+  "properties": {
+    "choices": {
+      "additionalProperties": {"items": {"type": "string"}, "type": "array"},
+      "title": "Choices",
+      "type": "object"
+    },
+    "generation_id": {"title": "Generation Id", "type": "string"},
+    "overrides": {
+      "additionalProperties": {"additionalProperties": {"type": "string"}, "type": "object"},
+      "title": "Overrides",
+      "type": "object"
+    },
+    "supported": {"title": "Supported", "type": "boolean"}
+  },
+  "required": ["generation_id", "supported", "choices", "overrides"],
+  "title": "ReasoningEffortsResponse",
+  "type": "object"
+}

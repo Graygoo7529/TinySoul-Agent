@@ -1,4 +1,5 @@
 [llm.tasks.frame-phase1]
+allow_effort_override = true
 models = ["deepseek-flash"]
 required_capabilities = ["text_input"]
 # Profile defaults only.
@@ -18,6 +19,7 @@ prefer_successful_provider_seconds = 600
 prefer_successful_model_seconds = 600
 
 [llm.tasks.frame-phase2]
+allow_effort_override = true
 models = ["deepseek-flash"]
 required_capabilities = ["text_input"]
 answer_format = "json_object"
@@ -33,6 +35,7 @@ prefer_successful_provider_seconds = 600
 prefer_successful_model_seconds = 600
 
 [llm.tasks.llm-action]
+allow_effort_override = true
 models = ["deepseek-flash"]
 required_capabilities = ["text_input"]
 answer_format = "json_object"

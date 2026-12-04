@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator, Callable
+from collections.abc import AsyncGenerator, Callable, Sequence
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 
 from tinysoul.infra.concurrency import JoinedOperations
-from tinysoul.infra.json import JsonObject, JsonValue
+from tinysoul.infra.json import JsonObject, JsonValue, to_json_object
 from tinysoul.infra.paging import PageOptions
 from tinysoul.infra.references import (
     ReferenceError,
@@ -28,6 +28,7 @@ from tinysoul.kernel.jobs.failures import JobError, JobRequestError
 from tinysoul.kernel.loop.assembly import TurnProfile
 from tinysoul.kernel.loop.turn import TurnOutcome
 from tinysoul.kernel.registration import ServiceLifetime, ServiceRegistry
+from tinysoul.llm.execution.effort import EffortUpdate, ReasoningEffortControl
 from tinysoul.plugins.capabilities.expand.engine import ExpandEngine
 from tinysoul.plugins.capabilities.subagent.engine import SubagentEngine
 from tinysoul.plugins.home.engine import AgentHomeEngine
@@ -51,6 +52,8 @@ from .dispatch.scheduler import RootScheduler
 from .errors import (
     AgentClosedError,
     AgentContractError,
+    AgentEffortControlUnavailableError,
+    AgentGenerationMismatchError,
     AgentServiceStaleError,
     AgentServiceUnavailableError,
     AgentTurnUnavailableError,
@@ -157,6 +160,48 @@ class AgentRuntimeServices:
 
         return ServiceScope(lease)
 
+    @staticmethod
+    def _effort_state(control: ReasoningEffortControl | None, generation_id: str) -> JsonObject:
+        return to_json_object({
+            "generation_id": generation_id,
+            "supported": control is not None,
+            "choices": control.choices() if control else {},
+            "overrides": control.overrides() if control else {},
+        })
+
+    def reasoning_effort_overrides(self) -> JsonObject:
+        self._require_open()
+        snapshot = self._handle.snapshot()
+        return self._effort_state(snapshot.generation.effort_control, snapshot.generation_id)
+
+    @asynccontextmanager
+    async def _effort_lease(self, generation_id: str) -> AsyncGenerator[ReasoningEffortControl]:
+        self._require_open()
+        try:
+            async with self._handle.read() as generation:
+                self._require_open()
+                if generation_id != self._handle.generation_id:
+                    raise AgentGenerationMismatchError(self._handle.generation_id)
+                if generation.effort_control is None:
+                    raise AgentEffortControlUnavailableError("Live effort control is unavailable")
+                yield generation.effort_control
+        except RuntimeGenerationError as exc:
+            raise AgentClosedError("Agent services are closed") from exc
+
+    async def update_reasoning_effort_overrides(
+        self, updates: Sequence[EffortUpdate], *, generation_id: str
+    ) -> JsonObject:
+        async with self._effort_lease(generation_id) as control:
+            control.update(updates)
+            return self._effort_state(control, generation_id)
+
+    async def clear_reasoning_effort_overrides(
+        self, *, generation_id: str, profile: str | None = None
+    ) -> JsonObject:
+        async with self._effort_lease(generation_id) as control:
+            control.clear(profile)
+            return self._effort_state(control, generation_id)
+
     def runtime_status(self, *, credentials: bool = False) -> JsonObject:
         self._require_open()
         snapshot = self._handle.snapshot()
@@ -183,7 +228,11 @@ class AgentRuntimeServices:
             ],
         }
         if credentials:
+            efforts = self._effort_state(snapshot.generation.effort_control, snapshot.generation_id)
             result["llm"] = {
+                "reasoning_effort_control": efforts["supported"],
+                "reasoning_effort_choices": efforts["choices"],
+                "reasoning_effort_overrides": efforts["overrides"],
                 "providers": [
                     {
                         "id": item.provider_id,

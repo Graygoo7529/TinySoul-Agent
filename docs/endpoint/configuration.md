@@ -130,6 +130,10 @@ Web/Resource 的启用能力在候选世代构建时检查本机依赖与所需�
 
 `GET/POST /v2/config/presets`、`GET/PUT/DELETE /v2/config/presets/{id}` 管理运行方案，方案记录存于 `configs/presets/`。
 
+任务配置 `llm.tasks.<profile>.reasoning_efforts` 为可选对象，如 `{ "deepseek-flash": "low" }`。按整个对象 set / delete，只能引用 `models` 中的 ID 和该模型在当前选项下可用的档位；模型删改或重命名时应同批修正映射，不按数组下标绑定。缺失条目沿用模型强度。`allow_effort_override` 为布尔值，缺失时 false，仅控制临时写入，不影响基准。两项随完整任务 profile 捕获/恢复。两套新项目模板及四个预装方案的三个任务已开启；已有项目不会被升级程序改写。
+
+`GET /v2/config` 的 `runtime.llm` 还包含当前代的 `reasoning_effort_control`（是否支持）、`reasoning_effort_choices`（模型 → 合法候选）、`reasoning_effort_overrides`（profile → 模型 → 临时值），不属于 saved/active 文件差异。用 active 字段组合滑块前，确认其 `generation_id` 与 `runtime.generation_id` 一致；不一致时重新读取。详见[运行态强度控制](runtime.md#运行态推理强度)。
+
 - 创建请求为 `name, description?, include_budgets=true`。从当前配置文件捕获，不接收来源选择或草稿操作；保存方案只写方案文件。
 - PUT 默认只修改名称/说明；提供 `capture: {include_budgets: true|false}` 时从当前配置重新保存定义。DELETE 只删除方案文件。
 - 列表返回 `presets` 数组，摘要包含 `id/name/description/included_scopes/matches_current/validation_issues/created_at/updated_at/schema_version`；详情另含 `definition` 和可用时的 `changes`。

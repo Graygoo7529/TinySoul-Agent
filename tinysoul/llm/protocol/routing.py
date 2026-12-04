@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import StrEnum
+from types import MappingProxyType
 from typing import TypeVar
 
 from ..errors import LLMContractError
@@ -116,6 +118,8 @@ class TaskSpec:
     profile: str
     chain: ModelChain
     settings: CallSettings = field(default_factory=CallSettings)
+    reasoning_efforts: Mapping[str, str] = field(default_factory=dict)
+    allow_effort_override: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.profile, str) or not self.profile:
@@ -126,3 +130,12 @@ class TaskSpec:
             raise LLMContractError("TaskSpec.profile must match ModelChain.profile")
         if not isinstance(self.settings, CallSettings):
             raise LLMContractError("TaskSpec.settings must be CallSettings")
+        if type(self.allow_effort_override) is not bool:
+            raise LLMContractError("allow_effort_override must be boolean")
+        if not isinstance(self.reasoning_efforts, Mapping) or any(
+            model_id not in self.chain.model_ids or not isinstance(effort, str)
+            or not effort.strip() or "\n" in effort or "\r" in effort
+            for model_id, effort in self.reasoning_efforts.items()
+        ):
+            raise LLMContractError("Task reasoning efforts require chain model IDs and single-line values")
+        object.__setattr__(self, "reasoning_efforts", MappingProxyType(dict(self.reasoning_efforts)))

@@ -48,6 +48,19 @@ class ConfigPatchRequest(BaseModel):
     operations: list[ConfigMutationRequest] = Field(min_length=1)
 
 
+class ReasoningEffortEntry(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    profile: str = Field(min_length=1)
+    model_id: str = Field(min_length=1)
+    effort: str | None
+
+
+class ReasoningEffortPatch(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    generation_id: str = Field(min_length=1)
+    overrides: list[ReasoningEffortEntry] = Field(min_length=1)
+
+
 class ModelCapabilityLookupRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

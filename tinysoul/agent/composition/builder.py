@@ -502,6 +502,7 @@ class AgentBuilder:
         plugin_generations: tuple[PluginGeneration, ...] = ()
         try:
             llm = self._llm
+            effort_control = None
             if llm is None:
                 owned_llm = await self._build_llm(
                     plan.llm,
@@ -514,6 +515,7 @@ class AgentBuilder:
                 )
                 resources.register("llm", owned_llm.close)
                 llm = owned_llm
+                effort_control = owned_llm.effort_control
             model_services = ModelServices(
                 plan.infra.model_services, env=config.runtime_env, network=plan.network
             )
@@ -707,6 +709,7 @@ class AgentBuilder:
                 ) from exc
             day.bind_sources(sources)
             return AgentGeneration(
+                effort_control=effort_control,
                 jobs=jobs,
                 sources=sources,
                 config=config,

@@ -5,6 +5,7 @@ from typing import cast
 import pytest
 
 from tinysoul.infra.config import ConfigError
+from tinysoul.llm.adapter.catalog import selectable_reasoning_efforts
 from tinysoul.llm.adapter.factory import build_provider_registry
 from tinysoul.llm.config.loader import LLMConfigParser, ProviderCredentialState
 from tinysoul.llm.protocol.adapter_types import AdapterKind
@@ -416,6 +417,55 @@ def test_model_choice_rules_intersect_selected_values(
     else:
         with pytest.raises(ConfigError, match="not available"):
             LLMConfigParser().parse(tree)
+
+
+def test_chain_efforts_validate_candidate_against_other_selected_options() -> None:
+    tree = _tree(
+        providers={"proxy": {**_provider(), "endpoints": {
+            "anthropic-messages": {"base_url": "https://example.test"},
+        }}},
+        model={
+            "adapter": "anthropic-messages",
+            "providers": [{"provider": "proxy", "provider_model": "remote"}],
+            "adapter_options": {
+                "thinking": "adaptive", "thinking_display": "summarized",
+                "choices": {"reasoning_effort": ["low", "high", "max"]},
+                "choice_rules": [{"when": {"reasoning_effort": "high"},
+                                  "choices": {"thinking_display": ["omitted"]}}],
+            },
+        },
+    )
+    task = cast(dict[str, dict[str, object]], tree["tasks"])["framework"]
+    task["reasoning_efforts"] = {"model": "low"}
+    parsed = LLMConfigParser().parse(tree)
+    assert selectable_reasoning_efforts(parsed.models.get("model")) == ("low", "max")
+    spec = parsed.tasks.get("framework")
+    assert not spec.allow_effort_override and spec.reasoning_efforts == {"model": "low"}
+    for field, value, suffix in (
+        ("allow_effort_override", 1, "allow_effort_override"),
+        ("reasoning_efforts", [], "reasoning_efforts"),
+        ("reasoning_efforts", {"model": "high"}, "reasoning_efforts.model"),
+        ("reasoning_efforts", {"model": 3}, "reasoning_efforts.model"),
+        ("reasoning_efforts", {"other": "low"}, "reasoning_efforts.other"),
+    ):
+        with pytest.raises(ConfigError) as error:
+            LLMConfigParser().parse({**tree, "tasks": {"framework": {**task, field: value}}})
+        assert error.value.key == f"llm.tasks.framework.{suffix}"
+
+
+def test_google_budget_model_has_no_selectable_efforts() -> None:
+    tree = _tree(
+        providers={"proxy": {**_provider(), "endpoints": {
+            "google-generate-content": {"base_url": "https://example.test"},
+        }}},
+        model={
+            "adapter": "google-generate-content",
+            "providers": [{"provider": "proxy", "provider_model": "remote"}],
+            "adapter_options": {"thinking_budget_tokens": 256,
+                                "choices": {"reasoning_effort": ["low", "high"]}},
+        },
+    )
+    assert selectable_reasoning_efforts(LLMConfigParser().parse(tree).models.get("model")) == ()
 
 
 def _provider() -> dict[str, object]:

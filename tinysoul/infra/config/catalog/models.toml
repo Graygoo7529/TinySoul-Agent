@@ -455,6 +455,23 @@ value_kind = "reference_list"
 reference = { collection = "llm.models", multiple = true }
 
 [[field]]
+path = "llm.tasks.*.allow_effort_override"
+surface = "task_chains"
+group = "task_chains.models"
+title = "Allow Live Effort Override"
+description = "Allow temporary changes to reasoning effort for this task's models."
+value_kind = "boolean"
+
+[[field]]
+path = "llm.tasks.*.reasoning_efforts"
+surface = "task_chains"
+group = "task_chains.models"
+title = "Chain Reasoning Efforts"
+description = "Baseline effort by model ID; unlisted models use their own default."
+value_kind = "object"
+importance = "advanced"
+
+[[field]]
 path = "llm.tasks.*.required_capabilities"
 surface = "task_chains"
 group = "task_chains.models"
