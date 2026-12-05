@@ -28,8 +28,10 @@ def test_presentation_works_without_agent_binding_and_preserves_values(
             json={
                 "changes": {
                     "locale": "en-US",
-                    "theme": "dark",
+                    "theme": "light",
                     "component_style": "luminous",
+                    "font_prose": "inherit",
+                    "paragraph_spacing": 0.9,
                 }
             },
         )
@@ -38,16 +40,22 @@ def test_presentation_works_without_agent_binding_and_preserves_values(
             response.text, strict=True
         )
         assert parsed.exists
-        assert parsed.values.theme == "dark"
+        assert parsed.values.theme == "light"
         assert parsed.values.locale == "en-US"
         assert parsed.values.component_style == "luminous"
+        assert parsed.values.font_prose == "inherit"
+        assert parsed.values.paragraph_spacing == 0.9
+        assert parsed.defaults.theme == "dark"
         assert parsed.defaults.component_style == "etched"
+        assert parsed.defaults.font_prose == "noto_serif"
+        assert parsed.defaults.paragraph_spacing == 0.75
         assert (tmp_path / "presentation/configs/interface.toml").is_file()
         second = client.patch(
             path, headers=_auth(), json={"changes": {"font_size": 16}}
         )
-        assert second.json()["values"]["theme"] == "dark"
+        assert second.json()["values"]["theme"] == "light"
         assert second.json()["values"]["component_style"] == "luminous"
+        assert second.json()["values"]["font_prose"] == "inherit"
         assert client.get(path, headers=_auth()).json()["values"]["font_size"] == 16
         assert (
             client.get("/v2/presentation/configs/unknown", headers=_auth()).status_code
@@ -58,6 +66,11 @@ def test_presentation_works_without_agent_binding_and_preserves_values(
             {"theme": None},
             {"component_style": "neon"},
             {"component_style": None},
+            {"font_prose": "comic"},
+            {"font_prose": None},
+            {"paragraph_spacing": 0.1},
+            {"paragraph_spacing": 2.0},
+            {"paragraph_spacing": True},
             {"font_size": True},
             {"font_size": 30},
             {"unknown": 1},

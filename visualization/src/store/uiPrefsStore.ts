@@ -7,6 +7,7 @@ export type ThemeMode = InterfaceSettings["theme"];
 export type ComponentStyleChoice = InterfaceSettings["component_style"];
 export type LocaleChoice = InterfaceSettings["locale"];
 export type SansFontChoice = InterfaceSettings["font_sans"];
+export type ProseFontChoice = InterfaceSettings["font_prose"];
 export type MonoFontChoice = InterfaceSettings["font_mono"];
 export type DensityChoice = InterfaceSettings["density"];
 
@@ -15,9 +16,11 @@ export interface UiPrefs {
   theme: ThemeMode;
   componentStyle: ComponentStyleChoice;
   fontSans: SansFontChoice;
+  fontProse: ProseFontChoice;
   fontMono: MonoFontChoice;
   fontSize: number;
   lineHeight: number;
+  paragraphSpacing: number;
   density: DensityChoice;
   reducedMotion: boolean;
 }
@@ -25,17 +28,20 @@ export interface UiPrefs {
 /** Rendering defaults before connecting; never automatically uploaded. */
 export const UI_PREFS_DEFAULTS: UiPrefs = {
   locale: "zh-CN",
-  theme: "light",
+  theme: "dark",
   componentStyle: "etched",
   fontSans: "inter",
+  fontProse: "noto_serif",
   fontMono: "jetbrains",
   fontSize: 14,
-  lineHeight: 1.5,
+  lineHeight: 1.68,
+  paragraphSpacing: 0.75,
   density: "comfortable",
   reducedMotion: false,
 };
 export const FONT_SIZE_RANGE = { min: 12, max: 18 } as const;
-export const LINE_HEIGHT_RANGE = { min: 1.3, max: 1.9 } as const;
+export const LINE_HEIGHT_RANGE = { min: 1.3, max: 2.0 } as const;
+export const PARAGRAPH_SPACING_RANGE = { min: 0.25, max: 1.4 } as const;
 
 export interface UiPrefsState {
   saved: UiPrefs;
@@ -71,9 +77,11 @@ export function prefsFromApi(values: InterfaceSettings): UiPrefs {
     theme: values.theme,
     componentStyle: values.component_style ?? "etched",
     fontSans: values.font_sans,
+    fontProse: values.font_prose ?? "noto_serif",
     fontMono: values.font_mono,
     fontSize: values.font_size,
     lineHeight: values.line_height,
+    paragraphSpacing: values.paragraph_spacing ?? 0.75,
     density: values.density,
     reducedMotion: values.reduced_motion,
   };
@@ -85,9 +93,11 @@ export function prefsPatchToApi(patch: Partial<UiPrefs>): Partial<InterfaceSetti
     ...(patch.theme !== undefined && { theme: patch.theme }),
     ...(patch.componentStyle !== undefined && { component_style: patch.componentStyle }),
     ...(patch.fontSans !== undefined && { font_sans: patch.fontSans }),
+    ...(patch.fontProse !== undefined && { font_prose: patch.fontProse }),
     ...(patch.fontMono !== undefined && { font_mono: patch.fontMono }),
     ...(patch.fontSize !== undefined && { font_size: patch.fontSize }),
     ...(patch.lineHeight !== undefined && { line_height: patch.lineHeight }),
+    ...(patch.paragraphSpacing !== undefined && { paragraph_spacing: patch.paragraphSpacing }),
     ...(patch.density !== undefined && { density: patch.density }),
     ...(patch.reducedMotion !== undefined && { reduced_motion: patch.reducedMotion }),
   };
@@ -102,13 +112,22 @@ const SANS_STACKS: Record<SansFontChoice, string> = {
     '"Inter Variable", "Inter", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
   system:
     'system-ui, -apple-system, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif',
+  noto_serif:
+    '"Noto Serif SC", Georgia, "Songti SC", "STSong", "SimSun", serif',
   serif: 'Georgia, "Times New Roman", "Songti SC", "SimSun", serif',
+};
+
+const PROSE_STACKS: Record<Exclude<ProseFontChoice, "inherit">, string> = {
+  noto_serif: SANS_STACKS.noto_serif,
+  inter: SANS_STACKS.inter,
+  system: SANS_STACKS.system,
+  serif: SANS_STACKS.serif,
 };
 
 const MONO_STACKS: Record<MonoFontChoice, string> = {
   jetbrains:
     '"JetBrains Mono Variable", "JetBrains Mono", "Cascadia Code", Consolas, monospace',
-  system: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+  system: "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
   cascadia: '"Cascadia Code", ui-monospace, Consolas, monospace',
 };
 
@@ -123,8 +142,8 @@ export const REDUCED_MOTION_CLASS = "ui-reduced-motion";
 
 /**
  * Push the preferences onto the document: CSS custom properties consumed by
- * the trailing section of index.css, plus the reduced-motion class (motion
- * components additionally read MotionConfig in App).
+ * index.css (separating UI controls from document/prose typography, line height,
+ * and paragraph spacing), plus reduced-motion and component style attributes.
  */
 export function applyUiPrefsToDocument(
   prefs: UiPrefs,
@@ -137,15 +156,25 @@ export function applyUiPrefsToDocument(
 ): void {
   const element =
     target ?? (document.documentElement as HTMLElement);
+  const resolvedProseKey =
+    prefs.fontProse === "inherit" ? prefs.fontSans : prefs.fontProse;
+  const proseStack =
+    prefs.fontProse === "inherit"
+      ? SANS_STACKS[prefs.fontSans]
+      : PROSE_STACKS[prefs.fontProse];
   element.style.setProperty("--font-sans", SANS_STACKS[prefs.fontSans]);
+  element.style.setProperty("--font-prose", proseStack);
   element.style.setProperty("--font-mono", MONO_STACKS[prefs.fontMono]);
   element.style.setProperty("--ui-font-size", `${prefs.fontSize}px`);
-  element.style.setProperty("--ui-line-height", String(prefs.lineHeight));
+  element.style.setProperty("--prose-line-height", String(prefs.lineHeight));
+  element.style.setProperty("--prose-paragraph-gap", `${prefs.paragraphSpacing}em`);
   element.style.setProperty("--ui-density", String(DENSITY_SCALE[prefs.density]));
   element.classList.toggle(REDUCED_MOTION_CLASS, prefs.reducedMotion);
   if (element.setAttribute !== undefined) {
     element.setAttribute("data-ui-style", prefs.componentStyle);
+    element.setAttribute("data-prose-font", resolvedProseKey);
   } else if (element.dataset !== undefined) {
     element.dataset.uiStyle = prefs.componentStyle;
+    element.dataset.proseFont = resolvedProseKey;
   }
 }

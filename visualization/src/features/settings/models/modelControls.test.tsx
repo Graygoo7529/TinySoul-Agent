@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 /**
- * OrderableRow drag contract: only the grip starts a reorder drag, the drop
- * indicator is an insertion edge (before/after) on the target row, stale
- * edges clear when the drag ends anywhere, and foreign drags are rejected.
+ * OrderableRow pointer-capture reorder contract: only the grip initiates a
+ * reorder drag, sibling slots displace live as the pointer crosses midpoints,
+ * releasing without crossing a midpoint is a no-op, Escape / pointercancel
+ * aborts cleanly without committing, and keyboard ArrowUp/ArrowDown on the
+ * grip moves one step.
  */
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -12,52 +14,46 @@ import { OptionalNumberInput, OrderableRow } from "./modelControls";
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 
-const MIME = "application/x-tinysoul-reorder";
-
-function dragEvent(
+function pointer(
   type: string,
-  init: { data?: Record<string, string>; types?: string[]; clientY?: number } = {},
+  init: { clientY?: number; pointerId?: number; button?: number } = {},
 ): Event {
-  const store = new Map(Object.entries(init.data ?? {}));
   const event = new Event(type, { bubbles: true, cancelable: true });
   Object.assign(event, {
     clientY: init.clientY ?? 0,
-    dataTransfer: {
-      get types() {
-        return [...store.keys(), ...(init.types ?? [])];
-      },
-      getData: (mime: string) => store.get(mime) ?? "",
-      setData: (mime: string, value: string) => void store.set(mime, value),
-      effectAllowed: "",
-      dropEffect: "",
-    },
+    pointerId: init.pointerId ?? 1,
+    button: init.button ?? 0,
   });
   return event;
 }
 
-describe("OrderableRow drag", () => {
+describe("OrderableRow pointer-capture reorder", () => {
   let host: HTMLDivElement;
   let root: Root;
-  let onDrop: ReturnType<typeof vi.fn<(source: number) => void>>;
+  let moves: Array<{ from: number; to: number }>;
 
   beforeEach(async () => {
     host = document.createElement("div");
     document.body.appendChild(host);
     root = createRoot(host);
-    onDrop = vi.fn<(source: number) => void>();
+    moves = [];
     await act(async () => {
       root.render(
-        <OrderableRow
-          index={1}
-          count={3}
-          disabled={false}
-          onMove={() => undefined}
-          onDrop={onDrop}
-          onRemove={null}
-          ariaLabel="Row 2"
-        >
-          <span>content</span>
-        </OrderableRow>,
+        <div>
+          {["alpha", "beta", "gamma"].map((name, index) => (
+            <OrderableRow
+              key={name}
+              index={index}
+              count={3}
+              disabled={false}
+              onMove={(target) => moves.push({ from: index, to: target })}
+              onRemove={null}
+              ariaLabel={`Row ${index + 1}`}
+            >
+              <input aria-label={`Input ${name}`} defaultValue={name} />
+            </OrderableRow>
+          ))}
+        </div>,
       );
     });
   });
@@ -67,56 +63,103 @@ describe("OrderableRow drag", () => {
     host.remove();
   });
 
-  const row = () => host.querySelector<HTMLDivElement>(".settings-orderable-row")!;
-  const grip = () => host.querySelector<HTMLElement>("[role=\"button\"]")!;
+  const slots = () => [...host.querySelectorAll<HTMLDivElement>("[data-orderable-slot]")];
+  const grips = () =>
+    slots().map(
+      (slot) => slot.querySelector<HTMLButtonElement>("button")!,
+    );
 
-  it("keeps the row undraggable until the grip is held", async () => {
-    expect(row().getAttribute("draggable")).toBe("false");
+  it("ignores pointerdown on inner form controls and only starts drag from the grip", async () => {
+    const innerInput = host.querySelector<HTMLInputElement>('input[aria-label="Input alpha"]')!;
     await act(async () => {
-      grip().dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      innerInput.dispatchEvent(pointer("pointerdown", { clientY: 0 }));
+      window.dispatchEvent(pointer("pointermove", { clientY: 90 }));
+      window.dispatchEvent(pointer("pointerup", { clientY: 90 }));
     });
-    expect(row().getAttribute("draggable")).toBe("true");
+    expect(moves).toEqual([]);
+    expect(slots()[0]!.hasAttribute("data-dragging")).toBe(false);
   });
 
-  it("marks the drag with the reorder MIME and not text/plain", async () => {
+  it("displaces crossed sibling slots live while dragging down and commits target index on release", async () => {
+    // In jsdom (zero DOM rects), virtual slot stride is 42px:
+    // index 0 center = 0, index 1 center = 42, index 2 center = 84.
     await act(async () => {
-      grip().dispatchEvent(new Event("pointerdown", { bubbles: true }));
+      grips()[0]!.dispatchEvent(pointer("pointerdown", { clientY: 0, pointerId: 7 }));
     });
-    const event = dragEvent("dragstart");
-    await act(async () => void row().dispatchEvent(event));
-    const dt = (event as unknown as { dataTransfer: { types: string[] } }).dataTransfer;
-    expect(dt.types).toContain(MIME);
-    expect(dt.types).not.toContain("text/plain");
+    expect(slots()[0]!.getAttribute("data-dragging")).toBe("true");
+
+    await act(async () => {
+      window.dispatchEvent(pointer("pointermove", { clientY: 95, pointerId: 7 }));
+    });
+    // Both slot 1 and slot 2 shift up by one stride (-42px) while slot 0 floats at +95px.
+    expect(slots()[1]!.style.transform).toContain("-42px");
+    expect(slots()[2]!.style.transform).toContain("-42px");
+
+    await act(async () => {
+      window.dispatchEvent(pointer("pointerup", { clientY: 95, pointerId: 7 }));
+    });
+    expect(moves).toEqual([{ from: 0, to: 2 }]);
+    expect(slots()[0]!.hasAttribute("data-dragging")).toBe(false);
+    expect(slots()[1]!.style.transform).toBe("");
+    expect(slots()[2]!.style.transform).toBe("");
   });
 
-  it("shows an insertion edge matching the pointer half of the row", async () => {
-    // jsdom rects are zero-height, so clientY below the midpoint (0) reads as
-    // "after" and above it as "before".
-    await act(async () => void row().dispatchEvent(dragEvent("dragover", { types: [MIME], clientY: 10 })));
-    expect(row().className).toContain("insert-after");
-    await act(async () => void row().dispatchEvent(dragEvent("dragover", { types: [MIME], clientY: -10 })));
-    expect(row().className).toContain("insert-before");
+  it("drags upward across midpoints and does not commit small movements within the same slot", async () => {
+    // Small jiggle within half-stride -> no move committed
+    await act(async () => {
+      grips()[2]!.dispatchEvent(pointer("pointerdown", { clientY: 100 }));
+      window.dispatchEvent(pointer("pointermove", { clientY: 85 }));
+      window.dispatchEvent(pointer("pointerup", { clientY: 85 }));
+    });
+    expect(moves).toEqual([]);
+
+    // Drag index 2 above index 1 midpoint (100 - 42 = 58 -> move to clientY 45)
+    await act(async () => {
+      grips()[2]!.dispatchEvent(pointer("pointerdown", { clientY: 100 }));
+      window.dispatchEvent(pointer("pointermove", { clientY: 45 }));
+    });
+    expect(slots()[1]!.style.transform).toContain("42px");
+    await act(async () => {
+      window.dispatchEvent(pointer("pointerup", { clientY: 45 }));
+    });
+    expect(moves).toEqual([{ from: 2, to: 1 }]);
   });
 
-  it("ignores foreign drags entirely", async () => {
-    const event = dragEvent("dragover", { types: ["text/plain"], data: { "text/plain": "0" }, clientY: 10 });
-    await act(async () => void row().dispatchEvent(event));
-    expect(event.defaultPrevented).toBe(false);
-    expect(row().className).not.toContain("insert-");
+  it("cancels cleanly on Escape or pointercancel without committing", async () => {
+    await act(async () => {
+      grips()[0]!.dispatchEvent(pointer("pointerdown", { clientY: 0 }));
+      window.dispatchEvent(pointer("pointermove", { clientY: 95 }));
+    });
+    expect(slots()[1]!.style.transform).toContain("-42px");
+
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(moves).toEqual([]);
+    expect(slots()[0]!.hasAttribute("data-dragging")).toBe(false);
+    expect(slots()[1]!.style.transform).toBe("");
+
+    await act(async () => {
+      grips()[0]!.dispatchEvent(pointer("pointerdown", { clientY: 0 }));
+      window.dispatchEvent(pointer("pointermove", { clientY: 95 }));
+      window.dispatchEvent(pointer("pointercancel"));
+    });
+    expect(moves).toEqual([]);
   });
 
-  it("clears the insertion edge when the drag ends outside any row", async () => {
-    await act(async () => void row().dispatchEvent(dragEvent("dragover", { types: [MIME], clientY: 10 })));
-    expect(row().className).toContain("insert-after");
-    await act(async () => void document.dispatchEvent(dragEvent("dragend")));
-    expect(row().className).not.toContain("insert-");
-  });
-
-  it("commits the dropped source index and clears the edge", async () => {
-    await act(async () => void row().dispatchEvent(dragEvent("dragover", { types: [MIME], clientY: 10 })));
-    await act(async () => void row().dispatchEvent(dragEvent("drop", { types: [MIME], data: { [MIME]: "0" } })));
-    expect(onDrop).toHaveBeenCalledWith(0);
-    expect(row().className).not.toContain("insert-");
+  it("supports keyboard ArrowUp and ArrowDown directly on the grip handle", async () => {
+    await act(async () => {
+      grips()[1]!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }),
+      );
+      grips()[1]!.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }),
+      );
+    });
+    expect(moves).toEqual([
+      { from: 1, to: 0 },
+      { from: 1, to: 2 },
+    ]);
   });
 });
 

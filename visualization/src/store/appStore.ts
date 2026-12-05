@@ -4,9 +4,10 @@
  * After the v2 switch this store deliberately holds no backend business
  * state: formal snapshots live in connectionStore/turnStore, request drafts
  * live with their feature, and this store keeps only client-local
- * preferences (active tab) and transient toasts.
+ * preferences (active tab, window/topbar shell behavior) and transient toasts.
  */
 
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { create } from "zustand";
 import { readLocal, removeLocal, writeLocal } from "../app/localStore/localStore";
 import { createJSONStorage, persist } from "zustand/middleware";
@@ -32,6 +33,11 @@ export function normalizePersistedActiveTab(value: unknown): RestorableAppTab {
   }
 }
 
+export function syncCloseToTrayWithHost(enabled: boolean): void {
+  if (!isTauri()) return;
+  void invoke("set_close_to_tray", { enabled }).catch(() => undefined);
+}
+
 export interface ToastAction {
   label: UiText;
   onClick: () => void;
@@ -48,9 +54,13 @@ export interface ToastItem {
 
 export interface AppState {
   activeTab: AppTab;
+  autoHideTopBar: boolean;
+  closeToTray: boolean;
   toasts: ToastItem[];
 
   setActiveTab: (tab: AppTab) => void;
+  setAutoHideTopBar: (enabled: boolean) => void;
+  setCloseToTray: (enabled: boolean) => void;
   pushToast: (
     kind: ToastItem["kind"],
     text: UiText,
@@ -63,9 +73,16 @@ export const useAppStore = create<AppState>()(
   persist(
     (set) => ({
       activeTab: "chat",
+      autoHideTopBar: false,
+      closeToTray: true,
       toasts: [],
 
       setActiveTab: (activeTab) => set({ activeTab }),
+      setAutoHideTopBar: (autoHideTopBar) => set({ autoHideTopBar }),
+      setCloseToTray: (closeToTray) => {
+        syncCloseToTrayWithHost(closeToTray);
+        set({ closeToTray });
+      },
 
       pushToast: (kind, text, action) =>
         set((state) => ({
@@ -90,15 +107,24 @@ export const useAppStore = create<AppState>()(
       })),
       partialize: (state) => ({
         activeTab: normalizePersistedActiveTab(state.activeTab),
+        autoHideTopBar: state.autoHideTopBar,
+        closeToTray: state.closeToTray,
       }),
       merge: (persistedState, currentState) => {
         const persisted =
           persistedState !== null && typeof persistedState === "object"
             ? (persistedState as Record<string, unknown>)
             : {};
+        const closeToTray =
+          typeof persisted.closeToTray === "boolean"
+            ? persisted.closeToTray
+            : true;
+        syncCloseToTrayWithHost(closeToTray);
         return {
           ...currentState,
           activeTab: normalizePersistedActiveTab(persisted.activeTab),
+          autoHideTopBar: persisted.autoHideTopBar === true,
+          closeToTray,
         };
       },
     },

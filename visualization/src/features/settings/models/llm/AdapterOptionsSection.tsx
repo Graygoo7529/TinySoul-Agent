@@ -214,7 +214,7 @@ export function AdapterOptionsSection({
             </FieldRow>
           </SettingsDisclosure>
           {addable.length > 0 && (
-            <div className="flex items-center justify-between gap-2 px-5 py-2.5">
+            <div className="flex items-center justify-between gap-2 px-4 py-2.5">
               <span className="text-[11px] text-fg-faint">{t("settings.addAdapterOption")}</span>
               <select
                 aria-label={t("settings.addAdapterOption")}

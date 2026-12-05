@@ -407,6 +407,7 @@ interface PresentationSearchEntry {
   titleKey:
     | "settings.language"
     | "settings.layoutMotion"
+    | "settings.windowAndShell"
     | "settings.localData"
     | "settings.projectSharedAssets"
     | "settings.theme"
@@ -468,15 +469,39 @@ const PRESENTATION_SEARCH_ENTRIES: readonly PresentationSearchEntry[] = [
     titleKey: "settings.typography",
     keywords: [
       "font_sans",
+      "font_prose",
       "font_mono",
       "font_size",
       "line_height",
+      "paragraph_spacing",
+      "noto_serif",
+      "sonnet",
       "typography",
       "排版",
       "界面字体",
+      "文档字体",
+      "思源宋体",
       "代码字体",
       "字号",
       "行高",
+      "行距",
+      "段落间距",
+    ],
+  },
+  {
+    key: "presentation.window",
+    page: "interface",
+    titleKey: "settings.windowAndShell",
+    keywords: [
+      "topbar",
+      "tray",
+      "window",
+      "fullscreen",
+      "顶栏",
+      "隐藏顶栏",
+      "系统托盘",
+      "最小化",
+      "窗口",
     ],
   },
 ];

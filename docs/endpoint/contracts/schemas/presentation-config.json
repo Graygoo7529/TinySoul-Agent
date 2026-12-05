@@ -42,6 +42,9 @@
         "font_sans": {
           "$ref": "#/$defs/SansFont"
         },
+        "font_prose": {
+          "$ref": "#/$defs/ProseFont"
+        },
         "font_mono": {
           "$ref": "#/$defs/MonoFont"
         },
@@ -51,6 +54,10 @@
         },
         "line_height": {
           "title": "Line Height",
+          "type": "number"
+        },
+        "paragraph_spacing": {
+          "title": "Paragraph Spacing",
           "type": "number"
         },
         "density": {
@@ -66,9 +73,11 @@
         "theme",
         "component_style",
         "font_sans",
+        "font_prose",
         "font_mono",
         "font_size",
         "line_height",
+        "paragraph_spacing",
         "density",
         "reduced_motion"
       ],
@@ -84,10 +93,22 @@
       "title": "MonoFont",
       "type": "string"
     },
+    "ProseFont": {
+      "enum": [
+        "inherit",
+        "noto_serif",
+        "inter",
+        "system",
+        "serif"
+      ],
+      "title": "ProseFont",
+      "type": "string"
+    },
     "SansFont": {
       "enum": [
         "inter",
         "system",
+        "noto_serif",
         "serif"
       ],
       "title": "SansFont",

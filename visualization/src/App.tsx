@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { MotionConfig } from "motion/react";
 import { autoConnect } from "./app/connection";
 import { AppShell } from "./components/shell/AppShell";
+import { syncCloseToTrayWithHost, useAppStore } from "./store/appStore";
 import {
   applyUiPrefsToDocument,
   useUiPrefs,
@@ -10,6 +11,7 @@ import {
 export default function App() {
   const uiPrefs = useUiPrefs();
   const theme = uiPrefs.theme;
+  const closeToTray = useAppStore((s) => s.closeToTray);
 
   // Theme is applied at the document root so every token flips together.
   useEffect(() => {
@@ -21,6 +23,11 @@ export default function App() {
     applyUiPrefsToDocument(uiPrefs);
     document.documentElement.lang = uiPrefs.locale;
   }, [uiPrefs]);
+
+  // Keep Tauri's close-to-tray flag synchronized with client-local state.
+  useEffect(() => {
+    syncCloseToTrayWithHost(closeToTray);
+  }, [closeToTray]);
 
   useEffect(() => {
     // Connect once on mount from the client-local address/token target; when

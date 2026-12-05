@@ -8,13 +8,14 @@ import { t, useI18n } from "../../../i18n";
  * consumers of a use are shown read-only with links to the owning pages.
  */
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { AlertTriangle, Plus, Trash2 } from "lucide-react";
 
 import type { JsonValue } from "../../../api/v2/types";
 import { Badge } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import { EmptyState } from "../../../components/ui/EmptyState";
+import { SegmentedControl } from "../../../components/ui/SegmentedControl";
 import { prismForId } from "../../../utils/hue";
 import { useConfigDraftStore } from "../draft/store";
 import { useSettingsUiStore } from "../uiStore";
@@ -61,44 +62,25 @@ export function expectedProviderAdapter(kind: string): string {
 export function DedicatedModelsPage() {
   const { t } = useI18n();
   const [tab, setTab] = useState<"models" | "uses">("models");
-  return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div
-        role="tablist"
-        aria-label={t("settings.dedicatedModels")}
-        className="flex shrink-0 gap-1 border-b border-line bg-bg-sunken/30 px-4 py-2"
-      >
-        <TabButton active={tab === "models"} onSelect={() => setTab("models")}>{t("settings.models")}</TabButton>
-        <TabButton active={tab === "uses"} onSelect={() => setTab("uses")}>{t("settings.uses")}</TabButton>
-      </div>
-      <div className="min-h-0 flex-1">
-        {tab === "models" ? <ServiceModelsTab /> : <ServiceUsesTab />}
-      </div>
+  const switcher = (
+    <div className="border-b border-line px-2.5 py-2">
+      <SegmentedControl
+        ariaLabel={t("settings.dedicatedModels")}
+        layoutId="dedicated-models-tab"
+        fullWidth
+        items={[
+          { value: "models" as const, label: t("settings.models") },
+          { value: "uses" as const, label: t("settings.uses") },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
     </div>
   );
-}
-
-function TabButton({
-  active,
-  onSelect,
-  children,
-}: {
-  active: boolean;
-  onSelect: () => void;
-  children: string;
-}) {
-  return (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={active}
-      onClick={onSelect}
-      className={`flex h-8 items-center gap-2 rounded-md px-3 text-[12px] font-medium ${
-        active ? "bg-active text-accent" : "text-fg-muted hover:bg-hover"
-      }`}
-    >
-      {children}
-    </button>
+  return tab === "models" ? (
+    <ServiceModelsTab listHeader={switcher} />
+  ) : (
+    <ServiceUsesTab listHeader={switcher} />
   );
 }
 
@@ -138,7 +120,7 @@ function MissingSourceNotice({ path }: { path: string }) {
 // Models tab
 // ---------------------------------------------------------------------------
 
-function ServiceModelsTab() {
+function ServiceModelsTab({ listHeader }: { listHeader?: ReactNode }) {
   const { t } = useI18n();
   const { effective, deleted, writeSource, commit } = useAtom(MODELS_PATH);
   const providers = useAtom(PROVIDERS_PATH).effective;
@@ -163,6 +145,7 @@ function ServiceModelsTab() {
       <ObjectEditorLayout
         title={t("settings.dedicatedModels")}
         description={t("settings.logicalSpecializedModelsAndTheirOrderedProviderBindings")}
+        listHeader={listHeader}
         items={[
           ...effective.map((entry) => ({
             id: entry.id,
@@ -300,7 +283,7 @@ function ServiceModelEditor({
     onReplace({ ...entry, ...changes });
 
   return (
-    <div>
+    <div className="flex flex-col gap-4">
       <FieldSection
         title={t("settings.identity")}
         description={t("settings.theCapabilityKindDecidesWhichProviderAdaptersThisModel")}
@@ -351,21 +334,27 @@ function ServiceModelEditor({
         description={t("settings.providersTriedInOrderOnlyProvidersWhoseAdapterMatches")}
         meta={<Badge>{bindings.length}</Badge>}
       >
-        <div className="space-y-1.5 px-5 py-3">
+        <div className="space-y-2 px-4 py-3.5">
           {bindings.length === 0 && (
             <div className="flex items-center gap-1.5 text-[11px] text-warning">
               <AlertTriangle size={13} />{t("settings.addAtLeastOneProviderBindingBeforeApplying")}</div>
           )}
-          {bindings.map((binding, index) => {
-            const provider = providers.find(
-              (item) => stringField(item, "id") === binding.provider_id,
-            );
-            const mismatch =
-              provider !== undefined &&
-              stringField(provider, "adapter") !== expectedAdapter;
-            return (
-              <div key={`${binding.provider_id}-${index}`}>
+          {(() => {
+            const seen = new Set<string>();
+            return bindings.map((binding, index) => {
+              const rowKey = seen.has(binding.provider_id)
+                ? `${binding.provider_id}__${index}`
+                : binding.provider_id;
+              seen.add(binding.provider_id);
+              const provider = providers.find(
+                (item) => stringField(item, "id") === binding.provider_id,
+              );
+              const mismatch =
+                provider !== undefined &&
+                stringField(provider, "adapter") !== expectedAdapter;
+              return (
                 <OrderableRow
+                  key={rowKey}
                   index={index}
                   count={bindings.length}
                   disabled={false}
@@ -373,15 +362,23 @@ function ServiceModelEditor({
                   onMove={(target) =>
                     patch({ provider_bindings: moveItem(bindings, index, target) })
                   }
-                  onDrop={(source) =>
-                    patch({ provider_bindings: moveItem(bindings, source, index) })
-                  }
                   onRemove={() =>
                     patch({
                       provider_bindings: bindings.filter(
                         (_, itemIndex) => itemIndex !== index,
                       ),
                     })
+                  }
+                  notice={
+                    mismatch ? (
+                      <div className="mt-1 flex items-center gap-1.5 pl-7 text-[10.5px] text-warning">
+                        <AlertTriangle size={12} />{" "}
+                        {t("settings.providerAdapterMismatch", {
+                          provider: binding.provider_id,
+                          adapter: expectedAdapter,
+                        })}
+                      </div>
+                    ) : undefined
                   }
                 >
                   <SelectInput
@@ -429,14 +426,9 @@ function ServiceModelEditor({
                     }}
                   />
                 </OrderableRow>
-                {mismatch && (
-                  <div className="mt-1 flex items-center gap-1.5 pl-7 text-[10px] text-warning">
-                    <AlertTriangle size={12} /> {t("settings.providerAdapterMismatch", { provider: binding.provider_id, adapter: expectedAdapter })}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+              );
+            });
+          })()}
           <OrderableListFooter>
             <Button
               size="xs"
@@ -501,7 +493,7 @@ function readBindings(value: JsonValue | undefined): ServiceBinding[] {
 // Uses tab
 // ---------------------------------------------------------------------------
 
-function ServiceUsesTab() {
+function ServiceUsesTab({ listHeader }: { listHeader?: ReactNode }) {
   const { t } = useI18n();
   const state = useConfigDraftStore();
   const { effective, deleted, writeSource, commit } = useAtom(USES_PATH);
@@ -526,6 +518,7 @@ function ServiceUsesTab() {
       <ObjectEditorLayout
         title={t("settings.uses")}
         description={t("settings.namedCapabilitiesSelectedByBusinessConsumersHomeMemorySearch")}
+        listHeader={listHeader}
         items={[
           ...effective.map((entry) => ({
             id: entry.id,
@@ -665,7 +658,7 @@ function ServiceUseEditor({
   const knownIds = new Set(models.map((model) => stringField(model, "id")));
 
   return (
-    <div>
+    <div className="flex flex-col gap-4">
       <FieldSection
         title={t("settings.binding")}
         description={t("settings.theUseNamesACapabilityKindAndTheLogical")}
@@ -719,7 +712,7 @@ function ServiceUseEditor({
         title={t("settings.consumers")}
         description={t("settings.whoSelectsThisUseTodayTheseLocationsAreEdited")}
       >
-        <div className="space-y-1.5 px-5 py-3">
+        <div className="space-y-1.5 px-4 py-3.5">
           {consumers.ownerRefs.length === 0 && consumers.consumers.length === 0 && (
             <div className="text-[11px] text-fg-faint">{t("settings.notReferencedByAnyOwnerConfigurationOrActionModel")}</div>
           )}

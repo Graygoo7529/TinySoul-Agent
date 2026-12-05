@@ -1,9 +1,11 @@
 locale = "zh-CN"
-theme = "light"
+theme = "dark"
 component_style = "etched"
 font_sans = "inter"
+font_prose = "noto_serif"
 font_mono = "jetbrains"
 font_size = 14
-line_height = 1.5
+line_height = 1.68
+paragraph_spacing = 0.75
 density = "comfortable"
 reduced_motion = false

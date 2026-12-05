@@ -4,10 +4,52 @@ use std::collections::HashSet;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use serde::Deserialize;
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Manager, State, WindowEvent};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
+
+struct DesktopShellState {
+    close_to_tray: AtomicBool,
+    quitting: AtomicBool,
+}
+
+impl Default for DesktopShellState {
+    fn default() -> Self {
+        Self {
+            close_to_tray: AtomicBool::new(true),
+            quitting: AtomicBool::new(false),
+        }
+    }
+}
+
+impl DesktopShellState {
+    fn should_hide_on_close(&self) -> bool {
+        !self.quitting.load(Ordering::SeqCst) && self.close_to_tray.load(Ordering::SeqCst)
+    }
+}
+
+#[tauri::command]
+fn set_close_to_tray(state: State<'_, DesktopShellState>, enabled: bool) {
+    state.close_to_tray.store(enabled, Ordering::SeqCst);
+}
+
+#[tauri::command]
+fn get_close_to_tray(state: State<'_, DesktopShellState>) -> bool {
+    state.close_to_tray.load(Ordering::SeqCst)
+}
+
+fn restore_main_window(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+        let _ = window.unminimize();
+        let _ = window.set_focus();
+    }
+}
 
 #[derive(Deserialize, Debug)]
 struct ExportFileInput {
@@ -87,10 +129,62 @@ fn write_export_archive(
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .manage(DesktopShellState::default())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let show_item =
+                MenuItem::with_id(app, "tray_show", "显示主窗口", true, None::<&str>)?;
+            let separator = PredefinedMenuItem::separator(app)?;
+            let quit_item =
+                MenuItem::with_id(app, "tray_quit", "退出 TinySoul", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&show_item, &separator, &quit_item])?;
+
+            let mut builder = TrayIconBuilder::with_id("main-tray")
+                .tooltip("TinySoul")
+                .menu(&menu)
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, event| match event.id.as_ref() {
+                    "tray_show" => restore_main_window(app),
+                    "tray_quit" => {
+                        if let Some(state) = app.try_state::<DesktopShellState>() {
+                            state.quitting.store(true, Ordering::SeqCst);
+                        }
+                        app.exit(0);
+                    }
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, event| {
+                    if let TrayIconEvent::Click {
+                        button: MouseButton::Left,
+                        button_state: MouseButtonState::Up,
+                        ..
+                    } = event
+                    {
+                        restore_main_window(tray.app_handle());
+                    }
+                });
+            if let Some(icon) = app.default_window_icon().cloned() {
+                builder = builder.icon(icon);
+            }
+            let _ = builder.build(app)?;
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if window.label() == "main" {
+                if let WindowEvent::CloseRequested { api, .. } = event {
+                    let state = window.state::<DesktopShellState>();
+                    if state.should_hide_on_close() {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    }
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             write_export_archive,
+            set_close_to_tray,
+            get_close_to_tray,
             local_store::local_store_state,
             local_store::local_store_set_dir,
             local_store::local_store_read,
@@ -104,11 +198,23 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use super::{write_export_archive, ExportFileInput};
+    use super::{write_export_archive, DesktopShellState, ExportFileInput};
     use std::fs;
     use std::io::Read;
+    use std::sync::atomic::Ordering;
     use std::time::{SystemTime, UNIX_EPOCH};
     use zip::ZipArchive;
+
+    #[test]
+    fn close_to_tray_state_respects_toggle_and_explicit_quit() {
+        let state = DesktopShellState::default();
+        assert!(state.should_hide_on_close());
+        state.close_to_tray.store(false, Ordering::SeqCst);
+        assert!(!state.should_hide_on_close());
+        state.close_to_tray.store(true, Ordering::SeqCst);
+        state.quitting.store(true, Ordering::SeqCst);
+        assert!(!state.should_hide_on_close());
+    }
 
     #[test]
     fn writes_a_valid_archive_and_rejects_escape_paths() {

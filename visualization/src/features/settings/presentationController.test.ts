@@ -59,11 +59,11 @@ it("retains failed edits until explicit retry or discard; ordinary refresh canno
   expect(useUiPrefsStore.getState().saved.locale).toBe("en-US");
   expect(useUiPrefsStore.getState().saveError).toBeNull();
   endpoint.on("PATCH", route, () => errorResponse(500, "presentation.io_failed"));
-  updateInterface({ locale: "zh-CN", theme: "dark" });
+  updateInterface({ locale: "zh-CN", theme: "light" });
   await vi.waitFor(() => expect(useUiPrefsStore.getState().saveError).not.toBeNull());
   await refreshInterface(true);
   expect(useUiPrefsStore.getState().pending).toEqual({});
-  expect(useUiPrefsStore.getState().saved.theme).toBe("light");
+  expect(useUiPrefsStore.getState().saved.theme).toBe("dark");
   expect(useUiPrefsStore.getState().saved.locale).toBe(config.values.locale);
 });
 
@@ -71,17 +71,17 @@ it("does not apply old project responses or replay their changes after switching
   const old = deferred<Response>();
   endpoint.on("PATCH", route, () => old.promise);
   await refreshInterface();
-  updateInterface({ theme: "dark" });
+  updateInterface({ theme: "light" });
   resetPresentation();
   const next = new FakeEndpoint();
   next.get(route, () => jsonResponse({ ...config, values: { ...config.values, font_size: 18 } }));
   wireConnectedStores(next, makeStatus());
   await refreshInterface();
-  old.resolve(jsonResponse({ ...config, values: { ...config.values, theme: "dark" } }));
+  old.resolve(jsonResponse({ ...config, values: { ...config.values, theme: "light" } }));
   await old.promise;
   await Promise.resolve();
   expect(useUiPrefsStore.getState().saved.fontSize).toBe(18);
-  expect(useUiPrefsStore.getState().saved.theme).toBe("light");
+  expect(useUiPrefsStore.getState().saved.theme).toBe("dark");
   expect(next.calls(route, "PATCH")).toHaveLength(0);
 });
 

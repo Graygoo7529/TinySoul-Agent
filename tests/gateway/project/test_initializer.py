@@ -142,7 +142,7 @@ def test_cli_reset_recreates_development_project_and_preserves_env(
     action_domain = root / "configs" / "action" / "catalog" / "core" / "domain.toml"
     original_action_domain = action_domain.read_bytes()
     interface = root / "presentation/configs/interface.toml"
-    interface.write_text('theme = "dark"', encoding="utf-8")
+    interface.write_text('theme = "light"', encoding="utf-8")
     action_domain.write_text("custom catalog", encoding="utf-8")
     for relative in (
         "runtime/session/turn.json",

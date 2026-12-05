@@ -141,6 +141,19 @@ test("representative page visual review", async ({ page }) => {
   await page.reload();
   await expect(page.locator(".answer-card")).toHaveCount(2, { timeout: BACKEND_WAIT });
   await shot(page, "06-chat-conversation-dark", finalAnswer);
+  // Verify Auto-Hide TopBar collapsed state + top-edge hover frosted-glass slide-out.
+  await page.getByTitle(t("shell.autoHideTopBar"), { exact: true }).click();
+  await page.mouse.move(500, 420);
+  await expect.poll(() =>
+    page.locator("header").evaluate((el) => getComputedStyle(el).opacity),
+  ).toBe("0");
+  await shot(page, "06f-chat-autohide-collapsed-dark", finalAnswer);
+  await page.getByTestId("topbar-hover-zone").hover();
+  await expect.poll(() =>
+    page.locator("header").evaluate((el) => getComputedStyle(el).opacity),
+  ).toBe("1");
+  await shot(page, "06g-chat-autohide-hover-dark", page.locator("header"));
+  await page.getByTitle(t("shell.pinTopBar"), { exact: true }).click();
   await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();
 
   // Review Luminous and Minimal component styles across Light and Dark on the conversation canvas.
@@ -243,6 +256,9 @@ test("representative page visual review", async ({ page }) => {
   await shot(page, "10a-settings-interface-light", page.getByText(t("settings.language"), { exact: true }).first());
   await settingsNav.getByRole("button", { name: t("settings.page.appearance.title"), exact: true }).click();
   await shot(page, "10a1-settings-appearance-light", page.locator('[data-style-option="luminous"]'));
+  await page.getByText(t("settings.prosePreviewTitle"), { exact: true }).scrollIntoViewIfNeeded();
+  await shot(page, "10a3-settings-appearance-prose-preview-light", page.getByText(t("settings.prosePreviewTitle"), { exact: true }));
+  await page.locator('[data-style-option="luminous"]').scrollIntoViewIfNeeded();
   await page.getByRole("button", { name: t("settings.theme.dark"), exact: true }).click();
   await shot(page, "10a2-settings-appearance-dark", page.locator('[data-style-option="luminous"]'));
   await page.getByRole("button", { name: t("settings.theme.light"), exact: true }).click();
@@ -281,8 +297,38 @@ test("representative page visual review", async ({ page }) => {
   await settingsNav.getByRole("button", { name: t("settings.page.llm-tasks.title"), exact: true }).click();
   await page.locator('aside button', { hasText: "frame-phase2" }).click();
   await shot(page, "11c-settings-llm-tasks-light", page.locator('button[aria-label="Model 1"]'));
+  // Verify real browser Pointer-Capture live reorder on LlmTaskChainsPage.
+  await page.getByRole("button", { name: t("settings.addModel"), exact: true }).click();
+  const pickerDialog = page.getByRole("dialog", { name: t("settings.addModel"), exact: true });
+  await pickerDialog.getByLabel(t("settings.searchModels"), { exact: true }).fill("gemini-carbon");
+  await pickerDialog.getByRole("button", { name: /gemini-carbon/ }).click();
+  await expect(page.locator('button[aria-label="Model 2"]')).toContainText("gemini-carbon");
+  const handle0 = page
+    .locator('[data-orderable-index="0"]')
+    .getByRole("button", { name: t("settings.dragToReorder"), exact: true });
+  const row1 = page.locator('[data-orderable-index="1"]');
+  const hBox = (await handle0.boundingBox())!;
+  const rBox = (await row1.boundingBox())!;
+  await page.mouse.move(hBox.x + hBox.width / 2, hBox.y + hBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(hBox.x + hBox.width / 2, rBox.y + rBox.height - 2, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.locator('button[aria-label="Model 1"]')).toContainText("gemini-carbon");
+  await shot(page, "11c2-settings-llm-tasks-reordered-light", page.locator('button[aria-label="Model 1"]'));
+  await page.locator("footer.settings-footer").getByRole("button", { name: t("settings.bottom.resetPage") }).click();
+
+  await settingsNav.getByRole("button", { name: t("settings.page.dedicated-models.title"), exact: true }).click();
+  const firstDedicatedModel = page.locator("main aside button[aria-pressed]").first();
+  if (await firstDedicatedModel.count()) await firstDedicatedModel.click();
+  await shot(page, "11d-settings-dedicated-models-light", page.getByRole("button", { name: t("settings.uses"), exact: true }));
+
+  await settingsNav.getByRole("button", { name: t("settings.page.credentials.title"), exact: true }).click();
+  await shot(page, "11e-settings-credentials-light", page.getByText(t("settings.credentialsTitle"), { exact: true }));
+
   await settingsNav.getByRole("button", { name: t("settings.page.actions.title"), exact: true }).click();
   await shot(page, "12-settings-actions-light", page.locator("h1", { hasText: t("settings.page.actions.title") }));
+  await settingsNav.getByRole("button", { name: t("settings.page.search-policies.title"), exact: true }).click();
+  await shot(page, "12a-settings-search-policies-light", page.locator("h1", { hasText: t("settings.page.search-policies.title") }));
   await settingsNav.getByRole("button", { name: t("settings.page.web.title"), exact: true }).click();
   await shot(page, "12b-settings-web-light", page.getByText(t("settings.kimiWebService"), { exact: true }));
   await settingsNav.getByRole("button", { name: t("settings.page.system.title"), exact: true }).click();

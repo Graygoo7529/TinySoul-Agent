@@ -13,9 +13,6 @@ import {
   ArrowRightLeft,
 } from "lucide-react";
 import { Badge } from "../../../../components/ui/Badge";
-import {
-  Button,
-} from "../../../../components/ui/Button";
 import { isPlainRecord } from "../../draft/model";
 import { useConfigDraftStore } from "../../draft/store";
 import {
@@ -110,7 +107,7 @@ export function ModelEditor({
   };
 
   return (
-    <div>
+    <div className="flex flex-col gap-4">
       <FieldSection
         title={t("settings.identity")}
         description={t("settings.howThisModelIsReachedAndWhereItAppears")}
@@ -163,7 +160,20 @@ export function ModelEditor({
       >
         <FieldRow
           title={field("context_window_tokens").meta?.title ?? t("settings.contextWindow")}
-          description={field("context_window_tokens").meta?.description}
+          description={
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              {field("context_window_tokens").meta?.description && (
+                <span>{field("context_window_tokens").meta?.description}</span>
+              )}
+              <button
+                type="button"
+                className="text-accent hover:underline"
+                onClick={() => navigateTo("context")}
+              >
+                {t("settings.configureTheGlobalWindowLimit")}
+              </button>
+            </span>
+          }
           dirty={field("context_window_tokens").dirty}
         >
           <NumberInput
@@ -188,9 +198,6 @@ export function ModelEditor({
             }
           />
         </FieldRow>
-        <Button variant="ghost" size="sm" onClick={() => navigateTo("context")}>
-          {t("settings.configureTheGlobalWindowLimit")}
-        </Button>
         <FieldRow
           title={t("settings.featureCapabilities")}
           description={field("capabilities").meta?.description}
@@ -215,7 +222,7 @@ export function ModelEditor({
       />
       <SettingsDisclosure
         title={t("settings.listDisplay")}
-        className="m-3"
+        className="ui-card shadow-card rounded-xl"
         paths={[
           `${ROOT}.${object.id}.family`,
           `${ROOT}.${object.id}.summary`,
@@ -223,7 +230,7 @@ export function ModelEditor({
           `${ROOT}.${object.id}.collapsed`,
         ]}
       >
-        <div className="divide-y divide-line">
+        <div className="divide-y divide-line/70">
         <FieldRow
           title={field("family").meta?.title ?? "Family"}
           description={field("family").meta?.description}

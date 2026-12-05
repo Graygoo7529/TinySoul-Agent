@@ -200,16 +200,16 @@ export function ObjectEditorLayout({
             />
           </div>
         ) : (
-          <>
-            <div className="settings-object-header flex min-h-14 flex-wrap items-center gap-3 border-b border-line px-5 py-2.5">
+          <div className="flex min-h-full flex-col">
+            <div className="settings-object-header sticky top-0 z-10 flex min-h-14 flex-wrap items-center gap-3 border-b border-line bg-bg/85 px-6 py-3 backdrop-blur-md">
               <div className="settings-object-identity min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <h2 className="truncate font-mono text-[14px] font-semibold text-fg">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="truncate font-mono text-[14.5px] font-semibold text-fg">
                     {selected}
                   </h2>
                   {headerBadges}
                 </div>
-                <p className="mt-0.5 text-[10px] text-fg-faint">{description}</p>
+                <p className="mt-0.5 text-[11px] text-fg-muted">{description}</p>
               </div>
               {headerActions && (
                 <div className="flex shrink-0 items-center gap-1.5">
@@ -217,8 +217,10 @@ export function ObjectEditorLayout({
                 </div>
               )}
             </div>
-            {children}
-          </>
+            <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-5">
+              {children}
+            </div>
+          </div>
         )}
       </main>
     </div>

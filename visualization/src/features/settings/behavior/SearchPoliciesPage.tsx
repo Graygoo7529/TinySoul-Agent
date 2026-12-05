@@ -116,15 +116,15 @@ function PolicyEditor({ capability }: { capability: SearchCapabilityInfo }) {
   };
 
   return (
-    <div>
+    <div className="flex flex-col gap-4">
       {readOnly && (
-        <div className="border-b border-line bg-warning-soft px-5 py-2.5 text-[11px] text-warning">{t("settings.actionRetrievalIsOwnedByAReadOnlySource")}</div>
+        <div className="rounded-xl border border-warning/30 bg-warning-soft px-4 py-3 text-[11.5px] text-warning">{t("settings.actionRetrievalIsOwnedByAReadOnlySource")}</div>
       )}
       {issues.length > 0 && (
-        <div className="border-b border-line bg-warning-soft px-5 py-2.5">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium text-warning">
+        <div className="rounded-xl border border-warning/30 bg-warning-soft px-4 py-3">
+          <div className="flex items-center gap-1.5 text-[11.5px] font-medium text-warning">
             <AlertTriangle size={13} />{t("settings.localValidationApplyStaysAuthoritative")}</div>
-          <ul className="mt-1 list-disc space-y-0.5 pl-5 text-[11px] text-warning">
+          <ul className="mt-1.5 list-disc space-y-0.5 pl-5 text-[11px] text-warning">
             {issues.map((issue, index) => (
               <li key={index}>{issue}</li>
             ))}

@@ -55,6 +55,15 @@ class InterfaceLocale(StrEnum):
 class SansFont(StrEnum):
     INTER = "inter"
     SYSTEM = "system"
+    NOTO_SERIF = "noto_serif"
+    SERIF = "serif"
+
+
+class ProseFont(StrEnum):
+    INHERIT = "inherit"
+    NOTO_SERIF = "noto_serif"
+    INTER = "inter"
+    SYSTEM = "system"
     SERIF = "serif"
 
 
@@ -90,12 +99,14 @@ def _enum[E: StrEnum](kind: type[E], value: object, field: str) -> E:
 @dataclass(frozen=True)
 class InterfaceSettings:
     locale: InterfaceLocale = InterfaceLocale.ZH_CN
-    theme: ThemeMode = ThemeMode.LIGHT
+    theme: ThemeMode = ThemeMode.DARK
     component_style: ComponentStyle = ComponentStyle.ETCHED
     font_sans: SansFont = SansFont.INTER
+    font_prose: ProseFont = ProseFont.NOTO_SERIF
     font_mono: MonoFont = MonoFont.JETBRAINS
     font_size: int = 14
-    line_height: float = 1.5
+    line_height: float = 1.68
+    paragraph_spacing: float = 0.75
     density: InterfaceDensity = InterfaceDensity.COMFORTABLE
     reduced_motion: bool = False
 
@@ -105,6 +116,7 @@ class InterfaceSettings:
             ("theme", ThemeMode),
             ("component_style", ComponentStyle),
             ("font_sans", SansFont),
+            ("font_prose", ProseFont),
             ("font_mono", MonoFont),
             ("density", InterfaceDensity),
         ):
@@ -115,9 +127,15 @@ class InterfaceSettings:
         if (
             type(self.line_height) not in (int, float)
             or not math.isfinite(self.line_height)
-            or not 1.3 <= self.line_height <= 1.9
+            or not 1.3 <= self.line_height <= 2.0
         ):
             raise _invalid("line_height")
+        if (
+            type(self.paragraph_spacing) not in (int, float)
+            or not math.isfinite(self.paragraph_spacing)
+            or not 0.25 <= self.paragraph_spacing <= 1.4
+        ):
+            raise _invalid("paragraph_spacing")
         if type(self.reduced_motion) is not bool:
             raise _invalid("reduced_motion")
 
@@ -129,11 +147,14 @@ class InterfaceSettings:
         defaults = cls()
         size = data.get("font_size", defaults.font_size)
         height = data.get("line_height", defaults.line_height)
+        spacing = data.get("paragraph_spacing", defaults.paragraph_spacing)
         motion = data.get("reduced_motion", defaults.reduced_motion)
-        if not isinstance(size, int):
+        if isinstance(size, bool) or not isinstance(size, int):
             raise _invalid("font_size")
-        if not isinstance(height, (int, float)):
+        if isinstance(height, bool) or not isinstance(height, (int, float)):
             raise _invalid("line_height")
+        if isinstance(spacing, bool) or not isinstance(spacing, (int, float)):
+            raise _invalid("paragraph_spacing")
         if not isinstance(motion, bool):
             raise _invalid("reduced_motion")
         return cls(
@@ -147,11 +168,15 @@ class InterfaceSettings:
             font_sans=_enum(
                 SansFont, data.get("font_sans", defaults.font_sans), "font_sans"
             ),
+            font_prose=_enum(
+                ProseFont, data.get("font_prose", defaults.font_prose), "font_prose"
+            ),
             font_mono=_enum(
                 MonoFont, data.get("font_mono", defaults.font_mono), "font_mono"
             ),
             font_size=size,
-            line_height=height,
+            line_height=float(height),
+            paragraph_spacing=float(spacing),
             density=_enum(
                 InterfaceDensity, data.get("density", defaults.density), "density"
             ),
@@ -164,9 +189,11 @@ class InterfaceSettings:
             "theme": self.theme.value,
             "component_style": self.component_style.value,
             "font_sans": self.font_sans.value,
+            "font_prose": self.font_prose.value,
             "font_mono": self.font_mono.value,
             "font_size": self.font_size,
-            "line_height": self.line_height,
+            "line_height": float(self.line_height),
+            "paragraph_spacing": float(self.paragraph_spacing),
             "density": self.density.value,
             "reduced_motion": self.reduced_motion,
         }
@@ -178,9 +205,11 @@ class InterfaceSettingsPatch:
     theme: ThemeMode | None = None
     component_style: ComponentStyle | None = None
     font_sans: SansFont | None = None
+    font_prose: ProseFont | None = None
     font_mono: MonoFont | None = None
     font_size: int | None = None
     line_height: float | None = None
+    paragraph_spacing: float | None = None
     density: InterfaceDensity | None = None
     reduced_motion: bool | None = None
 
@@ -198,15 +227,21 @@ class InterfaceSettingsPatch:
             font_sans=self.font_sans
             if self.font_sans is not None
             else settings.font_sans,
+            font_prose=self.font_prose
+            if self.font_prose is not None
+            else settings.font_prose,
             font_mono=self.font_mono
             if self.font_mono is not None
             else settings.font_mono,
             font_size=self.font_size
             if self.font_size is not None
             else settings.font_size,
-            line_height=self.line_height
+            line_height=float(self.line_height)
             if self.line_height is not None
             else settings.line_height,
+            paragraph_spacing=float(self.paragraph_spacing)
+            if self.paragraph_spacing is not None
+            else settings.paragraph_spacing,
             density=self.density if self.density is not None else settings.density,
             reduced_motion=self.reduced_motion
             if self.reduced_motion is not None

@@ -84,5 +84,13 @@ export const commonMessages = {
   "common.copyValue": "Copy {value}",
   "common.readFailedDetail": "Read failed: {detail}",
   "connection.unreachableDetail": "Cannot reach the endpoint: {detail}",
-  "common.yes": "Yes"
+  "common.yes": "Yes",
+  "shell.autoHideTopBar": "Auto-hide top bar",
+  "shell.pinTopBar": "Keep top bar pinned",
+  "shell.minimize": "Minimize",
+  "shell.maximize": "Maximize",
+  "shell.restore": "Restore",
+  "shell.fullscreen": "Fullscreen (F11)",
+  "shell.exitFullscreen": "Exit fullscreen (F11)",
+  "shell.closeWindow": "Close window"
 } as const;

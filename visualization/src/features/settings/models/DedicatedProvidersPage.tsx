@@ -256,7 +256,7 @@ function DedicatedProviderEditor({
   const { t } = useI18n();
   const apiKeyEnv = stringField(entry, "api_key_env");
   return (
-    <div>
+    <div className="flex flex-col gap-4">
       <FieldSection
         title={t("settings.availability")}
         description={t("settings.whetherThisConnectionIsBuiltIntoTheRunningConfiguration")}
@@ -336,7 +336,7 @@ function DedicatedProviderEditor({
             onCommit={(value) => onPatch({ api_key_env: value.trim() })}
           />
         </FieldRow>
-        <div className="px-5 py-3">
+        <div className="px-4 py-3.5">
           {apiKeyEnv === "" ? (
             <div className="flex items-center gap-1.5 text-[11px] text-warning">
               <AlertTriangle size={13} />{t("settings.noCredentialNameDeclared")}</div>

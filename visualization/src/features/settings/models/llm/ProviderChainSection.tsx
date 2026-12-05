@@ -92,66 +92,72 @@ export function ProviderChainSection({
       description={t("settings.tryProvidersInOrderForThisModelASuccessful")}
       meta={<Badge>{rows.length}</Badge>}
     >
-      <div className="space-y-1.5 px-5 py-3">
-        {rows.map((row, index) => (
-          <OrderableRow
-            key={`${row.provider}-${index}`}
-            index={index}
-            count={rows.length}
-            disabled={lock !== null}
-            ariaLabel={t("settings.chainPosition", { index: index + 1 })}
-            onMove={(target) => commit(moveItem(rows, index, target))}
-            onDrop={(source) => commit(moveItem(rows, source, index))}
-            onRemove={
-              rows.length > 1
-                ? () => commit(rows.filter((_, itemIndex) => itemIndex !== index))
-                : null
-            }
-          >
-            <SelectInput
-              ariaLabel={`Provider ${index + 1}`}
-              value={row.provider}
-              disabled={lock !== null}
-              options={[
-                ...(knownIds.has(row.provider)
-                  ? []
-                  : [{ value: row.provider, label: t("settings.missingId", { id: row.provider }) }]),
-                ...available.map((provider) => ({
-                  value: provider.id,
-                  label: provider.id,
-                  disabled: rows.some(
-                    (item, itemIndex) =>
-                      itemIndex !== index && item.provider === provider.id,
-                  ),
-                })),
-              ]}
-              onChange={(value) =>
-                commit(
-                  rows.map((item, itemIndex) =>
-                    itemIndex === index ? { ...item, provider: value } : item,
-                  ),
-                )
-              }
-            />
-            <TextInput
-              ariaLabel={t("settings.providerModelNumber", { index: index + 1 })}
-              value={row.provider_model}
-              mono
-              placeholder={t("settings.remoteModelId")}
-              disabled={lock !== null}
-              onCommit={(value) => {
-                const trimmed = value.trim();
-                commit(
-                  rows.map((item, itemIndex) =>
-                    itemIndex === index
-                      ? { ...item, provider_model: trimmed }
-                      : item,
-                  ),
-                );
-              }}
-            />
-          </OrderableRow>
-        ))}
+      <div className="space-y-2 px-4 py-3.5">
+        {(() => {
+          const seen = new Set<string>();
+          return rows.map((row, index) => {
+            const rowKey = seen.has(row.provider) ? `${row.provider}__${index}` : row.provider;
+            seen.add(row.provider);
+            return (
+              <OrderableRow
+                key={rowKey}
+                index={index}
+                count={rows.length}
+                disabled={lock !== null}
+                ariaLabel={t("settings.chainPosition", { index: index + 1 })}
+                onMove={(target) => commit(moveItem(rows, index, target))}
+                onRemove={
+                  rows.length > 1
+                    ? () => commit(rows.filter((_, itemIndex) => itemIndex !== index))
+                    : null
+                }
+              >
+                <SelectInput
+                  ariaLabel={`Provider ${index + 1}`}
+                  value={row.provider}
+                  disabled={lock !== null}
+                  options={[
+                    ...(knownIds.has(row.provider)
+                      ? []
+                      : [{ value: row.provider, label: t("settings.missingId", { id: row.provider }) }]),
+                    ...available.map((provider) => ({
+                      value: provider.id,
+                      label: provider.id,
+                      disabled: rows.some(
+                        (item, itemIndex) =>
+                          itemIndex !== index && item.provider === provider.id,
+                      ),
+                    })),
+                  ]}
+                  onChange={(value) =>
+                    commit(
+                      rows.map((item, itemIndex) =>
+                        itemIndex === index ? { ...item, provider: value } : item,
+                      ),
+                    )
+                  }
+                />
+                <TextInput
+                  ariaLabel={t("settings.providerModelNumber", { index: index + 1 })}
+                  value={row.provider_model}
+                  mono
+                  placeholder={t("settings.remoteModelId")}
+                  disabled={lock !== null}
+                  onCommit={(value) => {
+                    const trimmed = value.trim();
+                    commit(
+                      rows.map((item, itemIndex) =>
+                        itemIndex === index
+                          ? { ...item, provider_model: trimmed }
+                          : item,
+                      ),
+                    );
+                  }}
+                />
+              </OrderableRow>
+            );
+          });
+        })()}
         {rows.length === 0 && (
           <div className="text-[11px] text-danger">{t("settings.theChainIsEmptyThisModelCannotBeCalled")}</div>
         )}

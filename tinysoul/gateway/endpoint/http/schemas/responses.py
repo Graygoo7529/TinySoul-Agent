@@ -16,6 +16,7 @@ from tinysoul.gateway.presentation import (
     InterfaceDensity,
     InterfaceLocale,
     MonoFont,
+    ProseFont,
     SansFont,
     ThemeMode,
 )
@@ -35,9 +36,11 @@ class InterfaceSettingsResponse(ContractResponse):
     theme: ThemeMode
     component_style: ComponentStyle
     font_sans: SansFont
+    font_prose: ProseFont
     font_mono: MonoFont
     font_size: int
     line_height: float
+    paragraph_spacing: float
     density: InterfaceDensity
     reduced_motion: bool
 

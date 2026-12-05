@@ -296,7 +296,7 @@ function ProviderEditor({
     credentialState !== null && credentialState.credentialState === "missing";
 
   return (
-    <div>
+    <div className="flex flex-col gap-4">
       <FieldSection
         title={t("settings.availability")}
         description={t("settings.whetherThisConnectionIsBuiltIntoTheRunningConfiguration")}
@@ -319,7 +319,7 @@ function ProviderEditor({
           />
         </FieldRow>
         {enabled && missingCredential && (
-          <div className="flex items-center gap-2 px-5 py-2.5 text-[11px] text-warning">
+          <div className="flex items-center gap-2 px-4 py-2.5 text-[11px] text-warning">
             <AlertTriangle size={13} className="shrink-0" />
             <span>{t("settings.noneOfTheDeclaredCredentialNamesCurrentlyResolvesTo")}</span>
           </div>
@@ -392,7 +392,7 @@ function ProviderEditor({
             }
           />
         </FieldRow>
-        <div className="space-y-1.5 px-5 py-3">
+        <div className="space-y-2 px-4 py-3.5">
           {apiKeyEnvs.length === 0 && (
             <div className="text-[11px] text-fg-faint">{t("settings.noCredentialNamesDeclared")}</div>
           )}
@@ -400,7 +400,7 @@ function ProviderEditor({
             <CredentialValueEditor key={name} name={name} compact />
           ))}
           <div className="flex items-center justify-between pt-1">
-            <span className="text-[10px] text-fg-faint">{t("settings.readinessReflectsTheSavedDotenvFileAndTheRunning")}</span>
+            <span className="text-[10.5px] text-fg-faint">{t("settings.readinessReflectsTheSavedDotenvFileAndTheRunning")}</span>
             <Button
               size="xs"
               variant="ghost"
@@ -435,7 +435,7 @@ function EndpointEditor({
       {Object.entries(value).map(([mode, raw]) => {
         const endpoint = isPlainRecord(raw) ? raw : {};
         return (
-          <div key={mode} className="space-y-2 rounded-md border border-line p-3">
+          <div key={mode} className="space-y-2.5 rounded-lg border border-line/85 bg-bg-sunken/35 p-3">
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-xs">{mode}</span>
               <Button

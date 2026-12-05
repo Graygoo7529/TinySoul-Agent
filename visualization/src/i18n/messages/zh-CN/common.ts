@@ -84,5 +84,13 @@ export const commonMessages = {
   "common.copyValue": "复制 {value}",
   "common.readFailedDetail": "读取失败：{detail}",
   "connection.unreachableDetail": "无法连接后端：{detail}",
-  "common.yes": "是"
+  "common.yes": "是",
+  "shell.autoHideTopBar": "自动隐藏顶栏",
+  "shell.pinTopBar": "固定常驻顶栏",
+  "shell.minimize": "最小化",
+  "shell.maximize": "最大化",
+  "shell.restore": "向下还原",
+  "shell.fullscreen": "全屏（F11）",
+  "shell.exitFullscreen": "退出全屏（F11）",
+  "shell.closeWindow": "关闭窗口"
 } as const;

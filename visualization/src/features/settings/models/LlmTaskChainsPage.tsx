@@ -294,7 +294,7 @@ function TaskChainEditor({
   const usageEmpty = usage.phases.length === 0 && usage.consumers.length === 0;
 
   return (
-    <div>
+    <div className="flex flex-col gap-4">
       <FieldSection
         title={modelsField.meta?.title ?? t("settings.modelOrder")}
         description={
@@ -312,109 +312,113 @@ function TaskChainEditor({
       >
         <div
           data-field-path={`${ROOT}.${object.id}.reasoning_efforts`}
-          className="space-y-1.5 px-5 py-3"
+          className="space-y-2 px-4 py-3.5"
         >
-          {modelIds.map((id, index) => {
-            const modelObj = modelById.get(id);
-            const effortChoices =
-              modelObj !== undefined
-                ? draftModelEffortChoices(catalog, modelObj.value)
-                : [];
-            const currentEffort = reasoningEfforts[id] ?? "";
-            const showEffortSelect =
-              effortChoices.length > 0 || currentEffort !== "";
-            const rawModelDefault =
-              modelObj !== undefined &&
-              typeof modelObj.value.reasoning_effort === "string" &&
-              modelObj.value.reasoning_effort.trim() !== ""
-                ? modelObj.value.reasoning_effort
-                : null;
-            const defaultLabel =
-              rawModelDefault !== null
-                ? formatEffortLabel(rawModelDefault, t)
-                : t("settings.taskChainEffortRemote");
-            const invalidCurrent =
-              currentEffort !== "" && !effortChoices.includes(currentEffort);
-            const selectOptions: SelectOption[] = [
-              ...(invalidCurrent
-                ? [
-                    {
-                      value: currentEffort,
-                      label: `${currentEffort}${t("settings.unknown")}`,
-                    },
-                  ]
-                : []),
-              ...effortChoices.map((choice) => {
-                const localized = formatEffortLabel(choice, t);
-                return {
-                  value: choice,
-                  label:
-                    localized.toLowerCase() === choice.toLowerCase()
-                      ? localized
-                      : `${localized} (${choice})`,
-                };
-              }),
-            ];
+          {(() => {
+            const seen = new Set<string>();
+            return modelIds.map((id, index) => {
+              const rowKey = seen.has(id) ? `${id}__${index}` : id;
+              seen.add(id);
+              const modelObj = modelById.get(id);
+              const effortChoices =
+                modelObj !== undefined
+                  ? draftModelEffortChoices(catalog, modelObj.value)
+                  : [];
+              const currentEffort = reasoningEfforts[id] ?? "";
+              const showEffortSelect =
+                effortChoices.length > 0 || currentEffort !== "";
+              const rawModelDefault =
+                modelObj !== undefined &&
+                typeof modelObj.value.reasoning_effort === "string" &&
+                modelObj.value.reasoning_effort.trim() !== ""
+                  ? modelObj.value.reasoning_effort
+                  : null;
+              const defaultLabel =
+                rawModelDefault !== null
+                  ? formatEffortLabel(rawModelDefault, t)
+                  : t("settings.taskChainEffortRemote");
+              const invalidCurrent =
+                currentEffort !== "" && !effortChoices.includes(currentEffort);
+              const selectOptions: SelectOption[] = [
+                ...(invalidCurrent
+                  ? [
+                      {
+                        value: currentEffort,
+                        label: `${currentEffort}${t("settings.unknown")}`,
+                      },
+                    ]
+                  : []),
+                ...effortChoices.map((choice) => {
+                  const localized = formatEffortLabel(choice, t);
+                  return {
+                    value: choice,
+                    label:
+                      localized.toLowerCase() === choice.toLowerCase()
+                        ? localized
+                        : `${localized} (${choice})`,
+                  };
+                }),
+              ];
 
-            return (
-              <OrderableRow
-                key={`${id}-${index}`}
-                index={index}
-                count={modelIds.length}
-                disabled={modelsField.lock !== null}
-                ariaLabel={t("settings.modelPosition", { index: index + 1 })}
-                onMove={(target) => commitModels(moveItem(modelIds, index, target))}
-                onDrop={(source) => commitModels(moveItem(modelIds, source, index))}
-                onRemove={
-                  modelIds.length > 1
-                    ? () => commitModels(modelIds.filter((item) => item !== id))
-                    : null
-                }
-              >
-                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-                  <div className="flex min-w-44 flex-1">
-                    <ModelPicker
-                      label={`Model ${index + 1}`}
-                      models={models}
-                      value={id}
-                      disabled={modelsField.lock !== null}
-                      disabledIds={modelIds.filter((_, itemIndex) => itemIndex !== index)}
-                      onSelect={(value) =>
-                        commitModels(
-                          modelIds.map((item, itemIndex) =>
-                            itemIndex === index ? value : item,
-                          ),
-                        )
-                      }
-                    />
-                  </div>
-                  {showEffortSelect && (
-                    <div className="flex shrink-0 items-center gap-1.5">
-                      <div className="w-40 shrink-0">
-                        <SelectInput
-                          ariaLabel={t("settings.taskChainModelEffortLabel", {
-                            model: id,
-                          })}
-                          value={currentEffort}
-                          emptyLabel={t("settings.taskChainEffortDefault", {
-                            effort: defaultLabel,
-                          })}
-                          options={selectOptions}
-                          disabled={effortsField.lock !== null}
-                          onChange={(next) => commitModelEffort(id, next)}
-                        />
-                      </div>
-                      {invalidCurrent && (
-                        <span className="text-[11px] text-danger">
-                          {t("settings.reasoningEffortInvalid")}
-                        </span>
-                      )}
+              return (
+                <OrderableRow
+                  key={rowKey}
+                  index={index}
+                  count={modelIds.length}
+                  disabled={modelsField.lock !== null}
+                  ariaLabel={t("settings.modelPosition", { index: index + 1 })}
+                  onMove={(target) => commitModels(moveItem(modelIds, index, target))}
+                  onRemove={
+                    modelIds.length > 1
+                      ? () => commitModels(modelIds.filter((item) => item !== id))
+                      : null
+                  }
+                >
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+                    <div className="flex min-w-44 flex-1">
+                      <ModelPicker
+                        label={`Model ${index + 1}`}
+                        models={models}
+                        value={id}
+                        disabled={modelsField.lock !== null}
+                        disabledIds={modelIds.filter((_, itemIndex) => itemIndex !== index)}
+                        onSelect={(value) =>
+                          commitModels(
+                            modelIds.map((item, itemIndex) =>
+                              itemIndex === index ? value : item,
+                            ),
+                          )
+                        }
+                      />
                     </div>
-                  )}
-                </div>
-              </OrderableRow>
-            );
-          })}
+                    {showEffortSelect && (
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <div className="w-40 shrink-0">
+                          <SelectInput
+                            ariaLabel={t("settings.taskChainModelEffortLabel", {
+                              model: id,
+                            })}
+                            value={currentEffort}
+                            emptyLabel={t("settings.taskChainEffortDefault", {
+                              effort: defaultLabel,
+                            })}
+                            options={selectOptions}
+                            disabled={effortsField.lock !== null}
+                            onChange={(next) => commitModelEffort(id, next)}
+                          />
+                        </div>
+                        {invalidCurrent && (
+                          <span className="text-[11px] text-danger">
+                            {t("settings.reasoningEffortInvalid")}
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </OrderableRow>
+              );
+            });
+          })()}
           <OrderableListFooter>
             <ModelPicker label={t("settings.addModel")} models={models} value={null} adding disabledIds={modelIds}
               disabled={modelsField.lock !== null}
@@ -645,7 +649,7 @@ function TaskChainEditor({
         title={t("settings.usedBy")}
         description={t("settings.whereThisTaskChainIsReferencedTheseLocationsAre")}
       >
-        <div className="space-y-1.5 px-5 py-3">
+        <div className="space-y-1.5 px-4 py-3.5">
           {usageEmpty && (
             <div className="text-[11px] text-fg-faint">{t("settings.notReferencedByAnyPhaseBindingOrActionModel")}</div>
           )}

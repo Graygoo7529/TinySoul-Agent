@@ -3,29 +3,37 @@
 @import "@fontsource-variable/jetbrains-mono";
 @import "katex/dist/katex.min.css";
 
+@font-face {
+  font-family: "Noto Serif SC";
+  src: url("/fonts/NotoSerifSC-VariableFont_wght.ttf") format("truetype");
+  font-weight: 200 900;
+  font-style: normal;
+  font-display: swap;
+}
+
 @custom-variant dark (&:where(.dark, .dark *));
 
 /*
- * TinySoul design tokens — the "Luminous" system: three-tier neutral
- * surfaces with a glossy elevation language, an aurora accent gradient, and
- * per-domain hues. Light theme on :root, dark theme on .dark; components
- * consume variables via the @theme mappings below (bg-bg, text-fg,
- * border-line, bg-accent, text-domain-web, ...).
+ * TinySoul design tokens — dual-pole materiality:
+ * - Light theme on :root: Sonnet-inspired warm editorial paper (#faf9f5 ivory
+ *   ground, warm linen recess, crisp floating cards, charcoal ink #141413).
+ * - Dark theme on .dark (default): obsidian studio with aurora accents and
+ *   smoked-obsidian glass code wells.
  */
 :root {
-  --bg: #f6f7f9;
-  --bg-rgb: 246, 247, 249;
+  --bg: #faf9f5;
+  --bg-rgb: 250, 249, 245;
   --bg-elev: #ffffff;
-  --bg-sunken: #eef0f3;
+  --bg-sunken: #f1efe7;
   /* overlay scrim color; strength derives via opacity (bg-scrim/25|40|70) */
   --scrim: #000;
-  --hover: rgba(15, 23, 42, 0.05);
+  --hover: rgba(31, 30, 29, 0.055);
   --active: rgba(99, 102, 241, 0.1);
-  --fg: #1c2333;
-  --fg-muted: #5b6577;
-  --fg-faint: #98a2b3;
-  --line: #e3e6eb;
-  --line-strong: #cfd4dc;
+  --fg: #141413;
+  --fg-muted: #53514b;
+  --fg-faint: #8a877e;
+  --line: #e5e2d9;
+  --line-strong: #d3cfc3;
   --accent: #6366f1;
   --accent-rgb: 99, 102, 241;
   --accent-strong: #4f46e5;
@@ -39,18 +47,18 @@
   --info: #0284c7;
   --info-soft: rgba(2, 132, 199, 0.1);
   /* glass panels & shared motion curve */
-  --glass-bg: rgba(255, 255, 255, 0.86);
+  --glass-bg: rgba(250, 249, 245, 0.85);
   --ease-calm: cubic-bezier(0.22, 0.9, 0.3, 1);
   /* JSON tree: muted type colors (calm, content-first) */
-  --jt-key: #557191;
-  --jt-string: #5d8a6b;
-  --jt-number: #6f74b8;
-  --jt-boolean: #96723f;
-  --jt-punct: #a0a8b6;
-  --jt-peek: #98a2b3;
-  --code-bg: #f0f2f5;
-  --code-block-bg: #f3f5f9;
-  --code-block-border: #dde3ec;
+  --jt-key: #4f6b8a;
+  --jt-string: #4f7f5f;
+  --jt-number: #656ab0;
+  --jt-boolean: #946c38;
+  --jt-punct: #9a968c;
+  --jt-peek: #8a877e;
+  --code-bg: #efede5;
+  --code-block-bg: rgba(255, 255, 255, 0.68);
+  --code-block-border: rgba(31, 30, 29, 0.12);
   /* aurora accent: calm deep indigo→blue gradient (no violet), white-text
      safe; shared by bubbles, logo, primary actions */
   --accent-grad: linear-gradient(135deg, #4f46e5, #2563eb);
@@ -60,8 +68,8 @@
      into before it settles as a document — deliberately identical in both
      page themes (it is a screen, not a surface). The ground is neutral
      graphite; the phosphor green lives only in the decorations */
-  --term-bg: #0d1217;
-  --term-bg-2: #111820;
+  --term-bg: #0c0f13;
+  --term-bg-2: #101419;
   --term-fg: #d0d8d4;
   --term-green: #34d399;
   --term-cyan: #22d3ee;
@@ -90,10 +98,10 @@
   --seg-plan: #10b981;
   --seg-connections: #e0a106;
   /* elevation: contact shadow + ambient shadow + top gloss highlight */
-  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.65),
-    0 1px 2px rgba(15, 23, 42, 0.05), 0 6px 16px rgba(15, 23, 42, 0.05);
-  --shadow-pop: inset 0 1px 0 rgba(255, 255, 255, 0.6),
-    0 12px 40px rgba(15, 23, 42, 0.16);
+  --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    0 1px 2px rgba(24, 23, 20, 0.045), 0 6px 16px rgba(24, 23, 20, 0.045);
+  --shadow-pop: inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 12px 40px rgba(24, 23, 20, 0.14);
   --shadow-brand: inset 0 1px 0 rgba(255, 255, 255, 0.28),
     0 2px 10px rgba(79, 70, 229, 0.32);
   --focus-ring: 0 0 0 3px var(--accent-soft);
@@ -140,9 +148,9 @@
   --jt-boolean: #bfa08a;
   --jt-punct: #4a5261;
   --jt-peek: #525b69;
-  --code-bg: #1d2129;
-  --code-block-bg: #0e141f;
-  --code-block-border: #242d3d;
+  --code-bg: #1a1d22;
+  --code-block-bg: rgba(11, 12, 15, 0.72);
+  --code-block-border: rgba(255, 255, 255, 0.082);
   --accent-grad: linear-gradient(135deg, #4f46e5, #2563eb);
   --hue-violet: #a78bfa;
   --domain-core: var(--accent);
@@ -433,12 +441,15 @@ body {
 
 /* ---- user bubble: tinted glass (accent wash, hairline, gloss, blur) ---- */
 .bubble-user {
-  background: color-mix(in srgb, var(--accent) 8%, var(--bg-elev));
-  border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
+  font-family: var(--font-prose, var(--font-sans));
+  font-size: var(--ui-font-size, 14px);
+  line-height: var(--prose-line-height, 1.68);
+  background: color-mix(in srgb, var(--accent) 7%, var(--bg-elev));
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
   color: #1e1b4b;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.55),
-    0 1px 3px rgba(79, 70, 229, 0.08);
+    inset 0 1px 0 rgba(255, 255, 255, 0.72),
+    0 1px 3px rgba(79, 70, 229, 0.07);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }
@@ -468,8 +479,8 @@ body {
   border-radius: 6px;
   border: 1px solid color-mix(in srgb, var(--line-strong) 55%, transparent);
   padding: 20px 24px;
-  --code-block-bg: #f8fafd;
-  --code-block-border: #dce2eb;
+  --code-block-bg: rgba(255, 255, 255, 0.72);
+  --code-block-border: rgba(31, 30, 29, 0.12);
   --etch: color-mix(in srgb, var(--term-green) 24%, var(--line-strong));
   --frame: color-mix(in srgb, var(--line-strong) 34%, transparent);
   background:
@@ -488,13 +499,13 @@ body {
     linear-gradient(var(--frame), var(--frame)) left 4px top 24px / 1px calc(100% - 48px),
     linear-gradient(var(--frame), var(--frame)) right 4px top 24px / 1px calc(100% - 48px),
     /* scanline residue */
-    repeating-linear-gradient(180deg, rgba(15, 23, 42, 0.012) 0 1px, transparent 1px 3px),
-    linear-gradient(180deg, #eaeef3 0%, #f0f2f6 24%);
+    repeating-linear-gradient(180deg, rgba(24, 23, 20, 0.01) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #eeece3 0%, #f4f2ea 24%);
   background-repeat: no-repeat;
   box-shadow:
-    inset 0 1px 2px rgba(15, 23, 42, 0.065),
-    inset 0 3px 8px rgba(15, 23, 42, 0.04),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.68);
+    inset 0 1px 2px rgba(24, 23, 20, 0.055),
+    inset 0 3px 8px rgba(24, 23, 20, 0.03),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.72);
   transition:
     box-shadow 0.9s ease,
     border-color 0.9s ease;
@@ -620,8 +631,8 @@ body {
    strong top-lip shade, faint bottom edge light); the terminal overlay is
    identical in both themes — it is a screen, not a surface */
 .dark .answer-card {
-  --code-block-bg: #0f1520;
-  --code-block-border: #232c3b;
+  --code-block-bg: rgba(9, 10, 13, 0.68);
+  --code-block-border: rgba(255, 255, 255, 0.08);
   --etch: color-mix(in srgb, var(--term-green) 18%, var(--line-strong));
   --frame: color-mix(in srgb, var(--line-strong) 36%, transparent);
   background:
@@ -813,8 +824,9 @@ input[type="range"].range-unset::-moz-range-thumb {
 
 /* ---- markdown body ---- */
 .md-body {
-  font-size: 14px;
-  line-height: 1.65;
+  font-family: var(--font-prose, var(--font-sans));
+  font-size: var(--ui-font-size, 14px);
+  line-height: var(--prose-line-height, 1.68);
   word-break: break-word;
   color: var(--fg);
 }
@@ -826,31 +838,25 @@ input[type="range"].range-unset::-moz-range-thumb {
   max-width: 100%;
   overflow-x: auto;
 }
-.md-body > :first-child {
-  margin-top: 0;
-}
-.md-body > :last-child {
-  margin-bottom: 0;
-}
 .md-body p {
-  margin: 0.5em 0;
+  margin: var(--prose-paragraph-gap, 0.75em) 0;
 }
 .md-body h1,
 .md-body h2,
 .md-body h3,
 .md-body h4 {
   font-weight: 600;
-  margin: 1em 0 0.5em;
+  margin: calc(var(--prose-paragraph-gap, 0.75em) * 1.45) 0 calc(var(--prose-paragraph-gap, 0.75em) * 0.42);
   line-height: 1.35;
 }
 .md-body h1 {
-  font-size: 1.25em;
+  font-size: 1.32em;
 }
 .md-body h2 {
-  font-size: 1.15em;
+  font-size: 1.18em;
 }
 .md-body h3 {
-  font-size: 1.05em;
+  font-size: 1.06em;
 }
 .md-body h4 {
   font-size: 1em;
@@ -858,7 +864,7 @@ input[type="range"].range-unset::-moz-range-thumb {
 .md-body ul,
 .md-body ol {
   padding-left: 1.5em;
-  margin: 0.5em 0;
+  margin: var(--prose-paragraph-gap, 0.75em) 0;
 }
 /* Tailwind preflight strips list-style globally; markdown lists restore it. */
 .md-body ul:not(.contains-task-list) { list-style: disc; }
@@ -870,9 +876,12 @@ input[type="range"].range-unset::-moz-range-thumb {
 .md-body li {
   margin: 0.25em 0;
 }
+.md-body li > p {
+  margin: 0.2em 0;
+}
 .md-body li > ul,
 .md-body li > ol {
-  margin: 0.15em 0;
+  margin: 0.2em 0;
 }
 .md-body code {
   border-radius: 4px;
@@ -880,18 +889,20 @@ input[type="range"].range-unset::-moz-range-thumb {
   padding: 0.1em 0.35em;
   font-size: 13px;
   font-family: var(--font-mono);
+  font-weight: 450;
+  letter-spacing: 0;
   color: var(--accent-strong);
 }
 .dark .md-body code {
   color: var(--accent);
 }
 .md-body pre {
-  margin: 0.6em 0;
+  margin: calc(var(--prose-paragraph-gap, 0.75em) * 0.95) 0;
   overflow-x: auto;
-  border-radius: 8px;
-  background: var(--code-bg);
+  border-radius: 9px;
+  background: var(--code-block-bg);
   padding: 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--code-block-border);
 }
 .md-body pre code {
   background: transparent;
@@ -902,15 +913,15 @@ input[type="range"].range-unset::-moz-range-thumb {
 }
 .md-body blockquote {
   border-left: 2px solid var(--line-strong);
-  padding-left: 12px;
-  margin: 0.6em 0;
+  padding-left: 13px;
+  margin: calc(var(--prose-paragraph-gap, 0.75em) * 0.95) 0;
   color: var(--fg-muted);
 }
 .md-body table {
   width: 100%;
   border-collapse: collapse;
   font-size: 13px;
-  margin: 0.6em 0;
+  margin: calc(var(--prose-paragraph-gap, 0.75em) * 0.95) 0;
 }
 .md-body th,
 .md-body td {
@@ -948,8 +959,9 @@ input[type="range"].range-unset::-moz-range-thumb {
 }
 
 /* Compact markdown density for live/trace/panel surfaces: smaller, lighter,
-   and tightened as one set — never per-consumer font-size overrides. */
+   and tightened as one set — uses UI sans rather than editorial prose font. */
 .md-compact {
+  font-family: var(--font-sans);
   font-size: 12px;
   line-height: 1.5;
   font-weight: 380;
@@ -973,9 +985,7 @@ input[type="range"].range-unset::-moz-range-thumb {
    italics inherit the slate's fine slanted style), links are inert,
    display math degrades to inline size ---- */
 .md-inline .md-body {
-  /* bridge the wrapper's text styling past the .md-body root rule
-     (font-size/line-height/color are set on the root, so they would
-     otherwise win over inheritance) */
+  font-family: var(--font-sans);
   font-size: inherit;
   line-height: inherit;
   color: inherit;
@@ -1034,6 +1044,7 @@ input[type="range"].range-unset::-moz-range-thumb {
    (fine, bright, gently slanted); bold stays a restrained 500, *em* turns
    upright for contrast inside the slanted text, math stays upright ---- */
 .thinking-md {
+  font-family: var(--font-sans);
   font-size: 11.5px;
   line-height: 1.55;
   font-weight: 360;
@@ -1115,9 +1126,12 @@ input[type="range"].range-unset::-moz-range-thumb {
   font-family: var(--font-mono);
   font-size: 12px;
   line-height: 1.5;
-  background: #0d1117;
-  color: #c9d1d9;
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(11, 12, 15, 0.88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #d4d8df;
+  border: 1px solid rgba(255, 255, 255, 0.085);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
   border-radius: 8px;
   padding: 10px 12px;
   overflow-x: auto;
@@ -1403,11 +1417,13 @@ input[type="range"].range-unset::-moz-range-thumb {
    question fences, …) — a labeled plate with a diagram/source toggle; the
    source stays visible on failure next to the bounded error ---- */
 .cb-frame {
-  margin: 0.6em 0;
+  margin: calc(var(--prose-paragraph-gap, 0.75em) * 0.95) 0;
   overflow: hidden;
-  border: 1px solid var(--line);
+  border: 1px solid var(--code-block-border);
   border-radius: 10px;
-  background: var(--bg-elev);
+  background: var(--code-block-bg);
+  backdrop-filter: blur(10px) saturate(112%);
+  -webkit-backdrop-filter: blur(10px) saturate(112%);
 }
 .cb-frame-header {
   display: flex;
@@ -1415,8 +1431,8 @@ input[type="range"].range-unset::-moz-range-thumb {
   justify-content: space-between;
   gap: 8px;
   padding: 4px 10px;
-  border-bottom: 1px solid var(--line);
-  background: var(--bg-sunken);
+  border-bottom: 1px solid var(--code-block-border);
+  background: color-mix(in srgb, var(--bg-sunken) 65%, transparent);
 }
 .cb-frame-label {
   font-family: var(--font-mono);
@@ -1454,7 +1470,7 @@ pre.cb-frame-source {
   overflow-x: auto;
   border: none;
   border-radius: 0;
-  background: var(--bg);
+  background: transparent;
 }
 .cb-diagram {
   padding: 12px;
@@ -1480,21 +1496,37 @@ pre.cb-frame-source {
   overflow-x: auto;
 }
 
-/* Framed code/json blocks: DeskTodo-inspired calm micro-crystal slate with a
-   borderless whisper header and unobtrusive hover/focus copy action. */
+/* Framed code/json blocks: smoked-obsidian glass in dark mode (neutral black
+   recess with specular top hairline & frosted depth), warm translucent paper
+   glass in light mode, and whisper header with hover/focus copy action. */
 .md-code-wrap {
   position: relative;
-  margin: 0.65em 0;
+  margin: calc(var(--prose-paragraph-gap, 0.75em) * 0.95) 0;
   border: 1px solid var(--code-block-border);
   border-radius: 10px;
   background: var(--code-block-bg);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(10px) saturate(112%);
+  -webkit-backdrop-filter: blur(10px) saturate(112%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.82),
+    0 2px 8px rgba(24, 23, 20, 0.035);
   overflow: hidden;
 }
 .dark .md-code-wrap {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.026) 0%, rgba(255, 255, 255, 0) 100%),
+    var(--code-block-bg);
+  backdrop-filter: blur(12px) saturate(118%);
+  -webkit-backdrop-filter: blur(12px) saturate(118%);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.035),
-    0 2px 8px rgba(0, 0, 0, 0.18);
+    inset 0 1px 0 rgba(255, 255, 255, 0.058),
+    0 4px 16px rgba(0, 0, 0, 0.28);
+}
+.md-body > :first-child {
+  margin-top: 0;
+}
+.md-body > :last-child {
+  margin-bottom: 0;
 }
 .md-code-head {
   display: flex;
@@ -1566,18 +1598,21 @@ pre.md-code-pre {
   border-color: rgba(129, 140, 248, 0.45);
 }
 
-/* ---- shared project interface preferences (Interface settings page) ----
-   App.tsx sets --font-sans/--font-mono/--ui-font-size/--ui-line-height/
-   --ui-density on <html> from the persisted ui prefs; the fallbacks below are
-   exactly the base theme, so an untouched client renders identically. */
+/* ---- shared project interface preferences (Appearance & Interface pages) ----
+   App.tsx sets --font-sans/--font-prose/--font-mono/--ui-font-size/
+   --prose-line-height/--prose-paragraph-gap/--ui-density on <html>.
+   UI chrome keeps a crisp 1.5 line height; prose surfaces scale independently. */
 body {
   font-size: var(--ui-font-size, 14px);
-  line-height: var(--ui-line-height, 1.5);
+  line-height: 1.5;
 }
-/* Markdown bodies keep their roomier reading rhythm relative to the pref. */
-.md-body {
-  font-size: var(--ui-font-size, 14px);
-  line-height: calc(var(--ui-line-height, 1.5) + 0.15);
+/* Humanistic variable weight harmony when Sonnet Noto Serif SC is active on prose. */
+html[data-prose-font="noto_serif"] :is(.md-body:not(.md-compact):not(.thinking-md), .bubble-user, .md-editor) {
+  font-weight: 430;
+  letter-spacing: 0.006em;
+}
+html[data-prose-font="noto_serif"] :is(.md-body:not(.md-compact):not(.md-calm):not(.thinking-md), .bubble-user, .md-editor) :is(strong, h1, h2, h3, h4, th) {
+  font-weight: 630;
 }
 /* Tailwind v4 derives every spacing utility from --spacing. */
 :root {
@@ -1748,22 +1783,23 @@ body {
   cursor: text;
   outline: none;
   padding: 16px 22px;
-  font-size: 14px;
-  line-height: 1.72;
+  font-family: var(--font-prose, var(--font-sans));
+  font-size: var(--ui-font-size, 14px);
+  line-height: var(--prose-line-height, 1.68);
   letter-spacing: 0.003em;
   max-width: 72ch;
 }
-.md-editor p { margin: 0.55em 0; }
+.md-editor p { margin: var(--prose-paragraph-gap, 0.75em) 0; }
 .md-editor h1, .md-editor h2, .md-editor h3, .md-editor h4 {
   font-weight: 600;
   line-height: 1.35;
   letter-spacing: 0;
 }
-.md-editor h1 { font-size: 1.3em; margin: 0.8em 0 0.45em; }
-.md-editor h2 { font-size: 1.21em; margin: 0.7em 0 0.4em; }
-.md-editor h3 { font-size: 1.05em; margin: 0.9em 0 0.3em; }
-.md-editor h4 { font-size: 1em; margin: 0.8em 0 0.3em; }
-.md-editor ul, .md-editor ol { padding-left: 1.4em; margin: 0.5em 0; }
+.md-editor h1 { font-size: 1.32em; margin: calc(var(--prose-paragraph-gap, 0.75em) * 1.45) 0 calc(var(--prose-paragraph-gap, 0.75em) * 0.42); }
+.md-editor h2 { font-size: 1.2em; margin: calc(var(--prose-paragraph-gap, 0.75em) * 1.35) 0 calc(var(--prose-paragraph-gap, 0.75em) * 0.4); }
+.md-editor h3 { font-size: 1.06em; margin: calc(var(--prose-paragraph-gap, 0.75em) * 1.25) 0 calc(var(--prose-paragraph-gap, 0.75em) * 0.35); }
+.md-editor h4 { font-size: 1em; margin: calc(var(--prose-paragraph-gap, 0.75em) * 1.15) 0 calc(var(--prose-paragraph-gap, 0.75em) * 0.35); }
+.md-editor ul, .md-editor ol { padding-left: 1.4em; margin: var(--prose-paragraph-gap, 0.75em) 0; }
 .md-editor ul:not([data-type="taskList"]) { list-style: disc; }
 .md-editor ol { list-style: decimal; }
 .md-editor ul:not([data-type="taskList"]) ul { list-style: circle; }
@@ -1774,12 +1810,22 @@ body {
 .md-editor li { margin: 0.22em 0; }
 .md-editor li::marker { color: var(--fg-muted); }
 .md-editor pre {
-  border: 1px solid var(--line);
-  border-radius: 9px;
-  background: transparent;
+  border: 1px solid var(--code-block-border);
+  border-radius: 10px;
+  background: var(--code-block-bg);
+  backdrop-filter: blur(10px) saturate(112%);
+  -webkit-backdrop-filter: blur(10px) saturate(112%);
   padding: 10px 12px;
-  margin: 0.6em 0;
+  margin: calc(var(--prose-paragraph-gap, 0.75em) * 0.95) 0;
   overflow-x: auto;
+}
+.dark .md-editor pre {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.026) 0%, rgba(255, 255, 255, 0) 100%),
+    var(--code-block-bg);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.055),
+    0 3px 12px rgba(0, 0, 0, 0.24);
 }
 .md-editor pre code {
   background: transparent;
@@ -2016,19 +2062,19 @@ html[data-ui-style="luminous"] .composer-input::placeholder {
   font-size: 13px;
 }
 html[data-ui-style="luminous"] .answer-card {
-  --code-block-bg: #f3f5f9;
-  --code-block-border: #dfe5ee;
+  --code-block-bg: rgba(244, 242, 235, 0.7);
+  --code-block-border: rgba(31, 30, 29, 0.11);
   border-radius: 14px;
   border-color: color-mix(in srgb, var(--accent) 14%, var(--line));
-  background: linear-gradient(180deg, #ffffff 0%, #fafbff 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #fcfbf7 100%);
   box-shadow: var(--shadow-card);
   transition:
     box-shadow 0.45s var(--ease-calm),
     border-color 0.45s var(--ease-calm);
 }
 html[data-ui-style="luminous"].dark .answer-card {
-  --code-block-bg: #0d121b;
-  --code-block-border: #252f40;
+  --code-block-bg: rgba(10, 11, 14, 0.68);
+  --code-block-border: rgba(255, 255, 255, 0.088);
   border-color: color-mix(in srgb, var(--accent) 18%, var(--line));
   background: linear-gradient(180deg, #19202e 0%, #141923 100%);
   box-shadow: var(--shadow-card);
@@ -2131,20 +2177,26 @@ html[data-ui-style="luminous"] .answer-streaming .md-body > .md-code-wrap:last-c
 /* ---- MINIMAL component style ---- */
 html[data-ui-style="minimal"] {
   --shadow-card: none;
-  --code-block-bg: var(--code-bg);
+  --code-block-bg: #f1efe7;
   --code-block-border: var(--line);
   --focus-glow: 0 0 0 2px var(--accent-soft);
   --selection-glow: 0 0 0 1px var(--accent);
 }
 html[data-ui-style="minimal"].dark {
   --shadow-card: none;
-  --code-block-bg: var(--code-bg);
+  --code-block-bg: #121418;
   --code-block-border: var(--line);
   --focus-glow: 0 0 0 2px var(--accent-soft);
   --selection-glow: 0 0 0 1px var(--accent);
 }
-html[data-ui-style="minimal"] .md-code-wrap {
+html[data-ui-style="minimal"] .md-code-wrap,
+html[data-ui-style="minimal"].dark .md-code-wrap,
+html[data-ui-style="minimal"] .cb-frame,
+html[data-ui-style="minimal"] .md-editor pre {
   border-radius: 7px;
+  background: var(--code-block-bg);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   box-shadow: none;
 }
 html[data-ui-style="minimal"] .seg-pill {
@@ -2183,7 +2235,7 @@ html[data-ui-style="minimal"] .composer-input::placeholder {
 }
 html[data-ui-style="minimal"] .answer-card,
 html[data-ui-style="minimal"].dark .answer-card {
-  --code-block-bg: var(--code-bg);
+  --code-block-bg: #f1efe7;
   --code-block-border: var(--line);
   overflow: visible;
   border-radius: 0;
@@ -2192,6 +2244,9 @@ html[data-ui-style="minimal"].dark .answer-card {
   box-shadow: none;
   padding: 2px 4px 2px 18px;
   transition: none;
+}
+html[data-ui-style="minimal"].dark .answer-card {
+  --code-block-bg: #121418;
 }
 html[data-ui-style="minimal"] .answer-card::after {
   opacity: 0 !important;

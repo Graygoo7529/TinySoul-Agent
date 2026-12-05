@@ -20,13 +20,13 @@ Context 页维护全局窗口上限、预留开销、压缩触发与目标比例
 
 运行方案按声明呈现窗口等预算，未声明项保持当前值、显式 null 恢复默认；新捕获包含预算时读取当前窗口配置。内容和应用差异复用既有组件，不维护前端预算白名单。
 
-- 模型页维护各类 provider、模型及排序；稳定的 provider/model ID 保持原样。任务链页维护有序模型列表、链内单模型推理强度持久基准（`reasoning_efforts`，未设时沿用模型默认档位，全部回到默认时生成 `delete` 清除表项）与对话即时覆盖开关（`allow_effort_override`）；删改链内模型或重命名模型并勾选更新引用时，同步清理或迁移对应强度基准键。
-- 行为页维护 Action 的模型用途、Search 策略和 Loop 设置。模型绑定的编辑值按实现分支收窄（提交不含其它实现的字段），可选项留空即省略（默认值由后端 owner 解释），运行投影只读展示不参与编辑回填；"待应用"按草稿与保存快照的同形态比较。
+- 模型页维护各类 provider、模型及排序；稳定的 provider/model ID 保持原样。提供方链、任务链模型顺序与专用模型提供方绑定统一复用基于 Pointer Capture 的实时位移重排行（`OrderableRow`），支持手柄拖拽实时让位预览、`Escape` 取消还原以及无障碍方向按钮/键盘微调。任务链页维护有序模型列表、链内单模型推理强度持久基准（`reasoning_efforts`，未设时沿用模型默认档位，全部回到默认时生成 `delete` 清除表项）与对话即时覆盖开关（`allow_effort_override`）；删改链内模型或重命名模型并勾选更新引用时，同步清理或迁移对应强度基准键。
+- 行为页维护 Action 的模型用途、Search 策略和 Loop 设置。模型绑定的编辑值按实现分支收窄（提交不含其它实现的字段），可选项留空即省略（默认值由后端 owner 解释），运行投影只读展示不参与编辑回填；"待应用"按草稿与保存快照的同形态比较。对象编辑页（`ObjectEditorLayout`）右栏与单页编辑器共享统一的居中 `max-w-3xl` 圆角悬浮卡片流布局。
 - 数据页维护 Home、Memory、Session、Workspace 等 owner 的配置。
 - 工具页维护 MCP、ACP、Web 和执行能力。
 - 「界面与外观」分组下分设两页：
-  - **界面页（`InterfacePage`）**：维护项目共享语言、界面密度、减少动画设置、客户端本地数据目录及项目共享展示资产。
-  - **外观与风格页（`AppearancePage`）**：维护项目共享明暗主题、组件风格（`etched` / `luminous` / `minimal` 三栏实时微缩示意图）及界面/代码字体、字号与行高。
+  - **界面页（`InterfacePage`）**：维护项目共享语言、界面密度、减少动画设置，以及客户端本机的顶栏自动隐藏、桌面关闭到系统托盘行为、本地数据目录与项目共享展示资产。
+  - **外观与风格页（`AppearancePage`）**：维护项目共享明暗主题（默认 `dark`）、组件风格（`etched` / `luminous` / `minimal` 三栏实时微缩示意图）、分层的界面字体（`font_sans`）与文档/对话字体（`font_prose`，默认思源宋体 `noto_serif`）、代码字体（`font_mono`）、字号、正文行距与段落间距（`paragraph_spacing`），并提供实时多段阅读排版预览。
 
 总览先呈现运行配置与可应用状态，再呈现真实存在的本地修改、待激活修改和运行方案；配置来源与运行代次按需展开。底部应用栏统一处理全部草稿，总览只解释状态并提供定位。
 
@@ -34,7 +34,7 @@ Action 页面先显示情景下的可用状态、用途和模型绑定，再显�
 
 ## 项目共享界面设置
 
-`uiPrefsStore` 保存服务器确认值与一份待保存 patch，`presentationController` 统一处理读取和自动保存。App、导航栏主题开关和 Markdown 图表共同消费这一投影；七项偏好不再写入 localStorage。客户端连接信息和导航状态仍使用原有本地机制。
+`uiPrefsStore` 保存服务器确认值与一份待保存 patch，`presentationController` 统一处理读取和自动保存。App、导航栏主题开关和 Markdown 图表共同消费这一投影；项目共享偏好不再写入 localStorage。客户端连接信息、窗口宿主行为和导航状态仍使用原有本地机制。
 
 控件完成修改后即时预览并提交声明字段，数字输入在 blur/Enter 时确认。单次保存期间的后续修改合并提交，旧响应不覆盖较新的编辑；失败保留待保存值，支持重试或放弃修改并重新读取。默认恢复提交服务器提供的 defaults。读取失败时禁用编辑，不把启动渲染默认值写回。
 
@@ -54,7 +54,7 @@ Action 页面先显示情景下的可用状态、用途和模型绑定，再显�
 
 ## 共享语言与本地化
 
-界面页维护项目共享的 `locale`、密度与减少动画偏好，外观与风格页维护主题、`component_style`（`etched` / `luminous` / `minimal`，与主题组合在同一「外观与风格」卡片中并提供实时明暗联动的 CSS 微缩示意图）以及字体、字号与行高。`locale` 只有 `zh-CN` 和 `en-US` 两个值，默认固定为 `zh-CN`，全部九项偏好统一保存到 PresentationService 的 `presentation/configs/interface.toml`；它们不进入 Agent 配置、连接凭据或浏览器本地连接目标。修改后当前客户端立即预览，其它客户端在重新读取项目展示配置后更新。
+界面页维护项目共享的 `locale`、密度与减少动画偏好，外观与风格页维护主题、`component_style`（`etched` / `luminous` / `minimal`，与主题组合在同一「外观与风格」卡片中并提供实时明暗联动的 CSS 微缩示意图）以及界面字体、文档字体、代码字体、字号、正文行距与段落间距。`locale` 只有 `zh-CN` 和 `en-US` 两个值，默认固定为 `zh-CN`，全部十一项项目级展示偏好统一保存到 PresentationService 的 `presentation/configs/interface.toml`；它们不进入 Agent 配置、连接凭据或浏览器本地连接目标。修改后当前客户端立即预览，其它客户端在重新读取项目展示配置后更新。
 
 前端固定文案集中在 `visualization/src/i18n/`，以稳定 message ID 组织双语字典；Settings 页面和导航通过页面/分组 ID 找到对应文案。ConfigCatalog 的字段、document 字段、collection 和 choice 使用后端声明的稳定 path/id/value 做中文显示投影；动态 surface/group 标题继续显示后端 source。英文直接使用后端当前 source catalog，中文没有登记的字段身份回退 source 文本。搜索同时索引源文本、本地化文本、稳定路径及项目展示偏好关键字。
 

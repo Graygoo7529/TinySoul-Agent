@@ -50,7 +50,12 @@ export function RequestOverridesSection({
     { key: "max_output_tokens", integer: true, fallback: 32768 },
   ];
   return (
-    <SettingsDisclosure title={t("settings.requestOverrides")} className="m-3" paths={[`${ROOT}.${object.id}.request_overrides`]}>
+    <SettingsDisclosure
+      title={t("settings.requestOverrides")}
+      className="ui-card shadow-card rounded-xl"
+      paths={[`${ROOT}.${object.id}.request_overrides`]}
+    >
+      <div className="divide-y divide-line/70">
       {rows.map(({ key, integer, fallback }) => {
         const meta = matchField(state.catalog, `${ROOT}.*.request_overrides.${key}`);
         const set = Object.prototype.hasOwnProperty.call(overrides, key);
@@ -97,6 +102,7 @@ export function RequestOverridesSection({
           </FieldRow>
         );
       })}
+      </div>
     </SettingsDisclosure>
   );
 }

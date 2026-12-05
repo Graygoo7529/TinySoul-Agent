@@ -20,6 +20,7 @@ import {
   subscribeLocalStore,
   type LocalStoreState,
 } from "../../../app/localStore/localStore";
+import { useAppStore } from "../../../store/appStore";
 import { useConnectionStore } from "../../../store/connectionStore";
 import {
   useUiPrefsStore,
@@ -209,6 +210,8 @@ export function InterfacePage() {
         </div>
       </fieldset>
 
+      <WindowShellSection />
+
       <LocalDataSection />
 
       <PresentationAssets />
@@ -216,20 +219,70 @@ export function InterfacePage() {
   );
 }
 
+function WindowShellSection() {
+  const { t } = useI18n();
+  const autoHideTopBar = useAppStore((s) => s.autoHideTopBar);
+  const setAutoHideTopBar = useAppStore((s) => s.setAutoHideTopBar);
+  const closeToTray = useAppStore((s) => s.closeToTray);
+  const setCloseToTray = useAppStore((s) => s.setCloseToTray);
+  const desktop = isTauri();
+
+  return (
+    <SectionCard
+      title={t("settings.windowAndShell")}
+      description={t("settings.windowAndShellDescription")}
+    >
+      <div className="divide-y divide-line/70">
+        <PrefRow
+          label={t("settings.autoHideTopBar")}
+          description={t("settings.autoHideTopBarDescription")}
+        >
+          <PreferenceSwitch
+            ariaLabel={t("settings.autoHideTopBar")}
+            on={autoHideTopBar}
+            onChange={setAutoHideTopBar}
+          />
+        </PrefRow>
+        <PrefRow
+          label={t("settings.closeToTray")}
+          description={
+            desktop
+              ? t("settings.closeToTrayDescription")
+              : t("settings.closeToTrayBrowserHint")
+          }
+        >
+          <PreferenceSwitch
+            ariaLabel={t("settings.closeToTray")}
+            on={closeToTray}
+            disabled={!desktop}
+            onChange={setCloseToTray}
+          />
+        </PrefRow>
+      </div>
+    </SectionCard>
+  );
+}
+
 function PreferenceSwitch({
+  ariaLabel,
   on,
+  disabled = false,
   onChange,
 }: {
+  ariaLabel?: string;
   on: boolean;
+  disabled?: boolean;
   onChange: (next: boolean) => void;
 }) {
   return (
     <button
       type="button"
       role="switch"
+      aria-label={ariaLabel}
       aria-checked={on}
+      disabled={disabled}
       onClick={() => onChange(!on)}
-      className={`relative h-5.5 w-10 shrink-0 rounded-full transition-colors focus-ring ${
+      className={`relative h-5.5 w-10 shrink-0 rounded-full transition-colors focus-ring disabled:cursor-not-allowed disabled:opacity-45 ${
         on ? "bg-accent" : "bg-line-strong"
       }`}
     >

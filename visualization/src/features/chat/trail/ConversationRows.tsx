@@ -166,7 +166,7 @@ export function UserBubble({ text, label, delivery, pending, failed = false }: {
             {label}
           </div>
         )}
-        <div className={`bubble-user relative rounded-2xl rounded-tr-sm px-3.5 py-2.5 text-sm leading-6 break-words whitespace-pre-wrap ${failed ? "border border-danger/40 bg-danger-soft" : ""}`}>
+        <div className={`bubble-user relative rounded-2xl rounded-tr-sm px-3.5 py-2.5 break-words whitespace-pre-wrap ${failed ? "border border-danger/40 bg-danger-soft" : ""}`}>
           {text}
           <span className={`pointer-events-none absolute -right-1 -bottom-1 flex h-4 w-4 items-center justify-center rounded-full bg-bg-elev text-fg-faint shadow-sm transition-opacity ${pending ? "opacity-100" : "opacity-0"}`}
             role={pending ? "status" : undefined} aria-label={pending === "sending" ? t("chat.sendingStatus") : pending === "accepted" ? t("chat.sentStatus") : undefined} aria-hidden={!pending}>

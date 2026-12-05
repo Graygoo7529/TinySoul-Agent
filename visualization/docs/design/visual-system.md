@@ -4,8 +4,8 @@
 
 「Luminous · 有光的工作台」：LiveStatus 运行态的流光与呼吸边框是全系统的语言——运行 = 光在流动，域 = 光的颜色，层级 = 光的抬升。
 
-- 三档明度中性底：页面底（bg）< 下沉面（bg-sunken）< 抬升面（bg-elev），层级靠明度 + hairline 边框 + 光泽投影表达。
-- 浅色为默认主题，亮暗双主题由 CSS 变量驱动（`.dark` class 切换），所有组件只消费 token，不硬编码色值。
+- 三档明度表面：页面底（bg）· 下沉面（bg-sunken）· 抬升面（bg-elev），层级靠明度 + hairline 边框 + 光泽投影表达。
+- 深色（黑曜极光）为默认主题，浅色升级为温润宣纸色系（Sonnet Warm Paper，`#faf9f5` 暖象牙底、`#f1efe7` 亚麻下沉层、`#141413` 暖炭墨字），亮暗双主题由 CSS 变量驱动（`.dark` class 切换），所有组件只消费 token，不硬编码色值。
 - aurora 强调渐变 + 行动域色系统；语义色（success/warning/danger/info）各配 soft 底。
 - 紧凑密度、清晰排版、动效服务于"运行中"语义。
 
@@ -16,8 +16,8 @@
 ### 中性底与文字
 
 ```css
-/* 浅色 */  --bg: #f6f7f9;  --bg-elev: #ffffff;  --bg-sunken: #eef0f3;
-/* 暗色 */  --bg: #0d1017;  --bg-elev: #151a23;  --bg-sunken: #090c12;
+/* 浅色（暖纸） */  --bg: #faf9f5;  --bg-elev: #ffffff;  --bg-sunken: #f1efe7;
+/* 暗色（黑曜） */  --bg: #0d1017;  --bg-elev: #151a23;  --bg-sunken: #090c12;
 --fg / --fg-muted / --fg-faint；--line / --line-strong hairline。
 ```
 
@@ -59,8 +59,10 @@ Context 窗口条、已用构成细条与段预算行由前端 `segmentPresentat
 
 ## 排版
 
-- 正文：`Inter Variable`（本地打包可变字体）→ PingFang SC / Microsoft YaHei / system-ui 回退，基准 14px。
-- 等宽：`JetBrains Mono Variable` → Cascadia Code / Consolas 回退（代码、link、ID、token 计数）。
+- **双层字体分离**：
+  - 界面字体（`--font-sans`，默认 `Inter Variable` → PingFang SC / Microsoft YaHei / system-ui 回退，固定 1.5 行高）：承载导航栏、按钮、表单、徽章与紧凑轨迹面板（`.md-compact`）。
+  - 文档与对话字体（`--font-prose`，默认 `Noto Serif SC` 思源宋体可变字体，支持 `inherit` / `inter` / `system` / `serif`）：承载对话气泡（`.bubble-user`）、最终回答卡片（`.answer-card .md-body`）及工作区 / Home / Memory 文档阅读与即时预览编辑器（`.md-editor`），独立消费正文行距（`--prose-line-height`，默认 `1.68`）与段落间距（`--prose-paragraph-gap`，默认 `0.75em`）。
+- 等宽（`--font-mono`）：`JetBrains Mono Variable` → Cascadia Code / Consolas 回退（代码、link、ID、token 计数）。
 - 数字场景（计时器、统计、token 计数）启用 `tabular-nums` 防止跳动。
 - 层级：14 正文 → 13 导航/按钮 → 12 辅助 → 11/10 时间戳与角标。
 
@@ -87,8 +89,8 @@ Context 窗口条、已用构成细条与段预算行由前端 `segmentPresentat
 - **输入框**：bg-elev + line 边框；focus 时 accent 边框 + `--focus-ring`，不用 outline。
 - **JSON 树**：等宽 12.5px，key=info、字符串=success、数字=accent、布尔=warning、null=faint；嵌套层级用 hairline 导轨线（`.jt-children` 左边线），行悬停微亮；`defaultExpanded` 全展开（LLM 面板内 JSON 默认展开），Raw/诊断视图显式传 false 保持折叠。
 - **引述块**（intent/reasoning/thinking 呈现）：accent 左边线 + 浅底色（`border-l-2 border-accent/40 bg-bg-sunken/60`），避免大面积 accent 色块并置；`md-calm` 将 Markdown 加粗降为 500，思考文本可读不喧闹。
-- **终端块**（stdout/stderr/命令）：固定 `#0d1117` 深底 + 细描边，stderr 红、命令行蓝——双主题下保持一致的可读性；exit 0 用 success token。
-- **Markdown 与微晶代码块**（`.md-body`）：紧凑标题层级、行内 code 灰底 accent 字、表格/引用/任务列表齐全；所有普通与未闭合围栏代码块统一经 `PlainCodeBlock` 渲染为 `--code-block-bg` / `--code-block-border` 沉静微晶暗砚底框（亮色清透微冷石板底、暗色深邃暗砚底配顶边 1px 柔和内高光），采用与底板融为一体的无底边分割线轻语顶栏（`.md-code-head`，左侧 `11px` 等宽语言标识并完整保留 `c++`/`c#` 等符号语言名，右侧悬停/聚焦提亮的源码复制按钮），随 `etched`（流式终端荧光过渡）/ `luminous`（圆润柔光）/ `minimal`（哑光线框）三套风格自然适配；TikZ 矢量图在暗色主题下衬以 `.dark .cb-tikz` 暖白微晶内画板以保证黑墨线条与彩色标注的完整对比度；数学经 remark-math + KaTeX 排版（`$行内$` / `$$块级$$` / `\(...\)`，KaTeX 字体随包体分发）。变体：`.md-calm` 柔化加粗为 500；`.md-inline` 单行预览（思考面板折叠态——块元素与代码块行内化、隐藏代码顶栏、字重压平、链接惰性、数学行内尺寸且正立、省略号截断；整行 11.5px/380 细体微斜 oblique 8° + fg-faint，左端 12px 留白）；`.thinking-md` 展开态思考排版（与预览同字号同风格，fg-muted 更易读，加粗 500、斜体记号正立、公式正立）。
+- **终端块**（stdout/stderr/命令）：中性烟熏黑曜玻璃底（`rgba(11, 12, 15, 0.88)` + 细折光描边），stderr 红、命令行蓝——双主题下保持一致的可读性；exit 0 用 success token。
+- **Markdown 与烟熏黑曜玻璃代码块**（`.md-body`）：正文与标题“上松下紧”间距统一由 `--prose-paragraph-gap` 驱动，行内 code 暖灰/暗曜底 accent 字、表格/引用/任务列表齐全；所有普通与未闭合围栏代码块统一经 `PlainCodeBlock` 渲染为 `--code-block-bg` / `--code-block-border`（暗色采用无蓝偏的烟熏黑曜半透玻璃底配 `backdrop-filter` 与顶边 1px 镜面内高光，浅色采用清透半透暖白毛玻璃底），采用与底板融为一体的无底边分割线轻语顶栏（`.md-code-head`，左侧 `11px` 等宽语言标识并完整保留 `c++`/`c#` 等符号语言名，右侧悬停/聚焦提亮的源码复制按钮），随 `etched`（流式终端荧光过渡）/ `luminous`（圆润柔光）/ `minimal`（中性哑光线框）三套风格自然适配；TikZ 矢量图在暗色主题下衬以 `.dark .cb-tikz` 暖白微晶内画板以保证黑墨线条与彩色标注的完整对比度；数学经 remark-math + KaTeX 排版（`$行内$` / `$$块级$$` / `\(...\)`，KaTeX 字体随包体分发）。变体：`.md-calm` 柔化加粗为 500；`.md-inline` 单行预览（思考面板折叠态——块元素与代码块行内化、隐藏代码顶栏、字重压平、链接惰性、数学行内尺寸且正立、省略号截断；整行 11.5px/380 细体微斜 oblique 8° + fg-faint，左端 12px 留白）；`.thinking-md` 展开态思考排版（与预览同字号同风格，fg-muted 更易读，加粗 500、斜体记号正立、公式正立）。
 
 ## 动效
 

@@ -178,15 +178,15 @@ function ActionDetail({
 }) {
   const { t } = useI18n();
   return (
-    <div>
-      <div className="space-y-2 border-b border-line px-5 py-3">
+    <div className="flex flex-col gap-4">
+      <div className="ui-card shadow-card space-y-2 rounded-xl border border-line bg-bg-elev px-4 py-3.5">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone={action.available && action.selection.enabled ? "green" : "gray"}>
             {!action.available ? t("settings.unavailable") : action.selection.enabled ? t("settings.actionSelectable") : t("settings.actionHidden")}
           </Badge>
           {!action.available && action.unavailableReason && <span className="text-[12px] text-warning">{unavailableReasonText(action.unavailableReason)}</span>}
         </div>
-        <p className="line-clamp-2 text-[12px] leading-5 text-fg-muted" title={action.tool.description}>{action.tool.description}</p>
+        <p className="line-clamp-3 text-[12px] leading-5 text-fg-muted" title={action.tool.description}>{action.tool.description}</p>
       </div>
       <ModelUsesSection action={action} />
       {action.retrieval !== null && <RetrievalSection action={action} />}
@@ -205,7 +205,8 @@ function BehaviorSection({
   const visibility = action.visibility;
   const scenarioOverrides = Object.entries(visibility.scenarios);
   return (
-    <SettingsDisclosure title={t("settings.executionPolicy")} className="m-3">
+    <SettingsDisclosure title={t("settings.executionPolicy")} className="ui-card shadow-card rounded-xl">
+      <div className="divide-y divide-line/70">
       <FieldRow
         title={t("settings.availability")}
         description={t("settings.codeGrantsExecutorSupportAndAvailabilityInTheSelected")}
@@ -298,6 +299,7 @@ function BehaviorSection({
           </span>
         </FieldRow>
       )}
+      </div>
     </SettingsDisclosure>
   );
 }
@@ -308,7 +310,13 @@ function BehaviorSection({
 
 function ModelUsesSection({ action }: { action: ActionEntryView }) {
   const { t } = useI18n();
-  if (action.modelUses.length === 0) return <p className="border-b border-line px-5 py-3 text-[12px] text-fg-muted">{t("settings.thisActionRunsDeterministicallyNoModelIsInvolved")}</p>;
+  if (action.modelUses.length === 0) {
+    return (
+      <div className="ui-card shadow-card rounded-xl border border-line bg-bg-elev px-4 py-3 text-[12px] text-fg-muted">
+        {t("settings.thisActionRunsDeterministicallyNoModelIsInvolved")}
+      </div>
+    );
+  }
   return <FieldSection title={t("settings.modelUses")} description={t("settings.sharedModelBindings")}>
     {action.modelUses.map((modelUse) => <ModelUseEditor key={modelUse.consumer} modelUse={modelUse} />)}
   </FieldSection>;
@@ -388,7 +396,7 @@ function ModelUseEditor({ modelUse }: { modelUse: ModelUseView }) {
   const optionRules = modelUse.options[implementation] ?? {};
 
   return (
-    <div className="border-b border-line px-5 py-3 last:border-b-0">
+    <div className="border-b border-line/70 px-4 py-3.5 last:border-b-0">
       <div className="flex flex-wrap items-center gap-1.5">
         <span className="font-mono text-[12px] font-medium text-fg">
           {modelUse.consumer}
@@ -752,7 +760,7 @@ function RetrievalSection({ action }: { action: ActionEntryView }) {
         </Button>
       }
     >
-      <div className="space-y-1.5 px-5 py-3 text-[11px] text-fg-muted">
+      <div className="space-y-1.5 px-4 py-3.5 text-[11.5px] text-fg-muted">
         <div>
           {t("settings.sourcesLabel")}{retrieval.sources.join(", ") || "—"} {t("settings.operationsLabel")}{" "}
           {retrieval.operations.join(", ") || "—"} {t("settings.channelsLabel")}{" "}
@@ -775,8 +783,8 @@ function ProtocolSection({ action }: { action: ActionEntryView }) {
   const { t } = useI18n();
   const semantic = action.semantic;
   return (
-    <SettingsDisclosure title={t("settings.protocolDetails")} className="m-3">
-      <div className="space-y-3 px-5 py-3">
+    <SettingsDisclosure title={t("settings.protocolDetails")} className="ui-card shadow-card rounded-xl">
+      <div className="space-y-3 px-4 py-3.5">
         <div>
           <div className="text-[11px] font-medium text-fg">{t("settings.toolDescription")}</div>
           <p className="mt-1 text-[11.5px] leading-5 whitespace-pre-wrap text-fg-muted">

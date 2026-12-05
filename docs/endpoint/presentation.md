@@ -17,14 +17,16 @@ GET 返回：
 | values/defaults 字段 | 允许值 |
 | --- | --- |
 | `locale` | `zh-CN` / `en-US`（默认 `zh-CN`） |
-| `theme` | `light` / `dark` |
+| `theme` | `light` / `dark`（默认 `dark`） |
 | `component_style` | `etched` / `luminous` / `minimal`（默认 `etched`） |
-| `font_sans` | `inter` / `system` / `serif` |
-| `font_mono` | `jetbrains` / `system` / `cascadia` |
-| `font_size` | 整数 12–18 |
-| `line_height` | 数值 1.3–1.9 |
-| `density` | `compact` / `comfortable` / `roomy` |
-| `reduced_motion` | boolean |
+| `font_sans` | `inter` / `system` / `noto_serif` / `serif`（默认 `inter`） |
+| `font_prose` | `inherit` / `noto_serif` / `inter` / `system` / `serif`（默认 `noto_serif`） |
+| `font_mono` | `jetbrains` / `system` / `cascadia`（默认 `jetbrains`） |
+| `font_size` | 整数 12–18（默认 `14`） |
+| `line_height` | 数值 1.3–2.0（默认 `1.68`） |
+| `paragraph_spacing` | 数值 0.25–1.4（默认 `0.75`，单位 em） |
+| `density` | `compact` / `comfortable` / `roomy`（默认 `comfortable`） |
+| `reduced_motion` | boolean（默认 `false`） |
 
 PATCH 示例：
 

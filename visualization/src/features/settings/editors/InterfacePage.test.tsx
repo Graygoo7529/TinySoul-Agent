@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 
 import { FakeEndpoint, jsonResponse, makeStatus, resetAppStores, wireConnectedStores } from "../../../app/testing";
 import type { InterfaceSettings, PresentationConfig } from "../../../api/v2/presentation";
+import { useAppStore } from "../../../store/appStore";
 import {
   applyUiPrefsToDocument, REDUCED_MOTION_CLASS, UI_PREFS_DEFAULTS, useUiPrefsStore,
 } from "../../../store/uiPrefsStore";
@@ -25,6 +26,7 @@ beforeEach(() => {
   localStorage.clear();
   resetPresentation();
   resetAppStores();
+  useAppStore.setState({ autoHideTopBar: false, closeToTray: true });
   config = structuredClone(fixture) as PresentationConfig;
   config.values = { ...config.defaults };
   endpoint = new FakeEndpoint();
@@ -53,37 +55,69 @@ async function click(text: string) {
   await act(async () => button!.click());
 }
 
-it("projects shared typography, component style and motion into the document", () => {
+it("projects UI vs prose typography, paragraph spacing, component style and motion into the document", () => {
+  expect(UI_PREFS_DEFAULTS.theme).toBe("dark");
+  expect(UI_PREFS_DEFAULTS.fontProse).toBe("noto_serif");
   const target = document.createElement("html");
   applyUiPrefsToDocument(
-    { ...UI_PREFS_DEFAULTS, componentStyle: "luminous", fontSize: 16, density: "compact", reducedMotion: true },
+    {
+      ...UI_PREFS_DEFAULTS,
+      componentStyle: "luminous",
+      fontSans: "inter",
+      fontProse: "noto_serif",
+      fontSize: 16,
+      lineHeight: 1.75,
+      paragraphSpacing: 0.9,
+      density: "compact",
+      reducedMotion: true,
+    },
     target,
   );
+  expect(target.style.getPropertyValue("--font-sans")).toContain("Inter");
+  expect(target.style.getPropertyValue("--font-prose")).toContain("Noto Serif SC");
   expect(target.style.getPropertyValue("--ui-font-size")).toBe("16px");
+  expect(target.style.getPropertyValue("--prose-line-height")).toBe("1.75");
+  expect(target.style.getPropertyValue("--prose-paragraph-gap")).toBe("0.9em");
   expect(target.style.getPropertyValue("--ui-density")).toBe("0.85");
   expect(target.getAttribute("data-ui-style")).toBe("luminous");
+  expect(target.getAttribute("data-prose-font")).toBe("noto_serif");
   expect(target.classList.contains(REDUCED_MOTION_CLASS)).toBe(true);
-  applyUiPrefsToDocument({ ...UI_PREFS_DEFAULTS, componentStyle: "minimal", fontMono: "cascadia" }, target);
+
+  applyUiPrefsToDocument(
+    { ...UI_PREFS_DEFAULTS, componentStyle: "minimal", fontSans: "system", fontProse: "inherit", fontMono: "cascadia" },
+    target,
+  );
+  expect(target.style.getPropertyValue("--font-prose")).toBe(target.style.getPropertyValue("--font-sans"));
   expect(target.style.getPropertyValue("--font-mono")).toContain("Cascadia Code");
   expect(target.getAttribute("data-ui-style")).toBe("minimal");
+  expect(target.getAttribute("data-prose-font")).toBe("system");
   expect(target.classList.contains(REDUCED_MOTION_CLASS)).toBe(false);
 });
 
-it("saves theme, component style and typography on AppearancePage and scopes reset to appearance keys", async () => {
+it("saves theme, component style, UI/document fonts and spacing on AppearancePage and scopes reset to appearance keys", async () => {
   config.values = { ...config.defaults, locale: "en-US", density: "compact" };
   await act(async () => root.render(<AppearancePage />));
-  await click(t("settings.theme.dark", undefined, "en-US"));
-  expect(config.values.theme).toBe("dark");
+  await click(t("settings.theme.light", undefined, "en-US"));
+  expect(config.values.theme).toBe("light");
   const luminousRadio = container.querySelector('[data-style-option="luminous"]') as HTMLButtonElement | null;
   expect(luminousRadio).not.toBeNull();
   await act(async () => luminousRadio!.click());
   expect(config.values.component_style).toBe("luminous");
-  const select = container.querySelector("select")!;
+
+  const uiFontSelect = container.querySelector<HTMLSelectElement>(
+    `select[aria-label="${t("settings.interfaceFont", undefined, "en-US")}"]`,
+  )!;
+  const docFontSelect = container.querySelector<HTMLSelectElement>(
+    `select[aria-label="${t("settings.documentFont", undefined, "en-US")}"]`,
+  )!;
   await act(async () => {
-    select.value = "serif";
-    select.dispatchEvent(new Event("change", { bubbles: true }));
+    uiFontSelect.value = "serif";
+    uiFontSelect.dispatchEvent(new Event("change", { bubbles: true }));
+    docFontSelect.value = "inherit";
+    docFontSelect.dispatchEvent(new Event("change", { bubbles: true }));
   });
   expect(config.values.font_sans).toBe("serif");
+  expect(config.values.font_prose).toBe("inherit");
   expect(container.textContent).toContain(t("settings.savedToProject", undefined, "en-US"));
   expect(localStorage.getItem("tinysoul-ui-prefs")).toBeNull();
   expect(endpoint.calls("/v2/config/apply", "POST")).toHaveLength(0);
@@ -93,30 +127,40 @@ it("saves theme, component style and typography on AppearancePage and scopes res
   expect(config.values.theme).toBe(config.defaults.theme);
   expect(config.values.component_style).toBe(config.defaults.component_style);
   expect(config.values.font_sans).toBe(config.defaults.font_sans);
+  expect(config.values.font_prose).toBe(config.defaults.font_prose);
   expect(config.values.locale).toBe("en-US");
   expect(config.values.density).toBe("compact");
   expect(useUiPrefsStore.getState().pending).toEqual({});
 });
 
-it("saves language, density and motion on InterfacePage and scopes reset to interface keys", async () => {
-  config.values = { ...config.defaults, theme: "dark", component_style: "minimal" };
+it("saves language, density, motion and local topbar auto-hide on InterfacePage", async () => {
+  config.values = { ...config.defaults, theme: "light", component_style: "minimal" };
   await act(async () => root.render(<InterfacePage />));
   await click("English");
   expect(config.values.locale).toBe("en-US");
   expect(useUiPrefsStore.getState().saved.locale).toBe("en-US");
   await click(t("settings.density.compact", undefined, "en-US"));
+  const switches = [...container.querySelectorAll<HTMLButtonElement>("[role='switch']")];
   await act(async () => {
-    (container.querySelector("[role='switch']") as HTMLButtonElement).click();
+    switches[0]!.click();
   });
   expect(config.values.density).toBe("compact");
   expect(config.values.reduced_motion).toBe(true);
+
+  // Device-local auto-hide top bar switch updates appStore without patching PresentationService
+  const autoHideSwitch = container.querySelector<HTMLButtonElement>(
+    `button[aria-label="${t("settings.autoHideTopBar", undefined, "en-US")}"]`,
+  )!;
+  expect(autoHideSwitch.getAttribute("aria-checked")).toBe("false");
+  await act(async () => autoHideSwitch.click());
+  expect(useAppStore.getState().autoHideTopBar).toBe(true);
 
   // Scoped interface reset restores locale/density/motion while preserving appearance theme & style.
   await click(t("settings.resetProjectInterfaceDefaults", undefined, "en-US"));
   expect(config.values.locale).toBe(config.defaults.locale);
   expect(config.values.density).toBe(config.defaults.density);
   expect(config.values.reduced_motion).toBe(config.defaults.reduced_motion);
-  expect(config.values.theme).toBe("dark");
+  expect(config.values.theme).toBe("light");
   expect(config.values.component_style).toBe("minimal");
 });
 
@@ -124,7 +168,7 @@ it("keeps disconnected controls disabled on both InterfacePage and AppearancePag
   resetAppStores();
   await act(async () => root.render(<AppearancePage />));
   expect(container.querySelector("fieldset")?.disabled).toBe(true);
-  await click("深色");
+  await click("浅色");
   expect(endpoint.calls(route, "PATCH")).toHaveLength(0);
   expect(container.textContent).toContain("连接项目后");
 

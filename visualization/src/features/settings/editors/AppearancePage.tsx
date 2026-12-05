@@ -7,8 +7,10 @@ import { SegmentedControl } from "../../../components/ui/SegmentedControl";
 import {
   FONT_SIZE_RANGE,
   LINE_HEIGHT_RANGE,
+  PARAGRAPH_SPACING_RANGE,
   type ComponentStyleChoice,
   type MonoFontChoice,
+  type ProseFontChoice,
   type SansFontChoice,
   type ThemeMode,
 } from "../../../store/uiPrefsStore";
@@ -27,20 +29,30 @@ import {
 
 /**
  * Shared project appearance & style settings (`外观与风格`): theme, cohesive
- * component surface style, and reading/code typography, backed by the same
- * `PresentationService` (`presentation/configs/interface.toml`) as `InterfacePage`.
+ * component surface style, UI vs document/prose typography, code font, and
+ * reading rhythm (line height & paragraph spacing), backed by `PresentationService`
+ * (`presentation/configs/interface.toml`).
  */
 
-const SANS_OPTIONS: { value: SansFontChoice; label: string }[] = [
-  { value: "inter", label: "Inter" },
-  { value: "system", label: "System" },
-  { value: "serif", label: "Serif" },
+const SANS_OPTIONS: readonly SansFontChoice[] = [
+  "inter",
+  "system",
+  "noto_serif",
+  "serif",
 ];
 
-const MONO_OPTIONS: { value: MonoFontChoice; label: string }[] = [
-  { value: "jetbrains", label: "JetBrains Mono (default)" },
-  { value: "system", label: "System mono" },
-  { value: "cascadia", label: "Cascadia Code" },
+const PROSE_OPTIONS: readonly ProseFontChoice[] = [
+  "noto_serif",
+  "inherit",
+  "inter",
+  "system",
+  "serif",
+];
+
+const MONO_OPTIONS: readonly MonoFontChoice[] = [
+  "jetbrains",
+  "system",
+  "cascadia",
 ];
 
 const THEME_OPTIONS: { value: ThemeMode; label: string }[] = [
@@ -149,66 +161,121 @@ export function AppearancePage() {
           title={t("settings.typography")}
           description={t("settings.readingFontsSizeAndLineHeightAcrossTheApp")}
         >
-          <PrefRow
-            label={t("settings.interfaceFont")}
-            preview={<FontPreview family="var(--font-sans)" mono={false} />}
-          >
-            <SelectControl
-              options={SANS_OPTIONS.map((option) => ({
-                ...option,
-                label: t(
-                  `settings.font.${option.value}` as
-                    | "settings.font.inter"
-                    | "settings.font.system"
-                    | "settings.font.serif",
-                ),
-              }))}
-              value={prefs.fontSans}
-              onChange={(next) => setInterfacePref("fontSans", next as SansFontChoice)}
-            />
-          </PrefRow>
-          <PrefRow
-            label={t("settings.fontSize")}
-            description={`${FONT_SIZE_RANGE.min}–${FONT_SIZE_RANGE.max}px`}
-          >
-            <NumberControl
-              value={prefs.fontSize}
-              min={FONT_SIZE_RANGE.min}
-              max={FONT_SIZE_RANGE.max}
-              unit="px"
-              onChange={(next) => setInterfacePref("fontSize", next)}
-            />
-          </PrefRow>
-          <PrefRow
-            label={t("settings.lineHeight")}
-            description={`${LINE_HEIGHT_RANGE.min}–${LINE_HEIGHT_RANGE.max}`}
-          >
-            <NumberControl
-              value={prefs.lineHeight}
-              min={LINE_HEIGHT_RANGE.min}
-              max={LINE_HEIGHT_RANGE.max}
-              step={0.05}
-              onChange={(next) => setInterfacePref("lineHeight", next)}
-            />
-          </PrefRow>
-          <PrefRow
-            label={t("settings.codeFont")}
-            preview={<FontPreview family="var(--font-mono)" mono />}
-          >
-            <SelectControl
-              options={MONO_OPTIONS.map((option) => ({
-                ...option,
-                label:
-                  option.value === "jetbrains"
-                    ? t("settings.font.jetbrains")
-                    : option.value === "system"
-                      ? t("settings.font.monoSystem")
-                      : t("settings.font.cascadia"),
-              }))}
-              value={prefs.fontMono}
-              onChange={(next) => setInterfacePref("fontMono", next as MonoFontChoice)}
-            />
-          </PrefRow>
+          <div className="divide-y divide-line/70">
+            <PrefRow
+              label={t("settings.interfaceFont")}
+              description={t("settings.interfaceFontDescription")}
+              preview={<FontPreview family="var(--font-sans)" mono={false} />}
+            >
+              <SelectControl
+                ariaLabel={t("settings.interfaceFont")}
+                options={SANS_OPTIONS.map((value) => ({
+                  value,
+                  label: t(
+                    `settings.font.${value}` as
+                      | "settings.font.inter"
+                      | "settings.font.system"
+                      | "settings.font.noto_serif"
+                      | "settings.font.serif",
+                  ),
+                }))}
+                value={prefs.fontSans}
+                onChange={(next) => setInterfacePref("fontSans", next)}
+              />
+            </PrefRow>
+
+            <PrefRow
+              label={t("settings.documentFont")}
+              description={t("settings.documentFontDescription")}
+              preview={<FontPreview family="var(--font-prose)" mono={false} />}
+            >
+              <SelectControl
+                ariaLabel={t("settings.documentFont")}
+                options={PROSE_OPTIONS.map((value) => ({
+                  value,
+                  label: t(
+                    `settings.font.${value}` as
+                      | "settings.font.noto_serif"
+                      | "settings.font.inherit"
+                      | "settings.font.inter"
+                      | "settings.font.system"
+                      | "settings.font.serif",
+                  ),
+                }))}
+                value={prefs.fontProse}
+                onChange={(next) => setInterfacePref("fontProse", next)}
+              />
+            </PrefRow>
+
+            <PrefRow
+              label={t("settings.codeFont")}
+              preview={<FontPreview family="var(--font-mono)" mono />}
+            >
+              <SelectControl
+                ariaLabel={t("settings.codeFont")}
+                options={MONO_OPTIONS.map((value) => ({
+                  value,
+                  label:
+                    value === "jetbrains"
+                      ? t("settings.font.jetbrains")
+                      : value === "system"
+                        ? t("settings.font.monoSystem")
+                        : t("settings.font.cascadia"),
+                }))}
+                value={prefs.fontMono}
+                onChange={(next) => setInterfacePref("fontMono", next)}
+              />
+            </PrefRow>
+
+            <PrefRow
+              label={t("settings.fontSize")}
+              description={`${FONT_SIZE_RANGE.min}–${FONT_SIZE_RANGE.max}px`}
+            >
+              <NumberControl
+                ariaLabel={t("settings.fontSize")}
+                value={prefs.fontSize}
+                min={FONT_SIZE_RANGE.min}
+                max={FONT_SIZE_RANGE.max}
+                unit="px"
+                onChange={(next) => setInterfacePref("fontSize", next)}
+              />
+            </PrefRow>
+
+            <PrefRow
+              label={t("settings.lineHeight")}
+              description={t("settings.proseLineHeightDescription", {
+                range: `${LINE_HEIGHT_RANGE.min}–${LINE_HEIGHT_RANGE.max}`,
+              })}
+            >
+              <NumberControl
+                ariaLabel={t("settings.lineHeight")}
+                value={prefs.lineHeight}
+                min={LINE_HEIGHT_RANGE.min}
+                max={LINE_HEIGHT_RANGE.max}
+                step={0.04}
+                onChange={(next) => setInterfacePref("lineHeight", next)}
+              />
+            </PrefRow>
+
+            <PrefRow
+              label={t("settings.paragraphSpacing")}
+              description={t("settings.paragraphSpacingDescription", {
+                range: `${PARAGRAPH_SPACING_RANGE.min}–${PARAGRAPH_SPACING_RANGE.max}`,
+              })}
+            >
+              <NumberControl
+                ariaLabel={t("settings.paragraphSpacing")}
+                value={prefs.paragraphSpacing}
+                min={PARAGRAPH_SPACING_RANGE.min}
+                max={PARAGRAPH_SPACING_RANGE.max}
+                step={0.05}
+                unit="em"
+                onChange={(next) => setInterfacePref("paragraphSpacing", next)}
+              />
+            </PrefRow>
+          </div>
+
+          <ProseRhythmPreview />
         </SectionCard>
 
         <div className="flex justify-end">
@@ -228,12 +295,38 @@ export function AppearancePage() {
 function FontPreview({ family, mono }: { family: string; mono: boolean }) {
   return (
     <div
-      className="mt-1 rounded-md bg-bg-sunken px-2 py-1 text-[13px] text-fg-muted"
+      className="mt-1.5 rounded-md border border-line/60 bg-bg-sunken/70 px-2.5 py-1 text-[13px] text-fg-muted"
       style={{ fontFamily: family }}
     >
       {mono
         ? "const answer = await agent.think()"
-        : "The quick brown fox, 敏捷的棕色狐狸 123"}
+        : "The quick brown fox · 温润澄明，行稳致远 123"}
+    </div>
+  );
+}
+
+function ProseRhythmPreview() {
+  const { t } = useI18n();
+  return (
+    <div className="mt-3.5 rounded-xl border border-line bg-bg-sunken/55 p-4">
+      <div className="mb-2 text-[11px] font-semibold tracking-wide text-fg-faint uppercase">
+        {t("settings.prosePreviewTitle")}
+      </div>
+      <div className="md-body rounded-lg border border-line/80 bg-bg-elev px-4 py-3.5">
+        <p>{t("settings.prosePreviewP1")}</p>
+        <p>
+          {t("settings.prosePreviewP2").split("workspace:notes.md").map((part, idx, arr) =>
+            idx < arr.length - 1 ? (
+              <span key={idx}>
+                {part}
+                <code>workspace:notes.md</code>
+              </span>
+            ) : (
+              <span key={idx}>{part}</span>
+            ),
+          )}
+        </p>
+      </div>
     </div>
   );
 }
@@ -293,17 +386,20 @@ function StyleMiniature({ style }: { style: ComponentStyleChoice }) {
 }
 
 function SelectControl<T extends string>({
+  ariaLabel,
   options,
   value,
   onChange,
 }: {
+  ariaLabel?: string;
   options: { value: T; label: string }[];
   value: T;
   onChange: (next: T) => void;
 }) {
   return (
     <select
-      className="h-8 w-52 rounded-md border border-line bg-bg px-2 text-[12.5px] text-fg outline-none focus:border-accent"
+      aria-label={ariaLabel}
+      className={`${inputChrome} w-64 text-[12.5px]`}
       value={value}
       onChange={(event) => onChange(event.target.value as T)}
     >
@@ -317,6 +413,7 @@ function SelectControl<T extends string>({
 }
 
 function NumberControl({
+  ariaLabel,
   value,
   min,
   max,
@@ -324,6 +421,7 @@ function NumberControl({
   unit,
   onChange,
 }: {
+  ariaLabel?: string;
   value: number;
   min: number;
   max: number;
@@ -339,15 +437,16 @@ function NumberControl({
       setText(String(value));
       return;
     }
-    const next = Math.min(max, Math.max(min, step === 1 ? Math.round(parsed) : parsed));
-    setText(String(next));
-    if (next !== value) onChange(next);
+    const clamped = Math.min(max, Math.max(min, step === 1 ? Math.round(parsed) : Number(parsed.toFixed(2))));
+    setText(String(clamped));
+    if (clamped !== value) onChange(clamped);
   };
   return (
     <span className="flex items-center gap-1.5">
       <input
+        aria-label={ariaLabel}
         type="number"
-        className={`${inputChrome} w-24 text-right`}
+        className={`${inputChrome} w-24 text-right font-mono`}
         value={text}
         min={min}
         max={max}
@@ -361,9 +460,7 @@ function NumberControl({
           }
         }}
       />
-      {unit !== undefined && (
-        <span className="text-[11px] text-fg-faint">{unit}</span>
-      )}
+      <span className="w-5 text-left text-[11px] text-fg-faint">{unit ?? ""}</span>
     </span>
   );
 }

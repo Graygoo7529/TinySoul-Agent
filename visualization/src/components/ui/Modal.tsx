@@ -1,5 +1,6 @@
 import { t, useI18n } from "../../i18n";
 import { useEffect, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { IconButton } from "./Button";
 
@@ -23,7 +24,7 @@ export function Modal({
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  return (
+  const modal = (
     <div
       className="fixed inset-0 z-(--z-drawer) flex items-center justify-center bg-scrim/40 backdrop-blur-[2px]"
       onMouseDown={(event) => {
@@ -45,4 +46,7 @@ export function Modal({
       </div>
     </div>
   );
+
+  const portalRoot = typeof document !== "undefined" ? document.getElementById("root") : null;
+  return portalRoot !== null ? createPortal(modal, portalRoot) : modal;
 }

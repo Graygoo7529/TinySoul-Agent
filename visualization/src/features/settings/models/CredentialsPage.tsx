@@ -8,14 +8,15 @@ import { LocalizedText, resolveText, useI18n } from "../../../i18n";
  */
 
 import { useMemo, useState } from "react";
-import { KeyRound, Plus, RotateCcw } from "lucide-react";
+import { KeyRound, Plus, RotateCcw, Search } from "lucide-react";
 
 import { Badge } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
+import { Card, SectionCard } from "../../../components/ui/Card";
 import { EmptyState } from "../../../components/ui/EmptyState";
 import { useConfigDraftStore } from "../draft/store";
 import { deriveCredentials, groupCredentials, type CredentialEntry } from "./collectionDrafts";
-import { CredentialValueEditor } from "../editors/draftCompositeControls";
+import { CredentialValueEditor, SettingsPageBody } from "../editors/draftCompositeControls";
 import { inputClass } from "./modelControls";
 
 export function CredentialsPage() {
@@ -69,74 +70,96 @@ export function CredentialsPage() {
           : null;
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-5 py-4">
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <KeyRound size={15} className="text-fg-faint" />
-        <div className="min-w-0 flex-1">
-          <div className="text-[13px] font-semibold text-fg">{t("settings.credentialsTitle")}</div>
-          <div className="text-[11px] text-fg-faint">
-            {t("settings.credentialLocation")}{dotenv !== undefined ? ` (${dotenv.path})` : ""}{t("settings.credentialHint")}</div>
-        </div>
-        {pendingCount > 0 && (
-          <Button size="xs" variant="outline" onClick={discardCredentialDrafts}>
-            <RotateCcw size={13} /> {t("common.discard")}{pendingCount} {t("settings.credentialChanges")}</Button>
-        )}
-      </div>
-
-      <div className="mb-3 flex items-center gap-2">
-        <input
-          aria-label={t("settings.filterCredentials")}
-          value={query}
-          placeholder={t("settings.credentialFilterHint")}
-          onChange={(event) => setQuery(event.target.value)}
-          className={`${inputClass} h-7 text-[11px]`}
-        />
-        <Button
-          size="xs"
-          variant="outline"
-          disabled={dotenv !== undefined && !dotenv.writable}
-          onClick={() => setAdding((open) => !open)}
-        >
-          <Plus size={13} />{t("settings.addCredential")}</Button>
-      </div>
-
-      {adding && (
-        <div className="mb-4 space-y-2 rounded-md border border-line bg-bg-elev px-3 py-3">
-          <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-            <input
-              aria-label={t("settings.newCredentialName")}
-              value={newName}
-              placeholder="PROVIDER_API_KEY"
-              onChange={(event) => setNewName(event.target.value)}
-              className={`${inputClass} font-mono text-[11px]`}
-              aria-invalid={nameError !== null}
-            />
-            <input
-              aria-label={t("settings.newCredentialValue")}
-              type="password"
-              value={newValue}
-              placeholder={t("settings.credentialValueHint")}
-              onChange={(event) => setNewValue(event.target.value)}
-              className={`${inputClass} font-mono text-[11px]`}
-            />
+    <SettingsPageBody>
+      <Card className="p-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-2.5">
+            <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-bg-sunken text-fg-muted">
+              <KeyRound size={15} />
+            </span>
+            <div className="min-w-0">
+              <div className="text-[13.5px] font-semibold text-fg">
+                {t("settings.credentialsTitle")}
+              </div>
+              <div className="mt-0.5 text-[11.5px] leading-4.5 text-fg-muted">
+                {t("settings.credentialLocation")}
+                {dotenv !== undefined ? ` (${dotenv.path})` : ""}
+                {t("settings.credentialHint")}
+              </div>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {pendingCount > 0 && (
+              <Button size="xs" variant="outline" onClick={discardCredentialDrafts}>
+                <RotateCcw size={13} /> {t("common.discard")}
+                {pendingCount} {t("settings.credentialChanges")}
+              </Button>
+            )}
             <Button
               size="xs"
-              variant="primary"
-              disabled={nameError !== null || newName.trim() === "" || newValue === ""}
-              onClick={() => {
-                state.setValue(dotenvId, newName.trim(), newValue);
-                setNewName("");
-                setNewValue("");
-                setAdding(false);
-              }}
-            >{t("settings.stageValue")}</Button>
+              variant="outline"
+              disabled={dotenv !== undefined && !dotenv.writable}
+              onClick={() => setAdding((open) => !open)}
+            >
+              <Plus size={13} />
+              {t("settings.addCredential")}
+            </Button>
           </div>
-          {nameError !== null && (
-            <div className="text-[10px] text-danger">{nameError}</div>
-          )}
-          <div className="text-[10px] text-fg-faint">{t("settings.preferNamesReferencedByAProviderOrMcpServer")}</div>
         </div>
-      )}
+
+        <label className="mt-3.5 flex items-center gap-2 rounded-lg border border-line bg-bg px-3 py-1.5 text-fg-faint focus-within:border-accent">
+          <Search size={13} className="shrink-0" />
+          <input
+            aria-label={t("settings.filterCredentials")}
+            value={query}
+            placeholder={t("settings.credentialFilterHint")}
+            onChange={(event) => setQuery(event.target.value)}
+            className="min-w-0 flex-1 bg-transparent text-[12.5px] text-fg outline-none"
+          />
+        </label>
+
+        {adding && (
+          <div className="mt-3.5 space-y-2 rounded-xl border border-line bg-bg-sunken/45 p-3.5">
+            <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+              <input
+                aria-label={t("settings.newCredentialName")}
+                value={newName}
+                placeholder="PROVIDER_API_KEY"
+                onChange={(event) => setNewName(event.target.value)}
+                className={`${inputClass} font-mono text-[12px]`}
+                aria-invalid={nameError !== null}
+              />
+              <input
+                aria-label={t("settings.newCredentialValue")}
+                type="password"
+                value={newValue}
+                placeholder={t("settings.credentialValueHint")}
+                onChange={(event) => setNewValue(event.target.value)}
+                className={`${inputClass} font-mono text-[12px]`}
+              />
+              <Button
+                size="xs"
+                variant="primary"
+                disabled={nameError !== null || newName.trim() === "" || newValue === ""}
+                onClick={() => {
+                  state.setValue(dotenvId, newName.trim(), newValue);
+                  setNewName("");
+                  setNewValue("");
+                  setAdding(false);
+                }}
+              >
+                {t("settings.stageValue")}
+              </Button>
+            </div>
+            {nameError !== null && (
+              <div className="text-[11px] text-danger">{nameError}</div>
+            )}
+            <div className="text-[11px] text-fg-faint">
+              {t("settings.preferNamesReferencedByAProviderOrMcpServer")}
+            </div>
+          </div>
+        )}
+      </Card>
 
       {credentials.length === 0 && !adding ? (
         <EmptyState
@@ -145,32 +168,35 @@ export function CredentialsPage() {
         />
       ) : (
         groups.map((group) => (
-          <section key={group.key} className="mb-5">
-            <div className="mb-1.5 text-[11px] font-semibold tracking-wide text-fg-faint uppercase">
-              <LocalizedText value={group.title} />
-            </div>
-            <div className="space-y-1.5">
+          <SectionCard
+            key={group.key}
+            title={<LocalizedText value={group.title} />}
+            actions={<Badge tone="gray">{group.entries.length}</Badge>}
+          >
+            <div className="space-y-2">
               {group.entries.map((entry) => (
                 <CredentialRow key={entry.name} entry={entry} />
               ))}
             </div>
-          </section>
+          </SectionCard>
         ))
       )}
       {visible.length === 0 && credentials.length > 0 && (
-        <div className="px-1 py-3 text-[11px] text-fg-faint">{t("settings.noCredentialMatchesTheFilter")}</div>
+        <div className="px-1 py-3 text-center text-[12px] text-fg-faint">
+          {t("settings.noCredentialMatchesTheFilter")}
+        </div>
       )}
-    </div>
+    </SettingsPageBody>
   );
 }
 
 function CredentialRow({ entry }: { entry: CredentialEntry }) {
   const { t } = useI18n();
   return (
-    <div className="rounded-md border border-line bg-bg-elev px-3 py-2">
+    <div className="rounded-lg border border-line/85 bg-bg/65 px-3 py-2.5 dark:bg-bg-sunken/40">
       <CredentialValueEditor name={entry.name} />
       {entry.references.length > 0 && (
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
           {entry.references.map((reference) => (
             <Badge
               key={reference.path}

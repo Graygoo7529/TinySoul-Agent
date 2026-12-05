@@ -176,8 +176,15 @@ export function LlmModelsPage() {
         }
       >
         {current !== null && (
-          <fieldset disabled={writeSource === null}>
-            {writeSource === null && <p className="p-3 text-xs text-fg-muted">{t("settings.noWritableProjectSourceHoldsThisModel")}</p>}
+          <fieldset
+            disabled={writeSource === null}
+            className="m-0 flex min-w-0 flex-col gap-4 border-0 p-0"
+          >
+            {writeSource === null && (
+              <p className="rounded-lg border border-line bg-bg-elev px-4 py-2.5 text-xs text-fg-muted">
+                {t("settings.noWritableProjectSourceHoldsThisModel")}
+              </p>
+            )}
             <ModelEditor object={current} providers={providers} writeSource={writeSource} />
           </fieldset>
         )}
