@@ -11,11 +11,13 @@ import { t } from "../../../i18n";
 import { create } from "zustand";
 
 import type {
+  ConfigActivity,
   ConfigCatalog,
   Configuration,
   JsonObject,
   JsonValue,
   PresetSummary,
+  RuntimeStatus,
 } from "../../../api/v2/types";
 import {
   applyDelete,
@@ -122,6 +124,8 @@ export interface ConfigDraftState {
     catalogRaw: ConfigCatalog;
     presets: PresetSummary[];
   }) => void;
+  /** Keep loaded config `activity` aligned with live RuntimeStatus transitions. */
+  syncRuntimeActivity: (status: RuntimeStatus) => void;
   beginApply: (phase: "applying" | "reloading") => void;
   /** Apply succeeded with state=active: drop exactly the submitted drafts. */
   completeApply: (
@@ -278,6 +282,22 @@ export const useConfigDraftStore = create<ConfigDraftState>()((set) => ({
       };
     }),
 
+  syncRuntimeActivity: (status) =>
+    set((state) => {
+      const nextSaved =
+        state.saved !== null
+          ? withDerivedActivity(state.saved, status)
+          : null;
+      const nextActive =
+        state.active !== null
+          ? withDerivedActivity(state.active, status)
+          : null;
+      if (nextSaved === state.saved && nextActive === state.active) {
+        return state;
+      }
+      return { saved: nextSaved, active: nextActive };
+    }),
+
   beginApply: (phase) =>
     set({ applyPhase: phase, applyFailure: null }),
 
@@ -417,4 +437,68 @@ export function activityReasonText(reason: string): string {
     default:
       return reason !== "" ? reason : t("settings.activationUnavailable");
   }
+}
+
+/**
+ * Project live `RuntimeStatus` onto an already-loaded `ConfigActivity` without
+ * losing `ConfigController`'s own `can_write` flag (mirrors backend
+ * `ConfigController.status()` + `builder.py` activity callback).
+ */
+export function deriveConfigActivity(
+  base: ConfigActivity,
+  status: RuntimeStatus,
+): ConfigActivity {
+  const canWrite = base.can_write !== false;
+  const liveState = !status.ready
+    ? "unavailable"
+    : status.runtime.queued_request_ids.length > 0
+      ? "queued"
+      : status.runtime.active_request_id !== null && status.runtime.activity === "idle"
+        ? "user_turn"
+        : status.runtime.activity || "idle";
+  const canReload = canWrite && liveState === "idle";
+  const reason = canReload
+    ? ""
+    : !canWrite && base.reason !== ""
+      ? base.reason
+      : deriveActivityReason(liveState);
+  if (
+    base.state === liveState &&
+    base.can_write === canWrite &&
+    base.can_reload === canReload &&
+    base.reason === reason
+  ) {
+    return base;
+  }
+  return {
+    ...base,
+    state: liveState,
+    can_write: canWrite,
+    can_reload: canReload,
+    reason,
+  };
+}
+
+function deriveActivityReason(activity: string): string {
+  if (
+    activity === "user_turn" ||
+    activity === "reflection_turn" ||
+    activity === "daily_transition"
+  ) {
+    return "turn_active";
+  }
+  if (activity === "config_activation") {
+    return "activation_active";
+  }
+  return "runtime_active";
+}
+
+function withDerivedActivity(
+  config: Configuration,
+  status: RuntimeStatus,
+): Configuration {
+  const nextActivity = deriveConfigActivity(config.activity, status);
+  return nextActivity === config.activity
+    ? config
+    : { ...config, activity: nextActivity };
 }

@@ -11,7 +11,7 @@ import { loadStoredBrowserTarget } from "./discovery";
 import presentationFixture from "../../test/fixtures/contracts/presentation-config.json";
 import { resetTurnController } from "../features/chat/turnController";
 import { ensureConfigLoaded } from "../features/settings/applyController";
-import { useConfigDraftStore } from "../features/settings/draft/store";
+import { activationBlocker, useConfigDraftStore } from "../features/settings/draft/store";
 import { useRuntimeEffortStore } from "../features/settings/models/reasoningEffortModel";
 import {
   connect,
@@ -654,5 +654,81 @@ describe("disconnect and restart", () => {
     disconnect();
     expect(Object.keys(useConfigDraftStore.getState().drafts)).toHaveLength(0);
     expect(useRuntimeEffortStore.getState().generationId).toBeNull();
+  });
+
+  it("converges config reload availability after turn.failed + turn.completed even when /v2/status briefly races lease teardown", async () => {
+    const { endpoint } = await connectIdle();
+    const socket = MockEventsSocket.instances[0]!;
+    socket.authenticate();
+
+    endpoint.get("/v2/config", (req) => {
+      const view = new URL(req.url).searchParams.get("view") ?? "saved";
+      return jsonResponse({
+        view,
+        generation_id: "generation_1",
+        pending_reload: false,
+        activity: { state: "idle", can_write: true, can_reload: true, reason: "" },
+        sources: [],
+        fields: {},
+      });
+    });
+    endpoint.get("/v2/config/catalog", () =>
+      jsonResponse({ schema_version: 1, fields: [], collections: [], adapters: [] }),
+    );
+    endpoint.get("/v2/config/presets", () => jsonResponse({ presets: [] }));
+
+    ensureConfigLoaded(useConnectionStore.getState().clients!);
+    await vi.waitFor(() => {
+      expect(useConfigDraftStore.getState().loadPhase).toBe("ready");
+    });
+    expect(activationBlocker(useConfigDraftStore.getState())).toBeNull();
+
+    // Turn starts: status moves to user_turn and locks config activation.
+    let statusChecks = 0;
+    endpoint.on("GET", "/v2/status", () => {
+      statusChecks += 1;
+      // Check #1 (turn.started) & Check #2 (right after turn.completed while lease is still exiting)
+      // report user_turn; Check #3 reports idle once _generation_activity exits.
+      if (statusChecks <= 2) {
+        return jsonResponse(
+          makeStatus({
+            activity: "user_turn",
+            activeTurnId: "2026-09-29/1",
+          }),
+        );
+      }
+      return jsonResponse(makeStatus());
+    });
+    endpoint.get("/v2/turns", () => jsonResponse({ items: [], completed_limit: 32 }));
+    endpoint.get("/v2/turns/", () =>
+      jsonResponse({
+        request_id: "2026-09-29/1",
+        turn_id: "2026-09-29/1",
+        kind: "user",
+        state: "running",
+        active_day: "2026-09-29",
+        jobs: [],
+      }),
+    );
+
+    socket.emitEvent("turn.started", 60);
+    await vi.advanceTimersByTimeAsync(150);
+    await vi.waitFor(() => {
+      expect(activationBlocker(useConfigDraftStore.getState())).not.toBeNull();
+    });
+
+    // Turn fails and emits turn.completed before exiting USER_TURN lease; first status check still
+    // sees user_turn, then bounded 200ms settle poll converges to idle with no further WS events.
+    socket.emitEvent("turn.failed", 61);
+    socket.emitEvent("turn.completed", 62);
+    await vi.advanceTimersByTimeAsync(150);
+    expect(statusChecks).toBe(2);
+    expect(activationBlocker(useConfigDraftStore.getState())).not.toBeNull();
+
+    await vi.advanceTimersByTimeAsync(220);
+    await vi.waitFor(() => {
+      expect(activationBlocker(useConfigDraftStore.getState())).toBeNull();
+    });
+    expect(useConnectionStore.getState().status?.runtime.activity).toBe("idle");
   });
 });

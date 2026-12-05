@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it } from "vitest";
 
 import type { JsonValue } from "../../../api/v2/json";
 import type { Configuration } from "../../../api/v2/types";
+import { makeStatus } from "../../../app/testing";
 import { draftKey } from "./model";
 import {
+  activationBlocker,
   displayValue,
   draftIssues,
   draftOperations,
@@ -315,5 +317,49 @@ describe("draftIssues", () => {
 
     store().setValue("s1", "a.b", { nested: [null] });
     expect(draftIssues(store())).toHaveLength(1);
+  });
+});
+
+describe("syncRuntimeActivity", () => {
+  it("tracks live turn/queue transitions and unlocks reload once idle while preserving can_write", () => {
+    installSnapshots(makeConfig({ "a.b": { value: 1, source: "s1" } }));
+    expect(activationBlocker(store())).toBeNull();
+
+    store().syncRuntimeActivity(
+      makeStatus({ activity: "user_turn", activeTurnId: "2026-09-29/1" }),
+    );
+    expect(store().saved?.activity.can_reload).toBe(false);
+    expect(store().saved?.activity.reason).toBe("turn_active");
+    expect(activationBlocker(store())).not.toBeNull();
+
+    store().syncRuntimeActivity(
+      makeStatus({ activity: "idle", queuedTurnIds: ["req_next"] }),
+    );
+    expect(store().saved?.activity.state).toBe("queued");
+    expect(store().saved?.activity.can_reload).toBe(false);
+    expect(store().saved?.activity.reason).toBe("runtime_active");
+
+    store().syncRuntimeActivity(makeStatus());
+    expect(store().saved?.activity).toMatchObject({
+      state: "idle",
+      can_write: true,
+      can_reload: true,
+      reason: "",
+    });
+    expect(activationBlocker(store())).toBeNull();
+
+    // Closed controller (`can_write: false`) remains non-reloadable even when runtime is idle.
+    const closedSaved = makeConfig({ "a.b": { value: 1, source: "s1" } });
+    closedSaved.activity = {
+      state: "idle",
+      can_write: false,
+      can_reload: false,
+      reason: "config.closed",
+    };
+    installSnapshots(closedSaved);
+    store().syncRuntimeActivity(makeStatus());
+    expect(store().saved?.activity.can_write).toBe(false);
+    expect(store().saved?.activity.can_reload).toBe(false);
+    expect(store().saved?.activity.reason).toBe("config.closed");
   });
 });

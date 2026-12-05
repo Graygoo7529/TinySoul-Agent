@@ -36,6 +36,7 @@ import { resetContextLayoutCache } from "../features/context/useContextLayout";
 import { refreshInterface, resetPresentation } from "../features/settings/presentationController";
 import {
   resetConfigConnectionState,
+  syncConfigActivityFromStatus,
   syncConfigOnGenerationChange,
 } from "../features/settings/applyController";
 import {
@@ -55,6 +56,8 @@ const RECONNECT_BASE_MS = 1000;
 const RECONNECT_CAP_MS = 15000;
 const READY_POLL_MS = 3000;
 const INVALIDATION_DEBOUNCE_MS = 120;
+const TURN_SETTLE_POLL_MS = 200;
+const TURN_SETTLE_MAX_ATTEMPTS = 6;
 
 /** Terminal turn outcomes: the day history list should refresh after them. */
 const TERMINAL_TURN_EVENTS = new Set([
@@ -76,6 +79,8 @@ let reconnectAttempt = 0;
 let readyPollTimer: ReturnType<typeof setTimeout> | null = null;
 let conversationTimer: ReturnType<typeof setTimeout> | null = null;
 let conversationTerminalSeen = false;
+let conversationCompletedSeen = false;
+let turnSettleTimer: ReturnType<typeof setTimeout> | null = null;
 let statusTimer: ReturnType<typeof setTimeout> | null = null;
 
 function toast(kind: "success" | "error" | "info", text: UiText): void {
@@ -90,12 +95,15 @@ function cancelTimers(): void {
   if (reconnectTimer !== null) clearTimeout(reconnectTimer);
   if (readyPollTimer !== null) clearTimeout(readyPollTimer);
   if (conversationTimer !== null) clearTimeout(conversationTimer);
+  if (turnSettleTimer !== null) clearTimeout(turnSettleTimer);
   if (statusTimer !== null) clearTimeout(statusTimer);
   reconnectTimer = null;
   readyPollTimer = null;
   conversationTimer = null;
+  turnSettleTimer = null;
   statusTimer = null;
   conversationTerminalSeen = false;
+  conversationCompletedSeen = false;
 }
 
 function teardownStream(): void {
@@ -249,8 +257,16 @@ async function refreshStatus(epoch: number): Promise<boolean> {
     return false;
   }
   if (!current.applyStatus(epoch, status)) return false;
+  syncConfigActivityFromStatus(status);
   handleStatusTransition(previous, status, epoch);
   return true;
+}
+
+/** Re-read formal status for the active connection (used by busy-gated popovers). */
+export async function refreshConnectionStatus(): Promise<boolean> {
+  const current = useConnectionStore.getState();
+  if (current.phase !== "connected" || current.clients === null) return false;
+  return refreshStatus(current.epoch);
 }
 
 function handleStatusTransition(
@@ -448,13 +464,20 @@ function routeEvent(epoch: number, event: ObservationEvent): void {
     name.startsWith("turn.") ||
     name === "context.installed"
   ) {
+    if (name === "turn.started" && turnSettleTimer !== null) {
+      clearTimeout(turnSettleTimer);
+      turnSettleTimer = null;
+    }
     if (TERMINAL_TURN_EVENTS.has(name)) conversationTerminalSeen = true;
+    if (name === "turn.completed") conversationCompletedSeen = true;
     if (conversationTimer !== null) return;
     conversationTimer = setTimeout(() => {
       conversationTimer = null;
       const withTerminal = conversationTerminalSeen;
+      const withCompleted = conversationCompletedSeen;
       conversationTerminalSeen = false;
-      void runConversationRefresh(epoch, withTerminal);
+      conversationCompletedSeen = false;
+      void runConversationRefresh(epoch, withTerminal, withCompleted);
     }, INVALIDATION_DEBOUNCE_MS);
     return;
   }
@@ -478,11 +501,48 @@ function routeEvent(epoch: number, event: ObservationEvent): void {
 async function runConversationRefresh(
   epoch: number,
   withTerminal: boolean,
+  withCompleted = false,
 ): Promise<void> {
   const ok = await refreshStatus(epoch);
   if (!ok) return;
   await syncFromStatus(epoch);
   if (withTerminal) await refreshSessionTurns(epoch);
+  if (withCompleted && needsPostTurnIdleSettle(epoch)) {
+    scheduleTurnSettle(epoch, 1);
+  }
+}
+
+/**
+ * `turn.completed` is emitted right before `RootScheduler._dispatch` exits its
+ * `activity_lease` and clears `_active`. If `/v2/status` raced that final
+ * lease release (and no queued turn took over), re-poll boundedly until idle.
+ */
+function needsPostTurnIdleSettle(epoch: number): boolean {
+  const current = useConnectionStore.getState();
+  if (current.epoch !== epoch || current.phase !== "connected") return false;
+  const status = current.status;
+  if (status === null || !status.ready) return false;
+  if (status.runtime.queued_request_ids.length > 0) return false;
+  return (
+    status.runtime.active_request_id !== null ||
+    status.runtime.activity !== "idle"
+  );
+}
+
+function scheduleTurnSettle(epoch: number, attempt: number): void {
+  if (attempt > TURN_SETTLE_MAX_ATTEMPTS) return;
+  if (turnSettleTimer !== null) clearTimeout(turnSettleTimer);
+  turnSettleTimer = setTimeout(() => {
+    turnSettleTimer = null;
+    void (async () => {
+      const ok = await refreshStatus(epoch);
+      if (!ok) return;
+      await syncFromStatus(epoch);
+      if (needsPostTurnIdleSettle(epoch)) {
+        scheduleTurnSettle(epoch, attempt + 1);
+      }
+    })();
+  }, TURN_SETTLE_POLL_MS);
 }
 
 async function runStatusRefresh(epoch: number): Promise<void> {

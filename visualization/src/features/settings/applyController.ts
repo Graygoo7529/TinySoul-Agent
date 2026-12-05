@@ -85,6 +85,7 @@ async function syncRuntimeEfforts(
 /** Load (or refresh) saved + active views, the catalog and the plan list. */
 export async function loadConfig(clients: V2Clients): Promise<boolean> {
   const store = useConfigDraftStore.getState();
+  const statusBeforeLoad = latestRuntimeStatus;
   store.setLoading();
   try {
     const [saved, rawActive, catalog, presetList] = await Promise.all([
@@ -100,6 +101,9 @@ export async function loadConfig(clients: V2Clients): Promise<boolean> {
       catalogRaw: catalog,
       presets: presetList.presets,
     });
+    if (latestRuntimeStatus !== null && latestRuntimeStatus !== statusBeforeLoad) {
+      useConfigDraftStore.getState().syncRuntimeActivity(latestRuntimeStatus);
+    }
     return true;
   } catch (error) {
     useConfigDraftStore.getState().failLoading(describeError(error));
@@ -113,15 +117,24 @@ export async function loadConfig(clients: V2Clients): Promise<boolean> {
 // settings tab may have been unmounted across the disconnect and missed its
 // store reset.
 let snapshotsLoadedFor: V2Clients | null = null;
+let latestRuntimeStatus: RuntimeStatus | null = null;
 
 registerConfigResetHook(() => {
   snapshotsLoadedFor = null;
+  latestRuntimeStatus = null;
 });
 
 /** Drop connection-scoped config snapshots, drafts and live effort overrides. */
 export function resetConfigConnectionState(): void {
   snapshotsLoadedFor = null;
+  latestRuntimeStatus = null;
   useConfigDraftStore.getState().reset();
+}
+
+/** Synchronize loaded config reload-availability with a fresh RuntimeStatus. */
+export function syncConfigActivityFromStatus(status: RuntimeStatus): void {
+  latestRuntimeStatus = status;
+  useConfigDraftStore.getState().syncRuntimeActivity(status);
 }
 
 /**

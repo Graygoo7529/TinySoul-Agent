@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 
 import type { Preset, PresetSummary } from "../../../api/v2/types";
+import { refreshConnectionStatus } from "../../../app/connection";
 import { Badge } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import { useAppStore } from "../../../store/appStore";
@@ -140,6 +141,14 @@ function PresetPopover({
   const blocker = useConfigDraftStore((state) => activationBlocker(state));
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (blocker !== null && useConfigDraftStore.getState().applyPhase === "idle") {
+      void refreshConnectionStatus();
+    }
+    // Probe live /v2/status once on open when cached activity appears busy.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const { requestApply, confirmDialog, applying, previewing } = usePresetApplyFlow({
     onReview: () => goToSettings("overview"),

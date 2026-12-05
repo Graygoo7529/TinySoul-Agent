@@ -224,4 +224,26 @@ describe("PresetEntry", () => {
     expect(Object.keys(useConfigDraftStore.getState().drafts)).toHaveLength(1);
     expect(endpoint.calls("/v2/config/apply", "POST")).toHaveLength(0);
   });
+
+  it("re-checks /v2/status on opening the popover when cached config activity was still turn_active", async () => {
+    endpoint.get("/v2/status", () => jsonResponse(makeStatus()));
+    await render();
+    await act(async () => {
+      const saved = useConfigDraftStore.getState().saved!;
+      useConfigDraftStore.setState({
+        saved: {
+          ...saved,
+          activity: { state: "user_turn", can_write: true, can_reload: false, reason: "turn_active" },
+        },
+      });
+    });
+
+    await openPopover();
+    await flush();
+    expect(endpoint.calls("/v2/status", "GET").length).toBeGreaterThanOrEqual(1);
+    const applyButton = [...container.querySelectorAll<HTMLButtonElement>("button")].find(
+      (item) => item.textContent?.trim() === t("common.apply"),
+    );
+    expect(applyButton?.disabled).toBe(false);
+  });
 });
