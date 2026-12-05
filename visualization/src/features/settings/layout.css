@@ -46,32 +46,93 @@
 }
 @container settings (max-width: 1199px) {
   .settings-object-layout, .settings-collection-layout { grid-template-columns: minmax(0, 1fr); }
-  .settings-picker[data-kind="objects"] > .settings-picker-trigger {
-    display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 20px;
-    border-bottom: 1px solid var(--line); background: var(--bg-elev); color: var(--fg); font-size: 13px;
+  .settings-object-aside { border-right: 0; background: transparent; }
+  .settings-object-layout > .settings-picker[data-kind="objects"] > .settings-picker-trigger {
+    display: flex; align-items: center; gap: 10px; width: calc(100% - 40px); max-width: 48rem;
+    margin: 14px auto 0; padding: 9px 14px; border: 1px solid var(--line); border-radius: 10px;
+    background: var(--bg-elev); box-shadow: var(--shadow-card); color: var(--fg); font-size: 13px;
+    transition: border-color 150ms ease, background-color 150ms ease;
+  }
+  .settings-object-layout > .settings-picker[data-kind="objects"] > .settings-picker-trigger:hover {
+    border-color: var(--line-strong);
+    background: color-mix(in srgb, var(--hover) 45%, var(--bg-elev));
+  }
+  .settings-collection-layout > .settings-picker[data-kind="objects"] > .settings-picker-trigger {
+    display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 13px;
+    border: 1px solid var(--line); border-radius: 9px; background: var(--bg); color: var(--fg); font-size: 13px;
+    transition: border-color 150ms ease, background-color 150ms ease;
+  }
+  .settings-collection-layout > .settings-picker[data-kind="objects"] > .settings-picker-trigger:hover {
+    border-color: var(--line-strong); background: var(--hover);
   }
   .settings-picker[data-kind="objects"] > .settings-picker-panel { display: none; }
   .settings-picker[data-kind="objects"][data-open="true"] > .settings-picker-panel {
     display: flex; position: fixed; inset: 8vh 16px auto; margin-inline: auto;
-    width: min(440px, calc(100% - 32px)); height: auto; max-height: 80vh;
+    width: min(480px, calc(100% - 32px)); height: auto; max-height: 82vh;
     z-index: var(--z-drawer); overflow: hidden; border: 1px solid var(--line);
-    border-radius: 12px; background: var(--glass-bg); backdrop-filter: blur(20px) saturate(115%);
-    -webkit-backdrop-filter: blur(20px) saturate(115%);
+    border-radius: 14px; background: color-mix(in srgb, var(--bg-elev) 90%, transparent);
+    backdrop-filter: blur(22px) saturate(125%);
+    -webkit-backdrop-filter: blur(22px) saturate(125%);
     box-shadow: var(--shadow-pop); animation: glass-in 0.18s var(--ease-calm);
   }
-  .settings-picker[data-kind="objects"] .settings-picker-heading { display: flex; }
+  .settings-picker[data-kind="objects"] .settings-picker-heading {
+    display: flex; background: color-mix(in srgb, var(--bg-sunken) 45%, transparent);
+  }
   .settings-picker[data-kind="objects"] .settings-picker-backdrop { display: block; }
 }
 @container settings (max-width: 1199px) {
-  /* List-first: with nothing selected in compact mode the object list becomes
-     the page content itself — no overlay swap, no flicker. */
+  /* List-first: with nothing selected in compact mode, present the object list
+     inside a cohesive centered SectionCard-grade container matching all other
+     modern Settings pages — no bare full-bleed rows, no overlay flicker. */
   .settings-object-layout[data-unselected="true"] > .settings-picker > .settings-picker-trigger,
   .settings-collection-layout[data-unselected="true"] > .settings-picker > .settings-picker-trigger { display: none; }
-  .settings-object-layout[data-unselected="true"] .settings-picker-panel,
+  .settings-object-layout[data-unselected="true"] {
+    padding: 20px;
+    align-content: start;
+  }
+  .settings-object-layout[data-unselected="true"] > .settings-picker {
+    width: 100%;
+    max-width: 48rem;
+    margin-inline: auto;
+  }
+  .settings-object-layout[data-unselected="true"] .settings-picker-panel {
+    display: flex; position: static; inset: auto; width: 100%; max-height: none; height: auto;
+    border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow-card);
+    background: var(--bg-elev); overflow: hidden;
+    backdrop-filter: none; -webkit-backdrop-filter: none; animation: none;
+  }
   .settings-collection-layout[data-unselected="true"] .settings-picker-panel {
     display: flex; position: static; inset: auto; width: auto; max-height: none; height: auto;
     border: 0; border-radius: 0; box-shadow: none; background: transparent;
     backdrop-filter: none; -webkit-backdrop-filter: none; animation: none;
+  }
+  .settings-object-layout[data-unselected="true"] .settings-object-aside-head {
+    padding: 13px 16px;
+    background: color-mix(in srgb, var(--bg-sunken) 35%, var(--bg-elev));
+  }
+  .settings-object-layout[data-unselected="true"] .settings-object-list,
+  .settings-object-layout[data-unselected="true"] [data-slot="model-selection-list"] > :last-child {
+    padding: 10px 12px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .settings-object-layout[data-unselected="true"] .settings-object-item,
+  .settings-object-layout[data-unselected="true"] [data-slot="model-selection-list"] .settings-model-row,
+  .settings-collection-layout[data-unselected="true"] .settings-collection-row {
+    border-color: color-mix(in srgb, var(--line) 82%, transparent);
+    background: color-mix(in srgb, var(--bg) 52%, var(--bg-elev));
+    padding: 9px 12px;
+    border-radius: 9px;
+  }
+  .settings-object-layout[data-unselected="true"] .settings-object-item:hover,
+  .settings-object-layout[data-unselected="true"] [data-slot="model-selection-list"] .settings-model-row:hover,
+  .settings-collection-layout[data-unselected="true"] .settings-collection-row:hover {
+    border-color: var(--line-strong);
+    background: color-mix(in srgb, var(--hover) 65%, var(--bg-elev));
+  }
+  .settings-object-layout[data-unselected="true"] .settings-object-chevron {
+    opacity: 0.55;
   }
   .settings-object-layout[data-unselected="true"] .settings-picker-heading,
   .settings-collection-layout[data-unselected="true"] .settings-picker-heading { display: none; }

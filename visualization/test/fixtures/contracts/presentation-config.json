@@ -5,12 +5,12 @@
   "values": {
     "locale": "en-US",
     "theme": "dark",
-    "component_style": "luminous",
+    "component_style": "etched",
     "font_sans": "inter",
     "font_prose": "noto_serif",
     "font_mono": "jetbrains",
-    "font_size": 14,
-    "line_height": 1.68,
+    "font_size": 15,
+    "line_height": 1.7,
     "paragraph_spacing": 0.75,
     "density": "comfortable",
     "reduced_motion": false
@@ -18,12 +18,12 @@
   "defaults": {
     "locale": "zh-CN",
     "theme": "dark",
-    "component_style": "etched",
-    "font_sans": "inter",
+    "component_style": "luminous",
+    "font_sans": "noto_serif",
     "font_prose": "noto_serif",
     "font_mono": "jetbrains",
-    "font_size": 14,
-    "line_height": 1.68,
+    "font_size": 15,
+    "line_height": 1.7,
     "paragraph_spacing": 0.75,
     "density": "comfortable",
     "reduced_motion": false

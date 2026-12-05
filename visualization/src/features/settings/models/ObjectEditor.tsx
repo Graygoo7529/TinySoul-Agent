@@ -8,7 +8,7 @@ import type { CSSProperties } from "react";
  */
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { AlertTriangle, Plus, Search } from "lucide-react";
+import { AlertTriangle, ChevronRight, Plus, Search } from "lucide-react";
 
 import { Badge } from "../../../components/ui/Badge";
 import { Button, IconButton } from "../../../components/ui/Button";
@@ -96,11 +96,11 @@ export function ObjectEditorLayout({
   const visibleItems = items.filter((item) => `${item.id} ${item.group ?? ""}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   return (
     <div className="settings-object-layout min-h-full min-w-0" data-unselected={selected === null}>
-      <SettingsPicker kind="objects" label={selected ?? t("settings.selectObjectTitle", { title })}>{(close) => <aside className="min-h-0 overflow-y-auto border-r border-line bg-bg-sunken/25">
-        <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2.5">
+      <SettingsPicker kind="objects" label={selected ?? t("settings.selectObjectTitle", { title })}>{(close) => <aside className="settings-object-aside min-h-0 overflow-y-auto border-r border-line bg-bg-sunken/25">
+        <div className="settings-object-aside-head flex items-center justify-between gap-2 border-b border-line px-3.5 py-2.5">
           <div className="min-w-0">
-            <div className="text-[12px] font-semibold text-fg">{title}</div>
-            <div className="text-[10px] text-fg-faint">
+            <div className="text-[12.5px] font-semibold text-fg">{title}</div>
+            <div className="text-[10.5px] text-fg-faint">
               {t("settings.configured")}{items.length} {t("settings.itemCountUnit")}</div>
           </div>
           {onAdd !== undefined && (
@@ -115,11 +115,11 @@ export function ObjectEditorLayout({
         </div>
         {renderList ? renderList((id) => { onSelect(id); close(); }) : <>
         {listHeader}
-        {searchable && <label className="mx-2 mt-2 flex items-center gap-1.5 rounded-md border border-line bg-bg px-2 py-1.5 text-fg-faint">
-          <Search size={12} /><input aria-label={t("settings.searchObjects")} placeholder={t("settings.searchPlaceholder")} value={query} onChange={(event) => setQuery(event.target.value)}
+        {searchable && <label className="mx-2.5 mt-2.5 flex items-center gap-2 rounded-lg border border-line bg-bg px-2.5 py-1.5 text-fg-faint transition-colors focus-within:border-accent">
+          <Search size={12.5} className="shrink-0" /><input aria-label={t("settings.searchObjects")} placeholder={t("settings.searchPlaceholder")} value={query} onChange={(event) => setQuery(event.target.value)}
             className="min-w-0 flex-1 bg-transparent text-[12px] text-fg outline-none" />
         </label>}
-        <div className="space-y-1 p-2">
+        <div className="settings-object-list space-y-1 p-2">
           {visibleItems.map((item, index) => (
             <div key={item.id} className="min-w-0">
               {(index === 0 || visibleItems[index - 1]?.group !== item.group) &&
@@ -139,37 +139,44 @@ export function ObjectEditorLayout({
               <button
                 type="button"
                 onClick={() => { onSelect(item.id); close(); }}
-                className={`relative w-full rounded-md border px-2.5 py-2 text-left transition-colors ${
+                className={`settings-object-item group relative flex w-full items-center justify-between gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors ${
                   selected === item.id
                     ? "aurora-sheath-calm bg-bg-elev text-accent dark:bg-white/[0.04]"
                     : "border-transparent hover:bg-hover"
                 }`}
               >
-                <div className="flex items-center gap-1.5">
-                  {colorizeIds && (
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    {colorizeIds && (
+                      <span
+                        aria-hidden="true"
+                        className="h-1.5 w-1.5 shrink-0 rounded-full"
+                        style={{ background: prismForId(item.id).dot }}
+                      />
+                    )}
                     <span
-                      aria-hidden="true"
-                      className="h-1.5 w-1.5 shrink-0 rounded-full"
-                      style={{ background: prismForId(item.id).dot }}
-                    />
-                  )}
-                  <span
-                    className={`truncate font-mono text-[11.5px] font-medium ${
-                      selected === item.id ? "text-accent" : "text-fg"
-                    }`}
-                  >
-                    {item.id}
-                  </span>
-                  {item.isNew && <Badge tone="accent">{t("settings.newBadge")}</Badge>}
-                  {!item.isNew && item.dirty && (
-                    <Badge tone="accent" title={t("settings.modifiedLocally")}>{t("common.modified")}</Badge>
+                      className={`truncate font-mono text-[11.5px] font-medium ${
+                        selected === item.id ? "text-accent" : "text-fg"
+                      }`}
+                    >
+                      {item.id}
+                    </span>
+                    {item.isNew && <Badge tone="accent">{t("settings.newBadge")}</Badge>}
+                    {!item.isNew && item.dirty && (
+                      <Badge tone="accent" title={t("settings.modifiedLocally")}>{t("common.modified")}</Badge>
+                    )}
+                  </div>
+                  {item.summary !== undefined && (
+                    <div className="mt-1 truncate text-[10.5px] text-fg-faint">
+                      {item.summary}
+                    </div>
                   )}
                 </div>
-                {item.summary !== undefined && (
-                  <div className="mt-1 truncate text-[10px] text-fg-faint">
-                    {item.summary}
-                  </div>
-                )}
+                <ChevronRight
+                  size={13}
+                  aria-hidden
+                  className="settings-object-chevron shrink-0 text-fg-faint opacity-0 transition-[opacity,transform] duration-150 group-hover:translate-x-0.5 group-hover:opacity-80"
+                />
               </button>
             </div>
           ))}

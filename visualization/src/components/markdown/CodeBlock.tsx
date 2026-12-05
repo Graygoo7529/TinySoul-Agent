@@ -2,6 +2,7 @@ import { useMemo, type ReactElement } from "react";
 import { t } from "../../i18n";
 import { CopyButton } from "../ui/CopyButton";
 import { useUiPrefs } from "../../store/uiPrefsStore";
+import { highlightCodeToHtml } from "./highlightCode";
 import type {
   CodeBlockFallbackProps,
   CodeBlockRegistration,
@@ -10,13 +11,20 @@ import type {
 
 /**
  * Unified fence presentation for ordinary, streaming, or parse-fallback code
- * blocks: calm micro-crystal slate, whisper language header, and source copy.
+ * blocks: calm smoked-obsidian / warm-paper glass slate, whisper language
+ * header, muted syntax highlighting for common languages, and source copy.
  */
 export function PlainCodeBlock({
   source,
   language,
 }: CodeBlockFallbackProps): ReactElement {
   const normalizedLang = language?.trim() ?? "";
+  const highlightedHtml = useMemo(
+    () => highlightCodeToHtml(source, normalizedLang),
+    [source, normalizedLang],
+  );
+  const codeClass = normalizedLang ? `language-${normalizedLang}` : undefined;
+
   return (
     <div className="md-code-wrap" data-code-lang={normalizedLang || undefined}>
       <div className="md-code-head">
@@ -24,9 +32,14 @@ export function PlainCodeBlock({
         <CopyButton className="md-code-copy" label={t("common.copy")} text={() => source} />
       </div>
       <pre className="md-code-pre">
-        <code className={normalizedLang ? `language-${normalizedLang}` : undefined}>
-          {source}
-        </code>
+        {highlightedHtml !== null ? (
+          <code
+            className={codeClass}
+            dangerouslySetInnerHTML={{ __html: highlightedHtml }}
+          />
+        ) : (
+          <code className={codeClass}>{source}</code>
+        )}
       </pre>
     </div>
   );

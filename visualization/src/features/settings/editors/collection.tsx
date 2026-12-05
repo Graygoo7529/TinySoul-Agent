@@ -238,7 +238,7 @@ function CollectionListRow({
     <button
       type="button"
       onClick={onSelect}
-      className={`relative flex items-center gap-1.5 rounded-md border px-2 py-1.5 text-left font-mono text-[12px] transition-colors ${
+      className={`settings-collection-row relative flex items-center gap-1.5 rounded-lg border px-2.5 py-2 text-left font-mono text-[12px] transition-colors ${
         selected
           ? "aurora-sheath-calm bg-bg-elev text-accent dark:bg-white/[0.04]"
           : "border-transparent text-fg hover:bg-hover"

@@ -95,6 +95,22 @@ describe("Markdown code block registry", () => {
     selection?.removeAllRanges();
   });
 
+  it("highlights common languages such as python while keeping raw text and class contracts intact", () => {
+    act(() => {
+      root.render(
+        <Markdown>
+          {'```python\ndef greet(name: str) -> str:\n    return f"Hello {name}"\n```'}
+        </Markdown>,
+      );
+    });
+    const codeEl = container.querySelector("pre.md-code-pre > code");
+    expect(codeEl).not.toBeNull();
+    expect(codeEl?.className).toBe("language-python");
+    expect(codeEl?.querySelector(".hljs-keyword")?.textContent).toBe("def");
+    expect(codeEl?.querySelector(".hljs-title")?.textContent).toBe("greet");
+    expect(codeEl?.textContent).toBe('def greet(name: str) -> str:\n    return f"Hello {name}"\n');
+  });
+
   it("registers the built-in diagram aliases", () => {
     expect(resolveCodeBlock("mermaid")).not.toBeNull();
     expect(resolveCodeBlock("flowchart")).not.toBeNull();

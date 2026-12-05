@@ -254,7 +254,7 @@ export function TextFileView({
               }}
               spellCheck={false}
               aria-label={t("workspace.fileEditor")}
-              className="min-h-0 min-w-0 flex-1 resize-none bg-bg px-4 py-3 font-mono text-[12.5px] leading-5 text-fg outline-none"
+              className="min-h-0 min-w-0 flex-1 resize-none bg-bg px-5 py-4 font-mono text-[13px] leading-6 text-(--code-fg) outline-none"
             />
           )}
           {isMarkdown && editorView === "edit" && (
@@ -272,7 +272,7 @@ export function TextFileView({
           )}
         </div>
       ) : showLines ? (
-        <div className="min-h-0 flex-1 overflow-auto px-2 py-2">
+        <div className="min-h-0 flex-1 overflow-auto px-4 py-3">
           <LineView
             lines={lines}
             highlight={

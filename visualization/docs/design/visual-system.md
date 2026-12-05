@@ -60,11 +60,11 @@ Context 窗口条、已用构成细条与段预算行由前端 `segmentPresentat
 ## 排版
 
 - **双层字体分离**：
-  - 界面字体（`--font-sans`，默认 `Inter Variable` → PingFang SC / Microsoft YaHei / system-ui 回退，固定 1.5 行高）：承载导航栏、按钮、表单、徽章与紧凑轨迹面板（`.md-compact`）。
-  - 文档与对话字体（`--font-prose`，默认 `Noto Serif SC` 思源宋体可变字体，支持 `inherit` / `inter` / `system` / `serif`）：承载对话气泡（`.bubble-user`）、最终回答卡片（`.answer-card .md-body`）及工作区 / Home / Memory 文档阅读与即时预览编辑器（`.md-editor`），独立消费正文行距（`--prose-line-height`，默认 `1.68`）与段落间距（`--prose-paragraph-gap`，默认 `0.75em`）。
+  - 界面字体（`--font-sans`，默认 `Noto Serif SC` 思源宋体开源可变字体并随附 SIL OFL 1.1 许可证，支持切换 `Inter Variable` / `system` / `serif`；界面固定 1.5 行高，衬线界面态自动采用 `445` 字重稳固小字号笔画）：承载导航栏、按钮、表单、徽章与紧凑轨迹面板（`.md-compact`）。
+  - 文档与对话字体（`--font-prose`，默认 `Noto Serif SC`，支持 `inherit` / `inter` / `system` / `serif`）：承载对话气泡（`.bubble-user`）、最终回答卡片（`.answer-card .md-body`）及工作区 / Home / Memory 文档阅读与即时预览编辑器（`.md-editor`），默认基准字号 `15px`，独立消费正文行距（`--prose-line-height`，默认 `1.7`）与段落间距（`--prose-paragraph-gap`，默认 `0.75em`）。
 - 等宽（`--font-mono`）：`JetBrains Mono Variable` → Cascadia Code / Consolas 回退（代码、link、ID、token 计数）。
 - 数字场景（计时器、统计、token 计数）启用 `tabular-nums` 防止跳动。
-- 层级：14 正文 → 13 导航/按钮 → 12 辅助 → 11/10 时间戳与角标。
+- 层级：15 正文 → 13 导航/按钮 → 12 辅助 → 11/10 时间戳与角标。
 
 ## 圆角 / 间距
 
@@ -75,13 +75,13 @@ Context 窗口条、已用构成细条与段预算行由前端 `segmentPresentat
 
 项目共享界面设置（`PresentationService` → `presentation/configs/interface.toml`）通过 `component_style` 提供三套自洽的表面语言，由 `<html data-ui-style="etched | luminous | minimal">` 纯 CSS 选择器驱动，零业务 JSX 分叉，共享完全一致的 DOM 结构、排版层级、密度与领域语义色（`--domain-*`、`--seg-*`、状态色）：
 
-- **`etched` · 科技蚀刻（默认）**：双层蓝图坐标网格（24px/120px）；微晶描边气泡；流式阶段为暗色石墨终端机窗 + 青色准星角标 + 荧光绿块状光标 + 扫描刷新带，结算时蚀刻头自上而下擦除，凝结为 `6px` 圆角的微内凹铭牌（四角荧光绿 L 准星 + 柔和内框线）。
-- **`luminous` · 温润光泽**：顶部径向极光环境柔晕（radial aurora wash）替代方格线；磨砂高光气泡；强化镜面顶缘高光（Specular Rim）与漫反射阴影；流式阶段直接在 `14px` 悬浮卡面上显现正文，配顶部流动极光细带与靛蓝光束光标，结算时柔光收拢定格为通透文档卡（极光凝结）。
+- **`luminous` · 温润光泽（默认）**：顶部径向极光环境柔晕（radial aurora wash）替代方格线；磨砂高光气泡；强化镜面顶缘高光（Specular Rim）与漫反射阴影；流式阶段直接在 `14px` 悬浮卡面上显现正文，配顶部流动极光细带与靛蓝光束光标，结算时柔光收拢定格为通透文档卡（极光凝结）。
+- **`etched` · 科技蚀刻**：双层蓝图坐标网格（24px/120px）；微晶描边气泡；流式阶段为暗色石墨终端机窗 + 青色准星角标 + 荧光绿块状光标 + 扫描刷新带，结算时蚀刻头自上而下擦除，凝结为 `6px` 圆角的微内凹铭牌（四角荧光绿 L 准星 + 柔和内框线）。
 - **`minimal` · 极简阅读**：纯色哑光画布与低饱和素雅气泡，移除多层阴影与光晕；回答区域采用无外框正文流，仅以左侧 `2px` 渐隐导引细线承托，流式阶段以 `1.5px` 主题色细竖线光标直接落墨，代码块与表格保留清爽 `1px` 线框（纸面落墨）。
 
 ### 通用组件细节
 
-- **NavRail**：顶部悬浮无外框灵动角色 `<TinySoulBot mode="mascot" />`（圆润外壳嵌套电子眼屏、水灵双圆角胶囊眼与头顶四芒灵魂星点，随空闲轻眨、思考巡视、执行聚光、等待歪头、离线小憩切换神情，悬停微倾回应、点击轮换纯表情彩蛋）；导航列采用纤巧镂空线性图标（`strokeWidth={1.65}`），激活 tab 使用通透浮起底配 `.aurora-sheath-calm` 1px 静谧极光微光细框（`minimal` 风格自动降级为单色细线）。
+- **NavRail**：顶部悬浮无外框灵动角色 `<TinySoulBot mode="mascot" />`（圆润外壳嵌套电子眼屏、水灵双圆角胶囊眼与头顶四芒灵魂星点，随空闲轻眨、思考巡视、执行聚光、等待歪头、离线小憩切换神情，悬停微倾回应、点击轮换纯表情彩蛋）；导航列采用纤巧镂空线性图标（`strokeWidth={1.65}`），激活 tab 使用通透浮起底配 `.aurora-sheath-calm` 1px 静谧极光微光细框（`minimal` 风格自动降级为单色细线）；左下角在亮暗切换与系统设置上方设「宿主与连接」图标入口，点击向右上方展开毛玻璃浮层展示连接地址、重启后端（二次确认）与退出登录。
 - **按钮与分段器**：primary（aurora 渐变底白字）/ secondary / ghost / danger / outline 五变体，xs/sm/md 三档高度；发送/停止按钮用 shadow-brand；分段切换（`SegmentedControl` 与 `Tabs`）统一使用带 `.aurora-sheath-calm` 微光细框的激活滑块；`EmptyState` 图标统一承载于 `44×44` 通透微晶圆角底座。
 - **三级状态签（`StatusPill` / `PresetMatchBadge` / `Badge`）**：常态就绪、可写、已配置、已启用与连通状态使用圆角细线微点胶囊 `StatusPill`（干净通透底配 `5px` 语义微点或语义图标）；运行方案主匹配使用纯极光四芒星胶囊 `PresetMatchBadge`（`✦ 当前生效`）；领域与计数铭牌使用极淡透明色底配 `1px` 同色系内描边的 `Badge`；模型族与提供方标识使用明暗独立调校的极光宝石光谱（`prismForId`）。
 - **Composer**：e1 抬升输入卡（shadow-card），focus-within 时 accent 边框 + 统一焦点环；提示符 `>` 随组件风格呈现终端绿光、靛蓝微光或克制单色；左下留作输入提示与附件扩展区，右下按 `2 + 2` 竖线分组排列运行方案轻胶囊、恒宽推理强度按钮（覆盖态 `.aurora-sheath` 流光细边）、会话语境 SVG 占用环（共用 `.aurora-sheath-calm` / `.aurora-sheath-hover` 细边）与发送/停止按钮。
@@ -90,7 +90,7 @@ Context 窗口条、已用构成细条与段预算行由前端 `segmentPresentat
 - **JSON 树**：等宽 12.5px，key=info、字符串=success、数字=accent、布尔=warning、null=faint；嵌套层级用 hairline 导轨线（`.jt-children` 左边线），行悬停微亮；`defaultExpanded` 全展开（LLM 面板内 JSON 默认展开），Raw/诊断视图显式传 false 保持折叠。
 - **引述块**（intent/reasoning/thinking 呈现）：accent 左边线 + 浅底色（`border-l-2 border-accent/40 bg-bg-sunken/60`），避免大面积 accent 色块并置；`md-calm` 将 Markdown 加粗降为 500，思考文本可读不喧闹。
 - **终端块**（stdout/stderr/命令）：中性烟熏黑曜玻璃底（`rgba(11, 12, 15, 0.88)` + 细折光描边），stderr 红、命令行蓝——双主题下保持一致的可读性；exit 0 用 success token。
-- **Markdown 与烟熏黑曜玻璃代码块**（`.md-body`）：正文与标题“上松下紧”间距统一由 `--prose-paragraph-gap` 驱动，行内 code 暖灰/暗曜底 accent 字、表格/引用/任务列表齐全；所有普通与未闭合围栏代码块统一经 `PlainCodeBlock` 渲染为 `--code-block-bg` / `--code-block-border`（暗色采用无蓝偏的烟熏黑曜半透玻璃底配 `backdrop-filter` 与顶边 1px 镜面内高光，浅色采用清透半透暖白毛玻璃底），采用与底板融为一体的无底边分割线轻语顶栏（`.md-code-head`，左侧 `11px` 等宽语言标识并完整保留 `c++`/`c#` 等符号语言名，右侧悬停/聚焦提亮的源码复制按钮），随 `etched`（流式终端荧光过渡）/ `luminous`（圆润柔光）/ `minimal`（中性哑光线框）三套风格自然适配；TikZ 矢量图在暗色主题下衬以 `.dark .cb-tikz` 暖白微晶内画板以保证黑墨线条与彩色标注的完整对比度；数学经 remark-math + KaTeX 排版（`$行内$` / `$$块级$$` / `\(...\)`，KaTeX 字体随包体分发）。变体：`.md-calm` 柔化加粗为 500；`.md-inline` 单行预览（思考面板折叠态——块元素与代码块行内化、隐藏代码顶栏、字重压平、链接惰性、数学行内尺寸且正立、省略号截断；整行 11.5px/380 细体微斜 oblique 8° + fg-faint，左端 12px 留白）；`.thinking-md` 展开态思考排版（与预览同字号同风格，fg-muted 更易读，加粗 500、斜体记号正立、公式正立）。
+- **Markdown、语法高亮与烟熏黑曜玻璃代码块**（`.md-body`）：正文与标题“上松下紧”间距统一由 `--prose-paragraph-gap` 驱动，行内 `:not(pre) > code` 暖灰/暗曜底淡靛字、表格/引用/任务列表齐全；普通与常见编程语言代码块（Python、TS/JS、Rust、Go、C/C++、Java、Shell/PowerShell、JSON、TOML、YAML、SQL、HTML/CSS、Markdown、Diff、LaTeX 等）经本地 `highlight.js` 同步渲染低饱和「星雾（Muted Mist）」双主题语法色板，基础代码字色使用沉稳雾银灰白（暗色 `#cfd6e2` / 浅色 `#242320`）；普通/高亮代码块、`json` 树、`math` 公式、`mermaid` 图表及源码切换态（`.md-code-wrap` 与 `.cb-frame`）共用完全一致的 `1.45×` 段落外边距、`18px` 左内边距、烟熏黑曜/暖纸半透毛玻璃底板、顶缘 1px 镜面内高光与无底边分割线轻语顶栏（`.md-code-head` / `.cb-frame-header`），随 `luminous` / `etched` / `minimal` 三套风格自然适配；TikZ 矢量图在暗色主题下衬以 `.dark .cb-tikz` 暖白微晶内画板以保证黑墨线条与彩色标注的完整对比度；数学经 remark-math + KaTeX 排版（`$行内$` / `$$块级$$` / `\(...\)`，KaTeX 字体随包体分发）。变体：`.md-calm` 柔化加粗为 500；`.md-inline` 单行预览（思考面板折叠态——块元素与代码块行内化、隐藏代码顶栏、字重压平、链接惰性、数学行内尺寸且正立、省略号截断；整行 11.5px/380 细体微斜 oblique 8° + fg-faint，左端 12px 留白）；`.thinking-md` 展开态思考排版（与预览同字号同风格，fg-muted 更易读，加粗 500、斜体记号正立、公式正立）。
 
 ## 动效
 

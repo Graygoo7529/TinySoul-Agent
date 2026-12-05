@@ -29,12 +29,12 @@ export interface UiPrefs {
 export const UI_PREFS_DEFAULTS: UiPrefs = {
   locale: "zh-CN",
   theme: "dark",
-  componentStyle: "etched",
-  fontSans: "inter",
+  componentStyle: "luminous",
+  fontSans: "noto_serif",
   fontProse: "noto_serif",
   fontMono: "jetbrains",
-  fontSize: 14,
-  lineHeight: 1.68,
+  fontSize: 15,
+  lineHeight: 1.7,
   paragraphSpacing: 0.75,
   density: "comfortable",
   reducedMotion: false,
@@ -75,7 +75,7 @@ export function prefsFromApi(values: InterfaceSettings): UiPrefs {
   return {
     locale: values.locale,
     theme: values.theme,
-    componentStyle: values.component_style ?? "etched",
+    componentStyle: values.component_style ?? "luminous",
     fontSans: values.font_sans,
     fontProse: values.font_prose ?? "noto_serif",
     fontMono: values.font_mono,
@@ -172,9 +172,11 @@ export function applyUiPrefsToDocument(
   element.classList.toggle(REDUCED_MOTION_CLASS, prefs.reducedMotion);
   if (element.setAttribute !== undefined) {
     element.setAttribute("data-ui-style", prefs.componentStyle);
+    element.setAttribute("data-ui-font", prefs.fontSans);
     element.setAttribute("data-prose-font", resolvedProseKey);
   } else if (element.dataset !== undefined) {
     element.dataset.uiStyle = prefs.componentStyle;
+    element.dataset.uiFont = prefs.fontSans;
     element.dataset.proseFont = resolvedProseKey;
   }
 }

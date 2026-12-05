@@ -172,6 +172,15 @@ test("representative page visual review", async ({ page }) => {
   await shot(page, "06b-chat-luminous-light", finalAnswer);
   await setStyle("luminous", "dark");
   await shot(page, "06c-chat-luminous-dark", finalAnswer);
+  // Capture NavRail bottom-left Host & Connection frosted popover in default dark+luminous mode.
+  await page.getByTitle(t("shell.hostAndConnection"), { exact: true }).click();
+  await shot(
+    page,
+    "06h-nav-host-popover-dark",
+    page.getByRole("menu", { name: t("shell.hostAndConnection"), exact: true }),
+    false,
+  );
+  await page.keyboard.press("Escape");
   await setStyle("minimal", "light");
   await shot(page, "06d-chat-minimal-light", finalAnswer);
   await setStyle("minimal", "dark");
@@ -491,22 +500,27 @@ test("representative page visual review", async ({ page }) => {
       ref: "workspace:code-preview.md",
       overwrite: true,
       text: [
-        "# Code Block Preview",
+        "# Code & Rich Block Harmony",
         "",
         "Inline reference `workspace:baseline.md` and code chip `std::vector<int>`.",
         "",
-        "```c++",
-        "#include <vector>",
+        "```python",
+        "# Muted Mist syntax highlighting with 18px inset",
+        "def summarize_turn(steps: list[str], *, limit: int = 5) -> str:",
+        "    visible = steps[:limit]",
+        '    return f"Settled {len(visible)} / {len(steps)} steps"',
+        "```",
         "",
-        "int sum_weights(const std::vector<int>& values) {",
-        "  int total = 0;",
-        "  for (int v : values) total += v;",
-        "  return total;",
-        "}",
+        "```json",
+        '{"theme": "dark", "style": "luminous", "font_size": 15, "line_height": 1.7}',
+        "```",
+        "",
+        "```math",
+        "\\mathcal{L}(\\theta) = \\sum_{t=1}^{T} \\log p_\\theta(y_t \\mid y_{<t}, x)",
         "```",
         "",
         "```",
-        "plain unlabeled fence — whisper header & copy ready",
+        "plain unlabeled fence — calm silver-mist ink & unified whisper header",
         "```",
       ].join("\n"),
     },
@@ -547,6 +561,31 @@ test("representative page visual review", async ({ page }) => {
   await shot(page, "22-settings-narrow-800-light", page.locator("h1", { hasText: t("settings.page.overview.title") }));
   const footerBox = await page.locator("footer.settings-footer").boundingBox();
   expect(footerBox?.width ?? 0).toBeGreaterThan(700);
+
+  // Verify narrow (< 1200px) Settings clickable object list card & picker modal aesthetics.
+  await page.getByRole("button", { name: t("settings.nav.label"), exact: true }).click();
+  await page.getByRole("button", { name: t("settings.page.llm-providers.title"), exact: true }).click();
+  await shot(
+    page,
+    "22b-settings-narrow-providers-list-light",
+    page.locator("h1", { hasText: t("settings.page.llm-providers.title") }),
+  );
+  await page.getByTitle(t("shell.switchToDark"), { exact: true }).click();
+  await shot(
+    page,
+    "22c-settings-narrow-providers-list-dark",
+    page.locator("h1", { hasText: t("settings.page.llm-providers.title") }),
+  );
+  await page.locator(".settings-object-item").first().click();
+  await page.locator('.settings-picker[data-kind="objects"] > .settings-picker-trigger').click();
+  await shot(
+    page,
+    "22d-settings-narrow-picker-open-dark",
+    page.getByRole("dialog", { name: t("settings.selectObject"), exact: true }),
+    false,
+  );
+  await page.keyboard.press("Escape");
+  await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();
 
   expect(pageErrors, pageErrors.join("\n")).toEqual([]);
 });

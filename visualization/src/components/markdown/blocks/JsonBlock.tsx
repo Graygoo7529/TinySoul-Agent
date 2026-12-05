@@ -4,16 +4,21 @@
  * JSON never reaches here — the registration's parse fails and the fence
  * stays a plain code block.
  */
-import { useState } from "react";
+import { useMemo, useState } from "react";
 
 import { useI18n } from "../../../i18n";
 import { JsonTree } from "../../ui/JsonTree";
 import { CopyButton } from "../../ui/CopyButton";
+import { highlightCodeToHtml } from "../highlightCode";
 import type { CodeBlockRenderProps } from "../codeBlockRegistry";
 
 export function JsonCodeBlock({ parsed, source }: CodeBlockRenderProps<unknown>) {
   const { t } = useI18n();
   const [view, setView] = useState<"tree" | "source">("tree");
+  const highlightedHtml = useMemo(
+    () => (view === "source" ? highlightCodeToHtml(source, "json") : null),
+    [view, source],
+  );
   return (
     <div className="md-code-wrap">
       <div className="md-code-head">
@@ -35,7 +40,14 @@ export function JsonCodeBlock({ parsed, source }: CodeBlockRenderProps<unknown>)
         </div>
       ) : (
         <pre className="md-code-pre">
-          <code className="language-json">{source}</code>
+          {highlightedHtml !== null ? (
+            <code
+              className="language-json"
+              dangerouslySetInnerHTML={{ __html: highlightedHtml }}
+            />
+          ) : (
+            <code className="language-json">{source}</code>
+          )}
         </pre>
       )}
     </div>

@@ -455,11 +455,13 @@ describe("ready polling", () => {
     const { endpoint, ok } = await connectIdle(makeStatus({ ready: false }));
     expect(ok).toBe(true);
     await vi.waitFor(() => expect(useUiPrefsStore.getState().phase).toBe("ready"));
-    expect(useUiPrefsStore.getState().saved.componentStyle).toBe("luminous");
+    expect(useUiPrefsStore.getState().saved.componentStyle).toBe("etched");
+    expect(useUiPrefsStore.getState().saved.fontSans).toBe("inter");
     expect(endpoint.calls("/v2/config/reload", "POST")).toHaveLength(0);
     disconnect();
     expect(useUiPrefsStore.getState().phase).toBe("idle");
-    expect(useUiPrefsStore.getState().saved.componentStyle).toBe("etched");
+    expect(useUiPrefsStore.getState().saved.componentStyle).toBe("luminous");
+    expect(useUiPrefsStore.getState().saved.fontSans).toBe("noto_serif");
     expect(useUiPrefsStore.getState().saved.theme).toBe("dark");
   });
 

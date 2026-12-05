@@ -57,12 +57,16 @@ async function click(text: string) {
 
 it("projects UI vs prose typography, paragraph spacing, component style and motion into the document", () => {
   expect(UI_PREFS_DEFAULTS.theme).toBe("dark");
+  expect(UI_PREFS_DEFAULTS.componentStyle).toBe("luminous");
+  expect(UI_PREFS_DEFAULTS.fontSans).toBe("noto_serif");
   expect(UI_PREFS_DEFAULTS.fontProse).toBe("noto_serif");
+  expect(UI_PREFS_DEFAULTS.fontSize).toBe(15);
+  expect(UI_PREFS_DEFAULTS.lineHeight).toBe(1.7);
   const target = document.createElement("html");
   applyUiPrefsToDocument(
     {
       ...UI_PREFS_DEFAULTS,
-      componentStyle: "luminous",
+      componentStyle: "etched",
       fontSans: "inter",
       fontProse: "noto_serif",
       fontSize: 16,
@@ -79,7 +83,8 @@ it("projects UI vs prose typography, paragraph spacing, component style and moti
   expect(target.style.getPropertyValue("--prose-line-height")).toBe("1.75");
   expect(target.style.getPropertyValue("--prose-paragraph-gap")).toBe("0.9em");
   expect(target.style.getPropertyValue("--ui-density")).toBe("0.85");
-  expect(target.getAttribute("data-ui-style")).toBe("luminous");
+  expect(target.getAttribute("data-ui-style")).toBe("etched");
+  expect(target.getAttribute("data-ui-font")).toBe("inter");
   expect(target.getAttribute("data-prose-font")).toBe("noto_serif");
   expect(target.classList.contains(REDUCED_MOTION_CLASS)).toBe(true);
 
@@ -99,10 +104,10 @@ it("saves theme, component style, UI/document fonts and spacing on AppearancePag
   await act(async () => root.render(<AppearancePage />));
   await click(t("settings.theme.light", undefined, "en-US"));
   expect(config.values.theme).toBe("light");
-  const luminousRadio = container.querySelector('[data-style-option="luminous"]') as HTMLButtonElement | null;
-  expect(luminousRadio).not.toBeNull();
-  await act(async () => luminousRadio!.click());
-  expect(config.values.component_style).toBe("luminous");
+  const etchedRadio = container.querySelector('[data-style-option="etched"]') as HTMLButtonElement | null;
+  expect(etchedRadio).not.toBeNull();
+  await act(async () => etchedRadio!.click());
+  expect(config.values.component_style).toBe("etched");
 
   const uiFontSelect = container.querySelector<HTMLSelectElement>(
     `select[aria-label="${t("settings.interfaceFont", undefined, "en-US")}"]`,

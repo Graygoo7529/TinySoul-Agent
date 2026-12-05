@@ -57,8 +57,19 @@
   --jt-punct: #9a968c;
   --jt-peek: #8a877e;
   --code-bg: #efede5;
-  --code-block-bg: rgba(255, 255, 255, 0.68);
-  --code-block-border: rgba(31, 30, 29, 0.12);
+  --code-fg: #242320;
+  --code-block-bg: rgba(255, 255, 255, 0.76);
+  --code-block-border: rgba(31, 30, 29, 0.115);
+  /* Muted Mist syntax palette (light warm paper) */
+  --hl-comment: #8a867c;
+  --hl-keyword: #4c46a6;
+  --hl-string: #366f4d;
+  --hl-title: #255d87;
+  --hl-number: #8d5724;
+  --hl-attr: #475872;
+  --hl-meta: #2c6a7a;
+  --hl-del: #b53838;
+  --hl-punct: #6e6a61;
   /* aurora accent: calm deep indigo→blue gradient (no violet), white-text
      safe; shared by bubbles, logo, primary actions */
   --accent-grad: linear-gradient(135deg, #4f46e5, #2563eb);
@@ -148,9 +159,20 @@
   --jt-boolean: #bfa08a;
   --jt-punct: #4a5261;
   --jt-peek: #525b69;
-  --code-bg: #1a1d22;
-  --code-block-bg: rgba(11, 12, 15, 0.72);
-  --code-block-border: rgba(255, 255, 255, 0.082);
+  --code-bg: #1a1e26;
+  --code-fg: #cfd6e2;
+  --code-block-bg: rgba(12, 15, 21, 0.78);
+  --code-block-border: rgba(255, 255, 255, 0.088);
+  /* Muted Mist syntax palette (dark smoked obsidian, DeskTodo-inspired) */
+  --hl-comment: #6e7889;
+  --hl-keyword: #b4bef8;
+  --hl-string: #8ec0a4;
+  --hl-title: #8ebce4;
+  --hl-number: #d4ad86;
+  --hl-attr: #a8b9d8;
+  --hl-meta: #98c3d9;
+  --hl-del: #e5989b;
+  --hl-punct: #8c97a8;
   --accent-grad: linear-gradient(135deg, #4f46e5, #2563eb);
   --hue-violet: #a78bfa;
   --domain-core: var(--accent);
@@ -660,7 +682,7 @@ body {
 
 /* inside the recessed answer card, code chips and table headers sit on the
    elevated surface so they stay readable against the sunken ground */
-.answer-card .md-body pre:not(.md-code-pre),
+.answer-card .md-body pre:not(.md-code-pre):not(.cb-frame-source),
 .answer-card .md-body th {
   background: var(--bg-elev);
 }
@@ -883,33 +905,34 @@ input[type="range"].range-unset::-moz-range-thumb {
 .md-body li > ol {
   margin: 0.2em 0;
 }
-.md-body code {
+.md-body :not(pre) > code {
   border-radius: 4px;
   background: var(--code-bg);
-  padding: 0.1em 0.35em;
-  font-size: 13px;
+  padding: 0.12em 0.38em;
+  font-size: 0.88em;
   font-family: var(--font-mono);
   font-weight: 450;
   letter-spacing: 0;
   color: var(--accent-strong);
 }
-.dark .md-body code {
-  color: var(--accent);
+.dark .md-body :not(pre) > code {
+  color: #b8c2f8;
 }
 .md-body pre {
-  margin: calc(var(--prose-paragraph-gap, 0.75em) * 0.95) 0;
+  margin: calc(var(--prose-paragraph-gap, 0.75em) * 1.45) 0;
   overflow-x: auto;
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--code-block-bg);
-  padding: 12px;
+  padding: 13px 18px;
   border: 1px solid var(--code-block-border);
 }
 .md-body pre code {
   background: transparent;
   padding: 0;
-  color: var(--fg);
-  font-size: 12.5px;
-  line-height: 1.55;
+  font-family: var(--font-mono);
+  color: var(--code-fg);
+  font-size: 13px;
+  line-height: 1.65;
 }
 .md-body blockquote {
   border-left: 2px solid var(--line-strong);
@@ -1413,32 +1436,62 @@ input[type="range"].range-unset::-moz-range-thumb {
   }
 }
 
-/* ---- rich code block frame (CodeBlockRegistry renderers: Mermaid, TikZ,
-   question fences, …) — a labeled plate with a diagram/source toggle; the
-   source stays visible on failure next to the bounded error ---- */
+/* ---- Unified code & rich block frames (`.md-code-wrap` & `.cb-frame`):
+   Plain/highlighted code, JSON trees, Math formulas, Mermaid diagrams, and
+   source-toggle views all share the exact same smoked-obsidian / warm-paper
+   glass well, top 1px specular sheen, whisper header, and 18px left inset ---- */
+.md-code-wrap,
 .cb-frame {
-  margin: calc(var(--prose-paragraph-gap, 0.75em) * 0.95) 0;
-  overflow: hidden;
+  position: relative;
+  margin: calc(var(--prose-paragraph-gap, 0.75em) * 1.45) 0;
   border: 1px solid var(--code-block-border);
   border-radius: 10px;
-  background: var(--code-block-bg);
-  backdrop-filter: blur(10px) saturate(112%);
-  -webkit-backdrop-filter: blur(10px) saturate(112%);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(255, 255, 255, 0.56) 100%),
+    var(--code-block-bg);
+  backdrop-filter: blur(12px) saturate(114%);
+  -webkit-backdrop-filter: blur(12px) saturate(114%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 2px 10px rgba(24, 23, 20, 0.04);
+  overflow: hidden;
 }
+.dark .md-code-wrap,
+.dark .cb-frame {
+  background:
+    radial-gradient(80% 90% at 50% 0%, rgba(160, 176, 255, 0.032) 0%, transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.032) 0%, rgba(255, 255, 255, 0.004) 48%),
+    var(--code-block-bg);
+  backdrop-filter: blur(14px) saturate(118%);
+  -webkit-backdrop-filter: blur(14px) saturate(118%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.068),
+    0 6px 20px rgba(0, 0, 0, 0.28);
+}
+.md-body > :first-child {
+  margin-top: 0;
+}
+.md-body > :last-child {
+  margin-bottom: 0;
+}
+.md-code-head,
 .cb-frame-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 4px 10px;
-  border-bottom: 1px solid var(--code-block-border);
-  background: color-mix(in srgb, var(--bg-sunken) 65%, transparent);
+  padding: 8px 10px 2px 18px;
+  user-select: none;
 }
+.md-code-lang,
 .cb-frame-label {
   font-family: var(--font-mono);
   font-size: 11px;
-  letter-spacing: 0.04em;
+  font-weight: 500;
+  letter-spacing: 0.025em;
   color: var(--fg-faint);
+  opacity: 0.86;
+  min-height: 14px;
 }
 .cb-frame-toggle {
   border-radius: 6px;
@@ -1452,98 +1505,18 @@ input[type="range"].range-unset::-moz-range-thumb {
   color: var(--fg);
 }
 .cb-frame-error {
+  margin: 4px 14px 0;
+  border-radius: 6px;
   padding: 6px 10px;
-  border-bottom: 1px solid var(--line);
+  border: 1px solid color-mix(in srgb, var(--danger) 28%, var(--line));
   background: var(--danger-soft);
   color: var(--danger);
   font-size: 12px;
 }
 .cb-frame-loading {
-  padding: 10px 12px;
+  padding: 10px 18px 15px;
   color: var(--fg-faint);
   font-size: 12px;
-}
-/* element-qualified so it outranks the generic .md-body pre rules */
-pre.cb-frame-source {
-  margin: 0;
-  padding: 10px 12px;
-  overflow-x: auto;
-  border: none;
-  border-radius: 0;
-  background: transparent;
-}
-.cb-diagram {
-  padding: 12px;
-  overflow-x: auto;
-}
-.cb-diagram svg {
-  max-width: 100%;
-  height: auto;
-}
-/* TikZ compiles black ink strokes & colored LaTeX accents by default; a warm
-   porcelain inner canvas preserves full color fidelity and legibility in dark mode. */
-.dark .cb-tikz {
-  margin: 10px;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(248, 250, 252, 0.95);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
-}
-.cb-math {
-  padding: 14px 16px;
-  display: flex;
-  justify-content: center;
-  overflow-x: auto;
-}
-
-/* Framed code/json blocks: smoked-obsidian glass in dark mode (neutral black
-   recess with specular top hairline & frosted depth), warm translucent paper
-   glass in light mode, and whisper header with hover/focus copy action. */
-.md-code-wrap {
-  position: relative;
-  margin: calc(var(--prose-paragraph-gap, 0.75em) * 0.95) 0;
-  border: 1px solid var(--code-block-border);
-  border-radius: 10px;
-  background: var(--code-block-bg);
-  backdrop-filter: blur(10px) saturate(112%);
-  -webkit-backdrop-filter: blur(10px) saturate(112%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.82),
-    0 2px 8px rgba(24, 23, 20, 0.035);
-  overflow: hidden;
-}
-.dark .md-code-wrap {
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.026) 0%, rgba(255, 255, 255, 0) 100%),
-    var(--code-block-bg);
-  backdrop-filter: blur(12px) saturate(118%);
-  -webkit-backdrop-filter: blur(12px) saturate(118%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.058),
-    0 4px 16px rgba(0, 0, 0, 0.28);
-}
-.md-body > :first-child {
-  margin-top: 0;
-}
-.md-body > :last-child {
-  margin-bottom: 0;
-}
-.md-code-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 8px 0 13px;
-  user-select: none;
-}
-.md-code-lang {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.02em;
-  color: var(--fg-faint);
-  opacity: 0.85;
-  min-height: 14px;
 }
 .md-code-copy {
   flex-shrink: 0;
@@ -1551,7 +1524,7 @@ pre.cb-frame-source {
   border-radius: 6px;
   padding: 0 7px;
   font-size: 11px;
-  opacity: 0.62;
+  opacity: 0.65;
   transition:
     opacity 150ms var(--ease-calm),
     color 150ms var(--ease-calm),
@@ -1561,20 +1534,81 @@ pre.cb-frame-source {
 .md-code-copy:focus-visible {
   opacity: 1;
 }
-pre.md-code-pre {
+/* element-qualified so they outrank the generic .md-body pre rules */
+pre.md-code-pre,
+pre.cb-frame-source {
   margin: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
-  padding: 5px 13px 12px;
+  padding: 6px 18px 15px;
+  overflow-x: auto;
+}
+.cb-diagram {
+  padding: 10px 18px 16px;
+  overflow-x: auto;
+}
+.cb-diagram svg {
+  max-width: 100%;
+  height: auto;
+}
+/* TikZ compiles black ink strokes & colored LaTeX accents by default; a warm
+   porcelain inner canvas preserves full color fidelity and legibility in dark mode. */
+.dark .cb-tikz {
+  margin: 6px 14px 14px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(248, 250, 252, 0.95);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+.cb-math {
+  padding: 12px 18px 18px;
+  display: flex;
+  justify-content: center;
   overflow-x: auto;
 }
 /* JSON rich view inside the same frame; the tree loses its own card chrome. */
 .md-json-view .json-tree {
   border: 0;
   background: transparent;
-  padding: 4px 10px 10px;
-  font-size: 11.5px;
+  padding: 6px 18px 14px;
+  font-size: 12px;
+}
+
+/* Muted Mist syntax highlighting tokens (`highlight.js`) */
+:is(.md-code-pre, .cb-frame-source) :is(.hljs-comment, .hljs-quote) {
+  color: var(--hl-comment);
+  font-style: italic;
+}
+:is(.md-code-pre, .cb-frame-source) :is(.hljs-keyword, .hljs-selector-tag, .hljs-doctag, .hljs-operator) {
+  color: var(--hl-keyword);
+}
+:is(.md-code-pre, .cb-frame-source) :is(.hljs-string, .hljs-regexp, .hljs-addition, .hljs-template-tag) {
+  color: var(--hl-string);
+}
+:is(.md-code-pre, .cb-frame-source) :is(.hljs-title, .hljs-section, .hljs-selector-id, .hljs-selector-class) {
+  color: var(--hl-title);
+}
+:is(.md-code-pre, .cb-frame-source) :is(.hljs-number, .hljs-literal, .hljs-built_in, .hljs-type, .hljs-class .hljs-title) {
+  color: var(--hl-number);
+}
+:is(.md-code-pre, .cb-frame-source) :is(.hljs-attr, .hljs-attribute, .hljs-variable, .hljs-template-variable, .hljs-property, .hljs-params) {
+  color: var(--hl-attr);
+}
+:is(.md-code-pre, .cb-frame-source) :is(.hljs-meta, .hljs-symbol, .hljs-bullet, .hljs-subst) {
+  color: var(--hl-meta);
+}
+:is(.md-code-pre, .cb-frame-source) .hljs-deletion {
+  color: var(--hl-del);
+}
+:is(.md-code-pre, .cb-frame-source) .hljs-punctuation {
+  color: var(--hl-punct);
+}
+:is(.md-code-pre, .cb-frame-source) .hljs-emphasis {
+  font-style: italic;
+}
+:is(.md-code-pre, .cb-frame-source) .hljs-strong {
+  font-weight: 600;
 }
 
 .cb-frame-controls {
@@ -1603,10 +1637,14 @@ pre.md-code-pre {
    --prose-line-height/--prose-paragraph-gap/--ui-density on <html>.
    UI chrome keeps a crisp 1.5 line height; prose surfaces scale independently. */
 body {
-  font-size: var(--ui-font-size, 14px);
+  font-size: var(--ui-font-size, 15px);
   line-height: 1.5;
 }
-/* Humanistic variable weight harmony when Sonnet Noto Serif SC is active on prose. */
+/* Optical stroke stabilization when Noto Serif SC is active on small UI controls. */
+html[data-ui-font="noto_serif"] body {
+  font-weight: 445;
+}
+/* Humanistic variable weight harmony when Noto Serif SC is active on prose. */
 html[data-prose-font="noto_serif"] :is(.md-body:not(.md-compact):not(.thinking-md), .bubble-user, .md-editor) {
   font-weight: 430;
   letter-spacing: 0.006em;
@@ -1812,27 +1850,34 @@ html[data-prose-font="noto_serif"] :is(.md-body:not(.md-compact):not(.md-calm):n
 .md-editor pre {
   border: 1px solid var(--code-block-border);
   border-radius: 10px;
-  background: var(--code-block-bg);
-  backdrop-filter: blur(10px) saturate(112%);
-  -webkit-backdrop-filter: blur(10px) saturate(112%);
-  padding: 10px 12px;
-  margin: calc(var(--prose-paragraph-gap, 0.75em) * 0.95) 0;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(255, 255, 255, 0.56) 100%),
+    var(--code-block-bg);
+  backdrop-filter: blur(12px) saturate(114%);
+  -webkit-backdrop-filter: blur(12px) saturate(114%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 2px 10px rgba(24, 23, 20, 0.04);
+  padding: 12px 18px 14px;
+  margin: calc(var(--prose-paragraph-gap, 0.75em) * 1.45) 0;
   overflow-x: auto;
 }
 .dark .md-editor pre {
   background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.026) 0%, rgba(255, 255, 255, 0) 100%),
+    radial-gradient(80% 90% at 50% 0%, rgba(160, 176, 255, 0.032) 0%, transparent 70%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.032) 0%, rgba(255, 255, 255, 0.004) 48%),
     var(--code-block-bg);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.055),
-    0 3px 12px rgba(0, 0, 0, 0.24);
+    inset 0 1px 0 rgba(255, 255, 255, 0.068),
+    0 6px 20px rgba(0, 0, 0, 0.28);
 }
 .md-editor pre code {
   background: transparent;
   padding: 0;
-  color: var(--fg);
-  font-size: 12.5px;
-  line-height: 1.6;
+  font-family: var(--font-mono);
+  color: var(--code-fg);
+  font-size: 13px;
+  line-height: 1.65;
 }
 .md-editor blockquote {
   border-left: 2px solid var(--line-strong);
@@ -2079,7 +2124,8 @@ html[data-ui-style="luminous"].dark .answer-card {
   background: linear-gradient(180deg, #19202e 0%, #141923 100%);
   box-shadow: var(--shadow-card);
 }
-html[data-ui-style="luminous"] .md-code-wrap {
+html[data-ui-style="luminous"] .md-code-wrap,
+html[data-ui-style="luminous"] .cb-frame {
   border-radius: 11px;
 }
 html[data-ui-style="luminous"] .answer-card::after {
@@ -2120,7 +2166,7 @@ html[data-ui-style="luminous"] .answer-card.answer-settling::before {
   transform: none;
   animation: none;
 }
-html[data-ui-style="luminous"] .answer-card .md-body pre:not(.md-code-pre),
+html[data-ui-style="luminous"] .answer-card .md-body pre:not(.md-code-pre):not(.cb-frame-source),
 html[data-ui-style="luminous"] .answer-card .md-body th,
 html[data-ui-style="luminous"] .answer-card .md-body :not(pre) > code {
   background: var(--code-bg);
@@ -2192,7 +2238,9 @@ html[data-ui-style="minimal"].dark {
 html[data-ui-style="minimal"] .md-code-wrap,
 html[data-ui-style="minimal"].dark .md-code-wrap,
 html[data-ui-style="minimal"] .cb-frame,
-html[data-ui-style="minimal"] .md-editor pre {
+html[data-ui-style="minimal"].dark .cb-frame,
+html[data-ui-style="minimal"] .md-editor pre,
+html[data-ui-style="minimal"].dark .md-editor pre {
   border-radius: 7px;
   background: var(--code-block-bg);
   backdrop-filter: none;

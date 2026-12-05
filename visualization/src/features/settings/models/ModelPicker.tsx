@@ -104,7 +104,7 @@ export function ModelSelectionList({
               {group || t("settings.ungrouped")}</div>}
           <button type="button" disabled={disabled} aria-pressed={selected}
             onClick={() => onSelect(model.id)}
-            className={`relative flex w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-md border px-2 py-2 text-left text-[12px] transition-colors disabled:opacity-45 ${
+            className={`settings-model-row relative flex w-full flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-lg border px-2.5 py-2 text-left text-[12px] transition-colors disabled:opacity-45 ${
               selected
                 ? "aurora-sheath-calm bg-bg-elev text-accent dark:bg-white/[0.04]"
                 : "border-transparent hover:bg-hover"

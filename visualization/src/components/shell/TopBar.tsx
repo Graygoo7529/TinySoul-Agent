@@ -6,38 +6,32 @@ import {
   Copy,
   History,
   Layers,
-  LogOut,
   Maximize2,
   Minimize2,
   Minus,
   PanelTopClose,
   Pin,
-  Power,
   RefreshCw,
   Square,
   Wrench,
   X,
 } from "lucide-react";
-import { logout, restartBackend } from "../../app/connection";
 import { useAppStore } from "../../store/appStore";
 import { useConnectionStore } from "../../store/connectionStore";
 import { useInspectorStore } from "../../store/inspectorStore";
 import { toggleContextDrawer } from "../../features/context/entries";
 import { toggleHistoryBrowser } from "../../features/history/entries";
-import { Button, IconButton } from "../ui/Button";
-import { Modal } from "../ui/Modal";
+import { IconButton } from "../ui/Button";
 import { ReflectionDialog } from "../../features/resources/ReflectionDialog";
 
 const HOVER_DISMISS_DELAY_MS = 260;
 
 /**
  * The top bar: product title & drag region, "turn active" badge, cognitive
- * workspace entries (`语境` → `历史` → `整理`), host lifecycle controls,
- * auto-hide toggle, and native/fullscreen window controls.
- *
- * When `autoHideTopBar` is enabled, the bar collapses to 0px height and glides
- * down as a frosted-glass floating bar whenever the pointer approaches the top
- * edge of the window.
+ * workspace entries (`语境` → `历史` → `整理`), auto-hide toggle, and
+ * native/fullscreen window controls. Host lifecycle actions (`重启后端`,
+ * `退出登录`) live in `NavRail`'s bottom-left host popover so the top bar stays
+ * calm and focused.
  */
 export function TopBar() {
   const { t } = useI18n();
@@ -49,7 +43,6 @@ export function TopBar() {
   const autoHide = useAppStore((s) => s.autoHideTopBar);
   const setAutoHide = useAppStore((s) => s.setAutoHideTopBar);
 
-  const [confirmingRestart, setConfirmingRestart] = useState(false);
   const [organizing, setOrganizing] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [focusWithin, setFocusWithin] = useState(false);
@@ -159,8 +152,7 @@ export function TopBar() {
     void getCurrentWindow().close().catch(() => undefined);
   }, [desktop]);
 
-  const revealed =
-    !autoHide || hovered || focusWithin || organizing || confirmingRestart;
+  const revealed = !autoHide || hovered || focusWithin || organizing;
 
   const headerContent = (
     <>
@@ -193,6 +185,8 @@ export function TopBar() {
         )}
       </div>
 
+      <ReconnectIndicator />
+
       <div className="flex items-center gap-1" role="toolbar" aria-label="TinySoul">
         <TopBarActionButton
           label={t("shell.context")}
@@ -216,20 +210,6 @@ export function TopBar() {
           onClick={() => setOrganizing(true)}
         />
       </div>
-
-      <span aria-hidden className="mx-0.5 h-3.5 w-px shrink-0 bg-line" />
-
-      <IconButton
-        label={t("shell.restartBackend")}
-        onClick={() => setConfirmingRestart(true)}
-        disabled={!connected}
-      >
-        <Power size={14} />
-      </IconButton>
-      <IconButton label={t("shell.logout")} onClick={logout}>
-        <LogOut size={14} />
-      </IconButton>
-      <ReconnectIndicator />
 
       <span aria-hidden className="mx-0.5 h-3.5 w-px shrink-0 bg-line" />
 
@@ -282,14 +262,9 @@ export function TopBar() {
     </>
   );
 
-  const modals = (
-    <>
-      {organizing && <ReflectionDialog onClose={() => setOrganizing(false)} />}
-      {confirmingRestart && (
-        <RestartConfirm onClose={() => setConfirmingRestart(false)} />
-      )}
-    </>
-  );
+  const modals = organizing ? (
+    <ReflectionDialog onClose={() => setOrganizing(false)} />
+  ) : null;
 
   if (!autoHide) {
     return (
@@ -393,32 +368,6 @@ function TopBarActionButton({
       {icon}
       <span className="hidden sm:inline">{label}</span>
     </button>
-  );
-}
-
-function RestartConfirm({ onClose }: { onClose: () => void }) {
-  const { t } = useI18n();
-  const restartPending = useConnectionStore((s) => s.restartPending);
-  return (
-    <Modal title={t("shell.restartTitle")} onClose={onClose} width="max-w-md">
-      <p className="text-[13px] leading-5 text-fg-muted">
-        {t("shell.restartDescription")}
-      </p>
-      <div className="mt-4 flex justify-end gap-2">
-        <Button variant="ghost" onClick={onClose}>
-          {t("common.cancel")}
-        </Button>
-        <Button
-          variant="danger"
-          loading={restartPending}
-          onClick={() => {
-            void restartBackend().finally(onClose);
-          }}
-        >
-          {t("shell.restartBackend")}
-        </Button>
-      </div>
-    </Modal>
   );
 }
 

@@ -66,8 +66,11 @@ async def test_legacy_interface_file_without_locale_uses_default(tmp_path: Path)
     document = await PresentationService(tmp_path).configuration("interface")
     assert document.values.locale is InterfaceLocale.ZH_CN
     assert document.values.theme is ThemeMode.LIGHT
-    assert document.values.component_style is ComponentStyle.ETCHED
+    assert document.values.component_style is ComponentStyle.LUMINOUS
+    assert document.values.font_sans is SansFont.NOTO_SERIF
     assert document.values.font_prose is ProseFont.NOTO_SERIF
+    assert document.values.font_size == 15
+    assert document.values.line_height == 1.7
     assert document.values.paragraph_spacing == 0.75
 
 
@@ -77,33 +80,35 @@ async def test_prose_typography_and_dark_theme_defaults_and_mutations(
     service = PresentationService(tmp_path)
     initial = await service.configuration("interface")
     assert initial.values.theme is ThemeMode.DARK
-    assert initial.values.font_sans is SansFont.INTER
+    assert initial.values.component_style is ComponentStyle.LUMINOUS
+    assert initial.values.font_sans is SansFont.NOTO_SERIF
     assert initial.values.font_prose is ProseFont.NOTO_SERIF
-    assert initial.values.line_height == 1.68
+    assert initial.values.font_size == 15
+    assert initial.values.line_height == 1.7
     assert initial.values.paragraph_spacing == 0.75
     saved = await service.save_configuration(
         "interface",
         InterfaceSettingsPatch(
-            font_sans=SansFont.NOTO_SERIF,
+            font_sans=SansFont.INTER,
             font_prose=ProseFont.INHERIT,
             line_height=1.95,
             paragraph_spacing=1.05,
         ),
     )
-    assert saved.values.font_sans is SansFont.NOTO_SERIF
+    assert saved.values.font_sans is SansFont.INTER
     assert saved.values.font_prose is ProseFont.INHERIT
     assert saved.values.line_height == 1.95
     assert saved.values.paragraph_spacing == 1.05
 
 
-async def test_component_style_defaults_to_etched_and_persists_variants(
+async def test_component_style_defaults_to_luminous_and_persists_variants(
     tmp_path: Path,
 ) -> None:
     service = PresentationService(tmp_path)
     assert (
         await service.configuration("interface")
-    ).values.component_style is ComponentStyle.ETCHED
-    for style in (ComponentStyle.LUMINOUS, ComponentStyle.MINIMAL, ComponentStyle.ETCHED):
+    ).values.component_style is ComponentStyle.LUMINOUS
+    for style in (ComponentStyle.ETCHED, ComponentStyle.MINIMAL, ComponentStyle.LUMINOUS):
         saved = await service.save_configuration(
             "interface", InterfaceSettingsPatch(component_style=style)
         )

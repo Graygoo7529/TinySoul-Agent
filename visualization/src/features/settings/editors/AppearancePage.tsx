@@ -35,9 +35,9 @@ import {
  */
 
 const SANS_OPTIONS: readonly SansFontChoice[] = [
+  "noto_serif",
   "inter",
   "system",
-  "noto_serif",
   "serif",
 ];
 
@@ -60,7 +60,7 @@ const THEME_OPTIONS: { value: ThemeMode; label: string }[] = [
   { value: "dark", label: "Dark" },
 ];
 
-const COMPONENT_STYLES: ComponentStyleChoice[] = ["etched", "luminous", "minimal"];
+const COMPONENT_STYLES: ComponentStyleChoice[] = ["luminous", "etched", "minimal"];
 
 export function AppearancePage() {
   const { t } = useI18n();

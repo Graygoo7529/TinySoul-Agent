@@ -92,5 +92,6 @@ export const commonMessages = {
   "shell.restore": "向下还原",
   "shell.fullscreen": "全屏（F11）",
   "shell.exitFullscreen": "退出全屏（F11）",
-  "shell.closeWindow": "关闭窗口"
+  "shell.closeWindow": "关闭窗口",
+  "shell.hostAndConnection": "宿主控制"
 } as const;

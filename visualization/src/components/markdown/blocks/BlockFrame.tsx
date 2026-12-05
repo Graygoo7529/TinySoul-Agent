@@ -1,13 +1,14 @@
 import { t, useI18n } from "../../../i18n";
 import { CopyButton } from "../../ui/CopyButton";
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
+import { highlightCodeToHtml } from "../highlightCode";
 
 export type BlockStatus = "idle" | "queued" | "rendering" | "done" | "error";
 
 const ZOOM_STEPS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
 
 /**
- * Shared frame for rich code blocks: header with the language label, a
+ * Shared frame for rich code blocks: whisper header with the language label, a
  * diagram/source toggle, zoom and export for the rendered diagram. Rendering
  * failures keep the source visible together with the bounded error message
  * and an explicit, user-triggered retry — a block never retries by itself.
@@ -35,6 +36,10 @@ export function BlockFrame({
   const [view, setView] = useState<"diagram" | "source">("diagram");
   const [zoom, setZoom] = useState(1);
   const showSource = status === "error" || view === "source";
+  const highlightedHtml = useMemo(
+    () => (showSource ? highlightCodeToHtml(source, label) : null),
+    [showSource, source, label],
+  );
 
   const zoomBy = (direction: 1 | -1) => {
     setZoom((current) => {
@@ -121,7 +126,11 @@ ${source}
       )}
       {showSource ? (
         <pre className="cb-frame-source">
-          <code>{source}</code>
+          {highlightedHtml !== null ? (
+            <code dangerouslySetInnerHTML={{ __html: highlightedHtml }} />
+          ) : (
+            <code>{source}</code>
+          )}
         </pre>
       ) : (
         <div

@@ -35,12 +35,14 @@ test("shared interface edits persist to project TOML and assets use authenticate
   await page.locator('input[type="password"]').fill(connection.token);
   await page.getByRole("button", { name: t("connection.connect"), exact: true }).click();
   await expect(page.locator("html")).toHaveClass(/dark/);
+  await expect(page.locator("html")).toHaveAttribute("data-ui-style", "luminous");
+  await expect(page.locator("html")).toHaveAttribute("data-ui-font", "noto_serif");
   await expect(page.locator("html")).toHaveAttribute("data-prose-font", "noto_serif");
   await page.getByTitle(t("shell.settings"), { exact: true }).click();
   await page.getByRole("button", { name: t("settings.page.appearance.title"), exact: true }).last().click();
   await expect(page.getByRole("button", { name: t("settings.theme.dark"), exact: true })).toBeEnabled();
-  await page.locator('[data-style-option="luminous"]').click();
-  await expect(page.locator("html")).toHaveAttribute("data-ui-style", "luminous");
+  await page.locator('[data-style-option="etched"]').click();
+  await expect(page.locator("html")).toHaveAttribute("data-ui-style", "etched");
   await page.getByLabel(t("settings.interfaceFont"), { exact: true }).selectOption("serif");
   await page.getByLabel(t("settings.documentFont"), { exact: true }).selectOption("inter");
   await expect(page.locator("html")).toHaveAttribute("data-prose-font", "inter");
@@ -57,7 +59,7 @@ test("shared interface edits persist to project TOML and assets use authenticate
   expect(readFileSync(configPath, "utf-8")).toMatch(/font_sans\s*=\s*"serif"/);
   expect(readFileSync(configPath, "utf-8")).toMatch(/font_prose\s*=\s*"inter"/);
   expect(readFileSync(configPath, "utf-8")).toMatch(/theme\s*=\s*"dark"/);
-  expect(readFileSync(configPath, "utf-8")).toMatch(/component_style\s*=\s*"luminous"/);
+  expect(readFileSync(configPath, "utf-8")).toMatch(/component_style\s*=\s*"etched"/);
 
   await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();
   await expect.poll(() => readFileSync(configPath, "utf-8")).toMatch(/theme\s*=\s*"light"/);
@@ -109,7 +111,8 @@ test("shared interface edits persist to project TOML and assets use authenticate
     await second.goto("/");
     await expect(second.locator("html")).toHaveClass(/dark/);
     await expect(second.locator("html")).toHaveAttribute("lang", "en-US");
-    await expect(second.locator("html")).toHaveAttribute("data-ui-style", "luminous");
+    await expect(second.locator("html")).toHaveAttribute("data-ui-style", "etched");
+    await expect(second.locator("html")).toHaveAttribute("data-ui-font", "serif");
     await expect(second.locator("html")).toHaveAttribute("data-prose-font", "inter");
     await expect.poll(() => second.locator("html").evaluate((element) => (element as HTMLElement).style.getPropertyValue("--ui-font-size"))).toBe("16px");
     await expect.poll(() => second.locator("html").evaluate((element) => (element as HTMLElement).style.getPropertyValue("--prose-paragraph-gap"))).toBe("0.9em");
@@ -119,7 +122,7 @@ test("shared interface edits persist to project TOML and assets use authenticate
   await page.reload();
   await expect(page.locator("html")).toHaveClass(/dark/);
   await expect(page.locator("html")).toHaveAttribute("lang", "en-US");
-  await expect(page.locator("html")).toHaveAttribute("data-ui-style", "luminous");
+  await expect(page.locator("html")).toHaveAttribute("data-ui-style", "etched");
   const after = await (await request.get(`${base}/status`, { headers })).json();
   expect(after.runtime.generation_id).toBe(before.runtime.generation_id);
   expect(activations).toEqual([]);

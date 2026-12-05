@@ -100,12 +100,12 @@ def _enum[E: StrEnum](kind: type[E], value: object, field: str) -> E:
 class InterfaceSettings:
     locale: InterfaceLocale = InterfaceLocale.ZH_CN
     theme: ThemeMode = ThemeMode.DARK
-    component_style: ComponentStyle = ComponentStyle.ETCHED
-    font_sans: SansFont = SansFont.INTER
+    component_style: ComponentStyle = ComponentStyle.LUMINOUS
+    font_sans: SansFont = SansFont.NOTO_SERIF
     font_prose: ProseFont = ProseFont.NOTO_SERIF
     font_mono: MonoFont = MonoFont.JETBRAINS
-    font_size: int = 14
-    line_height: float = 1.68
+    font_size: int = 15
+    line_height: float = 1.7
     paragraph_spacing: float = 0.75
     density: InterfaceDensity = InterfaceDensity.COMFORTABLE
     reduced_motion: bool = False
