@@ -31,7 +31,7 @@ class RetryPolicy:
     retry_wait_seconds: float = 0.0
     provider_switch_wait_seconds: float = 0.0
     model_switch_wait_seconds: float = 0.0
-    max_cycles: int | None = 10
+    max_cycles: int | None = 5
     prefer_successful_provider_seconds: float = 600.0
     prefer_successful_model_seconds: float = 600.0
 

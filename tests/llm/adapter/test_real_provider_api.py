@@ -32,6 +32,7 @@ from tinysoul.llm.protocol.cache import PromptCache, PromptCacheBreakpoint
 from tinysoul.llm.protocol.messages import (
     AssistantMessage,
     ImagePart,
+    ImageUrlPart,
     MessageStack,
     SystemMessage,
     TextPart,
@@ -370,6 +371,23 @@ async def test_real_model_image(real_model: RealModel) -> None:
         for item in _objects(real_model.capture.bodies[-1])
     ), "The SDK request did not contain the image"
     assert str(_json_answer(response).get("color", "")).lower() == "red"
+
+
+async def test_real_model_remote_image_url(real_model: RealModel) -> None:
+    real_model.require(ModelCapability.IMAGE_REMOTE_URL)
+    url = "https://raw.githubusercontent.com/python-pillow/Pillow/main/Tests/images/hopper.png"
+    request = real_model.request(
+        MessageStack.of(UserMessage.from_parts(
+            TextPart('What is visible directly behind the person on the left side of the image? '
+                     'Return only a JSON object with "background" equal to one of: flag, tree, window.'),
+            ImageUrlPart(url=url),
+        ))
+    )
+    response = await real_model.invoke(request, "remote-image-url")
+    assert any(
+        url in item.values() for item in _objects(real_model.capture.bodies[-1])
+    ), "The SDK request did not carry the remote URL"
+    assert _json_answer(response).get("background") == "flag"
 
 
 async def test_real_model_tools(real_model: RealModel) -> None:

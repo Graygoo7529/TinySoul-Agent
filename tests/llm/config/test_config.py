@@ -128,7 +128,7 @@ def test_retry_policy_uses_explicit_defaults() -> None:
     )
     policy = config.tasks.get("framework").chain.retry_policy
     assert policy.max_retries_per_provider == 1
-    assert policy.max_cycles == 10
+    assert policy.max_cycles == 5
     assert policy.prefer_successful_model_seconds == pytest.approx(600.0)
 
 
@@ -148,7 +148,7 @@ def test_task_rejects_invalid_answer_format() -> None:
     assert error.value.key == "llm.tasks.framework.answer_format"
 
 
-def test_task_rejects_missing_required_capability() -> None:
+def test_task_checks_required_capabilities_even_on_fallback_models() -> None:
     tree = _tree(
         providers={"fake": _provider()},
         model={
@@ -156,11 +156,15 @@ def test_task_rejects_missing_required_capability() -> None:
             "providers": [{"provider": "fake", "provider_model": "model"}],
         },
     )
-    cast(dict[str, dict[str, object]], tree["tasks"])["framework"][
-        "required_capabilities"
-    ] = ["image_input"]
-    with pytest.raises(ConfigError, match="lacks required capabilities"):
+    models = cast(dict[str, dict[str, object]], tree["models"])
+    models["fallback"] = {**models["model"], "capabilities": ["text_input"]}
+    models["model"]["capabilities"] = ["text_input", "tool_calling"]
+    task = cast(dict[str, dict[str, object]], tree["tasks"])["framework"]
+    task.update(models=["model", "fallback"], required_capabilities=["text_input", "tool_calling"])
+    with pytest.raises(ConfigError, match="lacks required capabilities") as error:
         LLMConfigParser().parse(tree)
+    assert error.value.key == "llm.tasks.framework.required_capabilities"
+    assert error.value.value == "fallback: tool_calling"
 
 
 def test_adapter_options_reject_unknown_nested_key() -> None:

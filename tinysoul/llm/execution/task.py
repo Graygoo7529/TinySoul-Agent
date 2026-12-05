@@ -439,13 +439,15 @@ class LLMTaskRunner:
     async def _run_step(
         self, call: TaskCall, task: TaskSpec, models: dict[str, TaskModel], attempts: count[int]
     ) -> TaskResult:
-        attempted_models: set[str] = set()
+        # The supplement has a different message/tool scope and starts a fresh step.
+        rejected_by_model: dict[str, set[str]] = {}
 
         async def run_model(model_id: str) -> TaskResult:
-            prefer = model_id not in attempted_models
-            attempted_models.add(model_id)
+            first_attempt = model_id not in rejected_by_model
             return await self._run_model(
-                call, task, models[model_id], attempts, use_provider_preference=prefer
+                call, task, models[model_id], attempts,
+                rejected_providers=rejected_by_model.setdefault(model_id, set()),
+                use_provider_preference=first_attempt,
             )
 
         return await self._chain_runner.run(
@@ -494,6 +496,7 @@ class LLMTaskRunner:
         selected: TaskModel,
         attempts: count[int],
         *,
+        rejected_providers: set[str],
         use_provider_preference: bool,
     ) -> TaskResult:
         _check_cancellation(call)
@@ -538,7 +541,8 @@ class LLMTaskRunner:
         context_limit_count = 0
         had_transient_failure = False
 
-        for provider_index, provider_id in enumerate(provider_order):
+        eligible = (p for p in provider_order if p not in rejected_providers)
+        for provider_index, provider_id in enumerate(eligible):
             if provider_index > 0:
                 await self._sleeper.sleep(
                     task.chain.retry_policy.provider_switch_wait_seconds
@@ -564,6 +568,10 @@ class LLMTaskRunner:
                 last_error = exc
                 if exc.scope is ProviderFailureScope.MODEL:
                     raise
+                if exc.kind in (
+                    ProviderErrorKind.AUTH, ProviderErrorKind.CONFIG, ProviderErrorKind.CAPABILITY,
+                ):
+                    rejected_providers.add(provider_id)
                 if exc.kind is ProviderErrorKind.TRANSIENT:
                     had_transient_failure = True
                 if exc.kind is ProviderErrorKind.CONTEXT_LIMIT:
@@ -580,7 +588,8 @@ class LLMTaskRunner:
 
         if last_error is None:
             raise LLMInvariantError("Provider chain failed without a provider error")
-        if context_limit_count == len(provider_order):
+        # Previously rejected bindings are not evidence of context pressure.
+        if context_limit_count == len(provider_ids):
             raise ModelContextPressureError(
                 self._context_policy.usage(
                     model=model,
@@ -803,6 +812,7 @@ class LLMTaskRunner:
         selected: TaskModel,
         attempts: count[int],
         *,
+        rejected_providers: set[str],
         use_provider_preference: bool,
     ) -> TaskResult:
         model = selected.model
@@ -823,6 +833,7 @@ class LLMTaskRunner:
                 task,
                 selected,
                 attempts,
+                rejected_providers=rejected_providers,
                 use_provider_preference=use_provider_preference,
             )
         except Exception as exc:

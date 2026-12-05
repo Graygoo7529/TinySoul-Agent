@@ -39,6 +39,19 @@ Enable at least one provider for each model in the selected preset to run a turn
 The model can fall back to another enabled provider in its list, not to a
 different model. For example, the Flash route is DeepSeek → OpenCode → Orca.
 
+The three bundled task profiles allow up to five model-chain passes per
+generation step. A transiently failing provider can recover on a later pass;
+an authentication or configuration rejection does not repeat for the same
+binding and request. This does not change the Turn's cycle budget. The Phase1
+and Phase2 profiles require tools and expect no separate answer text. SDK
+callers using them directly must supply a tool scope or explicitly override the
+call settings. Existing projects and saved presets keep their explicit values.
+
+On Orca the DeepSeek bindings use dated snapshots: `deepseek/deepseek-v4.1-flash-1017`
+and `deepseek/deepseek-v4-pro-0813`. To adopt these in an existing project,
+edit only Orca's `provider_model` in `configs/llm/models/deepseek.toml` and
+apply or reload. The logical model IDs and provider order are unchanged.
+
 The Gemini 4 models use only the `google` provider (`GEMINI_API_KEY`).
 Enable it in standard projects; it is already enabled in development projects.
 Carbon is also available for custom task chains. Existing projects are not

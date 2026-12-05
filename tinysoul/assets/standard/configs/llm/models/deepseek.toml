@@ -8,7 +8,7 @@ adapter = "deepseek"
 providers = [
   { provider = "deepseek", provider_model = "deepseek-v4-pro" },
   { provider = "opencode", provider_model = "deepseek-v4-pro" },
-  { provider = "orca", provider_model = "deepseek/deepseek-v4-pro" },
+  { provider = "orca", provider_model = "deepseek/deepseek-v4-pro-0813" },
 ]
 context_window_tokens = 1048576
 capabilities = [
@@ -33,7 +33,7 @@ adapter = "deepseek"
 providers = [
   { provider = "deepseek", provider_model = "deepseek-flash" },
   { provider = "opencode", provider_model = "deepseek-v4.1-flash" },
-  { provider = "orca", provider_model = "deepseek/deepseek-v4-flash-vision-exp" },
+  { provider = "orca", provider_model = "deepseek/deepseek-v4.1-flash-1017" },
 ]
 context_window_tokens = 1048576
 capabilities = [

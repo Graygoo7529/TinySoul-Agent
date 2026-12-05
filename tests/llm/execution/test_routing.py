@@ -1,10 +1,10 @@
 from __future__ import annotations
 import asyncio
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 import pytest
 from tinysoul.llm.protocol.cache import PromptCache
 from tinysoul.llm.protocol.messages import MessageStack, UserMessage
-from tinysoul.llm.execution.model_chain import LLMRouteState
+from tinysoul.llm.execution.model_chain import LLMRouteState, Sleeper
 from tinysoul.llm.protocol.routing import ModelChain, RetryPolicy
 from tinysoul.llm.protocol.models import (
     ModelCapability,
@@ -20,8 +20,9 @@ from tinysoul.llm.adapter import (
     ProviderRequest,
 )
 from tinysoul.llm.adapter.registry import ProviderRegistry
-from tinysoul.llm.protocol.requests import TaskCall
+from tinysoul.llm.protocol.requests import CallSettings, TaskCall
 from tinysoul.llm.protocol.responses import RawResponse
+from tinysoul.llm.protocol.tools import ToolCallRecord, ToolScope, ToolSelection, ToolUse
 from tinysoul.llm.failures import LLMFailureKind
 from tinysoul.llm.errors import LLMContractError
 from tinysoul.llm.execution.task import LLMTaskRunner
@@ -33,6 +34,7 @@ from tests.llm.execution.support import (
     _json_output,
     _models,
     _tasks,
+    _tool,
 )
 
 
@@ -385,8 +387,118 @@ async def test_runner_switches_model_without_retry_for_non_transient_provider_er
     assert provider.calls == ["a", "b"]
 
 
-def test_retry_policy_defaults_to_ten_cycles() -> None:
-    assert RetryPolicy().max_cycles == 10
+@dataclass
+class ScriptedProvider(FakeProvider):
+    # Repeat the final outcome when the script is exhausted. None is a success.
+    outcomes: tuple[ProviderErrorKind | None, ...] = (None,)
+
+    async def invoke(self, request: ProviderRequest) -> RawResponse:
+        outcome = self.outcomes[min(len(self.requests), len(self.outcomes) - 1)]
+        self.requests.append(request)
+        if outcome is not None:
+            raise ProviderError(outcome.value, kind=outcome, scope=ProviderFailureScope.PROVIDER)
+        tools = request.tool_scope.visible_tools()
+        calls = (ToolCallRecord("id", tools[0].name, {}),) if tools else ()
+        return RawResponse("{}", request.model.id, self.provider_id, tool_calls=calls)
+
+
+@dataclass
+class RecordingSleeper(Sleeper):
+    waits: list[float] = field(default_factory=list)
+
+    async def sleep(self, seconds: float) -> None:
+        self.waits.append(seconds)
+
+
+def _binding_runner(
+    *providers: ScriptedProvider, ids: tuple[str, ...] = ("shared",)
+) -> tuple[LLMTaskRunner, TaskCall, RecordingObservations, RecordingSleeper]:
+    bindings = tuple(ModelProviderBinding(p.provider_id, "remote") for p in providers)
+    models = ModelRegistry([
+        ModelSpec(
+            id=m, providers=bindings, context_window_tokens=262144, adapter=AdapterKind.OPENAI_CHAT,
+            capabilities=frozenset({ModelCapability.TEXT_INPUT, ModelCapability.TOOL_CALLING}),
+        )
+        for m in ids
+    ])
+    sleeper = RecordingSleeper()
+    events = RecordingObservations()
+    runner = LLMTaskRunner(
+        models=models, providers=ProviderRegistry(list(providers)),
+        tasks=_tasks(ModelChain("test", ids, RetryPolicy(
+            provider_switch_wait_seconds=7, prefer_successful_provider_seconds=0,
+            prefer_successful_model_seconds=0,
+        ))),
+        observations=events, sleeper=sleeper,
+    )
+    return runner, TaskCall(profile="test", messages=MessageStack.of(UserMessage.from_text("choose"))), events, sleeper
+
+
+@pytest.mark.parametrize(("errors", "counts"), [
+    (("transient", "transient", "transient"), (10, 10, 10)),
+    (("auth", "transient", "transient"), (1, 10, 10)),
+    (("config", "transient", "transient"), (1, 10, 10)),
+    (("capability", "transient", "transient"), (1, 10, 10)),
+    (("auth", "auth", "auth"), (1, 1, 1)),
+    (("parse", "unknown", "transient"), (5, 5, 10)),
+    (("parse", "unknown", "auth"), (1, 1, 1)),
+])
+async def test_step_retries_transient_but_not_rejected_bindings(
+    errors: tuple[str, ...], counts: tuple[int, ...]
+) -> None:
+    providers = [ScriptedProvider(str(i), outcomes=(ProviderErrorKind(k),)) for i, k in enumerate(errors)]
+    runner, call, observations, _ = _binding_runner(*providers)
+    with pytest.raises(RuntimeException) as failure:
+        await runner.run(call)
+    assert failure.value.payload["kind"] == LLMFailureKind.MODEL_CHAIN_EXHAUSTED
+    assert tuple(len(p.requests) for p in providers) == counts
+    assert [e.payload["attempt"] for e in observations.events if e.name == "llm.provider.started"] == list(
+        range(1, sum(counts) + 1)
+    )
+
+
+async def test_recovered_provider_gets_next_pass_without_wait_for_skipped_binding() -> None:
+    first = ScriptedProvider("first", outcomes=(ProviderErrorKind.AUTH, None))
+    second = ScriptedProvider("second", outcomes=(ProviderErrorKind.TRANSIENT, ProviderErrorKind.TRANSIENT, None))
+    runner, call, _, sleeper = _binding_runner(first, second)
+    result = await runner.run(call)
+    assert result.raw_response and result.raw_response.provider_id == "second"
+    assert (len(first.requests), len(second.requests)) == (1, 3)
+    assert sleeper.waits.count(7) == 1
+    # No negative cache survives the step, even for the same profile.
+    next_result = await runner.run(replace(call, task_id="next"))
+    assert next_result.raw_response and next_result.raw_response.provider_id == "first"
+
+
+async def test_capacity_after_auth_and_transient_is_not_all_bindings_at_capacity() -> None:
+    first = ScriptedProvider("first", outcomes=(ProviderErrorKind.AUTH,))
+    second = ScriptedProvider("second", outcomes=(
+        ProviderErrorKind.TRANSIENT, ProviderErrorKind.TRANSIENT, ProviderErrorKind.CONTEXT_LIMIT,
+    ))
+    runner, call, _, _ = _binding_runner(first, second)
+    with pytest.raises(RuntimeException) as failure:
+        await runner.run(call)
+    assert failure.value.payload["kind"] == LLMFailureKind.MODEL_CHAIN_EXHAUSTED
+    assert (len(first.requests), len(second.requests)) == (1, 3)
+
+
+async def test_binding_rejection_does_not_follow_other_models_or_tool_supplement() -> None:
+    first = ScriptedProvider("first", outcomes=(ProviderErrorKind.CONFIG, None))
+    second = ScriptedProvider("second", outcomes=(ProviderErrorKind.CONFIG,))
+    runner, call, _, _ = _binding_runner(first, second, ids=("m1", "m2"))
+    tool = _tool()
+    forced = replace(tool, name="select")
+    result = await runner.run(replace(
+        call, tool_scope=ToolScope((tool, forced), ToolSelection(forced_name=forced.name)),
+        settings=CallSettings(tool_use=ToolUse.REQUIRED),
+    ))
+    assert [c.name for c in result.tool_calls] == [tool.name, forced.name]
+    assert [r.model.id for r in first.requests] == ["m1", "m2", "m1"]
+    assert len(second.requests) == 1
+
+
+def test_retry_policy_defaults_to_five_cycles() -> None:
+    assert RetryPolicy().max_cycles == 5
 
 
 def test_retry_policy_rejects_boolean_retry_count() -> None:
