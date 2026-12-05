@@ -11,7 +11,7 @@ import { t, useI18n } from "../../i18n";
  */
 
 import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from "react";
-import { BookOpen, CalendarDays, MessagesSquare, RotateCcw, Sparkles } from "lucide-react";
+import { CalendarDays, MessagesSquare, RotateCcw, Sparkles } from "lucide-react";
 
 import type { DayEntry } from "../../api/v2/types";
 import type { JsonValue } from "../../api/v2/json";
@@ -191,26 +191,31 @@ function KnowledgeNav({
           />
         ) : items.length === 0 ? (
           unfiltered ? (
-            <EmptyState
-              icon={<BookOpen size={22} />}
-              title={t("memory.persistentKnowledgeYet")}
-              description={t("memory.knowledgeSettlesMemoryReflectionOrganizesDayAlso")}
-              action={
-                <div className="flex flex-col items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="aurora-sheath-calm relative text-accent"
-                    onClick={() => useAppStore.getState().setActiveTab("chat")}
-                  >
-                    <MessagesSquare size={13} strokeWidth={1.65} />
-                    {t("memory.startConversation")}</Button>
-                  <Button variant="outline" size="sm" onClick={onOrganize}>
-                    <Sparkles size={13} strokeWidth={1.65} />
-                    {t("memory.organize")}</Button>
+            <div className="m-1.5 space-y-2.5 rounded-xl border border-dashed border-line bg-bg-elev/60 px-3 py-3.5 text-left">
+              <div className="space-y-1">
+                <div className="text-[12.5px] font-medium text-fg">
+                  {t("memory.persistentKnowledgeYet")}
                 </div>
-              }
-            />
+                <p className="text-[11.5px] leading-4.5 text-fg-muted">
+                  {t("memory.knowledgeSettlesMemoryReflectionOrganizesDayAlso")}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <Button
+                  variant="outline"
+                  size="xs"
+                  className="aurora-sheath-calm relative text-accent"
+                  onClick={() => useAppStore.getState().setActiveTab("chat")}
+                >
+                  <MessagesSquare size={12} strokeWidth={1.65} />
+                  {t("memory.startConversation")}
+                </Button>
+                <Button variant="outline" size="xs" onClick={onOrganize}>
+                  <Sparkles size={12} strokeWidth={1.65} />
+                  {t("memory.organize")}
+                </Button>
+              </div>
+            </div>
           ) : (
             <EmptyState
               title={t("memory.matches")}

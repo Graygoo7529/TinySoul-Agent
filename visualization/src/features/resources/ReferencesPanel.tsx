@@ -22,11 +22,9 @@ import {
   AlertTriangle,
   ArrowDownLeft,
   ArrowUpRight,
-  Copy,
   Link2,
   List,
   Loader2,
-  MessageSquareQuote,
   Waypoints,
   X,
 } from "lucide-react";
@@ -37,7 +35,6 @@ import { useConnectionStore } from "../../store/connectionStore";
 import { Button, IconButton } from "../../components/ui/Button";
 import { Tabs } from "../../components/ui/Tabs";
 import { searchContinuation } from "../../api/v2/pagination";
-import { copyReference, quoteReference } from "./router";
 import {
   parseSearchCapabilities,
   type SearchCapabilities,
@@ -49,7 +46,6 @@ import {
 } from "./searchModel";
 import { refTypeIcon } from "./refTypeIcon";
 import { MemoryGraph } from "./MemoryGraph";
-import type { ResourceOrigin } from "./reference";
 
 const BACKLINKS_PAGE_LIMIT = 20;
 
@@ -62,8 +58,6 @@ export interface ReferencesPanelProps {
   anchorTitle?: string;
   /** Direct refs already read from paged child items. */
   directRefs: DirectReference[];
-  /** Quote origin for copy/quote operations (view or day). */
-  origin: ResourceOrigin;
   /** Run one owner search request. */
   run: (body: SearchRequestBody, signal: AbortSignal) => Promise<SearchPage>;
   /** Open one reference (document or evidence ref). */
@@ -73,7 +67,7 @@ export interface ReferencesPanelProps {
 
 export function ReferencesPanel(props: ReferencesPanelProps): ReactElement {
   useI18n();
-  const { actionId, anchor, anchorTitle, directRefs, origin, run, onOpenRef, onClose } = props;
+  const { actionId, anchor, anchorTitle, directRefs, run, onOpenRef, onClose } = props;
   const [caps, setCaps] = useState<SearchCapabilities | null | "loading" | "error">(
     "loading",
   );
@@ -233,18 +227,16 @@ export function ReferencesPanel(props: ReferencesPanelProps): ReactElement {
               {directRefs.map(({ref, title, clue}) => {
                 const { Icon, className: iconClass } = refTypeIcon(ref);
                 return (
-                  <div
+                  <button
                     key={ref}
-                    className="flex items-center gap-2 rounded-lg border border-line bg-bg-elev px-2.5 py-1.5"
+                    type="button"
+                    onClick={() => onOpenRef(ref)}
+                    title={ref}
+                    className="flex w-full items-start gap-2 rounded-lg border border-line bg-bg-elev px-2.5 py-1.5 text-left hover:border-line-strong"
                   >
-                    <Icon size={13} className={`shrink-0 ${iconClass}`} />
-                    <button
-                      type="button"
-                      onClick={() => onOpenRef(ref)}
-                      title={ref}
-                      className="min-w-0 flex-1 text-left"
-                    >
-                      <span className="block truncate text-[12.5px] font-medium text-accent hover:underline">
+                    <Icon size={13} className={`mt-0.5 shrink-0 ${iconClass}`} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[12.5px] font-medium text-accent">
                         {title}
                       </span>
                       {clue !== "" && (
@@ -255,22 +247,8 @@ export function ReferencesPanel(props: ReferencesPanelProps): ReactElement {
                       <span className="block truncate font-mono text-[10px] text-fg-faint">
                         {ref}
                       </span>
-                    </button>
-                    <IconButton
-                      label={t("resources.copyReference")}
-                      className="h-6 w-6"
-                      onClick={() => copyReference(ref)}
-                    >
-                      <Copy size={12} />
-                    </IconButton>
-                    <IconButton
-                      label={t("resources.quote")}
-                      className="h-6 w-6"
-                      onClick={() => quoteReference(ref, origin)}
-                    >
-                      <MessageSquareQuote size={12} />
-                    </IconButton>
-                  </div>
+                    </span>
+                  </button>
                 );
               })}
             </div>

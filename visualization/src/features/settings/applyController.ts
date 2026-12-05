@@ -22,10 +22,11 @@ import {
   hasApiCode,
   isTinySoulApiError,
 } from "../../api/v2/errors";
-import type { Configuration, JsonValue } from "../../api/v2/types";
+import type { Configuration, JsonValue, RuntimeStatus } from "../../api/v2/types";
 import { useAppStore } from "../../store/appStore";
 import { buildOperations, isPlainRecord } from "./draft/model";
 import {
+  registerConfigResetHook,
   useConfigDraftStore,
   type ApplyFailure,
 } from "./draft/store";
@@ -112,6 +113,37 @@ export async function loadConfig(clients: V2Clients): Promise<boolean> {
 // settings tab may have been unmounted across the disconnect and missed its
 // store reset.
 let snapshotsLoadedFor: V2Clients | null = null;
+
+registerConfigResetHook(() => {
+  snapshotsLoadedFor = null;
+});
+
+/** Drop connection-scoped config snapshots, drafts and live effort overrides. */
+export function resetConfigConnectionState(): void {
+  snapshotsLoadedFor = null;
+  useConfigDraftStore.getState().reset();
+}
+
+/**
+ * Sync live effort state immediately from the new generation's RuntimeStatus,
+ * and refresh formal config snapshots if this connection has already mounted a
+ * config consumer (Settings or Composer quick entry).
+ */
+export function syncConfigOnGenerationChange(
+  clients: V2Clients,
+  status: RuntimeStatus,
+): void {
+  useRuntimeEffortStore
+    .getState()
+    .syncFromActiveRuntime(status.runtime.generation_id || null, status.runtime.llm);
+  if (
+    snapshotsLoadedFor === clients ||
+    useConfigDraftStore.getState().loadPhase !== "idle"
+  ) {
+    snapshotsLoadedFor = clients;
+    void loadConfig(clients);
+  }
+}
 
 /** Load the shared config snapshots once per connection (idempotent). */
 export function ensureConfigLoaded(clients: V2Clients): void {

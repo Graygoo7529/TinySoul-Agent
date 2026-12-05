@@ -17,7 +17,7 @@ import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import { resolveCodeBlock, type MarkdownOrigin } from "./codeBlockRegistry";
 import { MarkdownRenderContext, type MarkdownRenderContextValue } from "./origin";
-import { RegisteredCodeBlock } from "./CodeBlock";
+import { PlainCodeBlock, RegisteredCodeBlock } from "./CodeBlock";
 import { markdownFromSelection } from "./selectionCopy";
 import {
   MarkdownAnchor,
@@ -37,11 +37,12 @@ import "./blocks/builtinBlocks";
  * `$$display$$`, `\(...\)` / `\[...\]`).
  *
  * Fenced code blocks go through the CodeBlockRegistry (plan §21.1): a
- * registered language (mermaid/flowchart/tikz, …) mounts
+ * registered language (mermaid/flowchart/tikz/json/math, …) mounts
  * its renderer with the fence source, the page theme and this instance's
- * origin; unknown languages keep the default code rendering. A fence that is
- * still the open tail of a streaming document renders as plain source until
- * it closes.
+ * origin; unregistered or unlabeled fences render through PlainCodeBlock
+ * with a unified micro-crystal slate, language tag, and copy action. A fence
+ * that is still the open tail of a streaming document renders as plain source
+ * until it closes.
  *
  * Links and images go through the ResourceRouter (plan §21.2): the URL
  * transform keeps the resource protocols and relative references intact for
@@ -152,8 +153,8 @@ export function findUnclosedFenceLine(source: string): number | null {
 /**
  * The `pre` renderer: fenced code blocks arrive as <pre><code
  * className="language-…">source</code></pre>. Registered languages dispatch
- * to the registry; everything else renders exactly as before. Inline code
- * never passes through here (it has no `pre` wrapper).
+ * to the registry; unregistered or unlabeled fences render via PlainCodeBlock.
+ * Inline code never passes through here (it has no `pre` wrapper).
  */
 function MarkdownPreBlock({
   children,
@@ -165,10 +166,10 @@ function MarkdownPreBlock({
   const context = useContext(MarkdownRenderContext);
   const code = extractCodeChild(children);
   if (code === null) return <DefaultPre>{children}</DefaultPre>;
-  const language = /language-([\w-]+)/.exec(code.className ?? "")?.[1] ?? null;
-  const registration = resolveCodeBlock(language);
-  if (registration === null || language === null) {
-    return <DefaultPre>{children}</DefaultPre>;
+  const language = /language-([^\s]+)/.exec(code.className ?? "")?.[1] ?? "";
+  const registration = language !== "" ? resolveCodeBlock(language) : null;
+  if (registration === null) {
+    return <PlainCodeBlock source={code.source} language={language} />;
   }
   const streaming =
     context.unclosedFenceLine !== null &&

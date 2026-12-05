@@ -94,7 +94,6 @@ export function pushContextInspect(
     key: `context:inspect:${turnId}:${ref}:${options.query ?? ""}:${detailCounter}`,
     title: options.title ?? ref,
     subtitle: ref,
-    copyText: ref,
     render: () => (
       <ContextInspectPanel
         epoch={epoch}
@@ -125,7 +124,6 @@ export function pushOwnerResource(
     key: `context:resource:${reference}:${detailCounter}`,
     title: reference,
     subtitle: <LocalizedText value={message("context.currentContent")} />,
-    copyText: reference,
     render: () => (
       <OwnerResourcePanel
         epoch={epoch}

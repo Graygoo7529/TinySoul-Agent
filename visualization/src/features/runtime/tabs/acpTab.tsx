@@ -5,22 +5,20 @@ import { t, useI18n, tStatus } from "../../../i18n";
  * Two separate fact families stay side by side: configured targets (from the
  * configuration) and live connections (generation runtime facts). A
  * connection is not one delegation — an idle one survives across turns, and
- * opening this page never establishes one. "Delegate in conversation" only
- * fills an editable Composer draft; "Edit configuration" opens the settings
- * page that owns these fields.
+ * opening this page never establishes one. "Edit configuration" opens the
+ * settings page that owns these fields.
  */
 
 import { useState, type ReactElement } from "react";
-import { RefreshCw, Send, Unplug } from "lucide-react";
+import { RefreshCw, Unplug } from "lucide-react";
 
-import { Badge } from "../../../components/ui/Badge";
+import { StatusPill, type StatusPillVariant } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import { CopyButton } from "../../../components/ui/CopyButton";
 import { EmptyState } from "../../../components/ui/EmptyState";
 import { useAppStore } from "../../../store/appStore";
 import { selectActiveTurnId, useConnectionStore } from "../../../store/connectionStore";
 import { useSettingsUiStore } from "../../settings/uiStore";
-import { useComposerDraft } from "../../chat/composer/composerDraft";
 import { pushJobDetail } from "../../trace/entries";
 import { openReference } from "../../resources/router";
 import { useAsyncRead } from "../../trace/panels/panelShared";
@@ -34,10 +32,10 @@ import { runtimeClients, shortId, shortTurnId } from "../model/runtimeModel";
 import { useRuntimeUi } from "../store";
 import { LoadingRow, ReadError } from "./shared";
 
-const CONNECTION_TONES: Record<string, "green" | "blue" | "red" | "gray"> = {
-  ready: "green",
-  busy: "blue",
-  unavailable: "red",
+const CONNECTION_VARIANTS: Record<string, StatusPillVariant> = {
+  ready: "ready",
+  busy: "info",
+  unavailable: "danger",
 };
 
 export function AcpTab({ epoch }: { epoch: number }): ReactElement {
@@ -111,22 +109,15 @@ function TargetsSection({
           key={target.agentId}
           className="flex items-center gap-2 rounded-lg border border-line bg-bg-elev px-3 py-2"
         >
-          <Badge tone={target.enabled ? "green" : "gray"}>
+          <StatusPill variant={target.enabled ? "ready" : "inactive"}>
             {target.enabled ? t("runtime.enabled") : t("settings.disabled")}
-          </Badge>
+          </StatusPill>
           <span className="shrink-0 text-[13px] font-medium">
             {target.agentId}
           </span>
           <span className="min-w-0 flex-1 truncate text-[12px] text-fg-muted">
             {target.description}
           </span>
-          <Button
-            variant="ghost"
-            size="xs"
-            onClick={() => delegateDraft(target.agentId)}
-          >
-            <Send size={12} />
-            {t("runtime.delegate")}</Button>
         </div>
       ))}
     </section>
@@ -162,9 +153,9 @@ function ConnectionsSection({
           key={connection.connectionId}
           className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-bg-elev px-3 py-2"
         >
-          <Badge tone={CONNECTION_TONES[connection.state] ?? "gray"}>
+          <StatusPill variant={CONNECTION_VARIANTS[connection.state] ?? "inactive"}>
             {tStatus(connection.state)}
-          </Badge>
+          </StatusPill>
           <span className="text-[13px] font-medium">{connection.agentId}</span>
           <span
             className="text-[11px] text-fg-faint"
@@ -227,12 +218,4 @@ function ConnectionsSection({
 function openAcpSettings(): void {
   useSettingsUiStore.getState().navigateTo("acp");
   useAppStore.getState().setActiveTab("settings");
-}
-
-/** Fill an editable draft — it never sends itself. */
-function delegateDraft(agentId: string): void {
-  useComposerDraft
-    .getState()
-    .setDraft(`Please delegate a task to the ${agentId} subagent: `);
-  useAppStore.getState().setActiveTab("chat");
 }

@@ -68,6 +68,26 @@ export function shortId(id: string): string {
   return id.length > 14 ? `${id.slice(0, 12)}…` : id;
 }
 
+/** Localized human label for a Turn kind or runtime activity scenario. */
+export function turnKindLabel(kind: string): string {
+  switch (kind) {
+    case "user":
+    case "user_turn":
+      return t("runtime.turnKindUser");
+    case "home":
+    case "home_reflection":
+      return t("runtime.turnKindHomeReflection");
+    case "memory":
+    case "memory_reflection":
+      return t("runtime.turnKindMemoryReflection");
+    case "reflection":
+    case "reflection_turn":
+      return t("runtime.turnKindReflection");
+    default:
+      return `${kind} ${t("runtime.turn")}`;
+  }
+}
+
 /* ------------------------------ status ------------------------------- */
 
 /**

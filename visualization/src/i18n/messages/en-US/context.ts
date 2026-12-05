@@ -152,5 +152,15 @@ export const contextMessages = {
   "context.finalReadOnlyHint": "This turn has ended; showing the final installed messages captured at completion.",
   "context.ringTitle": "Session context usage",
   "context.ringOpenHint": "Click to inspect session context",
-  "context.ringEmptyHint": "No turn run yet · reference window {tokens}"
+  "context.ringEmptyHint": "No turn run yet · reference window {tokens}",
+  "context.detail.segmentId": "Segment ID",
+  "context.detail.owner": "Owner",
+  "context.detail.slot": "Slot",
+  "context.detail.shape": "Shape",
+  "context.detail.order": "Order",
+  "context.detail.usage": "Usage",
+  "context.detail.capabilities": "Capabilities",
+  "context.detail.readOnly": "Read only",
+  "context.detail.rootRefs": "Root refs",
+  "context.detail.protectedRefs": "Protected refs"
 } as const;

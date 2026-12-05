@@ -127,16 +127,14 @@ describe("Markdown resource links", () => {
     expect(useWorkspacePage.getState().ref).toBe("workspace:a.md");
   });
 
-  it("keeps the hover reference actions out of the reading layout", async () => {
+  it("keeps inline references free of hover action buttons in the reading layout", async () => {
     await renderMarkdown("See `session:map` or the next reference.");
-    const copy = container.querySelector(
-      `button[aria-label="${t("resources.copyReference")}"]`,
-    ) as HTMLButtonElement | null;
-    expect(copy).not.toBeNull();
-    // Hidden actions reserve no width: no wide gap after an inline reference.
-    const actions = copy!.parentElement as HTMLElement;
-    expect(actions.className).toContain("max-w-0");
-    expect(actions.className).toContain("group-hover/ref:max-w-10");
+    expect(container.querySelector("button")).toBeNull();
+    const refCode = container.querySelector('code[role="link"]');
+    expect(refCode?.textContent).toBe("session:map");
+    expect(refCode?.getAttribute("title")).toBe(
+      t("resources.openReference", { ref: "session:map" }),
+    );
   });
 });
 

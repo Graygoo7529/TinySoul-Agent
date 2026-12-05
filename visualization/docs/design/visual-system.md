@@ -82,13 +82,13 @@ Context 窗口条、已用构成细条与段预算行由前端 `segmentPresentat
 - **NavRail**：顶部悬浮无外框灵动角色 `<TinySoulBot mode="mascot" />`（圆润外壳嵌套电子眼屏、水灵双圆角胶囊眼与头顶四芒灵魂星点，随空闲轻眨、思考巡视、执行聚光、等待歪头、离线小憩切换神情，悬停微倾回应、点击轮换纯表情彩蛋）；导航列采用纤巧镂空线性图标（`strokeWidth={1.65}`），激活 tab 使用通透浮起底配 `.aurora-sheath-calm` 1px 静谧极光微光细框（`minimal` 风格自动降级为单色细线）。
 - **按钮与分段器**：primary（aurora 渐变底白字）/ secondary / ghost / danger / outline 五变体，xs/sm/md 三档高度；发送/停止按钮用 shadow-brand；分段切换（`SegmentedControl` 与 `Tabs`）统一使用带 `.aurora-sheath-calm` 微光细框的激活滑块；`EmptyState` 图标统一承载于 `44×44` 通透微晶圆角底座。
 - **三级状态签（`StatusPill` / `PresetMatchBadge` / `Badge`）**：常态就绪、可写、已配置、已启用与连通状态使用圆角细线微点胶囊 `StatusPill`（干净通透底配 `5px` 语义微点或语义图标）；运行方案主匹配使用纯极光四芒星胶囊 `PresetMatchBadge`（`✦ 当前生效`）；领域与计数铭牌使用极淡透明色底配 `1px` 同色系内描边的 `Badge`；模型族与提供方标识使用明暗独立调校的极光宝石光谱（`prismForId`）。
-- **Composer**：e1 抬升输入卡（shadow-card），focus-within 时 accent 边框 + 统一焦点环；提示符 `>` 随组件风格呈现终端绿光、靛蓝微光或克制单色；左下留作输入提示与附件扩展区，右下按 `2 + 2` 竖线分组排列运行方案轻胶囊、恒宽推理强度按钮（覆盖态 `.aurora-sheath` 流光细边）、会话语境 SVG 占用环与发送/停止按钮。
+- **Composer**：e1 抬升输入卡（shadow-card），focus-within 时 accent 边框 + 统一焦点环；提示符 `>` 随组件风格呈现终端绿光、靛蓝微光或克制单色；左下留作输入提示与附件扩展区，右下按 `2 + 2` 竖线分组排列运行方案轻胶囊、恒宽推理强度按钮（覆盖态 `.aurora-sheath` 流光细边）、会话语境 SVG 占用环（共用 `.aurora-sheath-calm` / `.aurora-sheath-hover` 细边）与发送/停止按钮。
 - **会话大纲（`ChatOutlineRail`）**：对话容器右缘有界刻度轨（最多 10 条横线刻度 + 顶槽历史入口 + 底槽回最新 + 左浮问答双段预览卡），随 `data-ui-style` 自适应切换直角仪器微刻线（`etched`）、圆润柔光胶囊与镜面高光卡（`luminous`）或素墨细横线与无影纸卡（`minimal`）。
 - **输入框**：bg-elev + line 边框；focus 时 accent 边框 + `--focus-ring`，不用 outline。
 - **JSON 树**：等宽 12.5px，key=info、字符串=success、数字=accent、布尔=warning、null=faint；嵌套层级用 hairline 导轨线（`.jt-children` 左边线），行悬停微亮；`defaultExpanded` 全展开（LLM 面板内 JSON 默认展开），Raw/诊断视图显式传 false 保持折叠。
 - **引述块**（intent/reasoning/thinking 呈现）：accent 左边线 + 浅底色（`border-l-2 border-accent/40 bg-bg-sunken/60`），避免大面积 accent 色块并置；`md-calm` 将 Markdown 加粗降为 500，思考文本可读不喧闹。
 - **终端块**（stdout/stderr/命令）：固定 `#0d1117` 深底 + 细描边，stderr 红、命令行蓝——双主题下保持一致的可读性；exit 0 用 success token。
-- **Markdown**（`.md-body`）：紧凑标题层级、行内 code 灰底 accent 字、pre 圆角 code-bg、表格/引用/任务列表齐全；数学经 remark-math + KaTeX 排版（`$行内$` / `$$块级$$` / `\(...\)`，KaTeX 字体随包体分发）。变体：`.md-calm` 柔化加粗为 500；`.md-inline` 单行预览（思考面板折叠态——块元素行内化、字重压平（加粗忽略）、链接惰性、数学行内尺寸且正立、省略号截断；整行 11.5px/380 细体微斜 oblique 8° + fg-faint，左端 12px 留白）；`.thinking-md` 展开态思考排版（与预览同字号同风格，fg-muted 更易读，加粗 500、斜体记号正立、公式正立）。
+- **Markdown 与微晶代码块**（`.md-body`）：紧凑标题层级、行内 code 灰底 accent 字、表格/引用/任务列表齐全；所有普通与未闭合围栏代码块统一经 `PlainCodeBlock` 渲染为 `--code-block-bg` / `--code-block-border` 沉静微晶暗砚底框（亮色清透微冷石板底、暗色深邃暗砚底配顶边 1px 柔和内高光），采用与底板融为一体的无底边分割线轻语顶栏（`.md-code-head`，左侧 `11px` 等宽语言标识并完整保留 `c++`/`c#` 等符号语言名，右侧悬停/聚焦提亮的源码复制按钮），随 `etched`（流式终端荧光过渡）/ `luminous`（圆润柔光）/ `minimal`（哑光线框）三套风格自然适配；TikZ 矢量图在暗色主题下衬以 `.dark .cb-tikz` 暖白微晶内画板以保证黑墨线条与彩色标注的完整对比度；数学经 remark-math + KaTeX 排版（`$行内$` / `$$块级$$` / `\(...\)`，KaTeX 字体随包体分发）。变体：`.md-calm` 柔化加粗为 500；`.md-inline` 单行预览（思考面板折叠态——块元素与代码块行内化、隐藏代码顶栏、字重压平、链接惰性、数学行内尺寸且正立、省略号截断；整行 11.5px/380 细体微斜 oblique 8° + fg-faint，左端 12px 留白）；`.thinking-md` 展开态思考排版（与预览同字号同风格，fg-muted 更易读，加粗 500、斜体记号正立、公式正立）。
 
 ## 动效
 

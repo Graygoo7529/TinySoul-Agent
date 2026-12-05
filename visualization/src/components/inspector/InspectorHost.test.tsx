@@ -231,34 +231,6 @@ describe("focus management", () => {
   });
 });
 
-describe("copy button", () => {
-  it("copies the entry link and confirms briefly", async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    Object.defineProperty(navigator, "clipboard", {
-      configurable: true,
-      value: { writeText },
-    });
-    renderHost({
-      entries: [entry({ key: "a", copyText: "memory:entity/alice" })],
-      onPop: noop,
-      onClose: noop,
-    });
-    const copyButton = mainPanel().querySelector(`[aria-label="${t("inspector.copyLink")}"]`);
-    expect(copyButton).not.toBeNull();
-
-    await act(async () => {
-      (copyButton as HTMLElement).click();
-    });
-    expect(writeText).toHaveBeenCalledWith("memory:entity/alice");
-    expect(mainPanel().querySelector(`[aria-label="${t("inspector.copied")}"]`)).not.toBeNull();
-  });
-
-  it("is hidden when the entry has no link to copy", () => {
-    renderHost({ entries: [entry({ key: "a" })], onPop: noop, onClose: noop });
-    expect(mainPanel().querySelector(`[aria-label="${t("inspector.copyLink")}"]`)).toBeNull();
-  });
-});
-
 describe("scroll memory and wide view", () => {
   it("restores each entry's scroll position when navigating back and forth", () => {
     renderHost({ entries: [entry({ key: "a" })], onPop: noop, onClose: noop });

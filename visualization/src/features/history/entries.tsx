@@ -118,7 +118,6 @@ export function pushSessionRef(
     key: `session-ref:${day}:${ref}:${refEntryCounter}`,
     title: title ?? shortRef(ref),
     subtitle: ref,
-    copyText: ref,
     render: () => <SessionRefPanel epoch={epoch} day={day} targetRef={ref} />,
   });
 }

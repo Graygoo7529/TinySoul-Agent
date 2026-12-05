@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
 
 import type { AcpDirectory, JsonValue } from "../../../api/v2/types";
-import { Badge } from "../../../components/ui/Badge";
+import { StatusPill } from "../../../components/ui/Badge";
 import { SectionCard } from "../../../components/ui/Card";
 import { useAppStore } from "../../../store/appStore";
 import { useConnectionStore } from "../../../store/connectionStore";
@@ -235,15 +235,19 @@ function AcpRuntimeSummary() {
                   className="flex items-center gap-1.5 rounded-md border border-line px-2 py-1 text-[11.5px]"
                 >
                   <span className="font-mono text-fg">{connection.target}</span>
-                  <Badge
-                    tone={
+                  <StatusPill
+                    variant={
                       connection.state === "ready" || connection.state === "connected"
-                        ? "green"
-                        : "gray"
+                        ? "ready"
+                        : connection.state === "busy"
+                          ? "info"
+                          : connection.state === "unavailable"
+                            ? "danger"
+                            : "inactive"
                     }
                   >
                     {tStatus(connection.state)}
-                  </Badge>
+                  </StatusPill>
                 </span>
               ))}
             </div>

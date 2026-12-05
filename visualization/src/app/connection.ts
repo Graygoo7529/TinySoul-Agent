@@ -35,6 +35,10 @@ import { resetSessionContextStore } from "../features/context/sessionContextStor
 import { resetContextLayoutCache } from "../features/context/useContextLayout";
 import { refreshInterface, resetPresentation } from "../features/settings/presentationController";
 import {
+  resetConfigConnectionState,
+  syncConfigOnGenerationChange,
+} from "../features/settings/applyController";
+import {
   clearStoredBrowserTarget,
   loadStoredBrowserTarget,
   storeBrowserTarget,
@@ -114,6 +118,7 @@ export async function connect(
   const store = useConnectionStore.getState();
   const epoch = store.beginConnect();
   resetPresentation();
+  resetConfigConnectionState();
 
   const address = parseEndpointAddress(target.address);
   if (address === null) {
@@ -183,6 +188,7 @@ export function disconnect(): void {
   cancelTimers();
   useConnectionStore.getState().reset();
   resetPresentation();
+  resetConfigConnectionState();
   resetTurnController();
   resetSessionContextStore();
   resetContextLayoutCache();
@@ -264,6 +270,10 @@ function handleStatusTransition(
     resetSessionContextStore();
     resetContextLayoutCache();
     presentationStore.getState().reset();
+    const clients = useConnectionStore.getState().clients;
+    if (clients !== null) {
+      syncConfigOnGenerationChange(clients, status);
+    }
     toast("info", message("connection.generationChanged"));
   }
   const becameReady = previous !== null && !previous.ready && status.ready;
@@ -484,6 +494,7 @@ async function runStatusRefresh(epoch: number): Promise<void> {
 /** Test hook: drop all module-level timers and handles. */
 export function resetConnectionManager(): void {
   resetPresentation();
+  resetConfigConnectionState();
   teardownStream();
   cancelTimers();
   injectedDeps = {};

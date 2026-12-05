@@ -2,8 +2,6 @@
 export const commonMessages = {
   "inspector.expand": "加宽显示",
   "inspector.collapse": "恢复宽度",
-  "inspector.copyLink": "复制链接",
-  "inspector.copied": "已复制",
   "common.retry": "重试",
   "common.refresh": "刷新",
   "common.cancel": "取消",
@@ -76,6 +74,7 @@ export const commonMessages = {
   "common.exitCode": "退出码",
   "common.readFailed": "读取失败",
   "common.copy": "复制",
+  "common.copied": "已复制",
   "common.tikzContainer": "TikZ 渲染容器",
   "connection.invalidAddress": "请输入 IP:端口或 http(s) 地址，例如 127.0.0.1:1430。",
   "connection.protocolMismatch": "后端不支持当前连接协议（v2）。",

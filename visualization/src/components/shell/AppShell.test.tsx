@@ -137,3 +137,25 @@ it("unmounts ChatView and releases its activity when the connection is lost", as
   expect(container.querySelector("[data-turn-root]")).toBeNull();
   expect(presentationStore.getState().entries["contract-turn"]).toBeUndefined();
 });
+
+it("renders localized active reflection turn status in StatusBar instead of stale finished user snapshot", async () => {
+  useTurnStore.setState({
+    turnId: "finished-user-turn",
+    snapshot: {
+      ...runningSnapshot("finished-user-turn"),
+      kind: "user",
+      state: "finished",
+    },
+  });
+  const reflStatus = makeStatus({
+    activity: "memory_reflection",
+    activeTurnId: "refl-turn-1",
+  });
+  reflStatus.turn_active = true;
+  useConnectionStore.getState().applyStatus(epoch, reflStatus);
+
+  await act(async () => { root.render(<AppShell />); });
+  const footerText = container.querySelector("footer")?.textContent ?? "";
+  expect(footerText).not.toContain("user turn · finished");
+  expect(footerText).toContain("记忆整理");
+});

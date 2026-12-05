@@ -277,5 +277,9 @@ export const traceMessages = {
   "trace.characters": "字符",
   "trace.webSearchEmpty": "未检索到匹配的网页结果。",
   "trace.webChunks": "相关正文片段",
-  "trace.webAuthority": "权威度 {level}"
+  "trace.webAuthority": "权威度 {level}",
+  "trace.reasoningEffort": "推理强度",
+  "trace.effortSourceLiveOverride": "即时覆盖",
+  "trace.effortSourceTask": "任务链基准",
+  "trace.effortSourceModel": "模型默认"
 } as const;

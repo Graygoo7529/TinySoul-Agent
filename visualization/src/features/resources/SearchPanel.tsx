@@ -24,11 +24,9 @@ import {
   AlertTriangle,
   ChevronDown,
   ChevronRight,
-  Copy,
   Filter,
   ListFilter,
   Loader2,
-  MessageSquareQuote,
   Search,
   X,
 } from "lucide-react";
@@ -53,7 +51,6 @@ import {
   type SearchDraft,
   type SearchErrorView,
 } from "./searchModel";
-import { copyReference, quoteReference } from "./router";
 import { memoryKindFromRef, memoryKindMeta } from "../memory/kindMeta";
 
 export interface SearchScopeChoice {
@@ -656,16 +653,6 @@ function SearchResultRow({
             {item.content_coverage}
           </Badge>
         )}
-        <IconButton label={t("resources.copyReference")} className="h-6 w-6" onClick={() => copyReference(item.ref)}>
-          <Copy size={12} />
-        </IconButton>
-        <IconButton
-          label={t("resources.quote")}
-          className="h-6 w-6"
-          onClick={() => quoteReference(item.ref, {})}
-        >
-          <MessageSquareQuote size={12} />
-        </IconButton>
       </div>
       <div className="mt-0.5 truncate font-mono text-[10px] text-fg-faint">{item.ref}</div>
       {item.evidence.length > 0 && (

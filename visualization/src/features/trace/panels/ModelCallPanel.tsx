@@ -19,7 +19,8 @@ import { downloadJson } from "../../../utils/download";
 import { formatDuration, formatTokens } from "../../../utils/format";
 
 import type { JsonObject } from "../../../api/v2/types";
-import { Badge } from "../../../components/ui/Badge";
+import { Badge, StatusPill } from "../../../components/ui/Badge";
+import { formatEffortLabel } from "../../settings/models/reasoningEffortModel";
 import {
   asHttpStatus,
   asNumber,
@@ -170,11 +171,29 @@ interface LlmAttempt {
   providerId: string | null;
   providerModel: string | null;
   adapter: string | null;
+  reasoningEffort: string | null;
+  reasoningEffortSource: string | null;
   status: string | null;
   httpStatus: number | null;
   errorType: string | null;
   request: JsonObject | null;
   response: JsonObject | null;
+}
+
+function effortSourceLabel(source: string | null): string | null {
+  switch (source) {
+    case null:
+    case "":
+      return null;
+    case "live_override":
+      return t("trace.effortSourceLiveOverride");
+    case "task":
+      return t("trace.effortSourceTask");
+    case "model":
+      return t("trace.effortSourceModel");
+    default:
+      return source;
+  }
 }
 
 /**
@@ -281,6 +300,8 @@ function LlmTaskView({
           providerId: null,
           providerModel: null,
           adapter: null,
+          reasoningEffort: null,
+          reasoningEffortSource: null,
           status: null,
           httpStatus: null,
           errorType: null,
@@ -294,6 +315,12 @@ function LlmTaskView({
       entry.providerModel =
         entry.providerModel ?? asString(event.payload.provider_model);
       entry.adapter = entry.adapter ?? asString(event.payload.adapter);
+      const effort = asString(event.payload.reasoning_effort);
+      if (effort !== null && effort !== "") entry.reasoningEffort = effort;
+      const effortSource = asString(event.payload.reasoning_effort_source);
+      if (effortSource !== null && effortSource !== "") {
+        entry.reasoningEffortSource = effortSource;
+      }
       if (event.name === "llm.model.request") entry.request = event.payload;
       if (event.name === "llm.model.response") entry.response = event.payload;
       if (event.name === "llm.provider.completed") entry.status = "completed";
@@ -394,7 +421,10 @@ function LlmTaskView({
                   <span className="ml-1.5 text-[11px] text-fg-faint">
                     （{orderedAttempts
                       .map((attempt, index) => {
-                        const label = attempt.status ?? t("chat.inProgress");
+                        const label =
+                          attempt.status !== null
+                            ? tStatus(attempt.status)
+                            : t("chat.inProgress");
                         return `${index === 0 ? "" : " → "}${t("trace.attemptStatus", { attempt: attempt.attempt, status: label })}`;
                       })
                       .join("")}
@@ -404,6 +434,31 @@ function LlmTaskView({
               </dd>
             </>
           )}
+          {modelAttempt?.reasoningEffort !== null &&
+            modelAttempt?.reasoningEffort !== undefined && (
+              <>
+                <dt className="text-fg-faint">{t("trace.reasoningEffort")}</dt>
+                <dd className="flex flex-wrap items-center gap-1.5 text-fg-muted">
+                  <span
+                    className="font-mono text-[11px] text-fg"
+                    title={modelAttempt.reasoningEffort}
+                  >
+                    {formatEffortLabel(modelAttempt.reasoningEffort, t)}
+                  </span>
+                  {effortSourceLabel(modelAttempt.reasoningEffortSource) !== null && (
+                    <StatusPill
+                      variant={
+                        modelAttempt.reasoningEffortSource === "live_override"
+                          ? "aurora"
+                          : "inactive"
+                      }
+                    >
+                      {effortSourceLabel(modelAttempt.reasoningEffortSource)}
+                    </StatusPill>
+                  )}
+                </dd>
+              </>
+            )}
           {task.profile !== "" && (
             <>
               <dt className="text-fg-faint">{t("trace.use")}</dt>
@@ -489,12 +544,17 @@ function AttemptView({
   return (
     <div className="space-y-2.5">
       {showDivider && (
-        <div className="flex items-center gap-2 border-b border-line/60 pb-1 text-[11px] text-fg-faint">
+        <div className="flex flex-wrap items-center gap-2 border-b border-line/60 pb-1 text-[11px] text-fg-faint">
           <span>{t("trace.attemptNumber", { count: attempt.attempt })}</span>
           {attempt.providerId !== null && (
             <span className="font-mono">
               {attempt.providerId}
               {attempt.providerModel !== null ? ` / ${attempt.providerModel}` : ""}
+            </span>
+          )}
+          {attempt.reasoningEffort !== null && (
+            <span className="font-mono text-fg-muted" title={attempt.reasoningEffort}>
+              {formatEffortLabel(attempt.reasoningEffort, t)}
             </span>
           )}
           {attempt.status !== null && (

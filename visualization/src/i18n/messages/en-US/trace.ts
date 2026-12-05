@@ -277,5 +277,9 @@ export const traceMessages = {
   "trace.characters": "Chars",
   "trace.webSearchEmpty": "No matching web results found.",
   "trace.webChunks": "Relevant passages",
-  "trace.webAuthority": "Authority {level}"
+  "trace.webAuthority": "Authority {level}",
+  "trace.reasoningEffort": "Reasoning effort",
+  "trace.effortSourceLiveOverride": "Live override",
+  "trace.effortSourceTask": "Task baseline",
+  "trace.effortSourceModel": "Model default"
 } as const;

@@ -15,6 +15,7 @@ import type { JsonValue } from "../../../api/v2/types";
 import { Badge } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import { EmptyState } from "../../../components/ui/EmptyState";
+import { prismForId } from "../../../utils/hue";
 import { useConfigDraftStore } from "../draft/store";
 import { useSettingsUiStore } from "../uiStore";
 import {
@@ -179,8 +180,9 @@ function ServiceModelsTab() {
         onSelect={(id) => {
           if (!deleted.some((entry) => entry.id === id)) setSelected(id);
         }}
+        groupTint={(group) => prismForId(group).dot}
         onAdd={() => setCreating(true)}
-        addTitle="New dedicated model"
+        addTitle={t("settings.newDedicatedModel")}
         headerBadges={
           current !== null && (
             <>
@@ -221,7 +223,7 @@ function ServiceModelsTab() {
       <CreateObjectModal
         title={t("settings.newDedicatedModel")}
         idTitle={t("settings.modelId")}
-        idDescription="Stable identifier referenced by uses; dots, outer whitespace and numeric-only ids are not allowed."
+        idDescription={t("settings.dedicatedModelIdHint")}
         existing={effective.map((entry) => entry.id)}
         open={creating}
         onClose={() => setCreating(false)}
@@ -541,8 +543,9 @@ function ServiceUsesTab() {
         onSelect={(id) => {
           if (!deleted.some((entry) => entry.id === id)) setSelected(id);
         }}
+        groupTint={(group) => prismForId(group).dot}
         onAdd={() => setCreating(true)}
-        addTitle="New use"
+        addTitle={t("settings.newUse")}
         headerBadges={
           current !== null && (
             <>
@@ -584,7 +587,7 @@ function ServiceUsesTab() {
       <CreateObjectModal
         title={t("settings.newUse")}
         idTitle={t("settings.useId")}
-        idDescription="Stable capability identifier selected by consumers; dots, outer whitespace and numeric-only ids are not allowed."
+        idDescription={t("settings.useIdHint")}
         existing={effective.map((entry) => entry.id)}
         open={creating}
         onClose={() => setCreating(false)}

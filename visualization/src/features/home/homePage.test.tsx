@@ -194,10 +194,10 @@ describe("HomePage reading", () => {
     await act(async () => {
       (container.querySelector('button[title="home:resource/agent/blob.bin"]') as HTMLButtonElement).click();
     });
-    // A non-text resource shows the reference and supported operations —
+    // A non-text resource shows the reference and clear notice —
     // never a fake download.
     expect(container.textContent).toContain(t("home.readableText"));
-    expect(container.textContent).toContain(t("resources.copyReference"));
+    expect(container.textContent).toContain("home:resource/agent/blob.bin");
   });
   it("derives semantic titles and independent type badges from Home content", async () => {
     const documents: Record<string, string> = {

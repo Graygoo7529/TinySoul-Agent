@@ -19,12 +19,10 @@ import {
 } from "react";
 import {
   AlertTriangle,
-  Copy,
   Download,
   FilePlus2,
   Folder as FolderIcon,
   FolderInput,
-  MessageSquareQuote,
   Replace,
   Trash2,
 } from "lucide-react";
@@ -38,7 +36,6 @@ import { Button, IconButton } from "../../components/ui/Button";
 import { Modal } from "../../components/ui/Modal";
 import { useAppStore } from "../../store/appStore";
 import { formatSize } from "../../utils/format";
-import { copyReference, quoteReference } from "../resources/router";
 import { BlobView } from "./BlobView";
 import { TextFileView } from "./TextFileView";
 import { downloadWorkspaceBlob } from "./download";
@@ -222,23 +219,6 @@ export function FilePanel({
               <Download size={15} />
             </IconButton>
           )}
-          <IconButton
-            label={t("resources.copyReference")}
-            onClick={() => copyReference(record.ref)}
-          >
-            <Copy size={15} />
-          </IconButton>
-          <IconButton
-            label={t("resources.quote")}
-            onClick={() =>
-              quoteReference(record.ref, {
-                ref: record.ref,
-                day: apiDay ?? undefined,
-              })
-            }
-          >
-            <MessageSquareQuote size={15} />
-          </IconButton>
           {isActive && (
             <IconButton label={t("workspace.moveTrash")} onClick={() => setModal("trash")}>
               <Trash2 size={15} />

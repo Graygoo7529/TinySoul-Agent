@@ -113,7 +113,30 @@ export function ProcessPanel({
     <div className="space-y-3">
       {window.truncated && <TruncationNotice />}
       <div className="flex items-center gap-2 text-[11px] text-fg-faint">
-        <span>{snapshot?.state ?? t("trace.capturedTrace")}{activeTurnId === turnId && <span className="ml-2 animate-pulse-dot text-accent">{t("common.live")}</span>}</span>
+        <div className="flex items-center gap-2">
+          {snapshot !== null ? (
+            <StatusPill
+              variant={
+                snapshot.state === "running" ||
+                snapshot.state === "preparing" ||
+                snapshot.state === "finalizing"
+                  ? "aurora"
+                  : snapshot.state === "waiting"
+                    ? "warning"
+                    : "ready"
+              }
+            >
+              {tStatus(snapshot.state)}
+            </StatusPill>
+          ) : (
+            <span>{t("trace.capturedTrace")}</span>
+          )}
+          {activeTurnId === turnId && (
+            <span className="animate-pulse-dot font-medium text-accent">
+              {t("common.live")}
+            </span>
+          )}
+        </div>
         <div className="ml-auto flex items-center gap-2">
           <Tabs
             items={[

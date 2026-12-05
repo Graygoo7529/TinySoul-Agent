@@ -407,4 +407,38 @@ describe("ModelCallPanel directed reads (plan §9.3)", () => {
     await renderPanel({ kind: "llm", taskId: "task_1" });
     expect(container.textContent).toContain(t("trace.retainedRange"));
   });
+
+  it("displays recorded reasoning effort and live-override source in the task header", async () => {
+    serveEvents([
+      event("llm.task.started", 10, {
+        task_id: "task_eff",
+        consumer: "loop.phase2",
+        target: "default",
+        profile: "frame-phase2",
+      }),
+      event("llm.provider.started", 12, {
+        task_id: "task_eff",
+        profile: "frame-phase2",
+        model_id: "gemini-neon",
+        provider_id: "google",
+        provider_model: "gemini-4-pro",
+        adapter: "google-genai",
+        attempt: 1,
+        reasoning_effort: "xhigh",
+        reasoning_effort_source: "live_override",
+      }),
+      event("llm.provider.completed", 20, {
+        task_id: "task_eff",
+        attempt: 1,
+        model_id: "gemini-neon",
+        provider_id: "google",
+      }),
+      event("llm.task.completed", 22, { task_id: "task_eff", status: "completed" }),
+    ]);
+    await renderPanel({ kind: "llm", taskId: "task_eff" });
+    const text = container.textContent ?? "";
+    expect(text).toContain(t("trace.reasoningEffort"));
+    expect(text).toContain(t("chat.effort.xhigh"));
+    expect(text).toContain(t("trace.effortSourceLiveOverride"));
+  });
 });

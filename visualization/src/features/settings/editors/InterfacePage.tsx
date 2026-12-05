@@ -38,11 +38,7 @@ import {
 } from "../presentationController";
 import { PresentationAssets } from "./PresentationAssets";
 
-const DENSITY_OPTIONS: { value: DensityChoice; label: string }[] = [
-  { value: "compact", label: "Compact" },
-  { value: "comfortable", label: "Comfortable" },
-  { value: "roomy", label: "Roomy" },
-];
+const DENSITY_OPTIONS: readonly DensityChoice[] = ["compact", "comfortable", "roomy"];
 
 export function usePresentationPageState() {
   const prefs = useUiPrefs();
@@ -178,10 +174,10 @@ export function InterfacePage() {
             <SegmentedControl
               ariaLabel={t("settings.density")}
               layoutId="interface-density"
-              items={DENSITY_OPTIONS.map((option) => ({
-                value: option.value,
+              items={DENSITY_OPTIONS.map((density) => ({
+                value: density,
                 label: t(
-                  `settings.density.${option.value}` as
+                  `settings.density.${density}` as
                     | "settings.density.compact"
                     | "settings.density.comfortable"
                     | "settings.density.roomy",

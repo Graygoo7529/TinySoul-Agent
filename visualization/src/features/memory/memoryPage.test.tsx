@@ -199,7 +199,7 @@ describe("MemoryPage active memory", () => {
     );
     await renderPage();
     expect(container.textContent).toContain("Today I learned.");
-    expect(container.textContent).toContain(`active · ${ACTIVE}`);
+    expect(container.textContent).toContain(t("memory.activeDate", { day: ACTIVE }));
     const reads = endpoint.calls("/v2/memory/active");
     expect(reads).toHaveLength(1);
     expect(queryOf(reads[0], "day")).toBeNull();

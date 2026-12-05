@@ -18,6 +18,7 @@ import { Collapsible } from "../../../components/ui/Collapsible";
 import { CopyButton } from "../../../components/ui/CopyButton";
 import { EmptyState } from "../../../components/ui/EmptyState";
 import { JsonTree } from "../../../components/ui/JsonTree";
+import { turnKindLabel } from "../../../components/trace/labels";
 import { useAppStore } from "../../../store/appStore";
 import { useConnectionStore } from "../../../store/connectionStore";
 import { cancelQueuedTurn } from "../../chat/turnInteractions";
@@ -71,7 +72,7 @@ function CurrentTurnCard({ read }: { read: ActiveTurnRead }): ReactElement {
           <Badge tone={TURN_STATE_TONES[snapshot.state] ?? "gray"}>
             {tStatus(snapshot.state)}
           </Badge>
-          <Badge tone="accent">{snapshot.kind} {t("runtime.turn")}</Badge>
+          <Badge tone="accent">{turnKindLabel(snapshot.kind)}</Badge>
           {snapshot.cancel_requested && (
             <Badge tone="yellow">{t("runtime.cancelRequested")}</Badge>
           )}

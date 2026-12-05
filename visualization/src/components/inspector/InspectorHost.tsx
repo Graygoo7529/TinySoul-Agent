@@ -9,7 +9,7 @@ import {
   type RefObject,
   type UIEvent,
 } from "react";
-import { ArrowLeft, Check, Copy, Maximize2, Minimize2, X } from "lucide-react";
+import { ArrowLeft, Maximize2, Minimize2, X } from "lucide-react";
 import { IconButton } from "../ui/Button";
 
 /** Default drawer width; a per-entry `width` overrides it. */
@@ -30,8 +30,6 @@ export interface InspectorEntry {
   key: string;
   title: ReactNode;
   subtitle?: ReactNode;
-  /** Real link/reference offered through a copy button; hidden when absent. */
-  copyText?: string;
   /** Width used while this entry is on top and the wide view is collapsed. */
   width?: string;
   /** A model task opens beside its parent trace, using the same navigation stack. */
@@ -303,7 +301,6 @@ function PanelHeader({
           <div className="mt-0.5 truncate text-[11px] text-fg-faint">{entry.subtitle}</div>
         )}
       </div>
-      {entry.copyText && <CopyIconButton text={entry.copyText} />}
       {onToggleExpand && (
         <IconButton
           label={t(expanded ? "inspector.collapse" : "inspector.expand")}
@@ -317,35 +314,6 @@ function PanelHeader({
         <X size={15} strokeWidth={1.7} />
       </IconButton>
     </header>
-  );
-}
-
-/** Copies the entry's real link/reference; briefly confirms with a check. */
-function CopyIconButton({ text }: { text: string }) {
-  const { t } = useI18n();
-  const [copied, setCopied] = useState(false);
-
-  useEffect(() => {
-    if (!copied) return;
-    const timer = window.setTimeout(() => setCopied(false), 1500);
-    return () => window.clearTimeout(timer);
-  }, [copied]);
-
-  return (
-    <IconButton
-      label={t(copied ? "inspector.copied" : "inspector.copyLink")}
-      onClick={() => {
-        const write = navigator.clipboard?.writeText(text);
-        if (write) {
-          void write.then(
-            () => setCopied(true),
-            () => {},
-          );
-        }
-      }}
-    >
-      {copied ? <Check size={15} strokeWidth={1.85} className="text-success" /> : <Copy size={15} strokeWidth={1.7} />}
-    </IconButton>
   );
 }
 

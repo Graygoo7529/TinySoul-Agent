@@ -1025,5 +1025,15 @@ export const settingsMessages = {
   "settings.allowEffortOverrideHint": "开启后可在对话框右下角即时调节此任务链各模型的推理强度，不影响运行方案。",
   "settings.taskChainEffortDefault": "模型默认（{effort}）",
   "settings.taskChainEffortRemote": "远端",
-  "settings.taskChainModelEffortLabel": "{model} 基准强度"
+  "settings.taskChainModelEffortLabel": "{model} 基准强度",
+  "settings.dedicatedProviderIdHint": "供专用模型绑定引用的稳定标识符；不允许包含圆点、首尾空白或纯数字。",
+  "settings.dedicatedModelIdHint": "供逻辑用途引用的稳定标识符；不允许包含圆点、首尾空白或纯数字。",
+  "settings.useIdHint": "供业务模块选用的稳定能力标识符；不允许包含圆点、首尾空白或纯数字。",
+  "settings.taskChainIdHint": "供框架阶段与 Action 路由引用的稳定任务链标识符；不允许包含圆点、首尾空白或纯数字。",
+  "settings.selectModelFirst": "请先选择一个模型。",
+  "settings.llmProviderIdHint": "供模型供应商链引用的稳定标识符；不允许包含圆点、首尾空白或纯数字。",
+  "settings.llmProvidersSourceMissingHint": "目录声明的 providers 配置文件缺失或只读；请先创建 configs/llm/providers.toml。",
+  "settings.newProviderId": "新提供方 ID",
+  "settings.duplicateProviderHint": "副本默认处于禁用状态；启用前请先调整其端点与凭据。",
+  "settings.renameModelReferenceNote": "以下任务链引用了此模型（若未同步更新，应用配置时将因失效引用被拒绝）："
 } as const;

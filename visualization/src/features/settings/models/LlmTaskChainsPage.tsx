@@ -156,12 +156,12 @@ export function LlmTaskChainsPage() {
       <CreateObjectModal validateId={llmObjectIdError}
         title={t("settings.newTaskChain")}
         idTitle={t("settings.taskChainId")}
-        idDescription="Stable task profile identifier used by framework tasks and Action routes; dots, outer whitespace and numeric-only ids are not allowed."
+        idDescription={t("settings.taskChainIdHint")}
         existing={objects.map((item) => item.id)}
         open={creating}
         onClose={() => setCreating(false)}
         valid={createSourceAvailable && models.some((model) => model.id === firstModel)}
-        validHint="请先选择一个模型。"
+        validHint={t("settings.selectModelFirst")}
         onCreate={(id) => {
           const template = {
             ...(collection?.createTemplate ?? {}),

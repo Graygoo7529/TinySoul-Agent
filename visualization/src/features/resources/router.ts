@@ -8,11 +8,6 @@ import { message, type UiText } from "../../i18n/core";
  * dynamic Memory references and origin-bound identities go through API-18.
  * A dynamic reference without a recorded binding is an explicit dead end —
  * it never silently becomes today's latest.
- *
- * The three operations stay distinct everywhere a reference surfaces:
- * follow (open), copy the original reference, and "quote in conversation"
- * (an editable Composer draft that keeps the source day/view/turn; it never
- * sends itself and never attaches content).
  */
 
 import type { ResourceLocator, ResourceResolve } from "../../api/v2/types";
@@ -20,12 +15,10 @@ import { hasApiCode } from "../../api/v2/errors";
 import type { V2Clients } from "../../api/v2/clients";
 import { useAppStore } from "../../store/appStore";
 import {
-  selectActiveDay,
   selectActiveTurnId,
   useConnectionStore,
 } from "../../store/connectionStore";
 import { isTauriShell } from "../../app/discovery";
-import { useComposerDraft } from "../chat/composer/composerDraft";
 import {
   backToLiveTurn,
   openHistoryConversation,
@@ -34,7 +27,6 @@ import {
 import { pushContextInspect } from "../context/entries";
 import { useWorkspacePage } from "../workspace/store";
 import {
-  archiveWorkspaceDay,
   classifyReference,
   splitFragment,
   traceTurnId,
@@ -399,115 +391,4 @@ export function openExternal(url: string): void {
     return;
   }
   window.open(url, "_blank", "noopener,noreferrer");
-}
-
-/** Copy the original reference text (no resolution, no rewrite). */
-export function copyReference(reference: string): void {
-  const write = navigator.clipboard?.writeText(reference);
-  if (write) {
-    void write.then(
-      () => useAppStore.getState().pushToast("success", message("resources.referenceCopied")),
-      () => useAppStore.getState().pushToast("error", message("resources.copyFailed")),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Quote in conversation
-// ---------------------------------------------------------------------------
-
-/**
- * Place an editable quote draft into the Composer and switch to the chat
- * tab. The draft keeps the original reference plus the source facts needed
- * to recognise the resource (archived day, Home view, Turn day, or the
- * binding a dynamic reference resolved to). It never sends and never
- * attaches content.
- */
-export function quoteReference(
-  reference: string,
-  origin: ResourceOrigin = {},
-  resolvedValue?: ResolvedReference,
-): void {
-  useComposerDraft.getState().setDraft(buildQuoteText(reference, origin, resolvedValue));
-  useAppStore.getState().setActiveTab("chat");
-}
-
-export function buildQuoteText(
-  reference: string,
-  origin: ResourceOrigin = {},
-  resolvedValue?: ResolvedReference,
-): string {
-  const source = describeSource(reference, origin, resolvedValue);
-  return source === null
-    ? `Please refer to ${reference}.`
-    : `Please refer to ${reference} (${source}).`;
-}
-
-function describeSource(
-  reference: string,
-  origin: ResourceOrigin,
-  resolvedValue?: ResolvedReference,
-): string | null {
-  const target = resolvedValue?.target;
-  const day =
-    (target && "day" in target ? target.day : null) ??
-    archiveWorkspaceDay(reference) ??
-    origin.day ??
-    null;
-  switch (target?.kind ?? classifyQuoteKind(reference, origin)) {
-    case "workspace": {
-      if (day === null) return null;
-      const active = selectActiveDay(useConnectionStore.getState());
-      return day === active
-        ? `from today's workspace`
-        : `from the archived workspace of ${day}`;
-    }
-    case "home": {
-      const view =
-        target?.kind === "home" ? target.view : (origin.homeView ?? "effective");
-      return `from Home, ${view} view`;
-    }
-    case "memory": {
-      if (resolvedValue !== undefined && resolvedValue.locator.ref) {
-        const bound = String(resolvedValue.locator.ref);
-        if (bound !== reference) {
-          return day !== null ? `bound to ${bound}, ${day}` : `bound to ${bound}`;
-        }
-      }
-      return day !== null ? `from ${day}` : null;
-    }
-    case "session":
-      return day !== null ? `from the conversation record of ${day}` : null;
-    case "trace":
-      return day !== null ? `from the run of ${day}` : null;
-    default:
-      return day !== null ? `from ${day}` : null;
-  }
-}
-
-function classifyQuoteKind(
-  reference: string,
-  origin: ResourceOrigin,
-): RouteTarget["kind"] | null {
-  // The quoted reference is authoritative; the origin ref is the fallback
-  // (e.g. a relative reference quoted from inside a workspace document).
-  for (const candidate of [reference, origin.ref]) {
-    if (candidate === undefined) continue;
-    const kind = classifyReference(candidate);
-    switch (kind) {
-      case "workspace":
-      case "home":
-      case "memory":
-      case "session":
-      case "trace":
-        return kind;
-      case "workspace-archive":
-        return "workspace";
-      case "memory-dynamic":
-        return "memory";
-      default:
-        continue;
-    }
-  }
-  return null;
 }

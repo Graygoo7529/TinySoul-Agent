@@ -9,22 +9,22 @@ import type {
 } from "./codeBlockRegistry";
 
 /**
- * The default fence presentation — identical to what ReactMarkdown renders
- * for an unregistered fence, so the registry never changes the look of
- * ordinary code.
+ * Unified fence presentation for ordinary, streaming, or parse-fallback code
+ * blocks: calm micro-crystal slate, whisper language header, and source copy.
  */
 export function PlainCodeBlock({
   source,
   language,
 }: CodeBlockFallbackProps): ReactElement {
+  const normalizedLang = language?.trim() ?? "";
   return (
-    <div className="md-code-wrap">
+    <div className="md-code-wrap" data-code-lang={normalizedLang || undefined}>
       <div className="md-code-head">
-        <span className="md-code-lang">{language ?? ""}</span>
+        <span className="md-code-lang">{normalizedLang || "code"}</span>
         <CopyButton className="md-code-copy" label={t("common.copy")} text={() => source} />
       </div>
-      <pre>
-        <code className={language ? `language-${language}` : undefined}>
+      <pre className="md-code-pre">
+        <code className={normalizedLang ? `language-${normalizedLang}` : undefined}>
           {source}
         </code>
       </pre>

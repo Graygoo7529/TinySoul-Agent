@@ -13,7 +13,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Copy, Trash2 } from "lucide-react";
 
 import type { JsonValue } from "../../../api/v2/types";
-import { Badge } from "../../../components/ui/Badge";
+import { Badge, StatusPill } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import { isPlainRecord } from "../draft/model";
 import { useConfigDraftStore } from "../draft/store";
@@ -139,9 +139,9 @@ export function LlmProvidersPage() {
               {current.isNew && <Badge tone="accent">{t("settings.draftCreated")}</Badge>}
               {!current.isNew && current.dirty && <Badge tone="accent">{t("common.modified")}</Badge>}
               {current.value.enabled === true ? (
-                <Badge tone="blue">{t("settings.enabled")}</Badge>
+                <StatusPill variant="ready">{t("settings.enabled")}</StatusPill>
               ) : (
-                <Badge tone="gray">{t("settings.disabled")}</Badge>
+                <StatusPill variant="inactive">{t("settings.disabled")}</StatusPill>
               )}
             </>
           )
@@ -179,12 +179,12 @@ export function LlmProvidersPage() {
         validateId={llmObjectIdError}
         title={t("settings.newProvider")}
         idTitle={t("settings.providerId")}
-        idDescription="Stable identifier referenced by model provider chains; dots, outer whitespace and numeric-only ids are not allowed."
+        idDescription={t("settings.llmProviderIdHint")}
         existing={objects.map((item) => item.id)}
         open={creating}
         onClose={() => setCreating(false)}
         valid={createSourceAvailable}
-        validHint="The providers include file declared by the catalog is missing or read-only; create configs/llm/providers.toml first."
+        validHint={t("settings.llmProvidersSourceMissingHint")}
         onCreate={(id) => {
           const template = cloneJsonValue(
             (collection?.createTemplate ?? {}) as Record<string, never>,
@@ -205,8 +205,8 @@ export function LlmProvidersPage() {
       <CreateObjectModal
         validateId={llmObjectIdError}
         title={t("settings.duplicateProviderName", { id: duplicateFrom?.id ?? "" })}
-        idTitle="New provider ID"
-        idDescription="The copy starts disabled; adjust its endpoint and credentials before enabling."
+        idTitle={t("settings.newProviderId")}
+        idDescription={t("settings.duplicateProviderHint")}
         existing={objects.map((item) => item.id)}
         open={duplicateFrom !== null}
         onClose={() => setDuplicateFrom(null)}

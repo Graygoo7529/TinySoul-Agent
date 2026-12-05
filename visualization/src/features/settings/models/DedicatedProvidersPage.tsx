@@ -11,7 +11,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Trash2 } from "lucide-react";
 
 import type { JsonValue } from "../../../api/v2/types";
-import { Badge } from "../../../components/ui/Badge";
+import { Badge, StatusPill } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import { EmptyState } from "../../../components/ui/EmptyState";
 import { useConfigDraftStore } from "../draft/store";
@@ -134,16 +134,16 @@ export function DedicatedProvidersPage() {
           setSelected(id);
         }}
         onAdd={() => setCreating(true)}
-        addTitle="New dedicated provider"
+        addTitle={t("settings.newDedicatedProvider")}
         headerBadges={
           current !== null && (
             <>
               {current.status === "new" && <Badge tone="accent">{t("settings.draftCreated")}</Badge>}
               {current.status === "modified" && <Badge tone="accent">{t("common.modified")}</Badge>}
               {current.value.enabled === true ? (
-                <Badge tone="blue">{t("settings.enabled")}</Badge>
+                <StatusPill variant="ready">{t("settings.enabled")}</StatusPill>
               ) : (
-                <Badge tone="gray">{t("settings.disabled")}</Badge>
+                <StatusPill variant="inactive">{t("settings.disabled")}</StatusPill>
               )}
             </>
           )
@@ -186,7 +186,7 @@ export function DedicatedProvidersPage() {
       <CreateObjectModal
         title={t("settings.newDedicatedProvider")}
         idTitle={t("settings.providerId")}
-        idDescription="Stable identifier referenced by specialized model bindings; dots, outer whitespace and numeric-only ids are not allowed."
+        idDescription={t("settings.dedicatedProviderIdHint")}
         existing={atom.entries.map((entry) => entry.id)}
         open={creating}
         onClose={() => setCreating(false)}

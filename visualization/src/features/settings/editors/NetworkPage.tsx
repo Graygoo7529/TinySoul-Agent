@@ -1,6 +1,6 @@
 import { t, useI18n } from "../../../i18n";
 import { useEffect, useState } from "react";
-import { ArrowRight, CornerDownRight, Sparkles } from "lucide-react";
+import { ArrowRight, CornerDownRight, Loader2, Sparkles } from "lucide-react";
 
 import type { NetworkProxyAddress, NetworkRouteStatus, NetworkStatus } from "../../../api/v2/types";
 import { StatusPill } from "../../../components/ui/Badge";
@@ -54,11 +54,14 @@ export function NetworkPage() {
         description={t("settings.routesResolvedFromSavedSettingsIncludingDisabledEntriesEdit")}
       >
         {status === null && error === null && (
-          <p className="text-xs text-fg-faint">{t("settings.loadingNetworkStatus")}</p>
+          <p className="flex items-center gap-1.5 text-xs text-fg-faint">
+            <Loader2 size={13} className="shrink-0 animate-spin-slow" />
+            <span>{t("settings.loadingNetworkStatus")}</span>
+          </p>
         )}
         {error !== null && <p className="text-xs text-danger">{t("settings.networkStatusCouldNotBeLoaded")} {error}</p>}
         {status !== null && (
-          <div className="space-y-3">
+          <div data-testid="network-routes" className="space-y-3">
             <NetworkRouteRow route={status.root} root />
             {status.consumers.length > 0 && (
               <div className="divide-y divide-line rounded-lg border border-line">

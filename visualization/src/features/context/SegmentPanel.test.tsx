@@ -285,7 +285,7 @@ describe("SegmentPanel shapes", () => {
     const entries = useInspectorStore.getState().entries;
     const top = entries[entries.length - 1];
     expect(top?.key).toContain(`context:inspect:${TURN_ID}:turn:trace/${TURN_ID}`);
-    expect(top?.copyText).toBe(`turn:trace/${TURN_ID}`);
+    expect(top?.subtitle).toBe(`turn:trace/${TURN_ID}`);
   });
 
   it("stack: the inspect route offers locate-in-scope from the query capability", async () => {
@@ -354,10 +354,10 @@ describe("SegmentPanel shapes", () => {
 
   it("state: the technical descriptor lives in the Details section", async () => {
     await renderSegment("inputs");
-    expect(container.textContent).not.toContain("capabilities");
+    expect(container.textContent).not.toContain(t("context.detail.capabilities"));
     clickText("详情");
-    expect(container.textContent).toContain("capabilities");
-    expect(container.textContent).toContain("read only");
+    expect(container.textContent).toContain(t("context.detail.capabilities"));
+    expect(container.textContent).toContain(t("context.detail.readOnly"));
     expect(container.textContent).toContain(t("context.characterUsage", {"count":"46"}));
   });
 

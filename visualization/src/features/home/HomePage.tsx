@@ -199,7 +199,6 @@ export function HomePage(): ReactElement {
           actionId="home.search"
           anchor={ref}
           directRefs={currentDirectRefs}
-          origin={{ homeView: view }}
           run={runSearch}
           onOpenRef={(ref) => void openSearchRef(ref)}
           onClose={() => useHomePage.getState().setRightPanel("none")}

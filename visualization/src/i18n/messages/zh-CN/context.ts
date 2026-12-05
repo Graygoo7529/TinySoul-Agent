@@ -152,5 +152,15 @@ export const contextMessages = {
   "context.finalReadOnlyHint": "本轮已结束，以下展示收尾时的最终已装载消息。",
   "context.ringTitle": "会话语境占用",
   "context.ringOpenHint": "点击查看会话语境详情",
-  "context.ringEmptyHint": "当前尚未运行对话 · 参考窗口 {tokens}"
+  "context.ringEmptyHint": "当前尚未运行对话 · 参考窗口 {tokens}",
+  "context.detail.segmentId": "语境段 ID",
+  "context.detail.owner": "所属模块",
+  "context.detail.slot": "装配槽位",
+  "context.detail.shape": "结构形态",
+  "context.detail.order": "装配顺序",
+  "context.detail.usage": "资源占用",
+  "context.detail.capabilities": "声明能力",
+  "context.detail.readOnly": "只读",
+  "context.detail.rootRefs": "根引用",
+  "context.detail.protectedRefs": "受保护引用"
 } as const;

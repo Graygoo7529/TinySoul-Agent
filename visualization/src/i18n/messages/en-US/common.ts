@@ -2,8 +2,6 @@
 export const commonMessages = {
   "inspector.expand": "Expand wide view",
   "inspector.collapse": "Collapse wide view",
-  "inspector.copyLink": "Copy link",
-  "inspector.copied": "Copied",
   "common.retry": "Retry",
   "common.refresh": "Refresh",
   "common.cancel": "Cancel",
@@ -76,6 +74,7 @@ export const commonMessages = {
   "common.exitCode": "Exit code",
   "common.readFailed": "Read failed",
   "common.copy": "Copy",
+  "common.copied": "Copied",
   "common.tikzContainer": "TikZ rendering container",
   "connection.invalidAddress": "The address must be IP:Port or an http(s) URL, e.g. 127.0.0.1:1430.",
   "connection.protocolMismatch": "The endpoint does not speak protocol v2.",

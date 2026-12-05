@@ -202,7 +202,6 @@ export function MemoryPage(): ReactElement {
           anchor={ref}
           anchorTitle={currentMeta?.display}
           directRefs={currentDirectRefs}
-          origin={{ ref }}
           run={runSearch}
           onOpenRef={(ref) => void openSearchRef(ref)}
           onClose={() => useMemoryPage.getState().setRightPanel("none")}

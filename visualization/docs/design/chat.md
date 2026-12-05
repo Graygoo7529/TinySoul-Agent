@@ -10,7 +10,7 @@ Chat 以 c479ca0 的主对话体验为视觉基线，并使用 v2 的正式 Sess
 
 当当前展示日包含至少两轮用户对话且主对话容器宽度充足（`@container >= 900px`）时，视口右缘呈现有界的「会话大纲」（`ChatOutlineRail`）：中间最多展示 10 条对话横线刻度（按视口阅读基准线 `readingY` 判定当前轮，指针进入大纲期间锁定切片下标防止跳动），最顶槽一键弹出当日会话历史列表，最底槽回归最新消息；悬停任一刻度在左侧平滑浮现上下双段式提问/回答预览卡，点击即平滑锚定。
 
-输入框（`Composer`）底部栏预留左下区域承载输入提示与后续附件扩展入口，右下角采用 `2 + 2` 竖线分组：左小簇并列运行方案轻胶囊（`PresetEntry`，展示当前匹配方案名或自定义状态，悬停或展开时浮现 1px 静谧极光微光细描边）与恒宽纯图标推理强度入口（`ReasoningEffortEntry`，消费活动 Generation 的 `supported / choices / overrides` 投影：存在即时覆盖时以 1px 慢呼吸极光流光细描边点亮边框，右对齐向上弹出浮层按阶段同屏呈现已开启 `allow_effort_override` 任务链的离散胶囊滑块，非首选备选模型收折于与强度数值严格对齐的固定尾槽 `›` 二级子视图，变更经 `PATCH / DELETE /v2/runtime/reasoning-efforts` 提交而不改写持久 TOML 与运行方案）；`1px` 短竖分割线右侧为 `ContextUsageRing` 占用环与发送/停止按钮，占用环经共享单飞状态消费 `/v2/context/session`（刚启动未对话时显示干净空轨圆环，运行或空闲终态按阈值变色并支持悬停迷你构成浮层，点击开关会话语境抽屉）。两个设定浮层互斥展开并抑制占用环悬停浮层。
+输入框（`Composer`）底部栏预留左下区域承载输入提示与后续附件扩展入口，右下角采用 `2 + 2` 竖线分组：左小簇并列运行方案轻胶囊（`PresetEntry`，展示当前匹配方案名或自定义状态，悬停或展开时浮现 1px 静谧极光微光细描边）与恒宽纯图标推理强度入口（`ReasoningEffortEntry`，消费活动 Generation 的 `supported / choices / overrides` 投影：存在即时覆盖时以 1px 慢呼吸极光流光细描边点亮边框，右对齐向上弹出浮层按阶段同屏呈现已开启 `allow_effort_override` 任务链的离散胶囊滑块，非首选备选模型收折于与强度数值严格对齐的固定尾槽 `›` 二级子视图，变更经 `PATCH / DELETE /v2/runtime/reasoning-efforts` 提交而不改写持久 TOML 与运行方案）；`1px` 短竖分割线右侧为 `ContextUsageRing` 占用环与发送/停止按钮，占用环共用 `.aurora-sheath-calm` / `.aurora-sheath-hover` 微光细描边并经共享单飞状态消费 `/v2/context/session`（刚启动未对话时显示干净空轨圆环，运行或空闲终态按阈值变色并支持悬停迷你构成浮层，点击开关会话语境抽屉）。两个设定浮层互斥展开并抑制占用环悬停浮层。
 
 Reflection 使用 Agent 保留句柄目录补入当天阅读流。已完成的整理按完成时间插入 Session 提交时间之间，当前根工作位于完成记录之后，待执行请求按受理顺序排列。执行日决定归属，Memory 的目标日只说明整理来源。目录超过保留窗口或 Agent 重启后，不承诺恢复已淘汰的整理，Observation 仅供留存 Trace 查看。
 
@@ -46,7 +46,7 @@ Phase 边界只驱动抬头与计时，不添加 Understanding/Planning/Executin
 
 ## Turn Trace
 
-`ProcessPanel` 按真实 scope 顺序组织 Cycle/Phase，首个 Action 产生前也能显示模型任务。Action 执行按 execution/result 所属阶段定位。阶段卡片保留推理预览、控制请求和模型 context 按钮；模型详情在同一 Inspector 导航栈中向左展开，窄屏覆盖显示。活动 Turn 定期刷新有界 Trace，历史读取明确显示留存窗口与缺失情况。
+`ProcessPanel` 按真实 scope 顺序组织 Cycle/Phase，首个 Action 产生前也能显示模型任务，顶部状态以 `<StatusPill />` 呈现本地化轮次终态。Action 执行按 execution/result 所属阶段定位。阶段卡片保留推理预览、控制请求和模型 context 按钮；模型详情（`ModelCallPanel`）在同一 Inspector 导航栈中向左展开（窄屏覆盖显示），按 attempt 事件如实展示模型、延迟、token 用量及生效的推理强度与来源（`live_override` / `task` / `model`，未记录时省略）。活动 Turn 定期刷新有界 Trace，历史读取明确显示留存窗口与缺失情况。
 
 Working Context 显示最后一次留存模型请求中的 plan 快照，并标明捕获时点。Job 状态由 Turn snapshot 提供；历史 Activity 复用 `ActivityBuffer`。Trace 导出通过桌面保存对话框生成 ZIP 目录包，按 turn/cycle/phase/task/attempt 定位模型请求与响应；attempt 的 `meta.json` 如实投影 `llm.provider.started` 中的 `reasoning_effort` 与 `reasoning_effort_source`（缺失时记录 `null`，不反向推断）；request 使用 provider-neutral messages、tools 和 tool selection 投影，保留固定窗口边界与截断标记，不承诺未留存的历史记录。
 
@@ -60,11 +60,11 @@ Details 的 Activity 恢复倒序、时间、All/Thinking/Actions/Context/Errors
 
 顶栏「语境」与输入框右下角占用环统一打开会话语境抽屉（`ContextInspectorPanel`），顶部采用单行三项 `SegmentedControl`：**会话语境 | 已加载 Home | 已加载 Memory**，始终默认打开「会话语境」，不包含历史追溯或跳转会话历史的入口。会话语境总览消费 `GET /v2/context/session`，在活动 User Turn 期间呈现实时语境（支持按需刷新），空闲时呈现本代当日最新已完成 User Turn 的最终语境快照，刚启动尚未对话时呈现清晰空态；数据映射为统一的 `WindowModel`（`live`），经 `ContextWindowBreakdown` 呈现真实比例的参考窗口条（斜纹预留区、压缩触发刻线，以及下方固定单行高度双层交叉淡入的悬停即时遥测条，配合跨间隙平滑悬停交接保证零布局跳动）、相对尺度的已用内容构成细条、按 Background / Trace / Working 分组的段预算水位条、无歧义 `[基线 X]` 胶囊与配置定位入口。进入单段面板后沿用同一池权重分母读取 `/v2/context/session/segments/{segment_id}` 的已装载消息正文。已加载 Home / Memory 子页优先读取会话语境背景快照，当前进程尚未对话但当日已有已提交会话时回退读取 Session 背景快照；标题、ref 和短正文直接呈现，长正文就地展开，不会调用 `read_top`，也不会改变 Agent 的 Context 或 Home/Memory owner 状态。
 
-对于运行观察或整理轮的显式单请求检视，`ContextOverviewPanel` 仍通过 `GET /v2/requests/{request_id}/context` 按请求身份读取并标明 Reflection 情景徽章；Reflection 结束后不读取 User Session 背景作为替代。Session map 统一由「历史」抽屉与归档横幅承载，对稳定分组引用与关联提示做本地化映射，同日引用统一简化为日内序号，下级内容已包含成员轮次条目时解释卡内不再重复罗列裸引用芯片。Markdown 链接保留资源、日期与 Turn 来源。
+对于运行观察或整理轮的显式单请求检视，`ContextOverviewPanel` 仍通过 `GET /v2/requests/{request_id}/context` 按请求身份读取并标明 Reflection 情景徽章；Reflection 结束后不读取 User Session 背景作为替代。Session map 统一由「历史」抽屉与归档横幅承载，对稳定分组引用与关联提示做本地化映射，同日引用统一简化为日内序号，下级内容已包含成员轮次条目时解释卡内不再重复罗列裸引用芯片。Markdown 链接与协议内联代码引用统一由 `ResourceRouter` 携带资源、日期与 Turn 来源直接跳转，不附加行内悬停动作条或覆盖式对话草稿注入按钮。
 
 ## 渲染和交互
 
-- 用户消息、Agent 回答、动作摘要和等待问题沿用主对话的卡片、Markdown、动画和滚动锚点；Agent 回答与活动卡片左侧采用 `30×30` 通透微晶极光细描边底托承载立体双层眼屏 `<TinySoulBot mode="chat" />`（活动或流式输出时头顶灵魂星点轻呼吸，收束后静态常驻），独立历史思考行采用细线底托配单色 `<TinySoulBot mode="avatar" />`。
+- 用户消息、Agent 回答、动作摘要和等待问题沿用主对话的卡片、Markdown、动画和滚动锚点；Agent 回答与活动卡片左侧采用 `30×30` 通透微晶极光细描边底托（`.agent-avatar-frame`，`minimal` 风格下自动降级为纯色中性细线框）承载立体双层眼屏 `<TinySoulBot mode="chat" />`（活动或流式输出时头顶灵魂星点轻呼吸，收束后静态常驻），独立历史思考行采用细线底托配单色 `<TinySoulBot mode="avatar" />`。
 - 新 Turn 的初始气泡固定在顶部输入槽；从本地发送、回执绑定到正式输入及 Session 接管保持同一节点和表现 key，只入场一次。不同 Turn 保持独立槽位；未读取其运行快照前不提前展示 LiveStatus。追加与回复保留各自交互位置。
 - `ConversationRows` 负责交互行与回答呈现，`ChatView` 负责当天布局与操作入口，`useConversationScroll` 管理滚动。最新 Turn 在顶沿下 20px 停泊；运行中不追逐卡片底部，仅长回答打字时跟随正文。滚轮和触摸交还用户控制。
 - 回答在活动卡收束后流入，再从 terminal 样式过渡为文档；Session 接管时保持已显示交互的表现身份。历史正文和 reduced-motion 不重播这些动画。

@@ -241,7 +241,7 @@ export function AgentRow({
 }) {
   return (
     <div className="flex gap-2.5">
-      <div className="aurora-sheath-calm relative mt-0.5 flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-xl border bg-bg-elev bg-gradient-to-br from-accent/[0.06] via-hue-violet/[0.03] to-info/[0.05] shadow-2xs dark:bg-white/[0.04]">
+      <div className="agent-avatar-frame aurora-sheath-calm relative mt-0.5 flex h-7.5 w-7.5 shrink-0 items-center justify-center rounded-xl border bg-bg-elev bg-gradient-to-br from-accent/[0.06] via-hue-violet/[0.03] to-info/[0.05] shadow-2xs dark:bg-white/[0.04]">
         <TinySoulBot mode="chat" size={21} active={active} />
       </div>
       <div className="min-w-0 flex-1 space-y-2">

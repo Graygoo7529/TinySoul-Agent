@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { findUnclosedFenceLine, Markdown } from "./Markdown";
+import { markdownFromSelection } from "./selectionCopy";
 import {
   resolveCodeBlock,
   registerCodeBlock,
@@ -50,15 +51,48 @@ describe("Markdown", () => {
 });
 
 describe("Markdown code block registry", () => {
-  it("keeps an unknown fence as a plain code block", () => {
+  it("keeps an unknown fence as a plain code block with header and copy button", () => {
     act(() => {
       root.render(<Markdown>{"```foobar\nplain code\n```"}</Markdown>);
     });
+    const wrap = container.querySelector(".md-code-wrap");
+    expect(wrap).not.toBeNull();
+    expect(wrap?.querySelector(".md-code-lang")?.textContent).toBe("foobar");
+    expect(wrap?.querySelector(".md-code-copy")).not.toBeNull();
     const pre = container.querySelector("pre");
     expect(pre).not.toBeNull();
     expect(pre?.querySelector("code")?.className).toBe("language-foobar");
     expect(pre?.textContent).toBe("plain code\n");
     expect(container.querySelector(".cb-frame")).toBeNull();
+  });
+
+  it("preserves symbol-suffixed languages like c++ and unlabeled fences", () => {
+    act(() => {
+      root.render(
+        <Markdown>
+          {"```c++\nint main() { return 0; }\n```\n\n```\nraw fence\n```"}
+        </Markdown>,
+      );
+    });
+    const wraps = container.querySelectorAll(".md-code-wrap");
+    expect(wraps).toHaveLength(2);
+    expect(wraps[0]?.querySelector(".md-code-lang")?.textContent).toBe("c++");
+    expect(wraps[0]?.querySelector("code")?.className).toBe("language-c++");
+    expect(wraps[1]?.querySelector(".md-code-lang")?.textContent).toBe("code");
+    expect(wraps[1]?.querySelector("pre")?.textContent).toBe("raw fence\n");
+
+    // Drag-selecting across prose and framed code omits the header chrome.
+    const rootBody = container.querySelector(".md-body") as HTMLElement;
+    const range = document.createRange();
+    range.selectNodeContents(rootBody);
+    const selection = window.getSelection();
+    selection?.removeAllRanges();
+    selection?.addRange(range);
+    const copied = markdownFromSelection(rootBody);
+    expect(copied).toContain("```c++\nint main() { return 0; }\n```");
+    expect(copied).toContain("```\nraw fence\n```");
+    expect(copied).not.toContain("复制");
+    selection?.removeAllRanges();
   });
 
   it("registers the built-in diagram aliases", () => {

@@ -63,8 +63,3 @@ export function prismStyleForId(id: string): CSSProperties {
     "--prism-fg-dark": swatch.darkFg,
   } as CSSProperties;
 }
-
-/** Stable numeric hue identity retained for callers needing an angle. */
-export function hueForId(id: string): number {
-  return prismForId(id).hue;
-}

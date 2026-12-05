@@ -69,15 +69,23 @@ export function JobsTab({
   outputIntervalMs?: number;
 }): ReactElement {
   useI18n();
-  // The turn this tab binds, captured once: jobs belong to one Turn and are
-  // reclaimed with it, so a later turn never inherits this view.
-  const [bound] = useState(() => ({
+  // The turn this tab binds: jobs belong to one Turn and are reclaimed with
+  // it, so a reclaimed view stays frozen unless the user switches explicitly;
+  // if opened while idle (turnId === null), it binds automatically once a
+  // turn starts.
+  const liveTurnId = useConnectionStore(selectActiveTurnId);
+  const liveDay = useConnectionStore(selectActiveDay);
+  const [bound, setBound] = useState(() => ({
     turnId: selectActiveTurnId(useConnectionStore.getState()),
     day: selectActiveDay(useConnectionStore.getState()),
   }));
-  const turnMoved = useConnectionStore(
-    (s) => selectActiveTurnId(s) !== bound.turnId,
-  );
+  useEffect(() => {
+    if (bound.turnId === null && liveTurnId !== null) {
+      setBound({ turnId: liveTurnId, day: liveDay });
+    }
+  }, [bound.turnId, liveTurnId, liveDay]);
+
+  const turnMoved = bound.turnId !== null && liveTurnId !== bound.turnId;
   const selectedJobId = useRuntimeUi((s) => s.selectedJobId);
   const selectJob = useRuntimeUi((s) => s.selectJob);
 
@@ -86,6 +94,16 @@ export function JobsTab({
   const [listReclaimed, setListReclaimed] = useState(false);
   const hadJobs = useRef(false);
   const reclaimed = turnMoved || listReclaimed;
+
+  const switchToLiveTurn = () => {
+    if (liveTurnId === null) return;
+    hadJobs.current = false;
+    setListReclaimed(false);
+    setListError(null);
+    setJobs(null);
+    selectJob(null);
+    setBound({ turnId: liveTurnId, day: liveDay });
+  };
 
   // Clear the cross-jump selection when this binding unmounts — a stale job
   // id must not leak into the next turn's view.
@@ -142,7 +160,16 @@ export function JobsTab({
         <CopyButton text={() => bound.turnId ?? ""} label={t("runtime.copyTurnId")} />
       </div>
       {reclaimed && (
-        <ReclaimedNotice epoch={epoch} turnId={bound.turnId} day={bound.day} />
+        <ReclaimedNotice
+          epoch={epoch}
+          turnId={bound.turnId}
+          day={bound.day}
+          onSwitchActiveTurn={
+            liveTurnId !== null && liveTurnId !== bound.turnId
+              ? switchToLiveTurn
+              : undefined
+          }
+        />
       )}
       {listError !== null && !reclaimed && (
         <ReadError message={listError} />
@@ -223,16 +250,23 @@ function ReclaimedNotice({
   epoch,
   turnId,
   day,
+  onSwitchActiveTurn,
 }: {
   epoch: number;
   turnId: string;
   day: string | null;
+  onSwitchActiveTurn?: () => void;
 }): ReactElement {
   const { t } = useI18n();
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-bg-sunken px-3 py-2 text-[12px] text-fg-muted">
       <span className="min-w-0 flex-1">
         {t("runtime.finishedJobs")}</span>
+      {onSwitchActiveTurn !== undefined && (
+        <Button variant="primary" size="xs" onClick={onSwitchActiveTurn}>
+          {t("runtime.switchActiveTurnJobs")}
+        </Button>
+      )}
       <Button
         variant="outline"
         size="xs"

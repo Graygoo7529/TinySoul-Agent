@@ -288,7 +288,7 @@ test("representative page visual review", async ({ page }) => {
   await settingsNav.getByRole("button", { name: t("settings.page.system.title"), exact: true }).click();
   await shot(page, "12c-settings-system-light", page.getByText(t("settings.configurationSources"), { exact: true }));
   await settingsNav.getByRole("button", { name: t("settings.page.network.title"), exact: true }).click();
-  await shot(page, "12d-settings-network-light", page.getByText("infra.network", { exact: true }));
+  await shot(page, "12d-settings-network-light", page.getByTestId("network-routes"));
   await settingsNav.getByRole("button", { name: t("settings.page.plans.title"), exact: true }).click();
   await page.getByRole("button", { name: t("settings.newPlan"), exact: true }).first().click();
   const createPlanModal = page.locator(".fixed").first();
@@ -438,6 +438,35 @@ test("representative page visual review", async ({ page }) => {
   }
   await shot(page, "16-memory-knowledge-light", filter);
 
+  // Seed code-preview.md before opening Workspace so initial manifest includes it cleanly.
+  const codeWrite = await page.request.put(`http://${address}/v2/workspace/resource`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: {
+      ref: "workspace:code-preview.md",
+      overwrite: true,
+      text: [
+        "# Code Block Preview",
+        "",
+        "Inline reference `workspace:baseline.md` and code chip `std::vector<int>`.",
+        "",
+        "```c++",
+        "#include <vector>",
+        "",
+        "int sum_weights(const std::vector<int>& values) {",
+        "  int total = 0;",
+        "  for (int v : values) total += v;",
+        "  return total;",
+        "}",
+        "```",
+        "",
+        "```",
+        "plain unlabeled fence — whisper header & copy ready",
+        "```",
+      ].join("\n"),
+    },
+  });
+  expect(codeWrite.ok()).toBe(true);
+
   await page.getByTitle(t("shell.workspace"), { exact: true }).click();
   const baseline = page.getByText("baseline.md", { exact: true }).first();
   await expect(baseline).toBeVisible({ timeout: BACKEND_WAIT });
@@ -447,12 +476,20 @@ test("representative page visual review", async ({ page }) => {
   await shot(page, "17b-workspace-replace-modal-light", page.getByRole("button", { name: t("workspace.editModeBefore") }));
   await page.getByRole("button", { name: t("runtime.cancel"), exact: true }).click();
 
+  const codePreviewEntry = page.getByText("code-preview.md", { exact: true }).first();
+  await expect(codePreviewEntry).toBeVisible({ timeout: BACKEND_WAIT });
+  await codePreviewEntry.click();
+  await shot(page, "17c-workspace-codeblocks-light", page.locator(".md-code-wrap").first());
+  await page.getByTitle(t("shell.switchToDark"), { exact: true }).click();
+  await shot(page, "17d-workspace-codeblocks-dark", page.locator(".md-code-wrap").first());
+  await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();
+
   await page.getByTitle(t("shell.runtime"), { exact: true }).click();
-  await shot(page, "18-runtime-execution-light", page.getByRole("button", { name: "Execution", exact: true }));
-  await page.getByRole("button", { name: "Jobs", exact: true }).click();
-  await shot(page, "19-runtime-jobs-light", page.getByRole("button", { name: "Jobs", exact: true }));
-  await page.getByRole("button", { name: "MCP", exact: true }).click();
-  await shot(page, "20-runtime-mcp-light", page.getByRole("button", { name: "MCP", exact: true }));
+  await shot(page, "18-runtime-execution-light", page.getByRole("button", { name: t("runtime.execution"), exact: true }));
+  await page.getByRole("button", { name: t("runtime.jobs"), exact: true }).click();
+  await shot(page, "19-runtime-jobs-light", page.getByRole("button", { name: t("runtime.jobs"), exact: true }));
+  await page.getByRole("button", { name: t("runtime.mcp"), exact: true }).click();
+  await shot(page, "20-runtime-mcp-light", page.getByRole("button", { name: t("runtime.mcp"), exact: true }));
 
   await page.setViewportSize({ width: 800, height: 900 });
   await page.getByTitle(t("shell.chat"), { exact: true }).click();

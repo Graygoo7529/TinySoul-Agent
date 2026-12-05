@@ -13,7 +13,7 @@ import { t, useI18n, message, resolveText, effectiveLocale, type UiText } from "
  */
 
 import { useMemo, useRef, useState, type ReactElement } from "react";
-import { ChevronRight, Plug, RefreshCw, Send } from "lucide-react";
+import { ChevronRight, Plug, RefreshCw } from "lucide-react";
 
 import type {
   Configuration,
@@ -27,7 +27,6 @@ import { EmptyState } from "../../../components/ui/EmptyState";
 import { JsonTree } from "../../../components/ui/JsonTree";
 import { useAppStore } from "../../../store/appStore";
 import { useSettingsUiStore } from "../../settings/uiStore";
-import { useComposerDraft } from "../../chat/composer/composerDraft";
 import { usePagedSequence } from "../../history/usePagedSequence";
 import { useAsyncRead } from "../../trace/panels/panelShared";
 import {
@@ -200,12 +199,12 @@ function ServerRow({
             {server.description}
           </span>
         </button>
-        <Badge tone={server.enabled ? "green" : "gray"}>
+        <StatusPill variant={server.enabled ? "ready" : "inactive"}>
           {server.enabled ? t("runtime.enabled") : t("settings.disabled")}
-        </Badge>
-        <Badge tone={server.connected ? "blue" : "gray"}>
+        </StatusPill>
+        <StatusPill variant={server.connected ? "info" : "inactive"}>
           {server.connected ? t("runtime.connected") : t("runtime.notConnected")}
-        </Badge>
+        </StatusPill>
         <Badge tone={server.discovered ? "teal" : "gray"}>
           {server.discovered
             ? t("runtime.discoveredCount", { count: server.tool_count })
@@ -401,13 +400,6 @@ function ToolDetail({
               onClick={() => openMcpSettings(serverId)}
             >
               {t("runtime.editConfiguration")}</Button>
-            <Button
-              variant="ghost"
-              size="xs"
-              onClick={() => useToolDraft(serverId, tool)}
-            >
-              <Send size={12} />
-              {t("runtime.useInChat")}</Button>
           </div>
           {read.value.definition !== null && (
             <Collapsible title={t("runtime.definition")}>
@@ -430,15 +422,4 @@ function openMcpSettings(serverId?: string): void {
         : null,
     );
   useAppStore.getState().setActiveTab("settings");
-}
-
-/** Fill an editable draft referencing the tool — it never calls the tool. */
-function useToolDraft(serverId: string, tool: McpToolSummary): void {
-  const description = tool.description !== "" ? ` — ${tool.description}` : "";
-  useComposerDraft
-    .getState()
-    .setDraft(
-      `Please use the MCP tool ${tool.name} of server ${serverId}${description}: `,
-    );
-  useAppStore.getState().setActiveTab("chat");
 }

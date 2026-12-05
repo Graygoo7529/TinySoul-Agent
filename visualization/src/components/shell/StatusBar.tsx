@@ -1,5 +1,6 @@
 import { tStatus, useI18n } from "../../i18n";
-import { useConnectionStore } from "../../store/connectionStore";
+import { turnKindLabel } from "../trace/labels";
+import { selectActiveTurnId, useConnectionStore } from "../../store/connectionStore";
 import { useTurnStore } from "../../store/turnStore";
 
 /**
@@ -13,10 +14,27 @@ export function StatusBar() {
   const unreachable = useConnectionStore((s) => s.unreachable);
   const status = useConnectionStore((s) => s.status);
   const info = useConnectionStore((s) => s.info);
-  const snapshot = useTurnStore((s) => s.snapshot);
+  const activeTurnId = useConnectionStore(selectActiveTurnId);
+  const activeSnapshot = useTurnStore((s) => {
+    if (activeTurnId === null) return null;
+    if (
+      s.snapshot !== null &&
+      (s.snapshot.turn_id === activeTurnId || s.snapshot.request_id === activeTurnId)
+    ) {
+      return s.snapshot;
+    }
+    return s.runtimeProjections[activeTurnId]?.snapshot ?? null;
+  });
 
   const connected = phase === "connected";
   const degraded = unreachable || eventsPhase === "reconnecting";
+  const activity = status?.runtime.activity ?? "";
+  const activeTurnText =
+    activeSnapshot !== null
+      ? `${turnKindLabel(activeSnapshot.kind)} · ${tStatus(activeSnapshot.state)}`
+      : activity !== "" && activity !== "idle"
+        ? `${turnKindLabel(activity)} · ${t("shell.turnActive")}`
+        : t("shell.turnActive");
 
   return (
     <footer className="flex h-7 shrink-0 items-center gap-2.5 overflow-hidden border-t border-line bg-bg-elev px-3 text-[11px] text-fg-muted tabular-nums whitespace-nowrap">
@@ -58,11 +76,7 @@ export function StatusBar() {
               status.turn_active ? "font-medium text-accent" : "text-fg-faint"
             }`}
           >
-            {snapshot !== null && status.turn_active
-              ? `${snapshot.kind} turn · ${snapshot.state}`
-              : status.turn_active
-                ? t("shell.turnActive")
-                : t("connection.waitingInput")}
+            {status.turn_active ? activeTurnText : t("connection.waitingInput")}
           </span>
         </>
       )}

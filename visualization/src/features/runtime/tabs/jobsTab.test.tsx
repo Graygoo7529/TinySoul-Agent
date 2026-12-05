@@ -203,5 +203,50 @@ describe("JobsTab", () => {
     const readsBefore = endpoint.calls(`/v2/requests/${TURN}/jobs/${JOB}`).length;
     await wait(60);
     expect(endpoint.calls(`/v2/requests/${TURN}/jobs/${JOB}`).length).toBe(readsBefore);
+
+    // When a newer turn starts, the frozen view stays until the user explicitly switches.
+    const NEXT_TURN = "turn_jobs_2";
+    endpoint.get(`/v2/requests/${NEXT_TURN}/jobs`, () =>
+      jsonResponse({
+        request_id: NEXT_TURN,
+        jobs: [{ ...jobSummary("running"), job_id: "job_2", summary: "next turn build" }],
+      } satisfies JobList),
+    );
+    const { useConnectionStore } = await import("../../../store/connectionStore");
+    act(() => {
+      useConnectionStore
+        .getState()
+        .applyStatus(epoch, makeStatus({ activeTurnId: NEXT_TURN, activeDay: "2026-09-29" }));
+    });
+    expect(container.textContent).toContain(t("runtime.switchActiveTurnJobs"));
+    await act(async () => buttonByText(t("runtime.switchActiveTurnJobs")).click());
+    await wait();
+    expect(container.textContent).toContain("next turn build");
+  });
+
+  it("auto-binds when opened while idle and a turn starts later", async () => {
+    const { useConnectionStore } = await import("../../../store/connectionStore");
+    ({ epoch } = wireConnectedStores(
+      endpoint,
+      makeStatus({ activeTurnId: null, activeDay: "2026-09-29" }),
+    ));
+    await act(async () => root.render(<div />));
+    await renderTab();
+    expect(container.textContent).toContain(t("runtime.activeTurn"));
+
+    const STARTED_TURN = "turn_started_later";
+    endpoint.get(`/v2/requests/${STARTED_TURN}/jobs`, () =>
+      jsonResponse({
+        request_id: STARTED_TURN,
+        jobs: [{ ...jobSummary("running"), summary: "auto bound job" }],
+      } satisfies JobList),
+    );
+    act(() => {
+      useConnectionStore
+        .getState()
+        .applyStatus(epoch, makeStatus({ activeTurnId: STARTED_TURN, activeDay: "2026-09-29" }));
+    });
+    await wait();
+    expect(container.textContent).toContain("auto bound job");
   });
 });

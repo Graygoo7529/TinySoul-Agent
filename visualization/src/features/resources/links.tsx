@@ -6,8 +6,7 @@ import { t, useI18n, message, LocalizedText, type UiText } from "../../i18n";
  * the instance origin: resource protocols (workspace:/home:/memory:/
  * session:/turn:trace…) and relative references become router navigation,
  * http(s) opens externally, fragment-only hrefs stay in-page anchors, and
- * anything else keeps the default anchor. Hover/focus reveals the copy and
- * quote operations so plain reading stays clean.
+ * anything else keeps the default anchor.
  *
  * Images dispatch on the actual read capability: workspace images load
  * through the authenticated blob client, http(s) images load normally, and
@@ -19,17 +18,13 @@ import {
   useEffect,
   useState,
   type AnchorHTMLAttributes,
-  type ReactElement,
   type ReactNode,
 } from "react";
 import {
-  Check,
-  Copy,
   ExternalLink,
   FileQuestion,
   ImageOff,
   Loader2,
-  MessageSquareQuote,
 } from "lucide-react";
 
 import { useConnectionStore } from "../../store/connectionStore";
@@ -41,65 +36,7 @@ import {
   splitFragment,
   type ResourceOrigin,
 } from "./reference";
-import { copyReference, openExternal, openReference, quoteReference } from "./router";
-
-// ---------------------------------------------------------------------------
-// Shared operations
-// ---------------------------------------------------------------------------
-
-/**
- * Copy + quote operations for one reference (jump is the link click). The
- * actions stay zero-width while hidden — reserving their layout space would
- * leave a wide gap after every inline reference — and expand on hover/focus.
- */
-export function ReferenceActions({
-  reference,
-  origin,
-}: {
-  reference: string;
-  origin: ResourceOrigin;
-}): ReactElement {
-  useI18n();
-  return (
-    <span className="inline-flex max-w-0 translate-y-px items-center gap-0.5 overflow-hidden align-baseline opacity-0 transition-[max-width,opacity,margin] group-hover/ref:ml-1 group-hover/ref:max-w-10 group-hover/ref:opacity-100 focus-within:ml-1 focus-within:max-w-10 focus-within:opacity-100">
-      <MiniAction label={t("resources.copyReference")} onClick={() => copyReference(reference)}>
-        <Copy size={11} />
-      </MiniAction>
-      <MiniAction
-        label={t("resources.quote")}
-        onClick={() => quoteReference(reference, origin)}
-      >
-        <MessageSquareQuote size={11} />
-      </MiniAction>
-    </span>
-  );
-}
-
-function MiniAction({
-  label,
-  onClick,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  children: ReactElement;
-}): ReactElement {
-  return (
-    <button
-      type="button"
-      title={label}
-      aria-label={label}
-      onClick={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        onClick();
-      }}
-      className="inline-flex h-4 w-4 items-center justify-center rounded text-fg-faint transition-colors hover:bg-hover hover:text-fg"
-    >
-      {children}
-    </button>
-  );
-}
+import { openExternal, openReference } from "./router";
 
 // ---------------------------------------------------------------------------
 // Anchor renderer
@@ -130,21 +67,18 @@ export function MarkdownAnchor({ href, children, ...rest }: AnchorProps) {
   const kind = classifyReference(href);
   if (kind === "external") {
     return (
-      <span className="group/ref inline">
-        <a
-          href={href}
-          onClick={(event) => {
-            event.preventDefault();
-            openExternal(href);
-          }}
-          title={href}
-          {...rest}
-        >
-          {children}
-          <ExternalLink size={10} className="ml-0.5 inline -translate-y-0.5" />
-        </a>
-        <ReferenceActions reference={href} origin={origin} />
-      </span>
+      <a
+        href={href}
+        onClick={(event) => {
+          event.preventDefault();
+          openExternal(href);
+        }}
+        title={href}
+        {...rest}
+      >
+        {children}
+        <ExternalLink size={10} className="ml-0.5 inline -translate-y-0.5" />
+      </a>
     );
   }
   if (kind === "other") {
@@ -156,20 +90,17 @@ export function MarkdownAnchor({ href, children, ...rest }: AnchorProps) {
     );
   }
   return (
-    <span className="group/ref inline">
-      <a
-        href={href}
-        onClick={(event) => {
-          event.preventDefault();
-          void openReference(epoch, href, origin);
-        }}
-        title={href}
-        {...rest}
-      >
-        {children}
-      </a>
-      <ReferenceActions reference={href} origin={origin} />
-    </span>
+    <a
+      href={href}
+      onClick={(event) => {
+        event.preventDefault();
+        void openReference(epoch, href, origin);
+      }}
+      title={href}
+      {...rest}
+    >
+      {children}
+    </a>
   );
 }
 
@@ -192,6 +123,7 @@ export function MarkdownInlineCode({
   className?: string;
   insidePre: boolean;
 }) {
+  useI18n();
   const origin = useMarkdownOrigin();
   const epoch = useConnectionStore((s) => s.epoch);
   const text = typeof children === "string" ? children : null;
@@ -207,21 +139,18 @@ export function MarkdownInlineCode({
   }
   const reference = text.trim();
   return (
-    <span className="group/ref inline">
-      <code
-        role="link"
-        tabIndex={0}
-        title={`Open ${reference}`}
-        onClick={() => void openReference(epoch, reference, origin)}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") void openReference(epoch, reference, origin);
-        }}
-        className="cursor-pointer underline decoration-dotted underline-offset-2"
-      >
-        {children}
-      </code>
-      <ReferenceActions reference={reference} origin={origin} />
-    </span>
+    <code
+      role="link"
+      tabIndex={0}
+      title={t("resources.openReference", { ref: reference })}
+      onClick={() => void openReference(epoch, reference, origin)}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") void openReference(epoch, reference, origin);
+      }}
+      className="cursor-pointer underline decoration-dotted underline-offset-2"
+    >
+      {children}
+    </code>
   );
 }
 
@@ -412,7 +341,6 @@ function ReferenceImageHint({
       >
         <ExternalLink size={12} />
       </IconButton>
-      <CopyMini reference={reference} />
     </span>
   );
 }
@@ -435,27 +363,5 @@ function ImageHint({
       </span>
       <span className="shrink-0"><LocalizedText value={detail} /></span>
     </span>
-  );
-}
-
-function CopyMini({ reference }: { reference: string }) {
-  const { t } = useI18n();
-  const [copied, setCopied] = useState(false);
-  useEffect(() => {
-    if (!copied) return;
-    const timer = window.setTimeout(() => setCopied(false), 1500);
-    return () => window.clearTimeout(timer);
-  }, [copied]);
-  return (
-    <IconButton
-        label={copied ? t("resources.referenceCopied") : t("resources.copyReference")}
-      className="h-6 w-6"
-      onClick={() => {
-        copyReference(reference);
-        setCopied(true);
-      }}
-    >
-      {copied ? <Check size={12} className="text-success" /> : <Copy size={12} />}
-    </IconButton>
   );
 }

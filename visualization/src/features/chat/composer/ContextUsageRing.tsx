@@ -168,10 +168,10 @@ export function ContextUsageRing({
           setHovered(false);
           toggleContextDrawer(epoch);
         }}
-        className={`inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors ${
+        className={`relative inline-flex h-8 w-8 items-center justify-center rounded-lg border transition-colors ${
           drawerActive
-            ? "border-accent/40 bg-accent-soft text-accent"
-            : "border-line bg-bg-elev text-fg-muted hover:border-line-strong hover:text-fg"
+            ? "aurora-sheath-calm bg-bg-elev text-accent dark:bg-white/[0.04]"
+            : "aurora-sheath-hover border-line bg-bg-elev text-fg-muted hover:text-fg"
         }`}
       >
         <svg

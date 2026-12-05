@@ -16,14 +16,11 @@ import { useAppStore } from "../../store/appStore";
 import { useConnectionStore } from "../../store/connectionStore";
 import { useInspectorStore } from "../../store/inspectorStore";
 import { useTurnStore } from "../../store/turnStore";
-import { useComposerDraft } from "../chat/composer/composerDraft";
 import { resetTurnController } from "../chat/turnController";
 import { useWorkspacePage } from "../workspace/store";
 import {
-  buildQuoteText,
   openExternal,
   openReference,
-  quoteReference,
   resolveReference,
 } from "./router";
 import { useResourceTargets } from "./targetsStore";
@@ -47,7 +44,6 @@ beforeEach(() => {
     drafts: {},
   });
   useResourceTargets.setState({ home: null, memory: null });
-  useComposerDraft.setState({ draft: "" });
   endpoint = new FakeEndpoint();
   epoch = wireConnectedStores(
     endpoint,
@@ -237,7 +233,7 @@ describe("openReference routing", () => {
     const outcome = await openReference(epoch, "turn:trace/2026-09-29/1#entry/1", {});
     expect(outcome.status).toBe("resolved");
     expect(useAppStore.getState().activeTab).toBe("chat");
-    expect(useInspectorStore.getState().entries[0]?.copyText).toBe("turn:trace/2026-09-29/1#entry/1");
+    expect(useInspectorStore.getState().entries[0]?.key).toContain("turn:trace/2026-09-29/1#entry/1");
   });
 
   it("opens an archived trace as its retained conversation", async () => {
@@ -292,38 +288,5 @@ describe("openExternal", () => {
       "_blank",
       "noopener,noreferrer",
     );
-  });
-});
-
-describe("quoteReference", () => {
-  it("builds an editable draft that keeps the source day and never sends", () => {
-    const text = buildQuoteText("workspace:notes/a.md", { day: "2026-09-28" });
-    expect(text).toContain("workspace:notes/a.md");
-    expect(text).toContain("archived workspace of 2026-09-28");
-
-    quoteReference("workspace:notes/a.md", { day: "2026-09-28" });
-    expect(useComposerDraft.getState().draft).toBe(text);
-    expect(useAppStore.getState().activeTab).toBe("chat");
-    // A quote is a draft only: no turn request left the app.
-    expect(endpoint.calls("/v2/requests", "POST")).toHaveLength(0);
-  });
-
-  it("describes the active workspace as today's", () => {
-    const text = buildQuoteText("workspace:notes/a.md", { day: ACTIVE_DAY });
-    expect(text).toContain("from today's workspace");
-  });
-
-  it("describes a home view binding", () => {
-    const text = buildQuoteText("home:top/agent/identity.md", {
-      homeView: "actual",
-    });
-    expect(text).toContain("Home, actual view");
-  });
-
-  it("preserves the embedded day when quoting workspace_archive:", () => {
-    const text = buildQuoteText("workspace_archive:2026-09-27/notes/a.md", {
-      day: ACTIVE_DAY,
-    });
-    expect(text).toContain("from the archived workspace of 2026-09-27");
   });
 });

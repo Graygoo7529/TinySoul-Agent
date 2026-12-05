@@ -208,7 +208,7 @@ export function LlmModelsPage() {
         objectId={renaming?.id ?? ""}
         existing={objects.map((item) => item.id)}
         references={renaming !== null ? modelReferences(tasks, renaming.id) : []}
-        referenceNote="Task chains referencing this model — an apply with stale references is rejected:"
+        referenceNote={t("settings.renameModelReferenceNote")}
         open={renaming !== null}
         onClose={() => setRenaming(null)}
         onRename={(newId, updateReferences) => {

@@ -49,6 +49,8 @@
   --jt-punct: #a0a8b6;
   --jt-peek: #98a2b3;
   --code-bg: #f0f2f5;
+  --code-block-bg: #f3f5f9;
+  --code-block-border: #dde3ec;
   /* aurora accent: calm deep indigo→blue gradient (no violet), white-text
      safe; shared by bubbles, logo, primary actions */
   --accent-grad: linear-gradient(135deg, #4f46e5, #2563eb);
@@ -139,6 +141,8 @@
   --jt-punct: #4a5261;
   --jt-peek: #525b69;
   --code-bg: #1d2129;
+  --code-block-bg: #0e141f;
+  --code-block-border: #242d3d;
   --accent-grad: linear-gradient(135deg, #4f46e5, #2563eb);
   --hue-violet: #a78bfa;
   --domain-core: var(--accent);
@@ -351,8 +355,10 @@ body {
    last line (like a real terminal cursor) — it takes no line of its own,
    so the typing card and the settled card share the same bottom spacing;
    during the settle beat it dims out where the text ended */
-.answer-streaming .md-body > :last-child::after,
-.answer-settling .md-body > :last-child::after {
+.answer-streaming .md-body > :not(.md-code-wrap):last-child::after,
+.answer-settling .md-body > :not(.md-code-wrap):last-child::after,
+.answer-streaming .md-body > .md-code-wrap:last-child pre > code::after,
+.answer-settling .md-body > .md-code-wrap:last-child pre > code::after {
   content: "";
   display: inline-block;
   width: 8px;
@@ -363,12 +369,14 @@ body {
   background: var(--term-green);
   box-shadow: 0 0 8px rgba(52, 211, 153, 0.55);
 }
-.answer-streaming .md-body > :last-child::after {
+.answer-streaming .md-body > :not(.md-code-wrap):last-child::after,
+.answer-streaming .md-body > .md-code-wrap:last-child pre > code::after {
   animation:
     caret-blink 1.06s step-end infinite,
     caret-flicker 3.7s linear infinite;
 }
-.answer-settling .md-body > :last-child::after {
+.answer-settling .md-body > :not(.md-code-wrap):last-child::after,
+.answer-settling .md-body > .md-code-wrap:last-child pre > code::after {
   animation: caret-out 0.32s ease forwards;
 }
 @keyframes caret-flicker {
@@ -460,6 +468,8 @@ body {
   border-radius: 6px;
   border: 1px solid color-mix(in srgb, var(--line-strong) 55%, transparent);
   padding: 20px 24px;
+  --code-block-bg: #f8fafd;
+  --code-block-border: #dce2eb;
   --etch: color-mix(in srgb, var(--term-green) 24%, var(--line-strong));
   --frame: color-mix(in srgb, var(--line-strong) 34%, transparent);
   background:
@@ -610,6 +620,8 @@ body {
    strong top-lip shade, faint bottom edge light); the terminal overlay is
    identical in both themes — it is a screen, not a surface */
 .dark .answer-card {
+  --code-block-bg: #0f1520;
+  --code-block-border: #232c3b;
   --etch: color-mix(in srgb, var(--term-green) 18%, var(--line-strong));
   --frame: color-mix(in srgb, var(--line-strong) 36%, transparent);
   background:
@@ -637,7 +649,7 @@ body {
 
 /* inside the recessed answer card, code chips and table headers sit on the
    elevated surface so they stay readable against the sunken ground */
-.answer-card .md-body pre,
+.answer-card .md-body pre:not(.md-code-pre),
 .answer-card .md-body th {
   background: var(--bg-elev);
 }
@@ -653,6 +665,8 @@ body {
 .answer-card .md-body strong,
 .answer-card .md-body a,
 .answer-card .md-body blockquote,
+.answer-card .md-body .md-code-wrap,
+.answer-card .md-body .md-code-lang,
 .answer-card .md-body pre,
 .answer-card .md-body pre code,
 .answer-card .md-body :not(pre) > code {
@@ -674,9 +688,14 @@ body {
   border-left-color: rgba(52, 211, 153, 0.35);
   color: rgba(204, 217, 209, 0.72);
 }
-.answer-streaming .md-body pre {
+.answer-streaming .md-body .md-code-wrap,
+.answer-streaming .md-body pre:not(.md-code-pre) {
   background: rgba(0, 0, 0, 0.35);
   border-color: rgba(52, 211, 153, 0.18);
+  box-shadow: none;
+}
+.answer-streaming .md-body .md-code-lang {
+  color: rgba(52, 211, 153, 0.65);
 }
 .answer-streaming .md-body pre code {
   color: var(--term-fg);
@@ -942,7 +961,10 @@ input[type="range"].range-unset::-moz-range-thumb {
 }
 .md-compact ul, .md-compact ol { margin: 0.3em 0; padding-left: 1.3em; }
 .md-compact li { margin: 0.1em 0; }
-.md-compact pre { margin: 0.35em 0; }
+.md-compact pre:not(.md-code-pre) { margin: 0.35em 0; }
+.md-compact .md-code-wrap { margin: 0.4em 0; border-radius: 8px; }
+.md-compact .md-code-head { padding: 4px 6px 0 10px; }
+.md-compact pre.md-code-pre { padding: 3px 10px 9px; }
 .md-compact table { margin: 0.35em 0; }
 .md-compact blockquote { margin: 0.3em 0; }
 
@@ -969,13 +991,18 @@ input[type="range"].range-unset::-moz-range-thumb {
 .md-inline .md-body ul,
 .md-inline .md-body ol,
 .md-inline .md-body li,
+.md-inline .md-body .md-code-wrap,
 .md-inline .md-body pre {
   display: inline;
   margin: 0;
   padding: 0;
   border: 0;
   background: none;
+  box-shadow: none;
   font-size: inherit;
+}
+.md-inline .md-body .md-code-head {
+  display: none;
 }
 .md-inline .md-body h1,
 .md-inline .md-body h2,
@@ -1437,6 +1464,15 @@ pre.cb-frame-source {
   max-width: 100%;
   height: auto;
 }
+/* TikZ compiles black ink strokes & colored LaTeX accents by default; a warm
+   porcelain inner canvas preserves full color fidelity and legibility in dark mode. */
+.dark .cb-tikz {
+  margin: 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(248, 250, 252, 0.95);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
 .cb-math {
   padding: 14px 16px;
   display: flex;
@@ -1444,43 +1480,68 @@ pre.cb-frame-source {
   overflow-x: auto;
 }
 
-/* Framed code/json blocks: the border carries the block identity, the body
-   stays on the surface color instead of a contrasting fill. */
+/* Framed code/json blocks: DeskTodo-inspired calm micro-crystal slate with a
+   borderless whisper header and unobtrusive hover/focus copy action. */
 .md-code-wrap {
   position: relative;
-  margin: 0.6em 0;
-  border: 1px solid var(--line);
-  border-radius: 9px;
+  margin: 0.65em 0;
+  border: 1px solid var(--code-block-border);
+  border-radius: 10px;
+  background: var(--code-block-bg);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
   overflow: hidden;
+}
+.dark .md-code-wrap {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.035),
+    0 2px 8px rgba(0, 0, 0, 0.18);
 }
 .md-code-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 2px 8px 2px 10px;
-  border-bottom: 1px solid var(--line);
-  background: var(--bg-sunken);
+  padding: 6px 8px 0 13px;
+  user-select: none;
 }
 .md-code-lang {
-  font-family: ui-monospace, Consolas, monospace;
-  font-size: 10px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
   color: var(--fg-faint);
-  min-height: 12px;
+  opacity: 0.85;
+  min-height: 14px;
 }
-.md-code-copy { flex-shrink: 0; }
-.md-code-wrap pre {
+.md-code-copy {
+  flex-shrink: 0;
+  height: 22px;
+  border-radius: 6px;
+  padding: 0 7px;
+  font-size: 11px;
+  opacity: 0.62;
+  transition:
+    opacity 150ms var(--ease-calm),
+    color 150ms var(--ease-calm),
+    background-color 150ms var(--ease-calm);
+}
+.md-code-wrap:hover .md-code-copy,
+.md-code-copy:focus-visible {
+  opacity: 1;
+}
+pre.md-code-pre {
   margin: 0;
   border: 0;
   border-radius: 0;
   background: transparent;
-  padding: 10px 12px;
+  padding: 5px 13px 12px;
+  overflow-x: auto;
 }
 /* JSON rich view inside the same frame; the tree loses its own card chrome. */
 .md-json-view .json-tree {
   border: 0;
   background: transparent;
-  padding: 6px 8px;
+  padding: 4px 10px 10px;
   font-size: 11.5px;
 }
 
@@ -1955,6 +2016,8 @@ html[data-ui-style="luminous"] .composer-input::placeholder {
   font-size: 13px;
 }
 html[data-ui-style="luminous"] .answer-card {
+  --code-block-bg: #f3f5f9;
+  --code-block-border: #dfe5ee;
   border-radius: 14px;
   border-color: color-mix(in srgb, var(--accent) 14%, var(--line));
   background: linear-gradient(180deg, #ffffff 0%, #fafbff 100%);
@@ -1964,9 +2027,14 @@ html[data-ui-style="luminous"] .answer-card {
     border-color 0.45s var(--ease-calm);
 }
 html[data-ui-style="luminous"].dark .answer-card {
+  --code-block-bg: #0d121b;
+  --code-block-border: #252f40;
   border-color: color-mix(in srgb, var(--accent) 18%, var(--line));
   background: linear-gradient(180deg, #19202e 0%, #141923 100%);
   box-shadow: var(--shadow-card);
+}
+html[data-ui-style="luminous"] .md-code-wrap {
+  border-radius: 11px;
 }
 html[data-ui-style="luminous"] .answer-card::after {
   opacity: 0 !important;
@@ -2006,7 +2074,7 @@ html[data-ui-style="luminous"] .answer-card.answer-settling::before {
   transform: none;
   animation: none;
 }
-html[data-ui-style="luminous"] .answer-card .md-body pre,
+html[data-ui-style="luminous"] .answer-card .md-body pre:not(.md-code-pre),
 html[data-ui-style="luminous"] .answer-card .md-body th,
 html[data-ui-style="luminous"] .answer-card .md-body :not(pre) > code {
   background: var(--code-bg);
@@ -2024,7 +2092,14 @@ html[data-ui-style="luminous"] .answer-streaming .md-body blockquote {
   border-left-color: var(--line-strong);
   color: var(--fg-muted);
 }
-html[data-ui-style="luminous"] .answer-streaming .md-body pre {
+html[data-ui-style="luminous"] .answer-streaming .md-body .md-code-wrap {
+  background: var(--code-block-bg);
+  border-color: var(--code-block-border);
+}
+html[data-ui-style="luminous"] .answer-streaming .md-body .md-code-lang {
+  color: var(--fg-faint);
+}
+html[data-ui-style="luminous"] .answer-streaming .md-body pre:not(.md-code-pre) {
   background: var(--code-bg);
   border-color: var(--line);
 }
@@ -2038,28 +2113,39 @@ html[data-ui-style="luminous"] .answer-streaming .md-body :not(pre) > code {
 html[data-ui-style="luminous"].dark .answer-streaming .md-body :not(pre) > code {
   color: var(--accent);
 }
-html[data-ui-style="luminous"] .answer-streaming .md-body > :last-child::after,
-html[data-ui-style="luminous"] .answer-settling .md-body > :last-child::after {
+html[data-ui-style="luminous"] .answer-streaming .md-body > :not(.md-code-wrap):last-child::after,
+html[data-ui-style="luminous"] .answer-settling .md-body > :not(.md-code-wrap):last-child::after,
+html[data-ui-style="luminous"] .answer-streaming .md-body > .md-code-wrap:last-child pre > code::after,
+html[data-ui-style="luminous"] .answer-settling .md-body > .md-code-wrap:last-child pre > code::after {
   width: 2.5px;
   height: 1.02em;
   border-radius: 999px;
   background: linear-gradient(180deg, var(--accent), var(--info));
   box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 55%, transparent);
 }
-html[data-ui-style="luminous"] .answer-streaming .md-body > :last-child::after {
+html[data-ui-style="luminous"] .answer-streaming .md-body > :not(.md-code-wrap):last-child::after,
+html[data-ui-style="luminous"] .answer-streaming .md-body > .md-code-wrap:last-child pre > code::after {
   animation: caret-blink 1s ease-in-out infinite;
 }
 
 /* ---- MINIMAL component style ---- */
 html[data-ui-style="minimal"] {
   --shadow-card: none;
+  --code-block-bg: var(--code-bg);
+  --code-block-border: var(--line);
   --focus-glow: 0 0 0 2px var(--accent-soft);
   --selection-glow: 0 0 0 1px var(--accent);
 }
 html[data-ui-style="minimal"].dark {
   --shadow-card: none;
+  --code-block-bg: var(--code-bg);
+  --code-block-border: var(--line);
   --focus-glow: 0 0 0 2px var(--accent-soft);
   --selection-glow: 0 0 0 1px var(--accent);
+}
+html[data-ui-style="minimal"] .md-code-wrap {
+  border-radius: 7px;
+  box-shadow: none;
 }
 html[data-ui-style="minimal"] .seg-pill {
   box-shadow: none;
@@ -2097,6 +2183,8 @@ html[data-ui-style="minimal"] .composer-input::placeholder {
 }
 html[data-ui-style="minimal"] .answer-card,
 html[data-ui-style="minimal"].dark .answer-card {
+  --code-block-bg: var(--code-bg);
+  --code-block-border: var(--line);
   overflow: visible;
   border-radius: 0;
   border-color: transparent;
@@ -2137,7 +2225,7 @@ html[data-ui-style="minimal"] .answer-card.answer-settling::before {
   animation: none;
   opacity: 1;
 }
-html[data-ui-style="minimal"] .answer-card .md-body pre,
+html[data-ui-style="minimal"] .answer-card .md-body pre:not(.md-code-pre),
 html[data-ui-style="minimal"] .answer-card .md-body th,
 html[data-ui-style="minimal"] .answer-card .md-body :not(pre) > code {
   background: var(--code-bg);
@@ -2146,6 +2234,8 @@ html[data-ui-style="minimal"] .answer-card .md-body,
 html[data-ui-style="minimal"] .answer-card .md-body strong,
 html[data-ui-style="minimal"] .answer-card .md-body a,
 html[data-ui-style="minimal"] .answer-card .md-body blockquote,
+html[data-ui-style="minimal"] .answer-card .md-body .md-code-wrap,
+html[data-ui-style="minimal"] .answer-card .md-body .md-code-lang,
 html[data-ui-style="minimal"] .answer-card .md-body pre,
 html[data-ui-style="minimal"] .answer-card .md-body pre code,
 html[data-ui-style="minimal"] .answer-card .md-body :not(pre) > code {
@@ -2164,7 +2254,15 @@ html[data-ui-style="minimal"] .answer-streaming .md-body blockquote {
   border-left-color: var(--line-strong);
   color: var(--fg-muted);
 }
-html[data-ui-style="minimal"] .answer-streaming .md-body pre {
+html[data-ui-style="minimal"] .answer-streaming .md-body .md-code-wrap {
+  background: var(--code-block-bg);
+  border-color: var(--code-block-border);
+  box-shadow: none;
+}
+html[data-ui-style="minimal"] .answer-streaming .md-body .md-code-lang {
+  color: var(--fg-faint);
+}
+html[data-ui-style="minimal"] .answer-streaming .md-body pre:not(.md-code-pre) {
   background: var(--code-bg);
   border-color: var(--line);
 }
@@ -2178,8 +2276,10 @@ html[data-ui-style="minimal"] .answer-streaming .md-body :not(pre) > code {
 html[data-ui-style="minimal"].dark .answer-streaming .md-body :not(pre) > code {
   color: var(--accent);
 }
-html[data-ui-style="minimal"] .answer-streaming .md-body > :last-child::after,
-html[data-ui-style="minimal"] .answer-settling .md-body > :last-child::after {
+html[data-ui-style="minimal"] .answer-streaming .md-body > :not(.md-code-wrap):last-child::after,
+html[data-ui-style="minimal"] .answer-settling .md-body > :not(.md-code-wrap):last-child::after,
+html[data-ui-style="minimal"] .answer-streaming .md-body > .md-code-wrap:last-child pre > code::after,
+html[data-ui-style="minimal"] .answer-settling .md-body > .md-code-wrap:last-child pre > code::after {
   width: 1.5px;
   height: 1.05em;
   margin-left: 3px;
@@ -2187,7 +2287,8 @@ html[data-ui-style="minimal"] .answer-settling .md-body > :last-child::after {
   background: var(--accent);
   box-shadow: none;
 }
-html[data-ui-style="minimal"] .answer-streaming .md-body > :last-child::after {
+html[data-ui-style="minimal"] .answer-streaming .md-body > :not(.md-code-wrap):last-child::after,
+html[data-ui-style="minimal"] .answer-streaming .md-body > .md-code-wrap:last-child pre > code::after {
   animation: caret-blink 1s step-end infinite;
 }
 
@@ -2408,6 +2509,16 @@ html[data-ui-style="minimal"] .aurora-sheath-calm::before,
 html[data-ui-style="minimal"] .aurora-sheath-hover::before {
   display: none;
 }
+html[data-ui-style="minimal"] .agent-avatar-frame {
+  background: var(--bg-sunken);
+  border-color: var(--line);
+  box-shadow: none;
+}
+html[data-ui-style="minimal"].dark .agent-avatar-frame {
+  background: var(--bg-elev);
+  border-color: var(--line-strong);
+  box-shadow: none;
+}
 .ui-reduced-motion .aurora-sheath::before,
 .ui-reduced-motion .effort-override-sheath::before,
 html[data-reduce-motion="true"] .aurora-sheath::before,
@@ -2622,7 +2733,8 @@ html[data-reduce-motion="true"] .soul-bot-react-happy {
   .soul-bot-spark-spin,
   .soul-bot-react-happy,
   html[data-ui-style="luminous"] .answer-card.answer-streaming::before,
-  .answer-streaming .md-body > :last-child::after {
+  .answer-streaming .md-body > :not(.md-code-wrap):last-child::after,
+  .answer-streaming .md-body > .md-code-wrap:last-child pre > code::after {
     animation: none;
   }
 }

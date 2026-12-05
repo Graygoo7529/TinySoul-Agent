@@ -34,7 +34,7 @@ export function JsonCodeBlock({ parsed, source }: CodeBlockRenderProps<unknown>)
           <JsonTree value={parsed} />
         </div>
       ) : (
-        <pre>
+        <pre className="md-code-pre">
           <code className="language-json">{source}</code>
         </pre>
       )}

@@ -122,7 +122,6 @@ function pushModelCall(
           ? (target.label ?? <LocalizedText value={message("trace.modelCall")} />)
           : <LocalizedText value={message("trace.searchEvaluation")} />,
     subtitle: id,
-    copyText: id,
     render: () => (
       <ModelCallPanel epoch={epoch} turnId={turnId} day={day} target={target} />
     ),
@@ -141,7 +140,6 @@ export function pushJobDetail(
     key: `trace:job:${turnId}:${jobId}:${detailCounter}`,
     title: `Job ${jobId}`,
     subtitle: <LocalizedText value={message("trace.turnJob")} />,
-    copyText: jobId,
     render: () => (
       <JobPanel epoch={epoch} turnId={turnId} day={day} jobId={jobId} />
     ),

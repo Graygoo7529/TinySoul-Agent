@@ -12,8 +12,6 @@ import {
   resetAppStores,
   wireConnectedStores,
 } from "../../../app/testing";
-import { useAppStore } from "../../../store/appStore";
-import { useComposerDraft } from "../../chat/composer/composerDraft";
 import { AcpTab } from "./acpTab";
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
@@ -34,7 +32,6 @@ function directory(targets: JsonObject[], connections: JsonObject[]): JsonObject
 
 beforeEach(() => {
   resetAppStores();
-  useComposerDraft.setState({ draft: "" });
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
@@ -110,29 +107,5 @@ describe("AcpTab", () => {
     expect(container.textContent).toContain("busy");
     // A busy connection points at its delegation job.
     expect(container.textContent).toContain("job_9".slice(0, 8));
-  });
-
-  it("fills an editable conversation draft for a delegation, never sends", async () => {
-    endpoint.get("/v2/subagent", () =>
-      jsonResponse(
-        directory(
-          [{ agent_id: "alpha", description: "Helper agent", enabled: true }],
-          [],
-        ),
-      ),
-    );
-    await renderTab();
-    await flush();
-
-    const delegate = Array.from(container.querySelectorAll("button")).find(
-      (button) => button.textContent?.includes(t("runtime.delegate")),
-    );
-    expect(delegate).toBeDefined();
-    await act(async () => (delegate as HTMLButtonElement).click());
-
-    expect(useComposerDraft.getState().draft).toContain("alpha");
-    expect(useAppStore.getState().activeTab).toBe("chat");
-    // The draft went nowhere near the wire.
-    expect(endpoint.requests.filter((r) => r.method === "POST")).toHaveLength(0);
   });
 });

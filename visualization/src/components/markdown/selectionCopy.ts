@@ -28,6 +28,12 @@ function childrenToMarkdown(node: Node): string {
 function nodeToMarkdown(node: Node): string {
   if (node.nodeType === Node.TEXT_NODE) return node.textContent ?? "";
   if (!(node instanceof HTMLElement)) return "";
+  if (
+    node.classList.contains("md-code-head") ||
+    node.classList.contains("cb-frame-header")
+  ) {
+    return "";
+  }
 
   // KaTeX: recover the TeX source from the annotation rehype-katex keeps.
   if (node.classList.contains("katex-display") || node.classList.contains("katex")) {
@@ -54,8 +60,9 @@ function nodeToMarkdown(node: Node): string {
     case "CODE": return node.closest("pre") === null ? `\`${inner}\`` : inner;
     case "PRE": {
       const code = node.querySelector("code");
-      const language = /language-([\w-]+)/.exec(code?.className ?? "")?.[1] ?? "";
-      return `\n\n\`\`\`${language}\n${(code ?? node).textContent ?? ""}\n\`\`\`\n\n`;
+      const language = /language-([^\s]+)/.exec(code?.className ?? "")?.[1] ?? "";
+      const body = ((code ?? node).textContent ?? "").replace(/\n$/, "");
+      return `\n\n\`\`\`${language}\n${body}\n\`\`\`\n\n`;
     }
     case "BLOCKQUOTE": return `${inner.trim().split("\n").map((line) => `> ${line}`).join("\n")}\n\n`;
     case "UL": return `${listItems(node, false)}\n`;

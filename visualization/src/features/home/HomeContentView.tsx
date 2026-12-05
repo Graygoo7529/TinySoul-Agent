@@ -13,11 +13,9 @@ import { t, useI18n } from "../../i18n";
 import { useEffect, useMemo, type ReactElement } from "react";
 import {
   AlertTriangle,
-  Copy,
   FileWarning,
   Link2,
   Loader2,
-  MessageSquareQuote,
   RotateCcw,
 } from "lucide-react";
 
@@ -34,7 +32,6 @@ import { Button, IconButton } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { useConnectionStore } from "../../store/connectionStore";
 import { ChunkedMarkdown, directReferences, isReferenceItem } from "../resources/ChunkedMarkdown";
-import { copyReference, quoteReference } from "../resources/router";
 import { useOwnerPage } from "../resources/useOwnerPage";
 import { useHomePage } from "./store";
 
@@ -117,7 +114,9 @@ export function HomeContentView({
             {semanticTitle}
           </div>
           <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-fg-faint">
-            <Badge tone={view === "effective" ? "accent" : "gray"}>{view}</Badge>
+            <Badge tone={view === "effective" ? "accent" : "gray"}>
+              {view === "actual" ? t("home.actual") : t("home.effective")}
+            </Badge>
             {typeBadge !== null && <Badge tone={typeBadge.tone}>{typeBadge.label}</Badge>}
             <span className="max-w-full truncate rounded border border-line/60 bg-bg-sunken px-1 py-px font-mono" title={ref}>{ref}</span>
           </div>
@@ -133,15 +132,6 @@ export function HomeContentView({
             }
           >
             <Link2 size={15} />
-          </IconButton>
-          <IconButton label={t("resources.copyReference")} onClick={() => copyReference(ref)}>
-            <Copy size={15} />
-          </IconButton>
-          <IconButton
-            label={t("resources.quote")}
-            onClick={() => quoteReference(ref, { ref, homeView: view })}
-          >
-            <MessageSquareQuote size={15} />
           </IconButton>
         </div>
       </div>
@@ -160,11 +150,6 @@ export function HomeContentView({
             description={
               <>
                 <span className="font-mono text-[11px]">{ref}</span> {t("home.binaryHint")}</>
-            }
-            action={
-                <Button variant="outline" size="sm" onClick={() => copyReference(ref)}>
-                  <Copy size={13} />
-                  {t("resources.copyReference")}</Button>
             }
           />
         </div>

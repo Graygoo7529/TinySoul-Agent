@@ -210,7 +210,7 @@ function PresetPopover({
         </div>
       )}
 
-      <div className="max-h-[min(25rem,60vh)] space-y-1.5 overflow-y-auto px-2 pt-2 pb-2.5">
+      <div className="max-h-[min(27rem,64vh)] space-y-1 overflow-y-auto px-2 pt-2 pb-2.5">
         {presets.length === 0 ? (
           <div className="rounded-lg border border-dashed border-line px-3 py-4 text-center text-[12px] text-fg-muted">
             {t("chat.noPlans")}
@@ -266,7 +266,7 @@ function PresetPopoverRow({
 
   return (
     <div
-      className={`relative rounded-lg border px-2.5 py-2 transition-colors ${
+      className={`relative rounded-lg border px-2.5 py-1.5 transition-colors ${
         isPrimaryMatch
           ? "aurora-sheath-calm bg-bg-elev dark:bg-white/[0.03]"
           : isEffectiveActive

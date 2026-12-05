@@ -1025,5 +1025,15 @@ export const settingsMessages = {
   "settings.allowEffortOverrideHint": "Expose this task chain in the chat composer for temporary reasoning-effort overrides without altering run plans.",
   "settings.taskChainEffortDefault": "Model default ({effort})",
   "settings.taskChainEffortRemote": "Provider",
-  "settings.taskChainModelEffortLabel": "{model} baseline effort"
+  "settings.taskChainModelEffortLabel": "{model} baseline effort",
+  "settings.dedicatedProviderIdHint": "Stable identifier referenced by specialized model bindings; dots, outer whitespace and numeric-only IDs are not allowed.",
+  "settings.dedicatedModelIdHint": "Stable identifier referenced by uses; dots, outer whitespace and numeric-only IDs are not allowed.",
+  "settings.useIdHint": "Stable capability identifier selected by consumers; dots, outer whitespace and numeric-only IDs are not allowed.",
+  "settings.taskChainIdHint": "Stable task profile identifier used by framework tasks and Action routes; dots, outer whitespace and numeric-only IDs are not allowed.",
+  "settings.selectModelFirst": "Select a model first.",
+  "settings.llmProviderIdHint": "Stable identifier referenced by model provider chains; dots, outer whitespace and numeric-only IDs are not allowed.",
+  "settings.llmProvidersSourceMissingHint": "The providers include file declared by the catalog is missing or read-only; create configs/llm/providers.toml first.",
+  "settings.newProviderId": "New provider ID",
+  "settings.duplicateProviderHint": "The copy starts disabled; adjust its endpoint and credentials before enabling.",
+  "settings.renameModelReferenceNote": "Task chains referencing this model — an apply with stale references is rejected:"
 } as const;

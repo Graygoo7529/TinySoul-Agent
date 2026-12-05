@@ -189,7 +189,12 @@ export function ObjectEditorLayout({
               description={description}
               action={
                 items.length > 0 ? (
-                  <UnselectedOverview items={items} onSelect={onSelect} groupTint={groupTint} />
+                  <UnselectedOverview
+                    items={items}
+                    onSelect={onSelect}
+                    groupTint={groupTint}
+                    colorizeIds={colorizeIds}
+                  />
                 ) : undefined
               }
             />
@@ -224,10 +229,12 @@ function UnselectedOverview({
   items,
   onSelect,
   groupTint,
+  colorizeIds = false,
 }: {
   items: ObjectListItem[];
   onSelect: (id: string) => void;
   groupTint?: (group: string) => string | undefined;
+  colorizeIds?: boolean;
 }) {
   const { t } = useI18n();
   const groups: { name: string; count: number; firstId: string }[] = [];
@@ -264,6 +271,27 @@ function UnselectedOverview({
                 <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: tint }} />
               )}
               <span>{t("settings.objectGroupSummary", { group: group.name, count: group.count })}</span>
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+  if (colorizeIds) {
+    return (
+      <div className="flex max-w-md flex-wrap justify-center gap-1.5">
+        {items.slice(0, 12).map((item) => {
+          const tint = prismForId(item.id).dot;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onSelect(item.id)}
+              style={{ "--gt": tint } as CSSProperties}
+              className="obj-overview-pill inline-flex items-center gap-1.5 rounded-full border bg-bg-elev px-2.5 py-1 font-mono text-[11px] font-medium text-fg-muted transition-colors hover:text-fg dark:bg-white/[0.03]"
+            >
+              <span aria-hidden className="h-2 w-2 rounded-full" style={{ background: tint }} />
+              <span>{item.id}</span>
             </button>
           );
         })}

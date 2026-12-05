@@ -17,6 +17,7 @@ import { ArrowRight } from "lucide-react";
 import type { TurnSnapshot } from "../../../api/v2/types";
 import { Badge, StatusPill } from "../../../components/ui/Badge";
 import { CopyButton } from "../../../components/ui/CopyButton";
+import { turnKindLabel } from "../../../components/trace/labels";
 import { useAppStore } from "../../../store/appStore";
 import { useConnectionStore } from "../../../store/connectionStore";
 import { errorMessage, runtimeClients, shortTurnId, TURN_STATE_TONES } from "../model/runtimeModel";
@@ -153,7 +154,7 @@ export function OverviewStrip({
             <CopyButton text={() => read.turnId ?? ""} label={t("runtime.copyTurnId")} />
             {snapshot !== null && (
               <>
-                <Badge tone="accent">{snapshot.kind}</Badge>
+                <Badge tone="accent">{turnKindLabel(snapshot.kind)}</Badge>
                 <Badge tone={TURN_STATE_TONES[snapshot.state] ?? "gray"}>
                   {tStatus(snapshot.state)}
                 </Badge>

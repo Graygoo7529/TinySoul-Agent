@@ -1,6 +1,6 @@
-# 代码块渲染器（Mermaid / TikZJax）
+# 代码块与富渲染器体系（CodeBlockRegistry / Mermaid / TikZJax）
 
-> 建立：2026-09-29。本文记录计划 §21.1 中 CodeBlockRegistry 两个复杂渲染器的技术验证结论与最小真实实现（F0 / W2）。组件位于 `src/components/markdown/blocks/`，是后续 CodeBlockRegistry（F6）直接复用的 renderer；本阶段不接线到 `Markdown.tsx`，不建设动态插件市场。
+`Markdown.tsx` 中的围栏代码块统一经 `src/components/markdown/` 分发：已登记的特殊语言（`mermaid` / `flowchart`、`tikz` / `tikzpicture`、`json`、`math` / `latex` / `tex`）在围栏闭合且解析通过后挂载 `src/components/markdown/blocks/` 下的专用富渲染器；流式未闭合尾部、解析回退以及所有未登记或未声明语言的普通围栏代码块统一由 `PlainCodeBlock` 渲染（保留 `c++`、`c#` 等带符号语言名，提供 `--code-block-bg` 微晶暗砚底框、无割裂线轻语语言头与源码复制按钮）。系统保持显式静态注册，不建设动态插件市场。
 
 ## 依赖与许可
 
@@ -49,10 +49,11 @@ tikzjax 运行时（`tikzjax.js`）硬绑定其所在 `document`：`getElementsB
 
 ## 共享结构
 
-- `BlockFrame`：统一的语言标签头、图/源码切换、缩放控制（0.5×–3×，作用于图视图的 CSS zoom 包裹层）、"导出 SVG"（当前渲染结果经 objectURL 下载）、失败时的"错误 + 源码 + 重试"呈现与排队态（"排队等待编译…"）。
-- `useInViewport`：视区触发 hook，两个渲染器共用。
+- `BlockFrame`：统一的语言标签头、图/源码切换、缩放控制（0.5×–3×，作用于图视图的 CSS zoom 包裹层）、"导出 SVG"（当前渲染结果经 objectURL 下载）、源码复制、失败时的"错误 + 源码 + 重试"呈现与排队态（"排队等待编译…"）。
+- `PlainCodeBlock`：普通围栏代码块、流式未闭合块与解析回退块的统一微晶底框（`.md-code-wrap`），配无底边分割线的轻语顶栏（`.md-code-head`）与一键复制按钮；划选复制 Markdown 时自动跳过顶栏装饰文本。
+- `useInViewport`：视区触发 hook，两个图表渲染器共用。
 - `tikzSlots`：TikZ 编译槽位（上限 2 并发）：可见块进入视区后先取槽再挂载 iframe，槽满排队（取消的等待者被跳过、让位给后续块）；编译收敛（成功/失败/超时）或块卸载即释放槽位，iframe 随之卸载以终止其 Worker。
-- `cb-*` className 当前只有 dev 验证页的临时样式；正式视觉归 F6。
+- 深色主题可读性：TikZ 默认输出黑墨线条与彩色标注，`.dark .cb-tikz` 在暗色外框内提供柔和暖白微晶画板衬底，保持矢量原色与公式对比度。
 
 ## 验证入口与证据
 

@@ -10,6 +10,9 @@ import { useUiPrefsStore } from "../store/uiPrefsStore";
 import { loadStoredBrowserTarget } from "./discovery";
 import presentationFixture from "../../test/fixtures/contracts/presentation-config.json";
 import { resetTurnController } from "../features/chat/turnController";
+import { ensureConfigLoaded } from "../features/settings/applyController";
+import { useConfigDraftStore } from "../features/settings/draft/store";
+import { useRuntimeEffortStore } from "../features/settings/models/reasoningEffortModel";
 import {
   connect,
   autoConnect,
@@ -588,5 +591,68 @@ describe("disconnect and restart", () => {
     expect(
       useAppStore.getState().toasts.some((toast) => toast.kind === "error"),
     ).toBe(true);
+  });
+
+  it("clears config drafts on disconnect and refreshes config + live efforts on generation change", async () => {
+    const { endpoint } = await connectIdle();
+    const emptyConfig = (genId: string) => ({
+      view: "active",
+      generation_id: genId,
+      pending_reload: false,
+      activity: { can_write: true, can_reload: true, reason: "" },
+      sources: [{ id: "project:configs/llm.toml", kind: "project", path: "configs/llm.toml", writable: true }],
+      fields: {},
+      runtime: {
+        generation_id: genId,
+        llm: {
+          reasoning_effort_control: true,
+          reasoning_effort_choices: { "gemini-neon": ["low", "high"] },
+          reasoning_effort_overrides: {},
+        },
+      },
+    });
+    endpoint.get("/v2/config", (req) => {
+      const view = new URL(req.url).searchParams.get("view") ?? "saved";
+      const genId = selectGenerationId(useConnectionStore.getState()) ?? "generation_1";
+      return jsonResponse({ ...emptyConfig(genId), view });
+    });
+    endpoint.get("/v2/config/catalog", () =>
+      jsonResponse({ schema_version: 1, fields: [], collections: [], adapters: [] }),
+    );
+    endpoint.get("/v2/config/presets", () => jsonResponse({ presets: [] }));
+
+    const clients = useConnectionStore.getState().clients!;
+    ensureConfigLoaded(clients);
+    await vi.waitFor(() => {
+      expect(useConfigDraftStore.getState().loadPhase).toBe("ready");
+    });
+    expect(useRuntimeEffortStore.getState().generationId).toBe("generation_1");
+
+    // Stage a local draft while SettingsPage is unmounted.
+    useConfigDraftStore.getState().setValue("project:configs/llm.toml", "llm.demo", "v1");
+    expect(Object.keys(useConfigDraftStore.getState().drafts)).toHaveLength(1);
+
+    // Generation switch updates runtime effort immediately and refreshes config snapshots.
+    const nextStatus = makeStatus({ generationId: "generation_2" });
+    nextStatus.runtime.llm = {
+      reasoning_effort_control: true,
+      reasoning_effort_choices: { "gemini-neon": ["minimal", "high"] },
+      reasoning_effort_overrides: { "frame-phase2": { "gemini-neon": "high" } },
+    };
+    endpoint.post("/v2/restart", () => jsonResponse({ accepted: true }));
+    endpoint.on("GET", "/v2/status", () => jsonResponse(nextStatus));
+    endpoint.clear();
+
+    await restartBackend();
+    expect(useRuntimeEffortStore.getState().generationId).toBe("generation_2");
+    await vi.waitFor(() => {
+      expect(endpoint.calls("/v2/config/presets").length).toBeGreaterThanOrEqual(1);
+    });
+    expect(useConfigDraftStore.getState().active?.generation_id).toBe("generation_2");
+
+    // Explicit disconnect wipes unapplied drafts so another backend never inherits them.
+    disconnect();
+    expect(Object.keys(useConfigDraftStore.getState().drafts)).toHaveLength(0);
+    expect(useRuntimeEffortStore.getState().generationId).toBeNull();
   });
 });

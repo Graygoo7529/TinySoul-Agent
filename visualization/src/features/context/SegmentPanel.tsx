@@ -460,29 +460,29 @@ function RootRefs({
 }
 
 function SegmentDetails({ segment }: { segment: SegmentView }): ReactElement {
-  useI18n();
+  const { t } = useI18n();
   return (
     <Collapsible title={t("common.details")} tone="sunken">
       <DetailGrid
         facts={[
-          ["segment id", segment.id],
-          ["owner", segment.owner],
-          ["slot", slotLabel(segment.slot)],
-          ["shape", shapeLabel(segment.shape)],
-          ["order", String(segment.order)],
-          ["usage", usageLine(segment)],
+          [t("context.detail.segmentId"), segment.id],
+          [t("context.detail.owner"), segment.owner],
+          [t("context.detail.slot"), slotLabel(segment.slot)],
+          [t("context.detail.shape"), shapeLabel(segment.shape)],
+          [t("context.detail.order"), String(segment.order)],
+          [t("context.detail.usage"), usageLine(segment)],
           [
-            "capabilities",
+            t("context.detail.capabilities"),
             segment.capabilities.length > 0
               ? segment.capabilities.join(", ")
-              : "read only",
+              : t("context.detail.readOnly"),
           ],
           [
-            "root refs",
+            t("context.detail.rootRefs"),
             segment.root_refs.length > 0 ? segment.root_refs.join(", ") : t("common.none"),
           ],
           [
-            "protected refs",
+            t("context.detail.protectedRefs"),
             segment.protected_refs.length > 0
               ? segment.protected_refs.join(", ")
               : t("common.none"),
