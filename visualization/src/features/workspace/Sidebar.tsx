@@ -1,35 +1,33 @@
 import { t, useI18n, message } from "../../i18n";
 /**
- * Workspace page sidebar (plan §10/P06): the day selector (active writable,
- * archived read-only), the manifest-driven directory tree with tags, filter
- * and drafts, the Files/Trash tabs and drag-in upload (the blob write route
- * exists, so dropping files is a real capability). Search reads the active
- * Workspace only — opening it from an archived day switches back with an
- * explicit note.
+ * Workspace directory & trash sidebar (plan §10/P06).
+ *
+ * Uses the `w-68` (`272px`) architectural sidebar bezel shared with Home &
+ * Memory, supports folder-targeted external file drops, and provides 5px-threshold
+ * pointer drag-to-move for moving files and folders across directories (or back
+ * to the workspace root).
  */
 
 import {
+  useEffect,
   useMemo,
   useRef,
   useState,
-  type DragEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactElement,
 } from "react";
+import { createPortal } from "react-dom";
 import {
   ChevronDown,
   ChevronRight,
   File as FileIcon,
-  FilePlus2,
   Folder as FolderIcon,
-  FolderPlus,
   Loader2,
   RotateCcw,
-  Search,
   Trash2,
   Upload,
 } from "lucide-react";
 
-import type { DayEntry } from "../../api/v2/session";
 import type {
   WorkspaceManifest,
   WorkspaceTrashItem,
@@ -39,13 +37,11 @@ import { nextContinuation } from "../../api/v2/pagination";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { SkeletonRows } from "../../components/ui/Skeleton";
 import { Badge } from "../../components/ui/Badge";
-import { Button, IconButton } from "../../components/ui/Button";
-import { Tabs } from "../../components/ui/Tabs";
+import { Button } from "../../components/ui/Button";
 import { useAppStore } from "../../store/appStore";
 import { useConnectionStore } from "../../store/connectionStore";
 import { formatDateTime, formatSize } from "../../utils/format";
 import { usePagedSequence } from "../history/usePagedSequence";
-import { PathInputModal } from "./modals";
 import type { WorkspaceMutations } from "./mutations";
 import { useWorkspacePage } from "./store";
 import {
@@ -55,36 +51,88 @@ import {
   type WorkspaceTreeNode,
 } from "./tree";
 
+const DRAG_THRESHOLD_PX = 5;
+
+/**
+ * Validate moving `sourcePath` (`file` or `directory`) into `targetDir` (`""` = root).
+ * Returns the normalized destination path, or `null` when the move is a no-op or
+ * attempts to move a directory into itself / its own descendant.
+ */
+export function resolveWorkspaceMoveTarget(
+  sourcePath: string,
+  sourceKind: "file" | "directory",
+  targetDir: string,
+): string | null {
+  const baseName = sourcePath.split("/").pop() ?? sourcePath;
+  const nextPath = targetDir === "" ? baseName : `${targetDir}/${baseName}`;
+  if (nextPath === sourcePath) return null;
+  if (
+    sourceKind === "directory" &&
+    (targetDir === sourcePath || targetDir.startsWith(`${sourcePath}/`))
+  ) {
+    return null;
+  }
+  return nextPath;
+}
+
+interface ActivePointerDrag {
+  sourcePath: string;
+  sourceName: string;
+  sourceKind: "file" | "directory";
+  startX: number;
+  startY: number;
+  x: number;
+  y: number;
+  started: boolean;
+  hoverDir: string | null;
+}
+
+function findDropDirAtPoint(
+  clientX: number,
+  clientY: number,
+  fallbackTarget: EventTarget | null,
+): string | null {
+  const hitElement =
+    typeof document !== "undefined" && typeof document.elementFromPoint === "function"
+      ? document.elementFromPoint(clientX, clientY)
+      : null;
+  const candidate =
+    hitElement instanceof HTMLElement
+      ? hitElement
+      : fallbackTarget instanceof HTMLElement
+        ? fallbackTarget
+        : null;
+  if (candidate === null) return null;
+  const dirEl = candidate.closest<HTMLElement>("[data-ws-drop-dir]");
+  return dirEl !== null ? (dirEl.dataset.wsDropDir ?? "") : null;
+}
+
 export function Sidebar({
   epoch,
-  days,
   viewDay,
   activeDay,
   manifest,
   manifestLoading,
   mutations,
+  externalDropDir,
 }: {
   epoch: number;
-  /** Day directory first page; null while unavailable. */
-  days: DayEntry[] | null;
   viewDay: string | null;
   activeDay: string | null;
   manifest: { day: string; records: WorkspaceManifest["resources"] } | null;
   manifestLoading: boolean;
   mutations: WorkspaceMutations;
+  externalDropDir: string | null;
 }): ReactElement {
   useI18n();
   const isActive = viewDay === null || viewDay === activeDay;
   const apiDay = isActive ? null : viewDay;
   const panel = useWorkspacePage((s) => s.panel);
-  const setPanel = useWorkspacePage((s) => s.setPanel);
-  const setDay = useWorkspacePage((s) => s.setDay);
-  const setSearchOpen = useWorkspacePage((s) => s.setSearchOpen);
   const drafts = useWorkspacePage((s) => s.drafts);
   const [filter, setFilter] = useState("");
-  const [createModal, setCreateModal] = useState<"file" | "folder" | null>(null);
-  const [dropActive, setDropActive] = useState(false);
-  const uploadInputRef = useRef<HTMLInputElement | null>(null);
+  const [drag, setDrag] = useState<ActivePointerDrag | null>(null);
+  const dragRef = useRef<ActivePointerDrag | null>(null);
+  const suppressNextClickRef = useRef(false);
 
   const dirtyLinks = useMemo(() => {
     const prefix = `${apiDay ?? ""}|`;
@@ -100,130 +148,187 @@ export function Sidebar({
     [manifest, filter],
   );
 
-  const openSearch = () => {
-    if (!isActive) {
-      setDay(null);
-      setSearchOpen(true);
-      useAppStore
-        .getState()
-        .pushToast(
-          "info",
-          message("workspace.searchActive"),
-        );
-      return;
-    }
-    setSearchOpen(true);
+  // Pointer drag lifecycle for internal file/folder move.
+  useEffect(() => {
+    if (drag === null) return;
+
+    const onPointerMove = (event: PointerEvent) => {
+      const current = dragRef.current;
+      if (current === null) return;
+      const dist = Math.hypot(
+        event.clientX - current.startX,
+        event.clientY - current.startY,
+      );
+      if (!current.started && dist < DRAG_THRESHOLD_PX) return;
+
+      const rawDir = findDropDirAtPoint(
+        event.clientX,
+        event.clientY,
+        event.target,
+      );
+      const validDir =
+        rawDir !== null &&
+        resolveWorkspaceMoveTarget(
+          current.sourcePath,
+          current.sourceKind,
+          rawDir,
+        ) !== null
+          ? rawDir
+          : null;
+
+      const next: ActivePointerDrag = {
+        ...current,
+        started: true,
+        x: event.clientX,
+        y: event.clientY,
+        hoverDir: validDir,
+      };
+      dragRef.current = next;
+      setDrag(next);
+    };
+
+    const finishDrag = (commit: boolean, event?: PointerEvent) => {
+      const current = dragRef.current;
+      dragRef.current = null;
+      setDrag(null);
+      if (!current || !current.started) return;
+
+      suppressNextClickRef.current = true;
+      window.setTimeout(() => {
+        suppressNextClickRef.current = false;
+      }, 60);
+
+      if (!commit) return;
+      const rawDir =
+        event !== undefined
+          ? (findDropDirAtPoint(event.clientX, event.clientY, event.target) ??
+            current.hoverDir)
+          : current.hoverDir;
+      if (rawDir === null) return;
+      const destination = resolveWorkspaceMoveTarget(
+        current.sourcePath,
+        current.sourceKind,
+        rawDir,
+      );
+      if (destination === null) return;
+
+      const sourceRef = `workspace:${current.sourcePath}`;
+      void mutations.move(sourceRef, destination).then((moved) => {
+        if (moved === null) return;
+        const selected = useWorkspacePage.getState().ref;
+        if (selected === sourceRef) {
+          useWorkspacePage.getState().select(`workspace:${moved}`);
+        } else if (
+          current.sourceKind === "directory" &&
+          selected !== null &&
+          selected.startsWith(`${sourceRef}/`)
+        ) {
+          const suffix = selected.slice(sourceRef.length);
+          useWorkspacePage.getState().select(`workspace:${moved}${suffix}`);
+        }
+      });
+    };
+
+    const onPointerUp = (event: PointerEvent) => finishDrag(true, event);
+    const onPointerCancel = () => finishDrag(false);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        finishDrag(false);
+      }
+    };
+
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+    window.addEventListener("pointercancel", onPointerCancel);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+      window.removeEventListener("pointercancel", onPointerCancel);
+      window.removeEventListener("keydown", onKeyDown, true);
+    };
+  }, [drag !== null, mutations]);
+
+  const beginNodeDrag = (
+    node: WorkspaceTreeNode,
+    event: ReactPointerEvent<HTMLElement>,
+  ) => {
+    if (!isActive || mutations.busy || event.button !== 0) return;
+    // Only explicit manifest resources (or real directories) can be moved;
+    // implicit parent prefixes without a directory record still move via move API
+    // if backed on disk, which Workspace owner supports for any existing dir!
+    const initial: ActivePointerDrag = {
+      sourcePath: node.path,
+      sourceName: node.name,
+      sourceKind: node.kind,
+      startX: event.clientX,
+      startY: event.clientY,
+      x: event.clientX,
+      y: event.clientY,
+      started: false,
+      hoverDir: null,
+    };
+    dragRef.current = initial;
+    setDrag(initial);
   };
 
-  const onDrop = (event: DragEvent, targetDir: string): void => {
-    event.preventDefault();
-    event.stopPropagation();
-    setDropActive(false);
-    if (!isActive) return;
-    const files = [...event.dataTransfer.files];
-    if (files.length > 0) void mutations.upload(files, targetDir);
-  };
-  const onDragOver = (event: DragEvent): void => {
-    if (!isActive) return;
-    event.preventDefault();
-    setDropActive(true);
-  };
+  const activeDropDir =
+    externalDropDir ?? (drag?.started ? drag.hoverDir : null);
+
+  const portalRoot =
+    typeof document !== "undefined" ? document.getElementById("root") : null;
+
+  const dragGhost =
+    drag?.started === true ? (
+      <div
+        aria-hidden="true"
+        style={{
+          position: "fixed",
+          left: drag.x + 12,
+          top: drag.y + 12,
+        }}
+        className="glass-elev shadow-pop pointer-events-none z-(--z-toast) flex items-center gap-1.5 rounded-lg border border-line-strong px-2.5 py-1 text-[12px] text-fg"
+      >
+        {drag.sourceKind === "directory" ? (
+          <FolderIcon size={12.5} className="shrink-0 text-domain-workspace" />
+        ) : (
+          <FileIcon size={12.5} className="shrink-0 text-accent" />
+        )}
+        <span className="max-w-[180px] truncate font-medium">
+          {drag.sourceName}
+        </span>
+        {drag.hoverDir !== null && (
+          <span className="font-mono text-[11px] text-accent">
+            →{" "}
+            {drag.hoverDir === "" ? t("workspace.rootDir") : drag.hoverDir}
+          </span>
+        )}
+      </div>
+    ) : null;
 
   return (
     <aside
-      className={`flex h-full w-64 shrink-0 flex-col border-r border-line bg-bg-elev/40 ${
-        dropActive ? "ring-2 ring-inset ring-accent" : ""
+      data-ws-drop-dir=""
+      className={`flex h-full w-68 shrink-0 flex-col border-r border-line bg-bg-sidebar transition-shadow ${
+        activeDropDir === "" ? "ring-2 ring-inset ring-accent/55" : ""
       }`}
-      onDragOver={onDragOver}
-      onDragLeave={() => setDropActive(false)}
-      onDrop={(event) => onDrop(event, "")}
     >
-      <div className="space-y-2 border-b border-line px-3 py-2.5">
-        <div className="flex items-center gap-2">
-          <select
-            value={viewDay ?? ""}
-            onChange={(event) =>
-              setDay(event.target.value === "" ? null : event.target.value)
-            }
-            aria-label={t("workspace.workspaceDay")}
-            className="h-7 min-w-0 flex-1 rounded-lg border border-line bg-bg-elev px-2 text-[12px] outline-none focus:border-accent"
-          >
-            {days === null && <option value="">{t("workspace.activeWorkspace")}</option>}
-            {days?.map((entry) => (
-              <option key={entry.day} value={entry.active ? "" : entry.day}>
-                {entry.active ? t("workspace.activeDay", { day: entry.day }) : t("workspace.archivedDay", { day: entry.day })}
-              </option>
-            ))}
-            {days !== null &&
-              viewDay !== null &&
-              !days.some((entry) => entry.day === viewDay) && (
-                <option value={viewDay}>{viewDay} {t("memory.archived")}</option>
-              )}
-          </select>
-          <IconButton label={t("workspace.search")} onClick={openSearch}>
-            <Search size={15} />
-          </IconButton>
-        </div>
-        <Tabs
-          items={[
-            { value: "files", label: t("workspace.filesTab") },
-            { value: "trash", label: t("workspace.trashTab") },
-          ]}
-          value={panel}
-          onChange={setPanel}
-        />
-      </div>
-
       {panel === "files" ? (
         <>
-          <div className="flex items-center gap-1.5 border-b border-line px-3 py-2">
+          <div className="border-b border-line px-3 py-2">
             <input
               value={filter}
               onChange={(event) => setFilter(event.target.value)}
               placeholder={t("workspace.filter")}
               aria-label={t("workspace.filterFiles")}
-              className="h-6.5 min-w-0 flex-1 rounded-md border border-line bg-bg-elev px-2 text-[12px] outline-none focus:border-accent"
+              className="h-7 w-full rounded-lg border border-line bg-bg px-2.5 text-[12px] outline-none focus:border-accent"
             />
-            {isActive && (
-              <>
-                <IconButton
-                  label={t("workspace.newFile")}
-                  className="h-6.5 w-6.5"
-                  onClick={() => setCreateModal("file")}
-                >
-                  <FilePlus2 size={13} />
-                </IconButton>
-                <IconButton
-                  label={t("workspace.newFolder")}
-                  className="h-6.5 w-6.5"
-                  onClick={() => setCreateModal("folder")}
-                >
-                  <FolderPlus size={13} />
-                </IconButton>
-                <IconButton
-                  label={t("workspace.upload")}
-                  className="h-6.5 w-6.5"
-                  onClick={() => uploadInputRef.current?.click()}
-                >
-                  <Upload size={13} />
-                </IconButton>
-                {/* Click and drop share the same upload path (root target). */}
-                <input
-                  ref={uploadInputRef}
-                  type="file"
-                  multiple
-                  aria-hidden="true"
-                  className="hidden"
-                  onChange={(event) => {
-                    const files = [...(event.target.files ?? [])];
-                    event.target.value = "";
-                    if (files.length > 0) void mutations.upload(files, "");
-                  }}
-                />
-              </>
-            )}
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-1.5 py-1.5">
+          <div
+            data-ws-drop-dir=""
+            className="min-h-0 flex-1 overflow-y-auto px-1.5 py-1.5 select-none"
+          >
             {manifestLoading ? (
               <div role="status">
                 <span className="sr-only">{t("workspace.loadingManifest")}</span>
@@ -231,7 +336,9 @@ export function Sidebar({
               </div>
             ) : tree.length === 0 ? (
               <EmptyState
-                title={filter === "" ? t("workspace.noFiles") : t("memory.matches")}
+                title={
+                  filter === "" ? t("workspace.noFiles") : t("memory.matches")
+                }
                 description={
                   filter === "" && isActive
                     ? t("workspace.createHint")
@@ -243,52 +350,34 @@ export function Sidebar({
                 nodes={tree}
                 depth={0}
                 dirtyLinks={dirtyLinks}
-                onDrop={onDrop}
-                onDragOver={onDragOver}
+                draggingPath={drag?.started ? drag.sourcePath : null}
+                highlightedDir={activeDropDir}
+                suppressClickRef={suppressNextClickRef}
+                onPointerDownNode={beginNodeDrag}
               />
             )}
           </div>
           {isActive && (
             <div className="border-t border-line px-3 py-1.5 text-[10.5px] text-fg-faint">
               <Upload size={10} className="mr-1 inline" />
-              {t("workspace.dropFilesUploadExistingNamesRefused")}</div>
+              {t("workspace.dropFilesUploadExistingNamesRefused")}
+            </div>
           )}
         </>
       ) : (
-        <TrashPanel epoch={epoch} apiDay={apiDay} isActive={isActive} mutations={mutations} />
+        <TrashPanel
+          epoch={epoch}
+          apiDay={apiDay}
+          isActive={isActive}
+          mutations={mutations}
+        />
       )}
 
-      {createModal === "file" && (
-        <PathInputModal
-          title={t("workspace.newFile")}
-          label={t("workspace.pathEGNotesTodoMd")}
-          submitLabel={t("workspace.createFile")}
-          busy={mutations.busy}
-          onSubmit={(path) => {
-            void mutations.createFile(path).then((created) => {
-              if (created !== null) {
-                setCreateModal(null);
-                useWorkspacePage.getState().select(`workspace:${created}`);
-              }
-            });
-          }}
-          onClose={() => setCreateModal(null)}
-        />
-      )}
-      {createModal === "folder" && (
-        <PathInputModal
-          title={t("workspace.newFolder")}
-          label={t("workspace.pathEGNotesAssets")}
-          submitLabel={t("workspace.createFolder")}
-          busy={mutations.busy}
-          onSubmit={(path) => {
-            void mutations.createDirectory(path).then((created) => {
-              if (created !== null) setCreateModal(null);
-            });
-          }}
-          onClose={() => setCreateModal(null)}
-        />
-      )}
+      {dragGhost !== null
+        ? portalRoot !== null
+          ? createPortal(dragGhost, portalRoot)
+          : dragGhost
+        : null}
     </aside>
   );
 }
@@ -301,14 +390,21 @@ function TreeLevel({
   nodes,
   depth,
   dirtyLinks,
-  onDrop,
-  onDragOver,
+  draggingPath,
+  highlightedDir,
+  suppressClickRef,
+  onPointerDownNode,
 }: {
   nodes: WorkspaceTreeNode[];
   depth: number;
   dirtyLinks: ReadonlySet<string>;
-  onDrop: (event: DragEvent, targetDir: string) => void;
-  onDragOver: (event: DragEvent) => void;
+  draggingPath: string | null;
+  highlightedDir: string | null;
+  suppressClickRef: { current: boolean };
+  onPointerDownNode: (
+    node: WorkspaceTreeNode,
+    event: ReactPointerEvent<HTMLElement>,
+  ) => void;
 }): ReactElement {
   return (
     <div>
@@ -318,8 +414,10 @@ function TreeLevel({
           node={node}
           depth={depth}
           dirtyLinks={dirtyLinks}
-          onDrop={onDrop}
-          onDragOver={onDragOver}
+          draggingPath={draggingPath}
+          highlightedDir={highlightedDir}
+          suppressClickRef={suppressClickRef}
+          onPointerDownNode={onPointerDownNode}
         />
       ))}
     </div>
@@ -330,42 +428,51 @@ function TreeNodeRow({
   node,
   depth,
   dirtyLinks,
-  onDrop,
-  onDragOver,
+  draggingPath,
+  highlightedDir,
+  suppressClickRef,
+  onPointerDownNode,
 }: {
   node: WorkspaceTreeNode;
   depth: number;
   dirtyLinks: ReadonlySet<string>;
-  onDrop: (event: DragEvent, targetDir: string) => void;
-  onDragOver: (event: DragEvent) => void;
+  draggingPath: string | null;
+  highlightedDir: string | null;
+  suppressClickRef: { current: boolean };
+  onPointerDownNode: (
+    node: WorkspaceTreeNode,
+    event: ReactPointerEvent<HTMLElement>,
+  ) => void;
 }): ReactElement {
   useI18n();
   const [collapsed, setCollapsed] = useState(false);
   const selectedLink = useWorkspacePage((s) => s.ref);
   const select = useWorkspacePage((s) => s.select);
   const ref = `workspace:${node.path}`;
+  const isBeingDragged = draggingPath === node.path;
 
   if (node.kind === "directory") {
     const selected = selectedLink === ref;
+    const dropTarget = highlightedDir === node.path;
     return (
-      <div
-        onDrop={(event) => onDrop(event, node.path)}
-        onDragOver={(event) => {
-          event.stopPropagation();
-          onDragOver(event);
-        }}
-      >
+      <div data-ws-drop-dir={node.path}>
         <div
+          data-ws-node-path={node.path}
+          data-ws-node-kind="directory"
+          onPointerDown={(event) => onPointerDownNode(node, event)}
           className={`relative flex h-7 w-full items-center rounded-md border pr-1 text-[12.5px] transition-colors ${
-            selected
-              ? "aurora-sheath-calm bg-bg-elev font-medium text-accent dark:bg-white/[0.04]"
-              : "border-transparent text-fg-muted hover:bg-hover"
-          }`}
+            dropTarget
+              ? "border-accent/65 bg-accent-soft/45 font-medium text-accent ring-1 ring-accent/35"
+              : selected
+                ? "aurora-sheath-calm bg-bg-elev font-medium text-accent dark:bg-white/[0.05]"
+                : "border-transparent text-fg-muted hover:bg-hover"
+          } ${isBeingDragged ? "opacity-45" : ""}`}
           style={{ paddingLeft: `${depth * 12 + 2}px` }}
         >
           <button
             type="button"
             aria-label={node.name}
+            onPointerDown={(event) => event.stopPropagation()}
             onClick={() => setCollapsed((value) => !value)}
             className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-fg-faint hover:text-fg"
           >
@@ -378,6 +485,7 @@ function TreeNodeRow({
           <button
             type="button"
             onClick={() => {
+              if (suppressClickRef.current) return;
               if (node.record !== null) {
                 select(ref);
               } else {
@@ -390,7 +498,11 @@ function TreeNodeRow({
           >
             <FolderIcon
               size={13}
-              className={`shrink-0 ${selected ? "text-accent" : "text-domain-workspace opacity-80"}`}
+              className={`shrink-0 ${
+                selected || dropTarget
+                  ? "text-accent"
+                  : "text-domain-workspace opacity-85"
+              }`}
             />
             <span className="min-w-0 flex-1 truncate">{node.name}</span>
           </button>
@@ -400,8 +512,10 @@ function TreeNodeRow({
             nodes={node.children}
             depth={depth + 1}
             dirtyLinks={dirtyLinks}
-            onDrop={onDrop}
-            onDragOver={onDragOver}
+            draggingPath={draggingPath}
+            highlightedDir={highlightedDir}
+            suppressClickRef={suppressClickRef}
+            onPointerDownNode={onPointerDownNode}
           />
         )}
       </div>
@@ -409,23 +523,37 @@ function TreeNodeRow({
   }
 
   const selected = selectedLink === ref;
+  const parentDir = node.path.includes("/")
+    ? node.path.slice(0, node.path.lastIndexOf("/"))
+    : "";
   const { Icon: KindIcon, className: kindIconClass } =
     node.record !== null
       ? fileKindIcon(node.record)
       : { Icon: FileIcon, className: "text-fg-faint" };
+
   return (
     <button
       type="button"
-      onClick={() => select(ref)}
+      data-ws-node-path={node.path}
+      data-ws-node-kind="file"
+      data-ws-drop-dir={parentDir}
+      onPointerDown={(event) => onPointerDownNode(node, event)}
+      onClick={() => {
+        if (suppressClickRef.current) return;
+        select(ref);
+      }}
       className={`relative flex h-7 w-full items-center gap-1.5 rounded-md border px-1.5 text-left text-[12.5px] transition-colors ${
         selected
-          ? "aurora-sheath-calm bg-bg-elev font-medium text-accent dark:bg-white/[0.04]"
+          ? "aurora-sheath-calm bg-bg-elev font-medium text-accent dark:bg-white/[0.05]"
           : "border-transparent text-fg-muted hover:bg-hover"
-      }`}
+      } ${isBeingDragged ? "opacity-45" : ""}`}
       style={{ paddingLeft: `${depth * 12 + 22}px` }}
       title={
         node.record !== null
-          ? t("workspace.fileModified", { path: node.path, date: formatDateTime(node.record.mtime_ns / 1e9) })
+          ? t("workspace.fileModified", {
+              path: node.path,
+              date: formatDateTime(node.record.mtime_ns / 1e9),
+            })
           : node.path
       }
     >
@@ -480,7 +608,8 @@ function TrashPanel({
     return (
       <div className="flex items-center gap-2 px-3 py-3 text-[12px] text-fg-faint">
         <Loader2 size={13} className="animate-spin-slow" />
-        {t("workspace.loadingTrash")}</div>
+        {t("workspace.loadingTrash")}
+      </div>
     );
   }
   if (trash.items.length === 0) {
@@ -495,7 +624,8 @@ function TrashPanel({
           trash.error !== null ? (
             <Button variant="outline" size="xs" onClick={trash.reload}>
               <RotateCcw size={12} />
-              {t("common.retry")}</Button>
+              {t("common.retry")}
+            </Button>
           ) : undefined
         }
       />
@@ -524,7 +654,8 @@ function TrashPanel({
             <span>{formatDateTime(item.trashed_at)}</span>
             {item.descendants.length > 0 && (
               <Badge tone="gray" className="px-1 text-[9.5px]">
-                +{item.descendants.length} {t("workspace.inside")}</Badge>
+                +{item.descendants.length} {t("workspace.inside")}
+              </Badge>
             )}
             {item.day !== "" && <span>· {item.day}</span>}
           </div>
@@ -539,7 +670,9 @@ function TrashPanel({
                     if (ok) {
                       useAppStore.getState().pushToast(
                         "success",
-                        message("workspace.restored", { path: item.original.relative_path }),
+                        message("workspace.restored", {
+                          path: item.original.relative_path,
+                        }),
                       );
                       trash.reload();
                     }
@@ -547,7 +680,8 @@ function TrashPanel({
                 }}
               >
                 <RotateCcw size={11} />
-                {t("settings.restore")}</Button>
+                {t("settings.restore")}
+              </Button>
             </div>
           )}
         </div>
@@ -560,7 +694,8 @@ function TrashPanel({
           loading={trash.loadingMore}
           onClick={trash.loadMore}
         >
-          {t("common.showMore")}</Button>
+          {t("common.showMore")}
+        </Button>
       )}
       {trash.error !== null && (
         <div className="px-2 py-1.5 text-[11px] text-danger">{trash.error}</div>

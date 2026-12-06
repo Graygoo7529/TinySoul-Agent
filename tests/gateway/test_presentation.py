@@ -8,6 +8,7 @@ import pytest
 
 from tinysoul.gateway.presentation import (
     ComponentStyle,
+    InterfaceDocument,
     InterfaceLocale,
     InterfaceSettingsPatch,
     PresentationError,
@@ -15,6 +16,9 @@ from tinysoul.gateway.presentation import (
     PresentationService,
     ProseFont,
     SansFont,
+    ShortcutSettings,
+    ShortcutSettingsPatch,
+    ShortcutsDocument,
     ThemeMode,
 )
 from tinysoul.infra.config import ConfigFileToml
@@ -37,6 +41,7 @@ async def test_read_is_pure_and_save_creates_then_merges_current_file(
     saved = await service.save_configuration(
         "interface", InterfaceSettingsPatch(reduced_motion=True)
     )
+    assert isinstance(saved, InterfaceDocument)
     assert saved.exists
     assert saved.values.theme is ThemeMode.DARK
     assert saved.values.font_size == 17
@@ -49,10 +54,13 @@ async def test_locale_defaults_to_simplified_chinese_and_is_persisted(
     tmp_path: Path,
 ) -> None:
     service = PresentationService(tmp_path)
-    assert (await service.configuration("interface")).values.locale is InterfaceLocale.ZH_CN
+    initial = await service.configuration("interface")
+    assert isinstance(initial, InterfaceDocument)
+    assert initial.values.locale is InterfaceLocale.ZH_CN
     saved = await service.save_configuration(
         "interface", InterfaceSettingsPatch(locale=InterfaceLocale.EN_US)
     )
+    assert isinstance(saved, InterfaceDocument)
     assert saved.values.locale is InterfaceLocale.EN_US
     assert tomllib.loads(
         (tmp_path / "presentation/configs/interface.toml").read_text(encoding="utf-8")
@@ -64,6 +72,7 @@ async def test_legacy_interface_file_without_locale_uses_default(tmp_path: Path)
     path.parent.mkdir(parents=True)
     path.write_text('theme = "light"\n', encoding="utf-8")
     document = await PresentationService(tmp_path).configuration("interface")
+    assert isinstance(document, InterfaceDocument)
     assert document.values.locale is InterfaceLocale.ZH_CN
     assert document.values.theme is ThemeMode.LIGHT
     assert document.values.component_style is ComponentStyle.LUMINOUS
@@ -80,6 +89,7 @@ async def test_prose_typography_and_dark_theme_defaults_and_mutations(
 ) -> None:
     service = PresentationService(tmp_path)
     initial = await service.configuration("interface")
+    assert isinstance(initial, InterfaceDocument)
     assert initial.values.theme is ThemeMode.DARK
     assert initial.values.component_style is ComponentStyle.LUMINOUS
     assert initial.values.font_sans is SansFont.NOTO_SERIF
@@ -98,6 +108,7 @@ async def test_prose_typography_and_dark_theme_defaults_and_mutations(
             paragraph_spacing=1.05,
         ),
     )
+    assert isinstance(saved, InterfaceDocument)
     assert saved.values.font_sans is SansFont.INTER
     assert saved.values.font_prose is ProseFont.INHERIT
     assert saved.values.code_font_size == 14
@@ -109,13 +120,14 @@ async def test_component_style_defaults_to_luminous_and_persists_variants(
     tmp_path: Path,
 ) -> None:
     service = PresentationService(tmp_path)
-    assert (
-        await service.configuration("interface")
-    ).values.component_style is ComponentStyle.LUMINOUS
+    initial = await service.configuration("interface")
+    assert isinstance(initial, InterfaceDocument)
+    assert initial.values.component_style is ComponentStyle.LUMINOUS
     for style in (ComponentStyle.ETCHED, ComponentStyle.MINIMAL, ComponentStyle.LUMINOUS):
         saved = await service.save_configuration(
             "interface", InterfaceSettingsPatch(component_style=style)
         )
+        assert isinstance(saved, InterfaceDocument)
         assert saved.values.component_style is style
         assert (
             tomllib.loads(
@@ -127,6 +139,44 @@ async def test_component_style_defaults_to_luminous_and_persists_variants(
         )
 
 
+async def test_shortcuts_document_normalizes_validates_and_rejects_conflicts(
+    tmp_path: Path,
+) -> None:
+    service = PresentationService(tmp_path)
+    initial = await service.configuration("shortcuts")
+    assert isinstance(initial, ShortcutsDocument)
+    assert not initial.exists
+    assert initial.values == ShortcutSettings()
+    assert initial.values.editor_heading_1 == "Mod+1"
+
+    saved = await service.save_configuration(
+        "shortcuts",
+        ShortcutSettingsPatch(
+            editor_heading_1="shift+mod+1",
+            workspace_rename="",
+        ),
+    )
+    assert isinstance(saved, ShortcutsDocument)
+    assert saved.exists
+    assert saved.values.editor_heading_1 == "Mod+Shift+1"
+    assert saved.values.workspace_rename == ""
+
+    # Duplicate non-empty chord across actions is rejected without clobbering file.
+    with pytest.raises(PresentationError) as conflict:
+        await service.save_configuration(
+            "shortcuts",
+            ShortcutSettingsPatch(editor_heading_2="Mod+Shift+1"),
+        )
+    assert conflict.value.kind is PresentationFailure.INVALID_CONFIG
+    assert conflict.value.field == "editor_heading_2"
+
+    # Unmodified plain characters are rejected to protect text input.
+    for bad in ("a", "1", "Shift+A", "Mod+", "Unknown+K"):
+        with pytest.raises(PresentationError) as bad_err:
+            ShortcutSettingsPatch(workspace_save=bad)
+        assert bad_err.value.kind is PresentationFailure.INVALID_CONFIG
+
+
 async def test_concurrent_field_updates_preserve_each_other(tmp_path: Path) -> None:
     service = PresentationService(tmp_path)
     await asyncio.gather(
@@ -136,6 +186,7 @@ async def test_concurrent_field_updates_preserve_each_other(tmp_path: Path) -> N
         service.save_configuration("interface", InterfaceSettingsPatch(font_size=16)),
     )
     result = await service.configuration("interface")
+    assert isinstance(result, InterfaceDocument)
     assert result.values.theme is ThemeMode.DARK
     assert result.values.font_size == 16
 
@@ -252,4 +303,6 @@ async def test_cancelled_save_joins_before_releasing_write_lock(
     release.set()
     with pytest.raises(asyncio.CancelledError):
         await task
-    assert (await service.configuration("interface")).values.theme is ThemeMode.DARK
+    after = await service.configuration("interface")
+    assert isinstance(after, InterfaceDocument)
+    assert after.values.theme is ThemeMode.DARK

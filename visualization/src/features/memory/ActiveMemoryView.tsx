@@ -112,7 +112,7 @@ export function ActiveMemoryView({ epoch }: { epoch: number }): ReactElement {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-start gap-2 border-b border-line px-4 py-2">
+      <div className="flex items-start gap-2 border-b border-line bg-bg-sidebar/45 px-5 py-2.5">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 text-[13px] font-medium">
             <CalendarDays size={13} className="shrink-0 text-fg-faint" />
@@ -171,8 +171,8 @@ export function ActiveMemoryView({ epoch }: { epoch: number }): ReactElement {
           />
         </div>
       ) : (
-        <div className="min-h-0 flex-1 overflow-y-auto px-2 py-3">
-          <div className="reading-column mx-auto w-full max-w-[76ch]">
+        <div className="doc-reading-scroll min-h-0 flex-1 overflow-y-auto">
+          <div className="reading-column mx-auto w-full max-w-[78ch]">
           <ChunkedMarkdown
             items={page.items}
             fragment={fragment}

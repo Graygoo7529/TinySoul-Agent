@@ -90,8 +90,8 @@ export const commonMessages = {
   "shell.minimize": "最小化",
   "shell.maximize": "最大化",
   "shell.restore": "向下还原",
-  "shell.fullscreen": "全屏（F11）",
-  "shell.exitFullscreen": "退出全屏（F11）",
+  "shell.fullscreen": "全屏",
+  "shell.exitFullscreen": "退出全屏",
   "shell.closeWindow": "关闭窗口",
   "shell.hostAndConnection": "宿主控制"
 } as const;

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import math
 import mimetypes
+import re
 import tomllib
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, fields, replace
@@ -276,6 +277,162 @@ class InterfaceDocument:
         }
 
 
+_MODIFIER_ORDER: tuple[str, ...] = ("Mod", "Alt", "Shift")
+_MODIFIER_LOOKUP: dict[str, str] = {m.lower(): m for m in _MODIFIER_ORDER}
+_FUNCTION_KEY_RE = re.compile(r"^F(?:[1-9]|1[0-2])$", re.IGNORECASE)
+_NAMED_KEYS: dict[str, str] = {
+    "enter": "Enter",
+    "space": "Space",
+    "tab": "Tab",
+    "backspace": "Backspace",
+    "delete": "Delete",
+    "arrowup": "ArrowUp",
+    "arrowdown": "ArrowDown",
+    "arrowleft": "ArrowLeft",
+    "arrowright": "ArrowRight",
+    "plus": "Plus",
+    "minus": "Minus",
+}
+_PUNCT_KEYS: frozenset[str] = frozenset({",", ".", "/", ";", "'", "[", "]", "\\", "`", "="})
+
+
+def _shortcut_chord(value: object, field: str) -> str:
+    if not isinstance(value, str):
+        raise _invalid(field)
+    trimmed = value.strip()
+    if trimmed == "":
+        return ""
+    if len(trimmed) > 32 or any(ch.isspace() for ch in trimmed):
+        raise _invalid(field)
+    parts = trimmed.split("+")
+    if any(part == "" for part in parts):
+        raise _invalid(field)
+    raw_mods, raw_key = parts[:-1], parts[-1]
+    seen_mods: set[str] = set()
+    for mod in raw_mods:
+        canonical = _MODIFIER_LOOKUP.get(mod.lower())
+        if canonical is None or canonical in seen_mods:
+            raise _invalid(field)
+        seen_mods.add(canonical)
+    ordered_mods = [m for m in _MODIFIER_ORDER if m in seen_mods]
+
+    key_lower = raw_key.lower()
+    if key_lower in _MODIFIER_LOOKUP:
+        raise _invalid(field)
+    if _FUNCTION_KEY_RE.match(raw_key):
+        canonical_key = raw_key.upper()
+    elif len(raw_key) == 1 and raw_key.isascii() and (raw_key.isalpha() or raw_key.isdigit()):
+        canonical_key = raw_key.upper()
+    elif raw_key in _PUNCT_KEYS:
+        canonical_key = raw_key
+    elif key_lower in _NAMED_KEYS:
+        canonical_key = _NAMED_KEYS[key_lower]
+    else:
+        raise _invalid(field)
+
+    # Non-function keys require Mod or Alt so normal typing is never hijacked.
+    is_function_key = bool(_FUNCTION_KEY_RE.match(canonical_key))
+    if not is_function_key and "Mod" not in seen_mods and "Alt" not in seen_mods:
+        raise _invalid(field)
+
+    return "+".join([*ordered_mods, canonical_key])
+
+
+@dataclass(frozen=True)
+class ShortcutSettings:
+    toggle_fullscreen: str = "F11"
+    open_context: str = "Mod+Shift+C"
+    open_history: str = "Mod+Shift+H"
+    open_settings: str = "Mod+,"
+    workspace_save: str = "Mod+S"
+    workspace_toggle_edit: str = "Mod+E"
+    workspace_rename: str = "F2"
+    workspace_search: str = "Mod+Shift+F"
+    editor_heading_1: str = "Mod+1"
+    editor_heading_2: str = "Mod+2"
+    editor_heading_3: str = "Mod+3"
+    editor_code_block: str = "Mod+Shift+K"
+    editor_math_block: str = "Mod+Shift+M"
+    editor_blockquote: str = "Mod+Shift+Q"
+
+    def __post_init__(self) -> None:
+        used: set[str] = set()
+        for item in fields(self):
+            normalized = _shortcut_chord(getattr(self, item.name), item.name)
+            object.__setattr__(self, item.name, normalized)
+            if normalized != "":
+                if normalized in used:
+                    raise _invalid(item.name)
+                used.add(normalized)
+
+    @classmethod
+    def from_mapping(cls, data: Mapping[str, object]) -> ShortcutSettings:
+        known = {item.name for item in fields(cls)}
+        unknown = data.keys() - known
+        if unknown:
+            raise _invalid(sorted(unknown)[0])
+        defaults = cls()
+        kwargs: dict[str, str] = {}
+        for item in fields(cls):
+            raw = data.get(item.name, getattr(defaults, item.name))
+            kwargs[item.name] = _shortcut_chord(raw, item.name)
+        return cls(**kwargs)
+
+    def to_json(self) -> JsonObject:
+        return {item.name: getattr(self, item.name) for item in fields(self)}
+
+
+@dataclass(frozen=True)
+class ShortcutSettingsPatch:
+    toggle_fullscreen: str | None = None
+    open_context: str | None = None
+    open_history: str | None = None
+    open_settings: str | None = None
+    workspace_save: str | None = None
+    workspace_toggle_edit: str | None = None
+    workspace_rename: str | None = None
+    workspace_search: str | None = None
+    editor_heading_1: str | None = None
+    editor_heading_2: str | None = None
+    editor_heading_3: str | None = None
+    editor_code_block: str | None = None
+    editor_math_block: str | None = None
+    editor_blockquote: str | None = None
+
+    def __post_init__(self) -> None:
+        for item in fields(self):
+            val = getattr(self, item.name)
+            if val is not None:
+                object.__setattr__(self, item.name, _shortcut_chord(val, item.name))
+
+    def apply(self, settings: ShortcutSettings) -> ShortcutSettings:
+        updates: dict[str, str] = {}
+        for item in fields(self):
+            val = getattr(self, item.name)
+            if val is not None:
+                updates[item.name] = val
+        return replace(settings, **updates)
+
+
+@dataclass(frozen=True)
+class ShortcutsDocument:
+    values: ShortcutSettings
+    exists: bool
+
+    def to_json(self) -> JsonObject:
+        return {
+            "id": "shortcuts",
+            "path": "configs/shortcuts.toml",
+            "exists": self.exists,
+            "values": self.values.to_json(),
+            "defaults": ShortcutSettings().to_json(),
+        }
+
+
+type PresentationDocument = InterfaceDocument | ShortcutsDocument
+type PresentationSettingsPatch = InterfaceSettingsPatch | ShortcutSettingsPatch
+
+
 @dataclass(frozen=True)
 class PresentationAsset:
     path: str
@@ -299,16 +456,34 @@ class PresentationService:
         self._root = project_root.resolve() / "presentation"
         self._write_lock = asyncio.Lock()
 
-    async def configuration(self, document_id: str) -> InterfaceDocument:
-        self._require_interface(document_id)
-        return await self._run(self._read_interface)
+    async def configuration(self, document_id: str) -> PresentationDocument:
+        if document_id == "interface":
+            return await self._run(self._read_interface)
+        if document_id == "shortcuts":
+            return await self._run(self._read_shortcuts)
+        raise PresentationError(
+            PresentationFailure.NOT_FOUND,
+            "Presentation configuration is not supported.",
+        )
 
     async def save_configuration(
-        self, document_id: str, changes: InterfaceSettingsPatch
-    ) -> InterfaceDocument:
-        self._require_interface(document_id)
-        async with self._write_lock:
-            return await self._run(lambda: self._save_interface(changes))
+        self, document_id: str, changes: PresentationSettingsPatch
+    ) -> PresentationDocument:
+        if document_id == "interface" and isinstance(changes, InterfaceSettingsPatch):
+            async with self._write_lock:
+                return await self._run(lambda: self._save_interface(changes))
+        if document_id == "shortcuts" and isinstance(changes, ShortcutSettingsPatch):
+            async with self._write_lock:
+                return await self._run(lambda: self._save_shortcuts(changes))
+        if document_id not in ("interface", "shortcuts"):
+            raise PresentationError(
+                PresentationFailure.NOT_FOUND,
+                "Presentation configuration is not supported.",
+            )
+        raise PresentationError(
+            PresentationFailure.INVALID_CONFIG,
+            "Presentation patch does not match configuration document.",
+        )
 
     async def assets(self) -> tuple[PresentationAsset, ...]:
         return await self._run(self._list_assets)
@@ -333,16 +508,11 @@ class PresentationService:
         joined.check_cancelled()
         return result
 
-    @staticmethod
-    def _require_interface(document_id: str) -> None:
-        if document_id != "interface":
-            raise PresentationError(
-                PresentationFailure.NOT_FOUND,
-                "Presentation configuration is not supported.",
-            )
-
     def _interface_path(self) -> Path:
         return self._resolve(self._root, "configs/interface.toml")
+
+    def _shortcuts_path(self) -> Path:
+        return self._resolve(self._root, "configs/shortcuts.toml")
 
     def _read_interface(self) -> InterfaceDocument:
         path = self._interface_path()
@@ -356,6 +526,19 @@ class PresentationService:
         values = changes.apply(current.values)
         ConfigFileToml(self._interface_path(), data=values.to_json()).save()
         return InterfaceDocument(values, True)
+
+    def _read_shortcuts(self) -> ShortcutsDocument:
+        path = self._shortcuts_path()
+        document = ConfigFileToml(path)
+        return ShortcutsDocument(
+            ShortcutSettings.from_mapping(document.data), path.exists()
+        )
+
+    def _save_shortcuts(self, changes: ShortcutSettingsPatch) -> ShortcutsDocument:
+        current = self._read_shortcuts()
+        values = changes.apply(current.values)
+        ConfigFileToml(self._shortcuts_path(), data=values.to_json()).save()
+        return ShortcutsDocument(values, True)
 
     @staticmethod
     def _resolve(root: Path, path: str) -> Path:

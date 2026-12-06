@@ -59,7 +59,8 @@ export type SettingsPageId =
   | "system"
   | "network"
   | "interface"
-  | "appearance";
+  | "appearance"
+  | "shortcuts";
 
 export interface SettingsPageDef {
   id: SettingsPageId;
@@ -283,6 +284,12 @@ export const SETTINGS_PAGES: Record<SettingsPageId, SettingsPageDef> = {
     title: "Appearance & Style",
     description: "Shared project color theme, component surface style and reading typography.",
   },
+  shortcuts: {
+    id: "shortcuts",
+    group: "interface",
+    title: "Keyboard Shortcuts",
+    description: "Shared project global, workspace and Markdown editor keyboard shortcuts.",
+  },
 };
 
 export const SETTINGS_GROUPS: SettingsGroupDef[] = [
@@ -316,12 +323,12 @@ export const SETTINGS_GROUPS: SettingsGroupDef[] = [
     pages: ["workspace", "context", "session", "home", "memory"],
   },
   { id: "system", title: "System & Diagnostics", pages: ["system", "network"] },
-  { id: "interface", title: "Interface & Appearance", pages: ["interface", "appearance"] },
+  { id: "interface", title: "Interface & Appearance", pages: ["interface", "appearance", "shortcuts"] },
 ];
 
-/** True for shared project presentation pages (`interface.toml` + `presentation/assets/`). */
+/** True for shared project presentation pages (`interface.toml`, `shortcuts.toml` + `presentation/assets/`). */
 export function isPresentationPage(page: SettingsPageId): boolean {
-  return page === "interface" || page === "appearance";
+  return page === "interface" || page === "appearance" || page === "shortcuts";
 }
 
 /** True when `path` is exactly `prefix` or lives under it. */

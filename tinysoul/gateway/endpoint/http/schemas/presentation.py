@@ -9,8 +9,10 @@ from tinysoul.gateway.presentation import (
     InterfaceDensity,
     InterfaceSettingsPatch,
     MonoFont,
+    PresentationError,
     ProseFont,
     SansFont,
+    ShortcutSettingsPatch,
     ThemeMode,
 )
 
@@ -60,3 +62,60 @@ class PresentationPatchRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     changes: InterfaceChangesRequest
+
+
+class ShortcutChangesRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    toggle_fullscreen: str | None = Field(default=None, strict=True, max_length=32)
+    open_context: str | None = Field(default=None, strict=True, max_length=32)
+    open_history: str | None = Field(default=None, strict=True, max_length=32)
+    open_settings: str | None = Field(default=None, strict=True, max_length=32)
+    workspace_save: str | None = Field(default=None, strict=True, max_length=32)
+    workspace_toggle_edit: str | None = Field(default=None, strict=True, max_length=32)
+    workspace_rename: str | None = Field(default=None, strict=True, max_length=32)
+    workspace_search: str | None = Field(default=None, strict=True, max_length=32)
+    editor_heading_1: str | None = Field(default=None, strict=True, max_length=32)
+    editor_heading_2: str | None = Field(default=None, strict=True, max_length=32)
+    editor_heading_3: str | None = Field(default=None, strict=True, max_length=32)
+    editor_code_block: str | None = Field(default=None, strict=True, max_length=32)
+    editor_math_block: str | None = Field(default=None, strict=True, max_length=32)
+    editor_blockquote: str | None = Field(default=None, strict=True, max_length=32)
+
+    def model_post_init(self, __context: object) -> None:
+        if not self.model_fields_set or any(
+            getattr(self, name) is None for name in self.model_fields_set
+        ):
+            raise PydanticCustomError(
+                "shortcut_changes", "Changes require non-null field values"
+            )
+        try:
+            self.to_patch()
+        except PresentationError as exc:
+            raise PydanticCustomError(
+                "shortcut_changes", "Shortcut binding has an invalid value"
+            ) from exc
+
+    def to_patch(self) -> ShortcutSettingsPatch:
+        return ShortcutSettingsPatch(
+            toggle_fullscreen=self.toggle_fullscreen,
+            open_context=self.open_context,
+            open_history=self.open_history,
+            open_settings=self.open_settings,
+            workspace_save=self.workspace_save,
+            workspace_toggle_edit=self.workspace_toggle_edit,
+            workspace_rename=self.workspace_rename,
+            workspace_search=self.workspace_search,
+            editor_heading_1=self.editor_heading_1,
+            editor_heading_2=self.editor_heading_2,
+            editor_heading_3=self.editor_heading_3,
+            editor_code_block=self.editor_code_block,
+            editor_math_block=self.editor_math_block,
+            editor_blockquote=self.editor_blockquote,
+        )
+
+
+class PresentationShortcutsPatchRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    changes: ShortcutChangesRequest

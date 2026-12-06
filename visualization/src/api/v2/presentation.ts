@@ -27,6 +27,31 @@ export interface PresentationConfig {
   defaults: InterfaceSettings;
 }
 
+export interface ShortcutSettings {
+  toggle_fullscreen: string;
+  open_context: string;
+  open_history: string;
+  open_settings: string;
+  workspace_save: string;
+  workspace_toggle_edit: string;
+  workspace_rename: string;
+  workspace_search: string;
+  editor_heading_1: string;
+  editor_heading_2: string;
+  editor_heading_3: string;
+  editor_code_block: string;
+  editor_math_block: string;
+  editor_blockquote: string;
+}
+
+export interface ShortcutsConfig {
+  id: "shortcuts";
+  path: string;
+  exists: boolean;
+  values: ShortcutSettings;
+  defaults: ShortcutSettings;
+}
+
 export interface PresentationAsset {
   path: string;
   media_type: string;

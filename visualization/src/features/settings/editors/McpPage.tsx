@@ -90,9 +90,6 @@ function McpServerFields({ ctx }: { ctx: ObjectEditContext }) {
 
   return (
     <>
-      <ObjRow path={at("network")} label={t("settings.proxySettings")}>
-        <NetworkPolicyEditor value={ctx.object.network} parentLabel={t("settings.moduleProxy")} disabled={disabled} onChange={(network) => ctx.update({ network })} />
-      </ObjRow>
       <ObjRow path={at("enabled")}>
         <ObjBoolean
           value={bool("enabled", false)}
@@ -110,7 +107,7 @@ function McpServerFields({ ctx }: { ctx: ObjectEditContext }) {
       </ObjRow>
       <ObjRow path={at("transport")}>
         <select
-          className="h-8 rounded-md border border-line bg-bg px-2 text-[12.5px] text-fg outline-none focus:border-accent disabled:opacity-50"
+          className="h-8 w-full rounded-md border border-line bg-bg px-2 text-[12.5px] text-fg outline-none focus:border-accent disabled:opacity-50"
           value={transport}
           disabled={disabled}
           onChange={(event) =>
@@ -120,6 +117,9 @@ function McpServerFields({ ctx }: { ctx: ObjectEditContext }) {
           <option value="stdio">{t("settings.localStdio")}</option>
           <option value="streamable_http">Streamable HTTP</option>
         </select>
+      </ObjRow>
+      <ObjRow path={at("network")} label={t("settings.proxySettings")}>
+        <NetworkPolicyEditor value={ctx.object.network} parentLabel={t("settings.moduleProxy")} disabled={disabled} onChange={(network) => ctx.update({ network })} />
       </ObjRow>
       {transport === "stdio" ? (
         <>
@@ -208,23 +208,25 @@ function McpServerFields({ ctx }: { ctx: ObjectEditContext }) {
         />
       </ObjRow>
       <ObjRow path={at("tools")} label="tools">
-        <Collapsible
-          title={
-            <span className="text-fg-muted">
-              {t("settings.toolOverrides")}{Object.keys(map("tools")).length})
-            </span>
-          }
-          tone="sunken"
-        >
-          <div className="mb-1.5 text-[10.5px] leading-4 text-fg-faint">{t("settings.exactRemoteToolNamesDotsIncludedMapToBooleans")}</div>
-          <ObjMap
-            value={map("tools")}
-            disabled={disabled}
-            booleanValues
-            keyPlaceholder="remote.tool.name"
-            onChange={(next) => ctx.update({ tools: next })}
-          />
-        </Collapsible>
+        <div className="w-full">
+          <Collapsible
+            title={
+              <span className="text-fg-muted">
+                {t("settings.toolOverrides")}{Object.keys(map("tools")).length})
+              </span>
+            }
+            tone="sunken"
+          >
+            <div className="mb-1.5 text-[10.5px] leading-4 text-fg-faint">{t("settings.exactRemoteToolNamesDotsIncludedMapToBooleans")}</div>
+            <ObjMap
+              value={map("tools")}
+              disabled={disabled}
+              booleanValues
+              keyPlaceholder="remote.tool.name"
+              onChange={(next) => ctx.update({ tools: next })}
+            />
+          </Collapsible>
+        </div>
       </ObjRow>
     </>
   );

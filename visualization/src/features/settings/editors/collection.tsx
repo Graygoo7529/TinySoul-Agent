@@ -16,6 +16,7 @@ import { Badge, StatusPill } from "../../../components/ui/Badge";
 import { Button, IconButton } from "../../../components/ui/Button";
 import { SectionCard } from "../../../components/ui/Card";
 import { EmptyState } from "../../../components/ui/EmptyState";
+import { Switch } from "../../../components/ui/Switch";
 import { type CatalogCollection } from "../draft/catalog";
 import { draftKey, isFieldDraft, isPlainRecord } from "../draft/model";
 import {
@@ -342,7 +343,7 @@ function CollectionObjectDetail({
   };
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex w-full flex-col gap-1">
       <div className="flex items-center gap-2 border-b border-line pb-2">
         <span className="font-mono text-[13px] font-medium text-fg">{id}</span>
         {ctx.dirty && !ctx.draftOnly && <Badge tone="accent">{t("common.modified")}</Badge>}
@@ -381,28 +382,33 @@ const objInputClass =
 export function ObjRow({
   path,
   label,
+  description,
   children,
 }: {
   /** Concrete dotted path, used for the catalog title/description. */
   path: string;
   label?: string;
+  description?: ReactNode;
   children: ReactNode;
 }) {
   const catalog = useConfigDraftStore((s) => s.catalog);
   const field = matchField(catalog, path);
+  const desc =
+    description ??
+    (field !== null && field.description !== "" ? field.description : null);
   return (
-    <div className="settings-field-row gap-3 py-1.5">
-      <div className="min-w-0 pt-1">
-        <div className="text-[12px] font-medium text-fg">
+    <div className="settings-field-row gap-3 py-2.5">
+      <div className="min-w-0">
+        <div className="text-[12.5px] font-medium text-fg">
           {label ?? field?.title ?? path.split(".").pop()}
         </div>
-        {field !== null && field.description !== "" && (
-          <div className="mt-0.5 text-[10.5px] leading-4 text-fg-faint">
-            {field.description}
+        {desc !== null && (
+          <div className="mt-0.5 text-[11px] leading-4 text-fg-faint">
+            {desc}
           </div>
         )}
       </div>
-      <div className="min-w-0 flex-1">{children}</div>
+      <div className="settings-field-control flex min-w-0 items-center">{children}</div>
     </div>
   );
 }
@@ -416,25 +422,7 @@ export function ObjBoolean({
   onChange: (next: boolean) => void;
   disabled?: boolean;
 }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={value}
-      disabled={disabled}
-      onClick={() => onChange(!value)}
-      className={`relative w-10 shrink-0 rounded-full transition-colors disabled:opacity-50 ${
-        value ? "bg-accent" : "bg-line-strong"
-      }`}
-      style={{ height: 22 }}
-    >
-      <span
-        className={`absolute top-0.5 h-[18px] w-[18px] rounded-full bg-white shadow transition-transform ${
-          value ? "translate-x-[19px]" : "translate-x-0.5"
-        }`}
-      />
-    </button>
-  );
+  return <Switch checked={value} disabled={disabled} onChange={onChange} />;
 }
 
 export function ObjText({
@@ -492,7 +480,7 @@ export function ObjStringList({
   const { t } = useI18n();
   const [newItem, setNewItem] = useState("");
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex w-full flex-col gap-1">
       {value.map((item, index) => (
         <div key={`${index}:${item}`} className="flex items-center gap-1">
           <ObjText
@@ -565,7 +553,7 @@ export function ObjMap({
   credentialValues?: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex w-full flex-col gap-1.5">
       <KeyValueMapEditor
         value={value}
         onChange={onChange}

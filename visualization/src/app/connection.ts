@@ -33,7 +33,11 @@ import {
 import { presentationStore } from "../features/chat/presentationStore";
 import { resetSessionContextStore } from "../features/context/sessionContextStore";
 import { resetContextLayoutCache } from "../features/context/useContextLayout";
-import { refreshInterface, resetPresentation } from "../features/settings/presentationController";
+import {
+  refreshInterface,
+  refreshShortcuts,
+  resetPresentation,
+} from "../features/settings/presentationController";
 import {
   resetConfigConnectionState,
   syncConfigActivityFromStatus,
@@ -165,6 +169,7 @@ export async function connect(
 
   lastTarget = target;
   void refreshInterface();
+  void refreshShortcuts();
   storeBrowserTarget(target);
   // A fresh connection never carries over the previous backend's
   // conversation state, drafts-in-flight or read epochs.

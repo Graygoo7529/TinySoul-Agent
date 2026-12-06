@@ -14,6 +14,7 @@ import { ArrowDown, ArrowUp, GripVertical, Plus, X } from "lucide-react";
 import type { JsonValue } from "../../../api/v2/types";
 import { Badge } from "../../../components/ui/Badge";
 import { Button, IconButton } from "../../../components/ui/Button";
+import { Switch } from "../../../components/ui/Switch";
 import { isPlainRecord } from "../draft/model";
 import { fieldRowPadding, inputChrome } from "../fieldChrome";
 
@@ -314,23 +315,12 @@ export function Toggle({
   ariaLabel?: string;
 }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={ariaLabel}
+    <Switch
+      checked={checked}
+      onChange={onChange}
       disabled={disabled}
-      onClick={() => onChange(!checked)}
-      className={`relative h-5.5 w-10 shrink-0 rounded-full transition-colors focus-ring disabled:cursor-not-allowed disabled:opacity-50 ${
-        checked ? "bg-accent" : "bg-line-strong"
-      }`}
-    >
-      <span
-        className={`absolute left-0 top-0.5 h-4.5 w-4.5 rounded-full bg-white shadow transition-transform ${
-          checked ? "translate-x-5" : "translate-x-0.5"
-        }`}
-      />
-    </button>
+      ariaLabel={ariaLabel}
+    />
   );
 }
 

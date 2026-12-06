@@ -13,6 +13,7 @@ import {
   Globe,
   Home,
   Image,
+  Keyboard,
   KeyRound,
   Layers,
   LayoutDashboard,
@@ -62,6 +63,7 @@ export const PAGE_ICONS: Record<SettingsPageId, LucideIcon> = {
   network: Network,
   interface: SlidersHorizontal,
   appearance: Palette,
+  shortcuts: Keyboard,
 };
 
 const SettingsFallbackIcon: LucideIcon = Cog;

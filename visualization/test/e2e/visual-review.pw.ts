@@ -275,6 +275,12 @@ test("representative page visual review", async ({ page }) => {
   await page.locator('[data-style-option="luminous"]').scrollIntoViewIfNeeded();
   await page.getByRole("button", { name: t("settings.theme.light"), exact: true }).click();
 
+  await settingsNav.getByRole("button", { name: t("settings.page.shortcuts.title"), exact: true }).click();
+  await shot(page, "10a5-settings-shortcuts-light", page.locator('[data-shortcut-action="editor_heading_1"]'));
+  await page.getByTitle(t("shell.switchToDark"), { exact: true }).click();
+  await shot(page, "10a6-settings-shortcuts-dark", page.locator('[data-shortcut-action="editor_heading_1"]'));
+  await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();
+
   await settingsNav.getByRole("button", { name: t("settings.page.context.title"), exact: true }).click();
   await shot(page, "10b-settings-context-light", page.locator('[data-segment-id="trace"]'));
   await page.getByRole("button", { name: t("context.scenario.memory_reflection"), exact: true }).click();
@@ -343,6 +349,46 @@ test("representative page visual review", async ({ page }) => {
   await shot(page, "12a-settings-search-policies-light", page.locator("h1", { hasText: t("settings.page.search-policies.title") }));
   await settingsNav.getByRole("button", { name: t("settings.page.web.title"), exact: true }).click();
   await shot(page, "12b-settings-web-light", page.getByText(t("settings.kimiWebService"), { exact: true }));
+
+  // Verify ACP/MCP Switch alignment & knob containment inside ObjRow in Dark True-Black Studio.
+  await page.getByTitle(t("shell.switchToDark"), { exact: true }).click();
+  await settingsNav.getByRole("button", { name: t("settings.page.mcp.title"), exact: true }).click();
+  const newMcpInput = page.getByPlaceholder(t("settings.newIdPlaceholder"));
+  await newMcpInput.fill("notion-mcp");
+  await newMcpInput.press("Enter");
+  const mcpSwitches = page.locator("main [role='switch']");
+  await expect(mcpSwitches.first()).toBeVisible({ timeout: BACKEND_WAIT });
+  const checkSwitchGeometry = async (sw: Locator) => {
+    const geom = await sw.evaluate((btn) => {
+      const track = btn.getBoundingClientRect();
+      const knob = btn.querySelector("span")!.getBoundingClientRect();
+      return { trackLeft: track.left, trackRight: track.right, knobLeft: knob.left, knobRight: knob.right };
+    });
+    expect(geom.knobLeft).toBeGreaterThanOrEqual(geom.trackLeft + 1);
+    expect(geom.knobRight).toBeLessThanOrEqual(geom.trackRight - 1);
+  };
+  await checkSwitchGeometry(mcpSwitches.first());
+  await mcpSwitches.first().click();
+  await checkSwitchGeometry(mcpSwitches.first());
+  // Also verify right-edge alignment across all Switch controls on MCP & ACP
+  await page.locator("main h1").scrollIntoViewIfNeeded();
+  await shot(page, "12b2-settings-mcp-switches-dark", mcpSwitches.first());
+  await page.locator("footer.settings-footer").getByRole("button", { name: t("settings.bottom.resetPage") }).click();
+
+  await settingsNav.getByRole("button", { name: t("settings.page.acp.title"), exact: true }).click();
+  const newAcpInput = page.getByPlaceholder(t("settings.newIdPlaceholder"));
+  await newAcpInput.fill("claude-acp");
+  await newAcpInput.press("Enter");
+  const acpSwitches = page.locator("main [role='switch']");
+  await expect(acpSwitches).toHaveCount(2, { timeout: BACKEND_WAIT });
+  const acpRightEdges = await acpSwitches.evaluateAll((nodes) =>
+    nodes.map((el) => Math.round(el.getBoundingClientRect().right)),
+  );
+  expect(new Set(acpRightEdges).size).toBe(1);
+  await acpSwitches.first().click();
+  await shot(page, "12b3-settings-acp-switches-dark", acpSwitches.first());
+  await page.locator("footer.settings-footer").getByRole("button", { name: t("settings.bottom.resetPage") }).click();
+  await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();
   await settingsNav.getByRole("button", { name: t("settings.page.system.title"), exact: true }).click();
   await shot(page, "12c-settings-system-light", page.getByText(t("settings.configurationSources"), { exact: true }));
   await settingsNav.getByRole("button", { name: t("settings.page.network.title"), exact: true }).click();
@@ -483,6 +529,9 @@ test("representative page visual review", async ({ page }) => {
   await expect(homeEntry).toBeVisible({ timeout: BACKEND_WAIT });
   await homeEntry.click();
   await shot(page, "14-home-actual-light", page.locator("main .md-body:visible").first());
+  await page.getByTitle(t("shell.switchToDark"), { exact: true }).click();
+  await shot(page, "14b-home-actual-dark", page.locator("main .md-body:visible").first());
+  await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();
 
   await page.getByTitle(t("shell.memory"), { exact: true }).click();
   await shot(page, "15-memory-active-light", page.getByText(t("memory.activeHint"), { exact: true }).first());
@@ -495,8 +544,32 @@ test("representative page visual review", async ({ page }) => {
     await expect(page.locator("main .md-body:visible").first()).toBeVisible({ timeout: BACKEND_WAIT });
   }
   await shot(page, "16-memory-knowledge-light", filter);
+  await page.getByTitle(t("shell.switchToDark"), { exact: true }).click();
+  await shot(page, "16b-memory-library-dark", filter);
+  await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();
 
-  // Seed code-preview.md before opening Workspace so initial manifest includes it cleanly.
+  // Seed code-preview.md and notes/pipeline.py before opening Workspace so initial manifest includes them cleanly.
+  const pyWrite = await page.request.put(`http://${address}/v2/workspace/resource`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: {
+      ref: "workspace:notes/pipeline.py",
+      overwrite: true,
+      text: [
+        "from dataclasses import dataclass",
+        "",
+        "@dataclass(frozen=True)",
+        "class RetrievalStep:",
+        "    op: str",
+        "    limit: int = 20",
+        "",
+        "def run_pipeline(steps: list[RetrievalStep]) -> list[str]:",
+        '    """Execute bounded retrieval operations in deterministic order."""',
+        '    return [f"{s.op}:{s.limit}" for s in steps if s.limit > 0]',
+      ].join("\n"),
+    },
+  });
+  expect(pyWrite.ok()).toBe(true);
+
   const codeWrite = await page.request.put(`http://${address}/v2/workspace/resource`, {
     headers: { Authorization: `Bearer ${token}` },
     data: {
@@ -528,13 +601,14 @@ test("representative page visual review", async ({ page }) => {
         "}",
         "```",
         "",
-        "```math",
+        "$$",
         "\\mathcal{L}(\\theta) = \\sum_{t=1}^{T} \\log p_\\theta(y_t \\mid y_{<t}, x)",
-        "```",
+        "$$",
         "",
         "```",
         "plain unlabeled fence — calm silver-mist ink & unified whisper header",
         "```",
+        "",
       ].join("\n"),
     },
   });
@@ -545,9 +619,15 @@ test("representative page visual review", async ({ page }) => {
   await expect(baseline).toBeVisible({ timeout: BACKEND_WAIT });
   await baseline.click();
   await shot(page, "17-workspace-light", page.getByRole("heading", { name: "Baseline read", exact: true }));
-  await page.getByTitle(t("workspace.findReplace"), { exact: true }).click();
-  await shot(page, "17b-workspace-replace-modal-light", page.getByRole("button", { name: t("workspace.editModeBefore") }));
-  await page.getByRole("button", { name: t("runtime.cancel"), exact: true }).click();
+
+  // Verify line-numbered Python syntax highlighting + single-row breadcrumb header in Dark True-Black Studio.
+  await page.getByTitle(t("shell.switchToDark"), { exact: true }).click();
+  const pyEntry = page.getByText("pipeline.py", { exact: true }).first();
+  await expect(pyEntry).toBeVisible({ timeout: BACKEND_WAIT });
+  await pyEntry.click();
+  await expect(page.locator("#ws-line-8 .hljs-keyword")).toBeVisible({ timeout: BACKEND_WAIT });
+  await shot(page, "17b-workspace-python-dark", page.locator("#ws-line-8"));
+  await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();
 
   const codePreviewEntry = page.getByText("code-preview.md", { exact: true }).first();
   await expect(codePreviewEntry).toBeVisible({ timeout: BACKEND_WAIT });
@@ -557,7 +637,29 @@ test("representative page visual review", async ({ page }) => {
   await shot(page, "17d-workspace-codeblocks-dark", page.locator(".md-code-wrap").first());
   await page.getByRole("button", { name: t("resources.collapseAll"), exact: true }).click();
   await shot(page, "17e-workspace-json-collapsed-dark", page.locator(".md-json-view").first());
+
+  // Enter WYSIWYG MarkdownEditor, verify live KaTeX formula card + code block NodeView + `/` Slash menu!
+  await page.getByRole("button", { name: t("common.edit"), exact: true }).click();
+  const editorBox = page.locator(".md-editor");
+  await expect(editorBox).toBeVisible({ timeout: BACKEND_WAIT });
+  await expect(editorBox.locator(".cb-math .katex")).toBeVisible();
+  await editorBox.locator("h1").click({ position: { x: 4, y: 10 } });
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.type("/");
+  const slashMenu = page.locator('[data-slash-menu="true"]');
+  await expect(slashMenu).toBeVisible({ timeout: BACKEND_WAIT });
+  await expect(slashMenu.locator('[role="menuitem"]')).toHaveCount(4);
+  await shot(page, "17f-workspace-editor-slash-dark", slashMenu, false);
+  await page.keyboard.press("Backspace");
   await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();
+  await editorBox.locator("p").first().click();
+  await page.keyboard.type("/");
+  await expect(slashMenu).toBeVisible({ timeout: BACKEND_WAIT });
+  await shot(page, "17g-workspace-editor-slash-light", slashMenu, false);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: t("common.discard"), exact: true }).click();
 
   await page.getByTitle(t("shell.runtime"), { exact: true }).click();
   await shot(page, "18-runtime-execution-light", page.getByRole("button", { name: t("runtime.execution"), exact: true }));

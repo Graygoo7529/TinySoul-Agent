@@ -126,8 +126,8 @@ export function MemoryPage(): ReactElement {
       : null;
 
   return (
-    <div className="relative flex h-full min-h-0 flex-col">
-      <header className="flex flex-wrap items-center gap-2 border-b border-line bg-bg-elev/60 px-3 py-2">
+    <div className="relative flex h-full min-h-0 flex-col bg-bg">
+      <header className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-line bg-bg-sidebar px-3.5 py-1.5">
         <Tabs<MemorySection>
           items={[
             { value: "active", label: t("memory.active") },

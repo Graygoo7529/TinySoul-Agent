@@ -15,7 +15,7 @@ pytestmark = pytest.mark.packaging
 from tests.support.project import copy_initialized_project
 from tinysoul.gateway import cli
 from tinysoul.gateway.errors import ProjectInitializationError
-from tinysoul.gateway.presentation import InterfaceSettings
+from tinysoul.gateway.presentation import InterfaceSettings, ShortcutSettings
 from tinysoul.gateway.project.initializer import (
     ProjectConfigProfile,
     ProjectInitializer,
@@ -51,6 +51,11 @@ def test_cli_init_preserves_packaged_resources_and_valid_configuration(
     InterfaceSettings.from_mapping(
         tomllib.loads(
             (root / "presentation/configs/interface.toml").read_text(encoding="utf-8")
+        )
+    )
+    ShortcutSettings.from_mapping(
+        tomllib.loads(
+            (root / "presentation/configs/shortcuts.toml").read_text(encoding="utf-8")
         )
     )
 

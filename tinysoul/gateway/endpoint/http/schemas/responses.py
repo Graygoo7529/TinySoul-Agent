@@ -54,6 +54,31 @@ class PresentationConfigResponse(ContractResponse):
     defaults: InterfaceSettingsResponse
 
 
+class ShortcutSettingsResponse(ContractResponse):
+    toggle_fullscreen: str
+    open_context: str
+    open_history: str
+    open_settings: str
+    workspace_save: str
+    workspace_toggle_edit: str
+    workspace_rename: str
+    workspace_search: str
+    editor_heading_1: str
+    editor_heading_2: str
+    editor_heading_3: str
+    editor_code_block: str
+    editor_math_block: str
+    editor_blockquote: str
+
+
+class PresentationShortcutsResponse(ContractResponse):
+    id: Literal["shortcuts"]
+    path: str
+    exists: bool
+    values: ShortcutSettingsResponse
+    defaults: ShortcutSettingsResponse
+
+
 class PresentationAssetResponse(ContractResponse):
     path: str
     media_type: str

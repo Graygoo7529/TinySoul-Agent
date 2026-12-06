@@ -35,8 +35,8 @@ export function RuntimePage(): ReactElement {
   ];
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="space-y-3 border-b border-line px-5 pb-3 pt-4">
+    <div className="flex h-full min-h-0 flex-col bg-bg">
+      <div className="space-y-3 border-b border-line bg-bg-sidebar/75 px-5 pb-3 pt-4">
         <OverviewStrip read={read} />
         <Tabs items={tabItems} value={tab} onChange={setTab} />
       </div>

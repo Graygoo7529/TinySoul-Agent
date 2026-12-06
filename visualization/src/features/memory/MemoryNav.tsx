@@ -54,7 +54,7 @@ export function MemoryNav({
 }): ReactElement {
   const section = useMemoryPage((s) => s.section);
   return (
-    <aside className="flex h-full w-72 shrink-0 flex-col border-r border-line bg-bg-elev/40">
+    <aside className="flex h-full w-68 shrink-0 flex-col border-r border-line bg-bg-sidebar">
       {section === "active" ? (
         <ActiveNav days={days} />
       ) : (
@@ -80,7 +80,7 @@ function ActiveNav({ days }: { days: DayEntry[] | null }): ReactElement {
                 .setActiveDay(event.target.value === "" ? null : event.target.value)
             }
             aria-label={t("memory.memoryDay")}
-            className="h-7 w-full rounded-lg border border-line bg-bg-elev px-2 text-[12px] outline-none focus:border-accent"
+            className="h-7 w-full rounded-lg border border-line bg-bg px-2 text-[12px] outline-none focus:border-accent"
           >
             {days === null && <option value="">{t("history.activeDay")}</option>}
             {days?.map((entry) => (
@@ -170,7 +170,7 @@ function KnowledgeNav({
           onChange={(event) => setFilter(event.target.value)}
           placeholder={t("memory.filterKnowledge")}
           aria-label={t("memory.filterKnowledge2")}
-          className="h-7 w-full rounded-lg border border-line bg-bg-elev px-2.5 text-[12px] outline-none focus:border-accent"
+          className="h-7 w-full rounded-lg border border-line bg-bg px-2.5 text-[12px] outline-none focus:border-accent"
         />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-1.5 py-1.5">

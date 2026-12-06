@@ -11,6 +11,7 @@ import { SectionCard } from "../../../components/ui/Card";
 import { StatusPill } from "../../../components/ui/Badge";
 import { Button } from "../../../components/ui/Button";
 import { SegmentedControl } from "../../../components/ui/SegmentedControl";
+import { Switch } from "../../../components/ui/Switch";
 import { isTauri } from "@tauri-apps/api/core";
 import {
   chooseDataDir,
@@ -275,23 +276,12 @@ function PreferenceSwitch({
   onChange: (next: boolean) => void;
 }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-label={ariaLabel}
-      aria-checked={on}
+    <Switch
+      ariaLabel={ariaLabel}
+      checked={on}
       disabled={disabled}
-      onClick={() => onChange(!on)}
-      className={`relative h-5.5 w-10 shrink-0 rounded-full transition-colors focus-ring disabled:cursor-not-allowed disabled:opacity-45 ${
-        on ? "bg-accent" : "bg-line-strong"
-      }`}
-    >
-      <span
-        className={`absolute left-0 top-0.5 h-4.5 w-4.5 rounded-full bg-white shadow transition-transform ${
-          on ? "translate-x-5" : "translate-x-0.5"
-        }`}
-      />
-    </button>
+      onChange={onChange}
+    />
   );
 }
 

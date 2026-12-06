@@ -4,8 +4,8 @@
 
 「Luminous · 有光的工作台」：LiveStatus 运行态的流光与呼吸边框是全系统的语言——运行 = 光在流动，域 = 光的颜色，层级 = 光的抬升。
 
-- 三档明度表面：页面底（bg）· 下沉面（bg-sunken）· 抬升面（bg-elev），层级靠明度 + hairline 边框 + 光泽投影表达。
-- 深色（黑曜极光）为默认主题，浅色升级为温润宣纸色系（Sonnet Warm Paper，`#faf9f5` 暖象牙底、`#f1efe7` 亚麻下沉层、`#141413` 暖炭墨字），亮暗双主题由 CSS 变量驱动（`.dark` class 切换），所有组件只消费 token，不硬编码色值。
+- 四档空间表面极性（方案 5A · 纯黑通透工作台）：主画布底（`--bg`）· 略亮框架侧栏层（`--bg-sidebar`，承载 `NavRail`、`TopBar`、`StatusBar` 及 Workspace/Home/Memory/Settings 侧栏与页头）· 下沉凹槽面（`--bg-sunken`）· 悬浮抬升卡（`--bg-elev`），层级靠明度极性 + 半透微晶 hairline 边框 + 光泽投影表达。
+- 深色（纯黑黑曜工作台）为默认主题：主画布采用去藏青偏色的近纯黑 `--bg: #060709`，配略亮的建筑感框架侧栏 `--bg-sidebar: #0e1014`、超深内凹槽 `--bg-sunken: #030406`、悬浮卡 `--bg-elev: #13151b` 与通透微晶细线 `rgba(255, 255, 255, 0.076)`；浅色采用温润宣纸色系（Sonnet Warm Paper，`#faf9f5` 暖象牙主画布、`#f2f0e7` 微暖亚麻框架侧栏、`#ece9de` 下沉层、`#141413` 暖炭墨字与半透暖墨细线 `rgba(28, 27, 24, 0.095)`）。亮暗双主题由 CSS 变量驱动（`.dark` class 切换），所有组件只消费 token，不硬编码色值。
 - aurora 强调渐变 + 行动域色系统；语义色（success/warning/danger/info）各配 soft 底。
 - 紧凑密度、清晰排版、动效服务于"运行中"语义。
 
@@ -16,9 +16,9 @@
 ### 中性底与文字
 
 ```css
-/* 浅色（暖纸） */  --bg: #faf9f5;  --bg-elev: #ffffff;  --bg-sunken: #f1efe7;
-/* 暗色（黑曜） */  --bg: #0d1017;  --bg-elev: #151a23;  --bg-sunken: #090c12;
---fg / --fg-muted / --fg-faint；--line / --line-strong hairline。
+/* 浅色（暖纸） */  --bg: #faf9f5;  --bg-sidebar: #f2f0e7;  --bg-elev: #ffffff;  --bg-sunken: #ece9de;
+/* 暗色（纯黑） */  --bg: #060709;  --bg-sidebar: #0e1014;  --bg-elev: #13151b;  --bg-sunken: #030406;
+--fg / --fg-muted / --fg-faint；半透 --line / --line-strong hairline。
 ```
 
 ### 强调色：aurora 渐变
@@ -52,7 +52,7 @@ Context 窗口条、已用构成细条与段预算行由前端 `segmentPresentat
 ## 层级、光泽与玻璃
 
 - **elevation 投影**：`--shadow-card`（e1 卡片：顶部 1px 内高光 + 接触影 + 氛围影）、`--shadow-pop`（e2 弹层/抽屉：内高光 + 大氛围影）、`--shadow-brand`（渐变品牌件：内高光 + accent 色晕）。同级表面只用对应档位的投影，不再混用 shadow-sm。
-- **玻璃拟态**：Trace、ModelCall、Context Inspector 等覆盖层使用 `.glass-panel`（80% 底 + 14px blur + 1.35 饱和），与下层内容产生景深；抽屉头部保持实色 bg-elev 以稳定阅读。
+- **玻璃拟态**：Trace、ModelCall、Context Inspector、SearchPanel 等右侧覆盖层使用 `.glass-panel`（88% `--bg-sidebar` 底 + 20px blur + 1.25 饱和），在近纯黑主画布之上形成清晰的磨砂建筑层景深；浮层菜单（如 Slash 快捷菜单、宿主菜单）使用 `.glass-elev`。
 - **暗色辉光**：运行中的 LiveStatus 卡在暗色主题下有低透明度 accent 辉光（`.dark .live-border` box-shadow）。
 - **z-index 刻度**：`--z-overlay(40) < --z-drawer(50) < --z-toast(60) < --z-subdrawer(70)`，组件经 `z-(--z-*)` 消费，不硬编码数字。
 - **统一焦点环**：`--focus-ring`（3px accent-soft），Composer 用 `focus-within:shadow-(--focus-ring)`，文本输入统一 `focus-ring` 类。
@@ -86,7 +86,7 @@ Context 窗口条、已用构成细条与段预算行由前端 `segmentPresentat
 - **三级状态签（`StatusPill` / `PresetMatchBadge` / `Badge`）**：常态就绪、可写、已配置、已启用与连通状态使用圆角细线微点胶囊 `StatusPill`（干净通透底配 `5px` 语义微点或语义图标）；运行方案主匹配使用纯极光四芒星胶囊 `PresetMatchBadge`（`✦ 当前生效`）；领域与计数铭牌使用极淡透明色底配 `1px` 同色系内描边的 `Badge`；模型族与提供方标识使用明暗独立调校的极光宝石光谱（`prismForId`）。
 - **Composer**：e1 抬升输入卡（shadow-card），focus-within 时 accent 边框 + 统一焦点环；提示符 `>` 随组件风格呈现终端绿光、靛蓝微光或克制单色；左下留作输入提示与附件扩展区，右下按 `2 + 2` 竖线分组排列运行方案轻胶囊、恒宽推理强度按钮（覆盖态 `.aurora-sheath` 流光细边）、会话语境 SVG 占用环（共用 `.aurora-sheath-calm` / `.aurora-sheath-hover` 细边）与发送/停止按钮。
 - **会话大纲（`ChatOutlineRail`）**：对话容器右缘有界刻度轨（最多 10 条横线刻度 + 顶槽历史入口 + 底槽回最新 + 左浮问答双段预览卡），随 `data-ui-style` 自适应切换直角仪器微刻线（`etched`）、圆润柔光胶囊与镜面高光卡（`luminous`）或素墨细横线与无影纸卡（`minimal`）。
-- **输入框**：bg-elev + line 边框；focus 时 accent 边框 + `--focus-ring`，不用 outline。
+- **开关原语（`Switch`）与工作台统一几何**：全站布尔开关（ACP、MCP、键值对、草稿字段、模型参数与界面偏好）统一消费 `components/ui/Switch.tsx`（像素级固定 `40×22px` 轨道 + `left-[2px] top-[2px] 18×18px` 滑块，不受密度系数挤压偏移）；Workspace、Home 与 Memory 共享统一的 `min-h-11` 顶栏高度、`272px`（`w-68`）侧栏宽度及宽适书页阅读留白 `.doc-reading-scroll`（`padding: 28px clamp(36px, 5vw, 60px)`、`max-w-[78ch]`），Markdown 即时编辑器（`.md-editor`）在空段输入 `/` 可唤出四项毛玻璃快捷菜单（代码块、数学公式块、引用块、表格）并支持实时 KaTeX `$$` 公式卡片与带语言选择器的语法着色代码块。
 - **JSON 树（`JsonTree` / `JsonBlock`）**：配色直接对齐沉稳化的 Muted Mist 语法色板（`--jt-key` / `--jt-string` / `--jt-number` / `--jt-boolean` / `--jt-punct`），每行预留等宽折叠槽位 `.jt-gutter` 使同级可展开节点与普通键值节点严格垂直对齐，嵌套层级在父节点箭头正下方绘制 hairline 导轨线（`.jt-children`）；独立诊断面板默认采用无顶光沉稳底板（`framed={true}`），Markdown `json` 块内无外框无缝嵌入（`framed={false}`）并共享 `--code-font-size`、`1.65` 行高及嵌套结构一键「全部折叠 / 全部展开」与源码切换。
 - **引述块**（intent/reasoning/thinking 呈现）：accent 左边线 + 浅底色（`border-l-2 border-accent/40 bg-bg-sunken/60`），避免大面积 accent 色块并置；`md-calm` 将 Markdown 加粗降为 500，思考文本可读不喧闹。
 - **终端块**（stdout/stderr/命令）：无顶光沉稳黑曜磨砂底（`rgba(10, 12, 16, 0.88)` + 低调细描边 + 雾铅灰字 `#b6bfcc`），stderr 红、命令行蓝——双主题下保持一致的可读性；exit 0 用 success token。

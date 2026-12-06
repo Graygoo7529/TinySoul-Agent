@@ -24,6 +24,7 @@ import type { JsonValue } from "../../../api/v2/types";
 import { Badge, StatusPill } from "../../../components/ui/Badge";
 import { IconButton } from "../../../components/ui/Button";
 import { SectionCard } from "../../../components/ui/Card";
+import { Switch } from "../../../components/ui/Switch";
 import { inputChrome } from "../fieldChrome";
 import { SliderRange } from "./draftControls";
 import {
@@ -315,28 +316,17 @@ export function KeyValueMapEditor({
               onBlur={() => commit(rows)}
             />
             {booleanValues ? (
-              <button
-                type="button"
-                role="switch"
-                aria-checked={row.value === "true"}
+              <Switch
+                checked={row.value === "true"}
                 disabled={disabled}
-                onClick={() =>
+                onChange={(next) =>
                   commit(
                     patchRow(index, {
-                      value: row.value === "true" ? "false" : "true",
+                      value: next ? "true" : "false",
                     }),
                   )
                 }
-                className={`relative h-5.5 w-10 shrink-0 rounded-full transition-colors focus-ring disabled:cursor-not-allowed disabled:opacity-50 ${
-                  row.value === "true" ? "bg-accent" : "bg-line-strong"
-                }`}
-              >
-                <span
-                  className={`absolute left-0 top-0.5 h-4.5 w-4.5 rounded-full bg-white shadow transition-transform ${
-                    row.value === "true" ? "translate-x-5" : "translate-x-0.5"
-                  }`}
-                />
-              </button>
+              />
             ) : (
               <input
                 type="text"

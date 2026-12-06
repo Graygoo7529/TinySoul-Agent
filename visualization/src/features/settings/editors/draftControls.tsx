@@ -22,6 +22,7 @@ import type { JsonValue } from "../../../api/v2/types";
 import { Badge } from "../../../components/ui/Badge";
 import { IconButton } from "../../../components/ui/Button";
 import { JsonTree } from "../../../components/ui/JsonTree";
+import { Switch } from "../../../components/ui/Switch";
 import {
   type CatalogChoice,
   type CatalogField,
@@ -375,22 +376,11 @@ function lastSegment(path: string): string {
 export function DraftBoolean({ api }: { api: DraftFieldApi }) {
   const on = api.value === true;
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
+    <Switch
+      checked={on}
       disabled={api.readOnly !== null}
-      onClick={() => api.set(!on)}
-      className={`relative h-5.5 w-10 shrink-0 rounded-full transition-colors focus-ring disabled:cursor-not-allowed disabled:opacity-50 ${
-        on ? "bg-accent" : "bg-line-strong"
-      }`}
-    >
-      <span
-        className={`absolute left-0 top-0.5 h-4.5 w-4.5 rounded-full bg-white shadow transition-transform ${
-          on ? "translate-x-5" : "translate-x-0.5"
-        }`}
-      />
-    </button>
+      onChange={(next) => api.set(next)}
+    />
   );
 }
 

@@ -63,6 +63,7 @@ CONTRACT_MODELS: dict[str, type[BaseModel]] = {
     "job-list": responses.JobListResponse,
     "job-output": responses.JobOutputResponse,
     "presentation-config": responses.PresentationConfigResponse,
+    "presentation-shortcuts": responses.PresentationShortcutsResponse,
     "presentation-assets": responses.PresentationAssetsResponse,
 }
 EXAMPLE_SCHEMAS = {
@@ -88,6 +89,7 @@ EXAMPLE_SCHEMAS = {
     "job-detail": "job",
     "job-output": "job-output",
     "presentation-config": "presentation-config",
+    "presentation-shortcuts": "presentation-shortcuts",
     "presentation-assets": "presentation-assets",
 }
 
@@ -278,6 +280,9 @@ async def collect_contract_responses(root: Path) -> dict[str, JsonObject]:
 
             samples["presentation-config"] = await get(
                 "/v2/presentation/configs/interface"
+            )
+            samples["presentation-shortcuts"] = await get(
+                "/v2/presentation/configs/shortcuts"
             )
             samples["presentation-assets"] = await get("/v2/presentation/assets")
             samples["reasoning-efforts"] = await get("/v2/runtime/reasoning-efforts")

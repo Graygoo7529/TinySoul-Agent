@@ -8,6 +8,7 @@ from tinysoul.gateway.endpoint.http import create_endpoint_app
 from tinysoul.gateway.endpoint.http.schemas.responses import (
     PresentationAssetsResponse,
     PresentationConfigResponse,
+    PresentationShortcutsResponse,
 )
 
 
@@ -92,6 +93,41 @@ def test_presentation_works_without_agent_binding_and_preserves_values(
         assert schema["paths"][path.replace("interface", "{document_id}")]["patch"][
             "responses"
         ]["200"]["content"]["application/json"]["schema"]["$ref"]
+
+        shortcuts_path = "/v2/presentation/configs/shortcuts"
+        shortcuts_init = client.get(shortcuts_path, headers=_auth())
+        assert shortcuts_init.status_code == 200
+        parsed_shortcuts = PresentationShortcutsResponse.model_validate_json(
+            shortcuts_init.text, strict=True
+        )
+        assert not parsed_shortcuts.exists
+        assert parsed_shortcuts.values.editor_heading_1 == "Mod+1"
+        patched_shortcuts = client.patch(
+            shortcuts_path,
+            headers=_auth(),
+            json={"changes": {"editor_heading_1": "Mod+Alt+1", "workspace_rename": ""}},
+        )
+        assert patched_shortcuts.status_code == 200
+        assert patched_shortcuts.json()["values"]["editor_heading_1"] == "Mod+Alt+1"
+        assert patched_shortcuts.json()["values"]["workspace_rename"] == ""
+        for bad_shortcuts in (
+            {"editor_heading_1": "a"},
+            {"editor_heading_1": None},
+            {"unknown": "F8"},
+            {},
+        ):
+            rejected = client.patch(
+                shortcuts_path, headers=_auth(), json={"changes": bad_shortcuts}
+            )
+            assert rejected.status_code == 422
+            assert rejected.json()["error"]["code"] == "request.invalid"
+        conflict = client.patch(
+            shortcuts_path,
+            headers=_auth(),
+            json={"changes": {"editor_heading_2": "Mod+Alt+1"}},
+        )
+        assert conflict.status_code == 422
+        assert conflict.json()["error"]["code"] == "presentation.invalid_config"
 
 
 def test_presentation_assets_use_authenticated_binary_route(tmp_path: Path) -> None:

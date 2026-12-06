@@ -1,0 +1,115 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$defs": {
+    "ShortcutSettingsResponse": {
+      "additionalProperties": true,
+      "properties": {
+        "toggle_fullscreen": {
+          "title": "Toggle Fullscreen",
+          "type": "string"
+        },
+        "open_context": {
+          "title": "Open Context",
+          "type": "string"
+        },
+        "open_history": {
+          "title": "Open History",
+          "type": "string"
+        },
+        "open_settings": {
+          "title": "Open Settings",
+          "type": "string"
+        },
+        "workspace_save": {
+          "title": "Workspace Save",
+          "type": "string"
+        },
+        "workspace_toggle_edit": {
+          "title": "Workspace Toggle Edit",
+          "type": "string"
+        },
+        "workspace_rename": {
+          "title": "Workspace Rename",
+          "type": "string"
+        },
+        "workspace_search": {
+          "title": "Workspace Search",
+          "type": "string"
+        },
+        "editor_heading_1": {
+          "title": "Editor Heading 1",
+          "type": "string"
+        },
+        "editor_heading_2": {
+          "title": "Editor Heading 2",
+          "type": "string"
+        },
+        "editor_heading_3": {
+          "title": "Editor Heading 3",
+          "type": "string"
+        },
+        "editor_code_block": {
+          "title": "Editor Code Block",
+          "type": "string"
+        },
+        "editor_math_block": {
+          "title": "Editor Math Block",
+          "type": "string"
+        },
+        "editor_blockquote": {
+          "title": "Editor Blockquote",
+          "type": "string"
+        }
+      },
+      "required": [
+        "toggle_fullscreen",
+        "open_context",
+        "open_history",
+        "open_settings",
+        "workspace_save",
+        "workspace_toggle_edit",
+        "workspace_rename",
+        "workspace_search",
+        "editor_heading_1",
+        "editor_heading_2",
+        "editor_heading_3",
+        "editor_code_block",
+        "editor_math_block",
+        "editor_blockquote"
+      ],
+      "title": "ShortcutSettingsResponse",
+      "type": "object"
+    }
+  },
+  "additionalProperties": true,
+  "properties": {
+    "id": {
+      "const": "shortcuts",
+      "title": "Id",
+      "type": "string"
+    },
+    "path": {
+      "title": "Path",
+      "type": "string"
+    },
+    "exists": {
+      "title": "Exists",
+      "type": "boolean"
+    },
+    "values": {
+      "$ref": "#/$defs/ShortcutSettingsResponse"
+    },
+    "defaults": {
+      "$ref": "#/$defs/ShortcutSettingsResponse"
+    }
+  },
+  "required": [
+    "id",
+    "path",
+    "exists",
+    "values",
+    "defaults"
+  ],
+  "title": "PresentationShortcutsResponse",
+  "type": "object"
+}

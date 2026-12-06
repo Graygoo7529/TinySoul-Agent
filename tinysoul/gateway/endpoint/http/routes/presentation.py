@@ -10,10 +10,28 @@ from ..schemas import (
     PresentationAssetsResponse,
     PresentationConfigResponse,
     PresentationPatchRequest,
+    PresentationShortcutsPatchRequest,
+    PresentationShortcutsResponse,
 )
 
 
 def register_presentation_routes(app: FastAPI, engine: EndpointEngine) -> None:
+    @app.get(
+        "/v2/presentation/configs/shortcuts",
+        response_model=PresentationShortcutsResponse,
+    )
+    async def shortcuts_configuration():
+        return await engine.presentation.configuration("shortcuts")
+
+    @app.patch(
+        "/v2/presentation/configs/shortcuts",
+        response_model=PresentationShortcutsResponse,
+    )
+    async def save_shortcuts_configuration(body: PresentationShortcutsPatchRequest):
+        return await engine.presentation.save_configuration(
+            "shortcuts", body.changes.to_patch()
+        )
+
     @app.get(
         "/v2/presentation/configs/{document_id}",
         response_model=PresentationConfigResponse,

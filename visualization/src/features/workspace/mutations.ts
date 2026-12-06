@@ -14,7 +14,6 @@ import { useCallback, useRef, useState } from "react";
 
 import type { V2Clients } from "../../api/v2/clients";
 import type {
-  WorkspaceEditPosition,
   WorkspaceManifest,
   WorkspaceResourceRecord,
 } from "../../api/v2/types";
@@ -29,13 +28,6 @@ export interface WorkspaceMutations {
   createFile: (path: string) => Promise<string | null>;
   createDirectory: (path: string) => Promise<string | null>;
   move: (ref: string, targetPath: string) => Promise<string | null>;
-  append: (ref: string, text: string) => Promise<WorkspaceResourceRecord | null>;
-  replaceText: (
-    ref: string,
-    oldText: string,
-    newText: string,
-    position?: WorkspaceEditPosition,
-  ) => Promise<WorkspaceResourceRecord | null>;
   trash: (ref: string) => Promise<boolean>;
   restore: (trashRef: string) => Promise<boolean>;
   upload: (files: File[], targetDir: string) => Promise<void>;
@@ -174,42 +166,6 @@ export function useWorkspaceMutations(
     [execute, checkedPath],
   );
 
-  const append = useCallback(
-    (ref: string, text: string) =>
-      execute(
-        async (clients) => {
-          const result = await clients.workspace.append({ ref, text });
-          return { manifest: result.manifest, value: result.record };
-        },
-        "workspace.appendFailed",
-      ),
-    [execute],
-  );
-
-  const replaceText = useCallback(
-    (
-      ref: string,
-      oldText: string,
-      newText: string,
-      position: WorkspaceEditPosition = "replace",
-    ) =>
-      execute(
-        async (clients) => {
-          const result = await clients.workspace.edit({
-            ref,
-            edits: [
-              position === "replace"
-                ? { old_text: oldText, new_text: newText }
-                : { old_text: oldText, new_text: newText, position },
-            ],
-          });
-          return { manifest: result.manifest, value: result.record };
-        },
-        "workspace.replaceFailed",
-      ),
-    [execute],
-  );
-
   const trash = useCallback(
     async (ref: string): Promise<boolean> => {
       const result = await execute(
@@ -294,8 +250,6 @@ export function useWorkspaceMutations(
     createFile,
     createDirectory,
     move,
-    append,
-    replaceText,
     trash,
     restore,
     upload,

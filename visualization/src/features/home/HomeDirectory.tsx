@@ -89,14 +89,14 @@ export function HomeDirectory({ epoch }: { epoch: number }): ReactElement {
     groups.guidance.length === 0;
 
   return (
-    <aside className="flex h-full w-72 shrink-0 flex-col border-r border-line bg-bg-elev/40">
+    <aside className="flex h-full w-68 shrink-0 flex-col border-r border-line bg-bg-sidebar">
       <div className="border-b border-line px-3 py-2">
         <input
           value={filter}
           onChange={(event) => setFilter(event.target.value)}
           placeholder={t("home.filterDirectory")}
           aria-label={t("home.filterHomeDirectory")}
-          className="h-7 w-full rounded-lg border border-line bg-bg-elev px-2.5 text-[12px] outline-none focus:border-accent"
+          className="h-7 w-full rounded-lg border border-line bg-bg px-2.5 text-[12px] outline-none focus:border-accent"
         />
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-1.5 py-1.5">

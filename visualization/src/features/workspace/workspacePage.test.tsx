@@ -22,8 +22,13 @@ import { useInspectorStore } from "../../store/inspectorStore";
 import { useUiPrefsStore } from "../../store/uiPrefsStore";
 import { resetTurnController } from "../chat/turnController";
 import { useWorkspacePage } from "./store";
+import { resolveWorkspaceMoveTarget } from "./Sidebar";
 import { directoryStats, fileKindIcon, mediaTypeLabel } from "./tree";
 import { WorkspacePage } from "./WorkspacePage";
+import {
+  highlightLinesToHtml,
+  languageForFilename,
+} from "../../components/markdown/highlightCode";
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -890,5 +895,172 @@ describe("WorkspacePage directory stats", () => {
       useWorkspacePage.getState().select("workspace:drafts");
     });
     expect(container.textContent).toContain("空目录");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Move validation, syntax highlighting, drop upload, and shortcuts
+// ---------------------------------------------------------------------------
+
+describe("resolveWorkspaceMoveTarget", () => {
+  it("allows moving across directories or back to root while rejecting no-ops and self/descendant folder drops", () => {
+    expect(resolveWorkspaceMoveTarget("b.txt", "file", "notes")).toBe("notes/b.txt");
+    expect(resolveWorkspaceMoveTarget("notes/a.md", "file", "")).toBe("a.md");
+    expect(resolveWorkspaceMoveTarget("notes/a.md", "file", "notes")).toBeNull();
+    expect(resolveWorkspaceMoveTarget("b.txt", "file", "")).toBeNull();
+    expect(resolveWorkspaceMoveTarget("notes", "directory", "notes")).toBeNull();
+    expect(resolveWorkspaceMoveTarget("notes", "directory", "notes/sub")).toBeNull();
+    expect(resolveWorkspaceMoveTarget("notes", "directory", "archive")).toBe("archive/notes");
+  });
+});
+
+describe("Workspace code highlighting, structured preview, drop upload, and shortcuts", () => {
+  it("balances multi-line highlight.js spans across lines and highlights Python files with line numbers", async () => {
+    expect(languageForFilename("scripts/run.py")).toBe("python");
+    const lines = highlightLinesToHtml('msg = """hello\nworld"""\ndef f():\n    return 1', "python");
+    expect(lines).toHaveLength(4);
+    expect(lines?.[0]).toContain("hljs-string");
+    expect(lines?.[0]?.endsWith("</span>")).toBe(true);
+    expect(lines?.[1]?.startsWith('<span class="hljs-string">')).toBe(true);
+
+    endpoint.get("/v2/workspace/manifest", () =>
+      jsonResponse(
+        manifest(ACTIVE, [
+          textRecord("run.py", {
+            suffix: ".py",
+            media_type: "text/x-python",
+            size: 42,
+          }),
+          textRecord("config.json", {
+            suffix: ".json",
+            media_type: "application/json",
+            size: 28,
+          }),
+        ]),
+      ),
+    );
+    endpoint.get("/v2/workspace/resource", (request) =>
+      queryOf(request, "ref") === "workspace:config.json"
+        ? jsonResponse({
+            ...textPage("workspace:config.json", ACTIVE, '{"alpha": 1, "beta": true}'),
+            media_type: "application/json",
+          })
+        : jsonResponse({
+            ...textPage("workspace:run.py", ACTIVE, "def compute(x: int) -> int:\n    return x + 1"),
+            media_type: "text/x-python",
+          }),
+    );
+
+    await renderPage();
+    await act(async () => {
+      fileRow("run.py").click();
+    });
+    await flush();
+    expect(container.querySelector("#ws-line-1 .hljs-keyword")?.textContent).toBe("def");
+
+    // JSON file supports 1-click toggle between highlighted source and JsonTree
+    await act(async () => {
+      fileRow("config.json").click();
+    });
+    await flush();
+    await act(async () => {
+      buttonByText(t("workspace.rendered")).click();
+    });
+    expect(container.querySelector(".json-tree .jt-key")?.textContent).toContain('"alpha"');
+  });
+
+  it("uploads dropped external files to the hovered folder, pre-fills active folder on New File, and handles F2 / Ctrl+E", async () => {
+    endpoint.get("/v2/workspace/manifest", () =>
+      jsonResponse(
+        manifest(ACTIVE, [
+          textRecord("notes", {
+            kind: "directory",
+            media_type: "inode/directory",
+            suffix: "",
+            size: 0,
+          }),
+          textRecord("notes/a.md"),
+        ]),
+      ),
+    );
+    endpoint.get("/v2/workspace/resource", () =>
+      jsonResponse(textPage("workspace:notes/a.md", ACTIVE, "# Inside notes")),
+    );
+    endpoint.on("PUT", "/v2/workspace/blob", () =>
+      jsonResponse({
+        record: textRecord("notes/dropped.txt", { suffix: ".txt", media_type: "text/plain" }),
+        manifest: manifest(ACTIVE, [
+          textRecord("notes", { kind: "directory", media_type: "inode/directory", suffix: "", size: 0 }),
+          textRecord("notes/a.md"),
+          textRecord("notes/dropped.txt", { suffix: ".txt", media_type: "text/plain" }),
+        ]),
+      }),
+    );
+
+    await renderPage();
+    await act(async () => {
+      fileRow("notes/a.md").click();
+    });
+    await flush();
+
+    // New File pre-fills "notes/" when "notes/a.md" is selected
+    const newFileBtn = container.querySelector<HTMLButtonElement>(
+      `button[aria-label="${t("workspace.newFile")}"]`,
+    )!;
+    await act(async () => newFileBtn.click());
+    const modalInput = document.body.querySelector<HTMLInputElement>(
+      'input.font-mono',
+    )!;
+    expect(modalInput?.value).toBe("notes/");
+    await act(async () => {
+      buttonByText(t("runtime.cancel")).click();
+    });
+
+    // External file drop onto the "notes" directory row uploads to workspace:notes/dropped.txt
+    const notesFolderEl = container.querySelector<HTMLElement>(
+      '[data-ws-drop-dir="notes"]',
+    )!;
+    const droppedFile = new window.File(["hello"], "dropped.txt", {
+      type: "text/plain",
+    });
+    await act(async () => {
+      const dropEvent = new Event("drop", { bubbles: true, cancelable: true });
+      Object.defineProperty(dropEvent, "dataTransfer", {
+        value: {
+          types: ["Files"],
+          files: [droppedFile],
+          dropEffect: "copy",
+        },
+      });
+      notesFolderEl.dispatchEvent(dropEvent);
+    });
+    await flush();
+    const blobPuts = endpoint.calls("/v2/workspace/blob", "PUT");
+    expect(blobPuts).toHaveLength(1);
+    expect(queryOf(blobPuts[0], "ref")).toBe("workspace:notes/dropped.txt");
+
+    // F2 opens move/rename modal; Escape closes; Ctrl+E enters edit mode
+    await act(async () => {
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "F2", bubbles: true }),
+      );
+    });
+    expect(document.body.textContent).toContain(t("workspace.targetPath"));
+    await act(async () => {
+      buttonByText(t("runtime.cancel")).click();
+    });
+
+    await act(async () => {
+      window.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "e",
+          code: "KeyE",
+          ctrlKey: true,
+          bubbles: true,
+        }),
+      );
+    });
+    await flush();
+    expect(container.querySelector('[role="textbox"]')).not.toBeNull();
   });
 });

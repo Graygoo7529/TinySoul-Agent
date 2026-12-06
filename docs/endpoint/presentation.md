@@ -4,15 +4,17 @@
 
 ## 配置文档
 
-`GET /v2/presentation/configs/{document_id}` 和 `PATCH /v2/presentation/configs/{document_id}` 当前支持 `interface`。
+`GET /v2/presentation/configs/{document_id}` 和 `PATCH /v2/presentation/configs/{document_id}` 当前支持 `interface` 与 `shortcuts`。
 
 GET 返回：
 
-- `id`：`interface`。
-- `path`：相对项目 presentation 目录的 `configs/interface.toml`，用于说明来源。
+- `id`：`interface` 或 `shortcuts`。
+- `path`：相对项目 presentation 目录的 `configs/interface.toml` 或 `configs/shortcuts.toml`，用于说明来源。
 - `exists`：物理文档是否存在。
-- `values`：当前界面值。
+- `values`：当前配置值。
 - `defaults`：同形状的 owner 默认值，供恢复默认操作使用。
+
+### `interface` 字段
 
 | values/defaults 字段 | 允许值 |
 | --- | --- |
@@ -28,6 +30,27 @@ GET 返回：
 | `paragraph_spacing` | 数值 0.25–1.4（默认 `0.75`，单位 em） |
 | `density` | `compact` / `comfortable` / `roomy`（默认 `comfortable`） |
 | `reduced_motion` | boolean（默认 `false`） |
+
+### `shortcuts` 字段
+
+保存项目共享键盘快捷键绑定（`""` 表示解绑禁用；修饰键按 `Mod`、`Alt`、`Shift` 规范化排序，非功能键 `F1`–`F12` 必须至少携带 `Mod` 或 `Alt`，且非空组合键不可在表内重复冲突）：
+
+| values/defaults 字段 | 默认值 | 用途 |
+| --- | --- | --- |
+| `toggle_fullscreen` | `F11` | 切换全屏 |
+| `open_context` | `Mod+Shift+C` | 打开/关闭会话语境抽屉 |
+| `open_history` | `Mod+Shift+H` | 打开/关闭会话历史抽屉 |
+| `open_settings` | `Mod+,` | 打开系统设置 |
+| `workspace_save` | `Mod+S` | 工作区保存当前文档 |
+| `workspace_toggle_edit` | `Mod+E` | 工作区切换阅读/编辑模式 |
+| `workspace_rename` | `F2` | 工作区重命名/移动选中项 |
+| `workspace_search` | `Mod+Shift+F` | 打开工作区检索 |
+| `editor_heading_1` | `Mod+1` | Markdown 编辑器一级标题 |
+| `editor_heading_2` | `Mod+2` | Markdown 编辑器二级标题 |
+| `editor_heading_3` | `Mod+3` | Markdown 编辑器三级标题 |
+| `editor_code_block` | `Mod+Shift+K` | Markdown 编辑器插入/切换代码块 |
+| `editor_math_block` | `Mod+Shift+M` | Markdown 编辑器插入数学公式块 |
+| `editor_blockquote` | `Mod+Shift+Q` | Markdown 编辑器切换引用块 |
 
 PATCH 示例：
 
@@ -63,4 +86,4 @@ changes 至少包含一个已知字段，字段不可为 null。服务读取当�
 
 details 可包含无效字段的 `field`，不返回原始异常、绝对路径或文件正文。这些失败停留在请求边界，不改变 Agent Runtime 控制流。
 
-机器契约见 [配置 schema](contracts/schemas/presentation-config.json)、[资产 schema](contracts/schemas/presentation-assets.json) 及 [配置示例](contracts/examples/presentation-config.json)。
+机器契约见 [界面配置 schema](contracts/schemas/presentation-config.json)、[快捷键配置 schema](contracts/schemas/presentation-shortcuts.json)、[资产 schema](contracts/schemas/presentation-assets.json) 及 [界面配置示例](contracts/examples/presentation-config.json)、[快捷键配置示例](contracts/examples/presentation-shortcuts.json)。

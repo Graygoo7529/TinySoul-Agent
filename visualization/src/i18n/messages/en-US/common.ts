@@ -90,8 +90,8 @@ export const commonMessages = {
   "shell.minimize": "Minimize",
   "shell.maximize": "Maximize",
   "shell.restore": "Restore",
-  "shell.fullscreen": "Fullscreen (F11)",
-  "shell.exitFullscreen": "Exit fullscreen (F11)",
+  "shell.fullscreen": "Fullscreen",
+  "shell.exitFullscreen": "Exit fullscreen",
   "shell.closeWindow": "Close window",
   "shell.hostAndConnection": "Host controls"
 } as const;

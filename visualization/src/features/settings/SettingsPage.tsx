@@ -37,6 +37,7 @@ import { McpPage } from "./editors/McpPage";
 import { MemoryPage } from "./editors/MemoryPage";
 import { NetworkPage } from "./editors/NetworkPage";
 import { SessionPage } from "./editors/SessionPage";
+import { ShortcutsPage } from "./editors/ShortcutsPage";
 import { SystemPage } from "./editors/SystemPage";
 import { WebPage } from "./editors/WebPage";
 import { WorkspacePage } from "./editors/WorkspacePage";
@@ -154,6 +155,9 @@ function PageContent({ pageId }: { pageId: keyof typeof SETTINGS_PAGES }) {
   if (pageId === "appearance") {
     return <AppearancePage />;
   }
+  if (pageId === "shortcuts") {
+    return <ShortcutsPage />;
+  }
   const PageComponent = PAGE_COMPONENTS[pageId];
   if (PageComponent === undefined) {
     return (
@@ -196,7 +200,7 @@ function SettingsHeader({ connected }: { connected: boolean }) {
   const blocker = useConfigDraftStore((state) => activationBlocker(state));
 
   return (
-    <header className="settings-header flex min-h-14 min-w-0 items-center gap-3 border-b border-line bg-bg-elev px-5 py-2">
+    <header className="settings-header flex min-h-14 min-w-0 items-center gap-3 border-b border-line bg-bg-sidebar px-5 py-2">
       <div className="settings-header-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-hover text-fg-muted">
         <Settings2 size={17} />
       </div>

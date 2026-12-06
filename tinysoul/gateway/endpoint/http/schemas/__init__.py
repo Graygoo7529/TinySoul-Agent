@@ -12,7 +12,10 @@ from .configuration import (
     PresetCreateRequest,
     PresetUpdateRequest,
 )
-from .presentation import PresentationPatchRequest
+from .presentation import (
+    PresentationPatchRequest,
+    PresentationShortcutsPatchRequest,
+)
 from .reflection import ReflectionRequest
 from .responses import (
     ActionCatalogResponse,
@@ -35,6 +38,7 @@ from .responses import (
     PageResponse,
     PresentationAssetsResponse,
     PresentationConfigResponse,
+    PresentationShortcutsResponse,
     PresetDeleteResponse,
     PresetListResponse,
     PresetResponse,
@@ -88,6 +92,8 @@ __all__ = [
     "PresentationAssetsResponse",
     "PresentationConfigResponse",
     "PresentationPatchRequest",
+    "PresentationShortcutsPatchRequest",
+    "PresentationShortcutsResponse",
     "PresetCreateRequest",
     "PresetDeleteResponse",
     "PresetListResponse",

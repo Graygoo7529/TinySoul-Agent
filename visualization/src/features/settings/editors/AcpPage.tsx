@@ -93,14 +93,22 @@ function AcpTargetFields({ ctx }: { ctx: ObjectEditContext }) {
 
   return (
     <>
-      <ObjRow path={at("network")} label={t("settings.proxySettings")}>
-        <NetworkPolicyEditor value={ctx.object.network} parentLabel={t("settings.moduleProxy")} disabled={disabled} onChange={(network) => ctx.update({ network })} />
-      </ObjRow>
       <ObjRow path={at("enabled")}>
         <ObjBoolean
           value={bool("enabled")}
           disabled={disabled}
           onChange={(next) => ctx.update({ enabled: next })}
+        />
+      </ObjRow>
+      <ObjRow
+        path={at("auto_approve")}
+        label="auto_approve"
+        description={t("settings.onTheAdapterApprovesItsOwnRequestsOffRequests")}
+      >
+        <ObjBoolean
+          value={bool("auto_approve")}
+          disabled={disabled}
+          onChange={(next) => ctx.update({ auto_approve: next })}
         />
       </ObjRow>
       <ObjRow path={at("description")}>
@@ -127,15 +135,8 @@ function AcpTargetFields({ ctx }: { ctx: ObjectEditContext }) {
           onChange={(next) => ctx.update({ args: next })}
         />
       </ObjRow>
-      <ObjRow path={at("auto_approve")} label="auto_approve">
-        <div className="flex items-center gap-2">
-          <ObjBoolean
-            value={bool("auto_approve")}
-            disabled={disabled}
-            onChange={(next) => ctx.update({ auto_approve: next })}
-          />
-          <span className="text-[11px] text-fg-faint">{t("settings.onTheAdapterApprovesItsOwnRequestsOffRequests")}</span>
-        </div>
+      <ObjRow path={at("network")} label={t("settings.proxySettings")}>
+        <NetworkPolicyEditor value={ctx.object.network} parentLabel={t("settings.moduleProxy")} disabled={disabled} onChange={(network) => ctx.update({ network })} />
       </ObjRow>
       <ObjRow path={at("env")} label="env">
         <ObjMap

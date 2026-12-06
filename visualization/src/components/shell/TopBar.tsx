@@ -19,6 +19,13 @@ import {
 import { useAppStore } from "../../store/appStore";
 import { useConnectionStore } from "../../store/connectionStore";
 import { useInspectorStore } from "../../store/inspectorStore";
+import {
+  currentShortcuts,
+  formatShortcutInline,
+  isRecordingShortcutTarget,
+  matchesShortcut,
+  useShortcuts,
+} from "../../store/shortcutsStore";
 import { toggleContextDrawer } from "../../features/context/entries";
 import { toggleHistoryBrowser } from "../../features/history/entries";
 import { IconButton } from "../ui/Button";
@@ -42,6 +49,7 @@ export function TopBar() {
   const rootKey = useInspectorStore((s) => s.entries[0]?.key ?? "");
   const autoHide = useAppStore((s) => s.autoHideTopBar);
   const setAutoHide = useAppStore((s) => s.setAutoHideTopBar);
+  const shortcuts = useShortcuts();
 
   const [organizing, setOrganizing] = useState(false);
   const [hovered, setHovered] = useState(false);
@@ -121,17 +129,34 @@ export function TopBar() {
     }
   }, [desktop]);
 
-  // F11 keyboard shortcut for fullscreen in frameless Tauri & browser.
+  // Global project shortcuts (fullscreen, Context drawer, History drawer, Settings).
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "F11") {
+      if (event.defaultPrevented || isRecordingShortcutTarget(event.target)) return;
+      const active = currentShortcuts();
+      if (matchesShortcut(event, active.toggle_fullscreen)) {
         event.preventDefault();
         toggleFullscreen();
+        return;
+      }
+      if (connected && matchesShortcut(event, active.open_context)) {
+        event.preventDefault();
+        toggleContextDrawer(epoch);
+        return;
+      }
+      if (connected && matchesShortcut(event, active.open_history)) {
+        event.preventDefault();
+        toggleHistoryBrowser(epoch);
+        return;
+      }
+      if (matchesShortcut(event, active.open_settings)) {
+        event.preventDefault();
+        useAppStore.getState().setActiveTab("settings");
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [toggleFullscreen]);
+  }, [connected, epoch, toggleFullscreen]);
 
   const handleToggleMaximize = useCallback(() => {
     if (!desktop) return;
@@ -229,7 +254,9 @@ export function TopBar() {
           )}
         </IconButton>
         <IconButton
-          label={fullscreen ? t("shell.exitFullscreen") : t("shell.fullscreen")}
+          label={`${fullscreen ? t("shell.exitFullscreen") : t("shell.fullscreen")}${
+            shortcuts.toggle_fullscreen ? ` (${formatShortcutInline(shortcuts.toggle_fullscreen)})` : ""
+          }`}
           onClick={toggleFullscreen}
         >
           {fullscreen ? <Minimize2 size={13.5} /> : <Maximize2 size={13.5} />}
@@ -269,7 +296,7 @@ export function TopBar() {
   if (!autoHide) {
     return (
       <>
-        <header className="flex h-10 shrink-0 items-center gap-1 border-b border-line bg-bg-elev/90 px-2 backdrop-blur-md sm:gap-1.5 sm:px-3.5">
+        <header className="flex h-10 shrink-0 items-center gap-1 border-b border-line bg-bg-sidebar/95 px-2 backdrop-blur-md sm:gap-1.5 sm:px-3.5">
           {headerContent}
         </header>
         {modals}

@@ -3,11 +3,11 @@
 from collections.abc import Awaitable
 
 from tinysoul.gateway.presentation import (
-    InterfaceSettingsPatch,
     PresentationContent,
     PresentationError,
     PresentationFailure,
     PresentationService,
+    PresentationSettingsPatch,
 )
 from tinysoul.infra.json import JsonObject
 
@@ -26,7 +26,7 @@ class EndpointPresentationEngine:
         return result.to_json()
 
     async def save_configuration(
-        self, document_id: str, changes: InterfaceSettingsPatch
+        self, document_id: str, changes: PresentationSettingsPatch
     ) -> JsonObject:
         result = await self._call(
             self._service.save_configuration(document_id, changes)

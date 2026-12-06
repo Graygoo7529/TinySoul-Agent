@@ -329,7 +329,7 @@ export function NavRail() {
   const connected = useConnectionStore((s) => s.phase === "connected");
 
   return (
-    <nav className="flex w-[52px] shrink-0 flex-col items-center border-r border-line bg-bg-elev py-3">
+    <nav className="flex w-[52px] shrink-0 flex-col items-center border-r border-line bg-bg-sidebar py-3">
       <NavRailMascot connected={connected} unreachable={unreachable} />
       <div className="flex flex-col gap-1.5">
         {navItems.map(({ tab, label, icon: Icon }) => {
@@ -342,7 +342,7 @@ export function NavRail() {
               title={t(label)}
               className={`relative flex h-9 w-9 items-center justify-center rounded-lg border transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
                 active
-                  ? "aurora-sheath-calm bg-bg-elev text-accent dark:bg-white/[0.04]"
+                  ? "aurora-sheath-calm bg-bg-elev text-accent dark:bg-white/[0.055]"
                   : "border-transparent text-fg-muted hover:border-line/80 hover:bg-hover/70 hover:text-fg"
               }`}
             >
@@ -371,7 +371,7 @@ export function NavRail() {
           title={t("shell.settings")}
           className={`relative flex h-9 w-9 items-center justify-center rounded-lg border transition-colors ${
             activeTab === "settings"
-              ? "aurora-sheath-calm bg-bg-elev text-accent dark:bg-white/[0.04]"
+              ? "aurora-sheath-calm bg-bg-elev text-accent dark:bg-white/[0.055]"
               : "border-transparent text-fg-muted hover:border-line/80 hover:bg-hover/70 hover:text-fg"
           }`}
         >

@@ -25,7 +25,7 @@ export function ConnectScreen() {
   };
 
   return (
-    <div className="flex h-full items-center justify-center p-6">
+    <div className="chat-grid flex h-full items-center justify-center bg-bg p-6">
       <div className="w-full max-w-md rounded-xl border border-line bg-bg-elev p-6 shadow-card">
         <div className="mb-1 flex items-center gap-2">
           <PlugZap size={17} className="text-accent" />
@@ -43,7 +43,7 @@ export function ConnectScreen() {
             value={address}
             onChange={(e) => setAddress(e.target.value)}
             placeholder={t("connection.addressPlaceholder")}
-            className="h-9 w-full rounded-lg border border-line bg-bg-elev px-3 font-mono text-[12px] outline-none focus-ring focus:border-accent"
+            className="h-9 w-full rounded-lg border border-line bg-bg px-3 font-mono text-[12px] outline-none focus-ring focus:border-accent"
           />
           <label className="mt-3 mb-1 block text-xs font-medium text-fg-muted">
             {t("connection.token")}
@@ -52,7 +52,7 @@ export function ConnectScreen() {
             value={token}
             onChange={(e) => setToken(e.target.value)}
             type="password"
-            className="h-9 w-full rounded-lg border border-line bg-bg-elev px-3 font-mono text-[12px] outline-none focus-ring focus:border-accent"
+            className="h-9 w-full rounded-lg border border-line bg-bg px-3 font-mono text-[12px] outline-none focus-ring focus:border-accent"
           />
 
           {error && (

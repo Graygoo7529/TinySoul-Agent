@@ -282,7 +282,7 @@ function PanelHeader({
 }) {
   const { t } = useI18n();
   return (
-    <header className="flex items-center gap-1.5 border-b border-line bg-bg-elev px-3 py-2.5">
+    <header className="flex items-center gap-1.5 border-b border-line bg-bg-sidebar/95 px-3 py-2.5">
       {onBack && (
         <IconButton label={t("common.back")} onClick={onBack}>
           <ArrowLeft size={15} strokeWidth={1.7} />

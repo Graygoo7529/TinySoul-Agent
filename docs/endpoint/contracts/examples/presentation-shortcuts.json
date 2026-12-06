@@ -1,0 +1,37 @@
+{
+  "id": "shortcuts",
+  "path": "configs/shortcuts.toml",
+  "exists": true,
+  "values": {
+    "toggle_fullscreen": "F11",
+    "open_context": "Mod+Shift+C",
+    "open_history": "Mod+Shift+H",
+    "open_settings": "Mod+,",
+    "workspace_save": "Mod+S",
+    "workspace_toggle_edit": "Mod+E",
+    "workspace_rename": "F2",
+    "workspace_search": "Mod+Shift+F",
+    "editor_heading_1": "Mod+1",
+    "editor_heading_2": "Mod+2",
+    "editor_heading_3": "Mod+3",
+    "editor_code_block": "Mod+Shift+K",
+    "editor_math_block": "Mod+Shift+M",
+    "editor_blockquote": "Mod+Shift+Q"
+  },
+  "defaults": {
+    "toggle_fullscreen": "F11",
+    "open_context": "Mod+Shift+C",
+    "open_history": "Mod+Shift+H",
+    "open_settings": "Mod+,",
+    "workspace_save": "Mod+S",
+    "workspace_toggle_edit": "Mod+E",
+    "workspace_rename": "F2",
+    "workspace_search": "Mod+Shift+F",
+    "editor_heading_1": "Mod+1",
+    "editor_heading_2": "Mod+2",
+    "editor_heading_3": "Mod+3",
+    "editor_code_block": "Mod+Shift+K",
+    "editor_math_block": "Mod+Shift+M",
+    "editor_blockquote": "Mod+Shift+Q"
+  }
+}
