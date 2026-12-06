@@ -21,6 +21,7 @@ GET 返回：
 | `locale` | `zh-CN` / `en-US`（默认 `zh-CN`） |
 | `theme` | `light` / `dark`（默认 `dark`） |
 | `component_style` | `etched` / `luminous` / `minimal`（默认 `luminous`） |
+| `chat_backdrop` | `follow` / `aurora` / `starfield` / `blueprint` / `plain`（默认 `follow`） |
 | `font_sans` | `inter` / `system` / `noto_serif` / `serif`（默认 `noto_serif`） |
 | `font_prose` | `inherit` / `noto_serif` / `inter` / `system` / `serif`（默认 `noto_serif`） |
 | `font_mono` | `jetbrains` / `system` / `cascadia`（默认 `jetbrains`） |

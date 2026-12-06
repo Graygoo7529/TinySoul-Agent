@@ -61,8 +61,6 @@ export function TurnFooter({
 }) {
   useI18n();
   const outcomes = items.filter((item) => typeof item.action === "string" && typeof item.outcome === "string");
-  const failed = outcomes.filter((item) => item.outcome === "failed" || item.outcome === "failure").length;
-  const timeout = outcomes.filter((item) => item.outcome === "timeout").length;
   const normalSettled = status === "answered" || status === "completed";
   const hideDuplicateStatus = settledHeaderShown && normalSettled;
   const showStatusBadge = status !== null && !hideDuplicateStatus;
@@ -89,8 +87,6 @@ export function TurnFooter({
       {status !== null && outcomes.length > 0 && (
         <span title={t("chat.actionsRepresentedRetainedInteractionRecord")}>
           {outcomes.length} {t("chat.actionCountUnit")}
-          {failed > 0 && <span className="text-danger">{t("chat.failedCount", { count: failed })}</span>}
-          {timeout > 0 && <span className="text-warning">{t("chat.timeoutCount", { count: timeout })}</span>}
         </span>
       )}
       <Button

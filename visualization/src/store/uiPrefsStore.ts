@@ -5,6 +5,7 @@ import type { InterfaceSettings } from "../api/v2/presentation";
 
 export type ThemeMode = InterfaceSettings["theme"];
 export type ComponentStyleChoice = InterfaceSettings["component_style"];
+export type ChatBackdropChoice = InterfaceSettings["chat_backdrop"];
 export type LocaleChoice = InterfaceSettings["locale"];
 export type SansFontChoice = InterfaceSettings["font_sans"];
 export type ProseFontChoice = InterfaceSettings["font_prose"];
@@ -15,6 +16,7 @@ export interface UiPrefs {
   locale: LocaleChoice;
   theme: ThemeMode;
   componentStyle: ComponentStyleChoice;
+  chatBackdrop: ChatBackdropChoice;
   fontSans: SansFontChoice;
   fontProse: ProseFontChoice;
   fontMono: MonoFontChoice;
@@ -31,6 +33,7 @@ export const UI_PREFS_DEFAULTS: UiPrefs = {
   locale: "zh-CN",
   theme: "dark",
   componentStyle: "luminous",
+  chatBackdrop: "follow",
   fontSans: "noto_serif",
   fontProse: "noto_serif",
   fontMono: "jetbrains",
@@ -79,6 +82,7 @@ export function prefsFromApi(values: InterfaceSettings): UiPrefs {
     locale: values.locale,
     theme: values.theme,
     componentStyle: values.component_style ?? "luminous",
+    chatBackdrop: values.chat_backdrop ?? "follow",
     fontSans: values.font_sans,
     fontProse: values.font_prose ?? "noto_serif",
     fontMono: values.font_mono,
@@ -96,6 +100,7 @@ export function prefsPatchToApi(patch: Partial<UiPrefs>): Partial<InterfaceSetti
     ...(patch.locale !== undefined && { locale: patch.locale }),
     ...(patch.theme !== undefined && { theme: patch.theme }),
     ...(patch.componentStyle !== undefined && { component_style: patch.componentStyle }),
+    ...(patch.chatBackdrop !== undefined && { chat_backdrop: patch.chatBackdrop }),
     ...(patch.fontSans !== undefined && { font_sans: patch.fontSans }),
     ...(patch.fontProse !== undefined && { font_prose: patch.fontProse }),
     ...(patch.fontMono !== undefined && { font_mono: patch.fontMono }),
@@ -145,10 +150,20 @@ const DENSITY_SCALE: Record<DensityChoice, number> = {
 /** Reduced-motion class toggled on the document root; index.css consumes it. */
 export const REDUCED_MOTION_CLASS = "ui-reduced-motion";
 
+export function resolveChatBackdrop(
+  componentStyle: ComponentStyleChoice,
+  chatBackdrop: ChatBackdropChoice,
+): Exclude<ChatBackdropChoice, "follow"> {
+  if (chatBackdrop !== "follow") return chatBackdrop;
+  if (componentStyle === "luminous") return "aurora";
+  if (componentStyle === "minimal") return "plain";
+  return "blueprint";
+}
+
 /**
  * Push the preferences onto the document: CSS custom properties consumed by
  * index.css (separating UI controls from document/prose typography, line height,
- * and paragraph spacing), plus reduced-motion and component style attributes.
+ * and paragraph spacing), plus reduced-motion, component style, and chat backdrop.
  */
 export function applyUiPrefsToDocument(
   prefs: UiPrefs,
@@ -167,6 +182,10 @@ export function applyUiPrefsToDocument(
     prefs.fontProse === "inherit"
       ? SANS_STACKS[prefs.fontSans]
       : PROSE_STACKS[prefs.fontProse];
+  const resolvedBackdrop = resolveChatBackdrop(
+    prefs.componentStyle,
+    prefs.chatBackdrop ?? "follow",
+  );
   element.style.setProperty("--font-sans", SANS_STACKS[prefs.fontSans]);
   element.style.setProperty("--font-prose", proseStack);
   element.style.setProperty("--font-mono", MONO_STACKS[prefs.fontMono]);
@@ -178,10 +197,14 @@ export function applyUiPrefsToDocument(
   element.classList.toggle(REDUCED_MOTION_CLASS, prefs.reducedMotion);
   if (element.setAttribute !== undefined) {
     element.setAttribute("data-ui-style", prefs.componentStyle);
+    element.setAttribute("data-chat-backdrop", resolvedBackdrop);
+    element.setAttribute("data-chat-backdrop-pref", prefs.chatBackdrop ?? "follow");
     element.setAttribute("data-ui-font", prefs.fontSans);
     element.setAttribute("data-prose-font", resolvedProseKey);
   } else if (element.dataset !== undefined) {
     element.dataset.uiStyle = prefs.componentStyle;
+    element.dataset.chatBackdrop = resolvedBackdrop;
+    element.dataset.chatBackdropPref = prefs.chatBackdrop ?? "follow";
     element.dataset.uiFont = prefs.fontSans;
     element.dataset.proseFont = resolvedProseKey;
   }

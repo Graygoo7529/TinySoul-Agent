@@ -10,6 +10,8 @@ import {
   FONT_SIZE_RANGE,
   LINE_HEIGHT_RANGE,
   PARAGRAPH_SPACING_RANGE,
+  resolveChatBackdrop,
+  type ChatBackdropChoice,
   type ComponentStyleChoice,
   type MonoFontChoice,
   type ProseFontChoice,
@@ -63,6 +65,14 @@ const THEME_OPTIONS: { value: ThemeMode; label: string }[] = [
 ];
 
 const COMPONENT_STYLES: ComponentStyleChoice[] = ["luminous", "etched", "minimal"];
+
+const CHAT_BACKDROPS: ChatBackdropChoice[] = [
+  "follow",
+  "aurora",
+  "starfield",
+  "blueprint",
+  "plain",
+];
 
 export function AppearancePage() {
   const { t } = useI18n();
@@ -150,6 +160,69 @@ export function AppearancePage() {
                       </span>
                     </div>
                     <span className="mt-1 line-clamp-2 text-[11px] leading-4 text-fg-muted">
+                      {desc}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="mt-3.5 border-t border-line/70 pt-3.5">
+            <div className="mb-2.5">
+              <div className="text-[13px] font-medium text-fg">
+                {t("settings.chatBackdrop")}
+              </div>
+              <div className="mt-0.5 text-[11px] text-fg-muted">
+                {t("settings.chatBackdropDescription")}
+              </div>
+            </div>
+            <div
+              role="radiogroup"
+              aria-label={t("settings.chatBackdrop")}
+              className="grid grid-cols-2 gap-2 sm:grid-cols-5"
+            >
+              {CHAT_BACKDROPS.map((backdrop) => {
+                const selected = prefs.chatBackdrop === backdrop;
+                const label = t(`settings.backdrop.${backdrop}.label`);
+                const desc = t(`settings.backdrop.${backdrop}.desc`);
+                return (
+                  <button
+                    key={backdrop}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    title={desc}
+                    data-backdrop-option={backdrop}
+                    onClick={() => {
+                      if (!selected) setInterfacePref("chatBackdrop", backdrop);
+                    }}
+                    className={`group relative flex flex-col overflow-hidden rounded-xl border p-2 text-left transition-[border-color,box-shadow,background-color] duration-150 focus-ring ${
+                      selected
+                        ? "aurora-sheath-calm bg-bg-elev dark:bg-white/[0.03]"
+                        : "border-line bg-bg-elev enabled:hover:border-line-strong enabled:hover:bg-hover/40"
+                    }`}
+                  >
+                    <BackdropMiniature
+                      backdrop={backdrop}
+                      componentStyle={prefs.componentStyle}
+                    />
+                    <div className="mt-2 flex w-full items-center justify-between gap-1.5">
+                      <span className="truncate text-[12px] font-semibold text-fg">
+                        {label}
+                      </span>
+                      <span
+                        aria-hidden
+                        className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                          selected
+                            ? "border-accent bg-accent text-white"
+                            : "border-line-strong bg-bg text-transparent"
+                        }`}
+                      >
+                        <Check size={9} strokeWidth={3} />
+                      </span>
+                    </div>
+                    <span className="mt-0.5 line-clamp-2 text-[10.5px] leading-3.5 text-fg-muted">
                       {desc}
                     </span>
                   </button>
@@ -340,13 +413,27 @@ function ProseRhythmPreview() {
       </div>
       <div className="prose-preview-stage studio-stage rounded-lg border border-line/85 bg-bg px-5 py-4">
         <div className="md-body">
-          <p>{t("settings.prosePreviewP1")}</p>
+          <p>
+            {t("settings.prosePreviewP1").split("：").length === 2 ? (
+              <>
+                <strong>{t("settings.prosePreviewP1").split("：")[0]}：</strong>
+                {t("settings.prosePreviewP1").split("：")[1]}
+              </>
+            ) : t("settings.prosePreviewP1").split(": ").length === 2 ? (
+              <>
+                <strong>{t("settings.prosePreviewP1").split(": ")[0]}: </strong>
+                {t("settings.prosePreviewP1").split(": ")[1]}
+              </>
+            ) : (
+              t("settings.prosePreviewP1")
+            )}
+          </p>
           <p>
             {t("settings.prosePreviewP2").split("workspace:notes.md").map((part, idx, arr) =>
               idx < arr.length - 1 ? (
                 <span key={idx}>
                   {part}
-                  <code>workspace:notes.md</code>
+                  <code className="ref-chip-link">workspace:notes.md</code>
                 </span>
               ) : (
                 <span key={idx}>{part}</span>
@@ -369,6 +456,45 @@ function ProseRhythmPreview() {
             </pre>
           </div>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function BackdropMiniature({
+  backdrop,
+  componentStyle,
+}: {
+  backdrop: ChatBackdropChoice;
+  componentStyle: ComponentStyleChoice;
+}) {
+  const effective = resolveChatBackdrop(componentStyle, backdrop);
+  const surfaceClass =
+    effective === "aurora"
+      ? "backdrop-mini-aurora"
+      : effective === "starfield"
+        ? "backdrop-mini-starfield"
+        : effective === "blueprint"
+          ? "backdrop-mini-blueprint"
+          : "";
+  return (
+    <div
+      aria-hidden
+      className={`${surfaceClass} relative flex h-12 w-full flex-col justify-between overflow-hidden rounded-lg border border-line bg-bg p-1.5`}
+    >
+      <span className="style-mini-aurora-rim pointer-events-none absolute inset-x-2 top-0 h-px opacity-75" />
+      <div className="flex items-center justify-between gap-1">
+        {backdrop === "follow" ? (
+          <span className="rounded bg-bg-elev/85 px-1 py-px font-mono text-[8.5px] text-fg-faint ring-1 ring-line/70">
+            AUTO
+          </span>
+        ) : (
+          <span />
+        )}
+        <div className="h-2 w-8 rounded-full rounded-tr-[2px] border border-accent/30 bg-accent-soft/80" />
+      </div>
+      <div className="rounded-[4px] border border-line/80 bg-bg-elev/85 px-1.5 py-1">
+        <div className="h-1 w-3/4 rounded-full bg-fg/60" />
       </div>
     </div>
   );

@@ -55,7 +55,7 @@ Action 页面先显示情景下的可用状态、用途和模型绑定，再显�
 
 ## 共享语言与本地化
 
-界面页维护项目共享的 `locale`、密度与减少动画偏好，外观与风格页维护主题、`component_style`（`etched` / `luminous` / `minimal`，与主题组合在同一「外观与风格」卡片中并提供实时明暗联动的 CSS 微缩示意图）以及界面字体、文档字体、代码字体、字号、代码块字号、正文行距与段落间距。`locale` 只有 `zh-CN` 和 `en-US` 两个值，默认固定为 `zh-CN`，全部十二项项目级展示偏好统一保存到 PresentationService 的 `presentation/configs/interface.toml`；它们不进入 Agent 配置、连接凭据或浏览器本地连接目标。修改后当前客户端立即预览，其它客户端在重新读取项目展示配置后更新。
+界面页维护项目共享的 `locale`、密度与减少动画偏好，外观与风格页维护主题、`component_style`（`etched` / `luminous` / `minimal`）、`chat_backdrop`（`follow` / `aurora` / `starfield` / `blueprint` / `plain`，均在同一「外观与风格」卡片中提供实时明暗联动的 CSS 微缩示意图）以及界面字体、文档字体、代码字体、字号、代码块字号、正文行距与段落间距。`locale` 只有 `zh-CN` 和 `en-US` 两个值，默认固定为 `zh-CN`，全部十三项项目级展示偏好统一保存到 PresentationService 的 `presentation/configs/interface.toml`；它们不进入 Agent 配置、连接凭据或浏览器本地连接目标。修改后当前客户端立即预览，其它客户端在重新读取项目展示配置后更新。
 
 前端固定文案集中在 `visualization/src/i18n/`，以稳定 message ID 组织双语字典；Settings 页面和导航通过页面/分组 ID 找到对应文案。ConfigCatalog 的字段、document 字段、collection 和 choice 使用后端声明的稳定 path/id/value 做中文显示投影；动态 surface/group 标题继续显示后端 source。英文直接使用后端当前 source catalog，中文没有登记的字段身份回退 source 文本。搜索同时索引源文本、本地化文本、稳定路径及项目展示偏好关键字。
 

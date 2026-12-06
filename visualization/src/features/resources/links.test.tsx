@@ -120,7 +120,10 @@ describe("Markdown resource links", () => {
     const routable = codes.find((code) => code.textContent === "workspace:a.md");
     const plain = codes.find((code) => code.textContent === "note: x");
     expect(routable?.getAttribute("role")).toBe("link");
+    expect(routable?.classList.contains("ref-chip-link")).toBe(true);
+    expect(routable?.getAttribute("data-ref-kind")).toBe("workspace");
     expect(plain?.getAttribute("role")).toBeNull();
+    expect(plain?.classList.contains("ref-chip-link")).toBe(false);
     await act(async () => {
       routable?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
     });

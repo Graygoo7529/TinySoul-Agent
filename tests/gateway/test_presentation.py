@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from tinysoul.gateway.presentation import (
+    ChatBackdrop,
     ComponentStyle,
     InterfaceDocument,
     InterfaceLocale,
@@ -76,6 +77,7 @@ async def test_legacy_interface_file_without_locale_uses_default(tmp_path: Path)
     assert document.values.locale is InterfaceLocale.ZH_CN
     assert document.values.theme is ThemeMode.LIGHT
     assert document.values.component_style is ComponentStyle.LUMINOUS
+    assert document.values.chat_backdrop is ChatBackdrop.FOLLOW
     assert document.values.font_sans is SansFont.NOTO_SERIF
     assert document.values.font_prose is ProseFont.NOTO_SERIF
     assert document.values.font_size == 15
@@ -123,6 +125,7 @@ async def test_component_style_defaults_to_luminous_and_persists_variants(
     initial = await service.configuration("interface")
     assert isinstance(initial, InterfaceDocument)
     assert initial.values.component_style is ComponentStyle.LUMINOUS
+    assert initial.values.chat_backdrop is ChatBackdrop.FOLLOW
     for style in (ComponentStyle.ETCHED, ComponentStyle.MINIMAL, ComponentStyle.LUMINOUS):
         saved = await service.save_configuration(
             "interface", InterfaceSettingsPatch(component_style=style)
@@ -136,6 +139,26 @@ async def test_component_style_defaults_to_luminous_and_persists_variants(
                 )
             )["component_style"]
             == style.value
+        )
+    for backdrop in (
+        ChatBackdrop.STARFIELD,
+        ChatBackdrop.AURORA,
+        ChatBackdrop.BLUEPRINT,
+        ChatBackdrop.PLAIN,
+        ChatBackdrop.FOLLOW,
+    ):
+        saved_backdrop = await service.save_configuration(
+            "interface", InterfaceSettingsPatch(chat_backdrop=backdrop)
+        )
+        assert isinstance(saved_backdrop, InterfaceDocument)
+        assert saved_backdrop.values.chat_backdrop is backdrop
+        assert (
+            tomllib.loads(
+                (tmp_path / "presentation/configs/interface.toml").read_text(
+                    encoding="utf-8"
+                )
+            )["chat_backdrop"]
+            == backdrop.value
         )
 
 
@@ -197,6 +220,7 @@ async def test_concurrent_field_updates_preserve_each_other(tmp_path: Path) -> N
         'locale = "fr-FR"',
         'theme = "unknown"',
         'component_style = "neon"',
+        'chat_backdrop = "galaxy_gif"',
         'font_prose = "comic"',
         "font_size = true",
         "font_size = 30",

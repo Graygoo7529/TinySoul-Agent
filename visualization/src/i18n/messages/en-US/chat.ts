@@ -160,8 +160,6 @@ export const chatMessages = {
   "chat.todoCancelled": "Cancelled todo",
   "chat.todoRemoved": "Removed todo",
   "chat.todoProgress": "In progress",
-  "chat.failedCount": " {count} failed",
-  "chat.timeoutCount": " {count} timed out",
   "chat.contextControl": "Context control",
   "chat.controlNotApplied": "The change was not applied.",
   "chat.loaded": "Loaded",

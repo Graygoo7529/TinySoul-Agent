@@ -1,6 +1,17 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
+    "ChatBackdrop": {
+      "enum": [
+        "follow",
+        "aurora",
+        "starfield",
+        "blueprint",
+        "plain"
+      ],
+      "title": "ChatBackdrop",
+      "type": "string"
+    },
     "ComponentStyle": {
       "enum": [
         "etched",
@@ -39,6 +50,9 @@
         "component_style": {
           "$ref": "#/$defs/ComponentStyle"
         },
+        "chat_backdrop": {
+          "$ref": "#/$defs/ChatBackdrop"
+        },
         "font_sans": {
           "$ref": "#/$defs/SansFont"
         },
@@ -76,6 +90,7 @@
         "locale",
         "theme",
         "component_style",
+        "chat_backdrop",
         "font_sans",
         "font_prose",
         "font_mono",

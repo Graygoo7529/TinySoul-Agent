@@ -193,13 +193,24 @@ function buttonByText(text: string): HTMLButtonElement {
 // ---------------------------------------------------------------------------
 
 describe("MemoryPage active memory", () => {
-  it("reads the active Memory.md and re-reads on a day change", async () => {
+  it("reads the active Memory.md, copies its locator ref, and re-reads on a day change", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
     endpoint.get("/v2/memory/active", () =>
       jsonResponse(activePage(ACTIVE, [{ ref: "memory:current#L1-L1", text: "Today I learned.\n" }])),
     );
     await renderPage();
     expect(container.textContent).toContain("Today I learned.");
     expect(container.textContent).toContain(t("memory.activeDate", { day: ACTIVE }));
+    expect(container.textContent).toContain("memory:current");
+    const copyBtn = container.querySelector(
+      `button[aria-label="${t("workspace.copyRef", { ref: "memory:current" })}"]`,
+    ) as HTMLButtonElement | null;
+    expect(copyBtn).not.toBeNull();
+    await act(async () => {
+      copyBtn!.click();
+    });
+    expect(writeText).toHaveBeenCalledWith("memory:current");
     const reads = endpoint.calls("/v2/memory/active");
     expect(reads).toHaveLength(1);
     expect(queryOf(reads[0], "day")).toBeNull();

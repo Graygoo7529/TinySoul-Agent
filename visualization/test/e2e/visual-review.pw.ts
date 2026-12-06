@@ -24,7 +24,7 @@ test.beforeEach(async ({ request }) => {
   const { address, token } = backendConnection();
   const response = await request.patch(`http://${address}/v2/presentation/configs/interface`, {
     headers: { Authorization: `Bearer ${token}` },
-    data: { changes: { locale: "zh-CN", theme: "light", component_style: "etched" } },
+    data: { changes: { locale: "zh-CN", theme: "light", component_style: "etched", chat_backdrop: "follow" } },
   });
   expect(response.ok()).toBe(true);
 });
@@ -71,7 +71,7 @@ test("representative page visual review", async ({ page }) => {
   test.setTimeout(300_000);
   mkdirSync(shotsDir, { recursive: true });
   const runId = Date.now().toString(36);
-  const plainText = `e2e-plain visual review ${runId}`;
+  const plainText = `e2e-plain **温润重音** \`workspace:baseline.md\` visual review ${runId}`;
   const askText = `e2e-ask visual review ${runId}`;
   const commentText = `e2e-reply-comment visual ${runId}`;
   const organizeText = `e2e-organize visual review ${runId}`;
@@ -88,7 +88,7 @@ test("representative page visual review", async ({ page }) => {
   const composer = page.getByPlaceholder(t("chat.composer.newTurn"));
   await composer.fill(plainText);
   await composer.press("Enter");
-  const firstAnswer = page.locator(".answer-card", { hasText: `You said: ${plainText}.` });
+  const firstAnswer = page.locator(".answer-card", { hasText: `visual review ${runId}.` });
   await expect(firstAnswer).toHaveCount(1, { timeout: BACKEND_WAIT });
   await expect(page.locator(".answer-streaming, .answer-settling")).toHaveCount(0, { timeout: BACKEND_WAIT });
   await shot(page, "02-chat-answer-light", firstAnswer);
@@ -156,12 +156,16 @@ test("representative page visual review", async ({ page }) => {
   await page.getByTitle(t("shell.pinTopBar"), { exact: true }).click();
   await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();
 
-  // Review Luminous and Minimal component styles across Light and Dark on the conversation canvas.
+  // Review Luminous and Minimal component styles + switchable Chat Backdrops across Light and Dark.
   const { address, token } = backendConnection();
-  const setStyle = async (component_style: "etched" | "luminous" | "minimal", theme: "light" | "dark") => {
+  const setStyle = async (
+    component_style: "etched" | "luminous" | "minimal",
+    theme: "light" | "dark",
+    chat_backdrop: "follow" | "aurora" | "starfield" | "blueprint" | "plain" = "follow",
+  ) => {
     const res = await page.request.patch(`http://${address}/v2/presentation/configs/interface`, {
       headers: { Authorization: `Bearer ${token}` },
-      data: { changes: { component_style, theme } },
+      data: { changes: { component_style, theme, chat_backdrop } },
     });
     expect(res.ok()).toBe(true);
     await page.reload();
@@ -172,6 +176,19 @@ test("representative page visual review", async ({ page }) => {
   await shot(page, "06b-chat-luminous-light", finalAnswer);
   await setStyle("luminous", "dark");
   await shot(page, "06c-chat-luminous-dark", finalAnswer);
+  // Capture Deep-Space Starfield (`starfield`) + hovered `.ref-chip-link` capsule in dark & light!
+  await setStyle("luminous", "dark", "starfield");
+  await expect(page.locator("html")).toHaveAttribute("data-chat-backdrop", "starfield");
+  const chatRefChip = firstAnswer.locator("code.ref-chip-link").first();
+  await expect(chatRefChip).toBeVisible();
+  await chatRefChip.hover();
+  await shot(page, "06i-chat-starfield-dark", finalAnswer, false);
+  await page.mouse.move(10, 200);
+  await setStyle("luminous", "light", "starfield");
+  await shot(page, "06j-chat-starfield-light", finalAnswer);
+  await setStyle("luminous", "dark", "blueprint");
+  await shot(page, "06k-chat-luminous-blueprint-dark", finalAnswer);
+  await setStyle("luminous", "dark", "follow");
   // Capture NavRail bottom-left Host & Connection frosted popover in default dark+luminous mode.
   await page.getByTitle(t("shell.hostAndConnection"), { exact: true }).click();
   await shot(
@@ -535,6 +552,9 @@ test("representative page visual review", async ({ page }) => {
 
   await page.getByTitle(t("shell.memory"), { exact: true }).click();
   await shot(page, "15-memory-active-light", page.getByText(t("memory.activeHint"), { exact: true }).first());
+  await page.getByTitle(t("shell.switchToDark"), { exact: true }).click();
+  await shot(page, "15b-memory-active-dark", page.getByText(t("memory.activeHint"), { exact: true }).first());
+  await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();
   await page.getByRole("button", { name: t("memory.persistent"), exact: true }).click();
   const filter = page.getByPlaceholder(t("memory.filterKnowledge"));
   await expect(filter).toBeVisible({ timeout: BACKEND_WAIT });
@@ -578,7 +598,7 @@ test("representative page visual review", async ({ page }) => {
       text: [
         "# Code & Rich Block Harmony",
         "",
-        "Inline reference `workspace:baseline.md` and code chip `std::vector<int>`.",
+        "在护眼柔和的长文阅读中，**温润半粗重音**与正文自然过渡；协议引用胶囊 `workspace:baseline.md` 与普通代码片段 `std::vector<int>` 同行排布清晰协调。",
         "",
         "```python",
         "# Muted Mist syntax highlighting with 18px inset",

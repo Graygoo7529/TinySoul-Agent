@@ -419,6 +419,7 @@ interface PresentationSearchEntry {
     | "settings.projectSharedAssets"
     | "settings.theme"
     | "settings.componentStyle"
+    | "settings.chatBackdrop"
     | "settings.typography"
     | "settings.shortcuts.group.global.title"
     | "settings.shortcuts.group.workspace.title"
@@ -471,6 +472,30 @@ const PRESENTATION_SEARCH_ENTRIES: readonly PresentationSearchEntry[] = [
       "科技蚀刻",
       "温润光泽",
       "极简阅读",
+    ],
+  },
+  {
+    key: "presentation.chat_backdrop",
+    page: "appearance",
+    titleKey: "settings.chatBackdrop",
+    keywords: [
+      "chat_backdrop",
+      "chat backdrop",
+      "backdrop",
+      "canvas",
+      "aurora",
+      "starfield",
+      "stars",
+      "blueprint",
+      "plain",
+      "对话画布",
+      "对话背景",
+      "深空星辰",
+      "星辰",
+      "星空",
+      "极光微光",
+      "蓝图网格",
+      "纯净无纹",
     ],
   },
   {

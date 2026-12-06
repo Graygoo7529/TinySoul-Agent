@@ -1,6 +1,7 @@
 locale = "zh-CN"
 theme = "dark"
 component_style = "luminous"
+chat_backdrop = "follow"
 font_sans = "noto_serif"
 font_prose = "noto_serif"
 font_mono = "jetbrains"

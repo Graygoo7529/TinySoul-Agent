@@ -849,13 +849,15 @@ describe("ChatView: historical markdown origin", () => {
 });
 
 describe("ChatView: TurnFooter completion deduplication", () => {
-  it("omits duplicate normal status/duration when settled LiveStatus is shown, but keeps history and abnormal statuses", async () => {
+  it("omits duplicate normal status/duration and inline local action failure alarm when settled, while keeping total action count and abnormal turn statuses", async () => {
     await openLiveTurn([
       makeInteraction({ id: "i-1", role: "user.input", text: "run check" }),
-      makeInteraction({ id: "act-1", role: "agent.action", action: "workspace.inspect", outcome: "success" }),
+      makeInteraction({ id: "act-1", role: "agent.action", action: "workspace.inspect", outcome: "failed" }),
+      makeInteraction({ id: "act-2", role: "agent.action", action: "workspace.inspect", outcome: "success" }),
       makeInteraction({ id: "a-1", role: "agent.output", text: "Done." }),
     ]);
     await renderChat();
+    expect(container.querySelector("[data-chat-crest]")?.getAttribute("data-active")).toBe("true");
     act(() => {
       presentationStore.getState().addEvent({
         sequence: 1,
@@ -867,15 +869,19 @@ describe("ChatView: TurnFooter completion deduplication", () => {
         created_at: Date.now() / 1000,
         payload: { reasoning: { summary: "Checking." } },
       });
+      useConnectionStore.getState().applyStatus(epoch, makeStatus({ activity: "idle", activeTurnId: null }));
       useTurnStore.setState({
         snapshot: { ...runningSnapshot(), state: "finished" },
         result: { request_id: "contract-turn", turn_id: "contract-turn", active_day: "2026-09-29", status: "answered" },
       });
     });
+    expect(container.querySelector("[data-chat-crest]")?.getAttribute("data-active")).toBe("false");
     const footer = container.querySelector("[data-turn-footer]") as HTMLElement | null;
     expect(footer).not.toBeNull();
     expect(footer!.textContent).not.toContain(turnStatusText("answered"));
-    expect(footer!.textContent).toContain(`1 ${t("chat.actionCountUnit")}`);
+    expect(footer!.textContent).toContain(`2 ${t("chat.actionCountUnit")}`);
+    expect(footer!.querySelector(".text-danger")).toBeNull();
+    expect(footer!.textContent).not.toContain("失败");
     expect(footer!.textContent).toContain(t("common.details"));
 
     // Abnormal terminal status remains visible even alongside settled LiveStatus.

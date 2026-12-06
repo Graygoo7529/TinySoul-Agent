@@ -127,27 +127,24 @@ export function MarkdownInlineCode({
   const origin = useMarkdownOrigin();
   const epoch = useConnectionStore((s) => s.epoch);
   const text = typeof children === "string" ? children : null;
-  const routable =
-    !insidePre &&
-    text !== null &&
-    (() => {
-      const kind = classifyReference(text.trim());
-      return kind !== "other" && kind !== "relative";
-    })();
-  if (!routable || text === null) {
+  const reference = text !== null ? text.trim() : null;
+  const refKind =
+    !insidePre && reference !== null ? classifyReference(reference) : "other";
+  const routable = refKind !== "other" && refKind !== "relative";
+  if (!routable || reference === null) {
     return <code className={className}>{children}</code>;
   }
-  const reference = text.trim();
   return (
     <code
       role="link"
       tabIndex={0}
+      data-ref-kind={refKind}
       title={t("resources.openReference", { ref: reference })}
       onClick={() => void openReference(epoch, reference, origin)}
       onKeyDown={(event) => {
         if (event.key === "Enter") void openReference(epoch, reference, origin);
       }}
-      className="cursor-pointer underline decoration-dotted underline-offset-2"
+      className={`ref-chip-link${className ? ` ${className}` : ""}`}
     >
       {children}
     </code>

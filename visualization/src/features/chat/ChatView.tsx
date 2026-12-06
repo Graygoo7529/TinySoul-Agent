@@ -528,11 +528,18 @@ function ConversationView() {
       <ReadErrorNotice />
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div
+          aria-hidden="true"
+          data-chat-crest
+          data-active={running ? "true" : "false"}
+          className="chat-stage-crest"
+        />
+        <div aria-hidden="true" className="chat-backdrop-fx" />
+        <div
           ref={scrollRef}
           onScroll={scroll.onScroll}
           onWheel={scroll.onWheel}
           onTouchStart={scroll.onTouchStart}
-          className={`chat-grid min-h-0 flex-1 overflow-y-auto ${
+          className={`chat-grid relative z-[1] min-h-0 flex-1 overflow-y-auto ${
             (snapshot?.question ?? pendingQuestion) !== null
               ? "scroll-pb-[min(76vh,40rem)]"
               : ""

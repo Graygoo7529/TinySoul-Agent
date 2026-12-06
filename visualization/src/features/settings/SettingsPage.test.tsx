@@ -280,6 +280,7 @@ describe("SettingsPage shell", () => {
           locale: "zh-CN",
           theme: "light",
           component_style: "etched",
+          chat_backdrop: "follow",
           font_sans: "inter",
           font_mono: "jetbrains",
           font_size: 14,
@@ -291,6 +292,7 @@ describe("SettingsPage shell", () => {
           locale: "zh-CN",
           theme: "light",
           component_style: "etched",
+          chat_backdrop: "follow",
           font_sans: "inter",
           font_mono: "jetbrains",
           font_size: 14,
@@ -346,6 +348,21 @@ describe("SettingsPage shell", () => {
     expect(hit).toBeDefined();
     await act(async () => {
       hit!.click();
+    });
+    await flush();
+    expect(useSettingsUiStore.getState().page).toBe("appearance");
+
+    // Search for chat backdrop keyword ("深空星辰") also routes to AppearancePage
+    await act(async () => {
+      useSettingsUiStore.getState().setPage("overview");
+      setInputValue(input, "深空星辰");
+    });
+    const backdropHit = [...container.querySelectorAll<HTMLButtonElement>("nav button")].find((item) =>
+      item.textContent?.includes(t("settings.chatBackdrop")),
+    );
+    expect(backdropHit).toBeDefined();
+    await act(async () => {
+      backdropHit!.click();
     });
     await flush();
     expect(useSettingsUiStore.getState().page).toBe("appearance");

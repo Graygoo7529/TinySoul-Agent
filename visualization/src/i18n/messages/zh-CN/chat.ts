@@ -160,8 +160,6 @@ export const chatMessages = {
   "chat.todoCancelled": "取消待办",
   "chat.todoRemoved": "移除待办",
   "chat.todoProgress": "进行中",
-  "chat.failedCount": " {count} 失败",
-  "chat.timeoutCount": " {count} 超时",
   "chat.contextControl": "语境操作",
   "chat.controlNotApplied": "此次修改未生效。",
   "chat.loaded": "已加载",
