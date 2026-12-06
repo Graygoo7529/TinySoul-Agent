@@ -105,6 +105,7 @@ class InterfaceSettings:
     font_prose: ProseFont = ProseFont.NOTO_SERIF
     font_mono: MonoFont = MonoFont.JETBRAINS
     font_size: int = 15
+    code_font_size: int = 13
     line_height: float = 1.7
     paragraph_spacing: float = 0.75
     density: InterfaceDensity = InterfaceDensity.COMFORTABLE
@@ -124,6 +125,8 @@ class InterfaceSettings:
                 raise _invalid(name)
         if type(self.font_size) is not int or not 12 <= self.font_size <= 18:
             raise _invalid("font_size")
+        if type(self.code_font_size) is not int or not 11 <= self.code_font_size <= 18:
+            raise _invalid("code_font_size")
         if (
             type(self.line_height) not in (int, float)
             or not math.isfinite(self.line_height)
@@ -146,11 +149,14 @@ class InterfaceSettings:
             raise _invalid(sorted(unknown)[0])
         defaults = cls()
         size = data.get("font_size", defaults.font_size)
+        code_size = data.get("code_font_size", defaults.code_font_size)
         height = data.get("line_height", defaults.line_height)
         spacing = data.get("paragraph_spacing", defaults.paragraph_spacing)
         motion = data.get("reduced_motion", defaults.reduced_motion)
         if isinstance(size, bool) or not isinstance(size, int):
             raise _invalid("font_size")
+        if isinstance(code_size, bool) or not isinstance(code_size, int):
+            raise _invalid("code_font_size")
         if isinstance(height, bool) or not isinstance(height, (int, float)):
             raise _invalid("line_height")
         if isinstance(spacing, bool) or not isinstance(spacing, (int, float)):
@@ -175,6 +181,7 @@ class InterfaceSettings:
                 MonoFont, data.get("font_mono", defaults.font_mono), "font_mono"
             ),
             font_size=size,
+            code_font_size=code_size,
             line_height=float(height),
             paragraph_spacing=float(spacing),
             density=_enum(
@@ -192,6 +199,7 @@ class InterfaceSettings:
             "font_prose": self.font_prose.value,
             "font_mono": self.font_mono.value,
             "font_size": self.font_size,
+            "code_font_size": self.code_font_size,
             "line_height": float(self.line_height),
             "paragraph_spacing": float(self.paragraph_spacing),
             "density": self.density.value,
@@ -208,6 +216,7 @@ class InterfaceSettingsPatch:
     font_prose: ProseFont | None = None
     font_mono: MonoFont | None = None
     font_size: int | None = None
+    code_font_size: int | None = None
     line_height: float | None = None
     paragraph_spacing: float | None = None
     density: InterfaceDensity | None = None
@@ -236,6 +245,9 @@ class InterfaceSettingsPatch:
             font_size=self.font_size
             if self.font_size is not None
             else settings.font_size,
+            code_font_size=self.code_font_size
+            if self.code_font_size is not None
+            else settings.code_font_size,
             line_height=float(self.line_height)
             if self.line_height is not None
             else settings.line_height,

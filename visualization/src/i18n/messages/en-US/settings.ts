@@ -1041,6 +1041,8 @@ export const settingsMessages = {
   "settings.documentFontDescription": "Reading and editing font for chat bubbles, settled answers, and Workspace / Home / Memory documents.",
   "settings.font.noto_serif": "Noto Serif SC (default)",
   "settings.font.inherit": "Match interface font",
+  "settings.codeFontSize": "Code block font size",
+  "settings.codeFontSizeDescription": "{range}px · Font size for code blocks, JSON trees, and Workspace source views",
   "settings.proseLineHeightDescription": "{range} · Reading line height for prose and documents without stretching UI controls",
   "settings.paragraphSpacing": "Paragraph spacing",
   "settings.paragraphSpacingDescription": "{range} em · Vertical breathing room between paragraphs, lists, and blocks",

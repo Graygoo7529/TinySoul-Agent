@@ -19,6 +19,7 @@ export interface UiPrefs {
   fontProse: ProseFontChoice;
   fontMono: MonoFontChoice;
   fontSize: number;
+  codeFontSize: number;
   lineHeight: number;
   paragraphSpacing: number;
   density: DensityChoice;
@@ -34,12 +35,14 @@ export const UI_PREFS_DEFAULTS: UiPrefs = {
   fontProse: "noto_serif",
   fontMono: "jetbrains",
   fontSize: 15,
+  codeFontSize: 13,
   lineHeight: 1.7,
   paragraphSpacing: 0.75,
   density: "comfortable",
   reducedMotion: false,
 };
 export const FONT_SIZE_RANGE = { min: 12, max: 18 } as const;
+export const CODE_FONT_SIZE_RANGE = { min: 11, max: 18 } as const;
 export const LINE_HEIGHT_RANGE = { min: 1.3, max: 2.0 } as const;
 export const PARAGRAPH_SPACING_RANGE = { min: 0.25, max: 1.4 } as const;
 
@@ -80,6 +83,7 @@ export function prefsFromApi(values: InterfaceSettings): UiPrefs {
     fontProse: values.font_prose ?? "noto_serif",
     fontMono: values.font_mono,
     fontSize: values.font_size,
+    codeFontSize: values.code_font_size ?? 13,
     lineHeight: values.line_height,
     paragraphSpacing: values.paragraph_spacing ?? 0.75,
     density: values.density,
@@ -96,6 +100,7 @@ export function prefsPatchToApi(patch: Partial<UiPrefs>): Partial<InterfaceSetti
     ...(patch.fontProse !== undefined && { font_prose: patch.fontProse }),
     ...(patch.fontMono !== undefined && { font_mono: patch.fontMono }),
     ...(patch.fontSize !== undefined && { font_size: patch.fontSize }),
+    ...(patch.codeFontSize !== undefined && { code_font_size: patch.codeFontSize }),
     ...(patch.lineHeight !== undefined && { line_height: patch.lineHeight }),
     ...(patch.paragraphSpacing !== undefined && { paragraph_spacing: patch.paragraphSpacing }),
     ...(patch.density !== undefined && { density: patch.density }),
@@ -166,6 +171,7 @@ export function applyUiPrefsToDocument(
   element.style.setProperty("--font-prose", proseStack);
   element.style.setProperty("--font-mono", MONO_STACKS[prefs.fontMono]);
   element.style.setProperty("--ui-font-size", `${prefs.fontSize}px`);
+  element.style.setProperty("--code-font-size", `${prefs.codeFontSize}px`);
   element.style.setProperty("--prose-line-height", String(prefs.lineHeight));
   element.style.setProperty("--prose-paragraph-gap", `${prefs.paragraphSpacing}em`);
   element.style.setProperty("--ui-density", String(DENSITY_SCALE[prefs.density]));

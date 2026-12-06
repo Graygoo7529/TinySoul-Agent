@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check } from "lucide-react";
 
 import { useI18n } from "../../../i18n";
+import { highlightCodeToHtml } from "../../../components/markdown/highlightCode";
 import { SectionCard } from "../../../components/ui/Card";
 import { SegmentedControl } from "../../../components/ui/SegmentedControl";
 import {
+  CODE_FONT_SIZE_RANGE,
   FONT_SIZE_RANGE,
   LINE_HEIGHT_RANGE,
   PARAGRAPH_SPACING_RANGE,
@@ -242,6 +244,22 @@ export function AppearancePage() {
             </PrefRow>
 
             <PrefRow
+              label={t("settings.codeFontSize")}
+              description={t("settings.codeFontSizeDescription", {
+                range: `${CODE_FONT_SIZE_RANGE.min}–${CODE_FONT_SIZE_RANGE.max}`,
+              })}
+            >
+              <NumberControl
+                ariaLabel={t("settings.codeFontSize")}
+                value={prefs.codeFontSize}
+                min={CODE_FONT_SIZE_RANGE.min}
+                max={CODE_FONT_SIZE_RANGE.max}
+                unit="px"
+                onChange={(next) => setInterfacePref("codeFontSize", next)}
+              />
+            </PrefRow>
+
+            <PrefRow
               label={t("settings.lineHeight")}
               description={t("settings.proseLineHeightDescription", {
                 range: `${LINE_HEIGHT_RANGE.min}–${LINE_HEIGHT_RANGE.max}`,
@@ -305,8 +323,16 @@ function FontPreview({ family, mono }: { family: string; mono: boolean }) {
   );
 }
 
+const PREVIEW_CODE_SAMPLE = `async def run_cycle(turn_id: str, max_steps: int = 4) -> dict[str, object]:
+    plan = await context.prepare(turn_id, budget=max_steps)
+    return {"turn": turn_id, "ready": plan.is_valid}`;
+
 function ProseRhythmPreview() {
   const { t } = useI18n();
+  const highlightedSample = useMemo(
+    () => highlightCodeToHtml(PREVIEW_CODE_SAMPLE, "python"),
+    [],
+  );
   return (
     <div className="mt-3.5 rounded-xl border border-line bg-bg-sunken/55 p-4">
       <div className="mb-2 text-[11px] font-semibold tracking-wide text-fg-faint uppercase">
@@ -326,6 +352,21 @@ function ProseRhythmPreview() {
             ),
           )}
         </p>
+        <div className="md-code-wrap">
+          <div className="md-code-head">
+            <span className="md-code-lang">python</span>
+          </div>
+          <pre className="md-code-pre">
+            {highlightedSample !== null ? (
+              <code
+                className="language-python"
+                dangerouslySetInnerHTML={{ __html: highlightedSample }}
+              />
+            ) : (
+              <code className="language-python">{PREVIEW_CODE_SAMPLE}</code>
+            )}
+          </pre>
+        </div>
       </div>
     </div>
   );

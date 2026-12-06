@@ -1041,6 +1041,8 @@ export const settingsMessages = {
   "settings.documentFontDescription": "对话气泡、最终回答及工作区 / Home / 记忆文档使用的阅读与编辑字体。",
   "settings.font.noto_serif": "思源宋体（Noto Serif SC · 默认）",
   "settings.font.inherit": "跟随界面字体",
+  "settings.codeFontSize": "代码块字号",
+  "settings.codeFontSizeDescription": "{range}px · 控制代码块、JSON 树与工作区源码视图字号",
   "settings.proseLineHeightDescription": "{range} · 控制对话正文与文档阅读行距，不影响按钮与表单高度",
   "settings.paragraphSpacing": "段落间距",
   "settings.paragraphSpacingDescription": "{range} em · 控制文档段落、列表与块元素之间的呼吸留白",

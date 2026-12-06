@@ -62,7 +62,7 @@ Context 窗口条、已用构成细条与段预算行由前端 `segmentPresentat
 - **双层字体分离**：
   - 界面字体（`--font-sans`，默认 `Noto Serif SC` 思源宋体开源可变字体并随附 SIL OFL 1.1 许可证，支持切换 `Inter Variable` / `system` / `serif`；界面固定 1.5 行高，衬线界面态自动采用 `445` 字重稳固小字号笔画）：承载导航栏、按钮、表单、徽章与紧凑轨迹面板（`.md-compact`）。
   - 文档与对话字体（`--font-prose`，默认 `Noto Serif SC`，支持 `inherit` / `inter` / `system` / `serif`）：承载对话气泡（`.bubble-user`）、最终回答卡片（`.answer-card .md-body`）及工作区 / Home / Memory 文档阅读与即时预览编辑器（`.md-editor`），默认基准字号 `15px`，独立消费正文行距（`--prose-line-height`，默认 `1.7`）与段落间距（`--prose-paragraph-gap`，默认 `0.75em`）。
-- 等宽（`--font-mono`）：`JetBrains Mono Variable` → Cascadia Code / Consolas 回退（代码、link、ID、token 计数）。
+- 等宽（`--font-mono`）：`JetBrains Mono Variable` → Cascadia Code / Consolas 回退（代码、link、ID、token 计数）；代码块字号（`--code-font-size`，默认 `13px`，可调范围 `11–18px`）独立驱动文档代码块、富块源码视图、`json` 结构树、即时预览编辑器代码块及工作区源码视图。
 - 数字场景（计时器、统计、token 计数）启用 `tabular-nums` 防止跳动。
 - 层级：15 正文 → 13 导航/按钮 → 12 辅助 → 11/10 时间戳与角标。
 
@@ -87,10 +87,10 @@ Context 窗口条、已用构成细条与段预算行由前端 `segmentPresentat
 - **Composer**：e1 抬升输入卡（shadow-card），focus-within 时 accent 边框 + 统一焦点环；提示符 `>` 随组件风格呈现终端绿光、靛蓝微光或克制单色；左下留作输入提示与附件扩展区，右下按 `2 + 2` 竖线分组排列运行方案轻胶囊、恒宽推理强度按钮（覆盖态 `.aurora-sheath` 流光细边）、会话语境 SVG 占用环（共用 `.aurora-sheath-calm` / `.aurora-sheath-hover` 细边）与发送/停止按钮。
 - **会话大纲（`ChatOutlineRail`）**：对话容器右缘有界刻度轨（最多 10 条横线刻度 + 顶槽历史入口 + 底槽回最新 + 左浮问答双段预览卡），随 `data-ui-style` 自适应切换直角仪器微刻线（`etched`）、圆润柔光胶囊与镜面高光卡（`luminous`）或素墨细横线与无影纸卡（`minimal`）。
 - **输入框**：bg-elev + line 边框；focus 时 accent 边框 + `--focus-ring`，不用 outline。
-- **JSON 树**：等宽 12.5px，key=info、字符串=success、数字=accent、布尔=warning、null=faint；嵌套层级用 hairline 导轨线（`.jt-children` 左边线），行悬停微亮；`defaultExpanded` 全展开（LLM 面板内 JSON 默认展开），Raw/诊断视图显式传 false 保持折叠。
+- **JSON 树（`JsonTree` / `JsonBlock`）**：配色直接对齐沉稳化的 Muted Mist 语法色板（`--jt-key` / `--jt-string` / `--jt-number` / `--jt-boolean` / `--jt-punct`），每行预留等宽折叠槽位 `.jt-gutter` 使同级可展开节点与普通键值节点严格垂直对齐，嵌套层级在父节点箭头正下方绘制 hairline 导轨线（`.jt-children`）；独立诊断面板默认采用无顶光沉稳底板（`framed={true}`），Markdown `json` 块内无外框无缝嵌入（`framed={false}`）并共享 `--code-font-size`、`1.65` 行高及嵌套结构一键「全部折叠 / 全部展开」与源码切换。
 - **引述块**（intent/reasoning/thinking 呈现）：accent 左边线 + 浅底色（`border-l-2 border-accent/40 bg-bg-sunken/60`），避免大面积 accent 色块并置；`md-calm` 将 Markdown 加粗降为 500，思考文本可读不喧闹。
-- **终端块**（stdout/stderr/命令）：中性烟熏黑曜玻璃底（`rgba(11, 12, 15, 0.88)` + 细折光描边），stderr 红、命令行蓝——双主题下保持一致的可读性；exit 0 用 success token。
-- **Markdown、语法高亮与烟熏黑曜玻璃代码块**（`.md-body`）：正文与标题“上松下紧”间距统一由 `--prose-paragraph-gap` 驱动，行内 `:not(pre) > code` 暖灰/暗曜底淡靛字、表格/引用/任务列表齐全；普通与常见编程语言代码块（Python、TS/JS、Rust、Go、C/C++、Java、Shell/PowerShell、JSON、TOML、YAML、SQL、HTML/CSS、Markdown、Diff、LaTeX 等）经本地 `highlight.js` 同步渲染低饱和「星雾（Muted Mist）」双主题语法色板，基础代码字色使用沉稳雾银灰白（暗色 `#cfd6e2` / 浅色 `#242320`）；普通/高亮代码块、`json` 树、`math` 公式、`mermaid` 图表及源码切换态（`.md-code-wrap` 与 `.cb-frame`）共用完全一致的 `1.45×` 段落外边距、`18px` 左内边距、烟熏黑曜/暖纸半透毛玻璃底板、顶缘 1px 镜面内高光与无底边分割线轻语顶栏（`.md-code-head` / `.cb-frame-header`），随 `luminous` / `etched` / `minimal` 三套风格自然适配；TikZ 矢量图在暗色主题下衬以 `.dark .cb-tikz` 暖白微晶内画板以保证黑墨线条与彩色标注的完整对比度；数学经 remark-math + KaTeX 排版（`$行内$` / `$$块级$$` / `\(...\)`，KaTeX 字体随包体分发）。变体：`.md-calm` 柔化加粗为 500；`.md-inline` 单行预览（思考面板折叠态——块元素与代码块行内化、隐藏代码顶栏、字重压平、链接惰性、数学行内尺寸且正立、省略号截断；整行 11.5px/380 细体微斜 oblique 8° + fg-faint，左端 12px 留白）；`.thinking-md` 展开态思考排版（与预览同字号同风格，fg-muted 更易读，加粗 500、斜体记号正立、公式正立）。
+- **终端块**（stdout/stderr/命令）：无顶光沉稳黑曜磨砂底（`rgba(10, 12, 16, 0.88)` + 低调细描边 + 雾铅灰字 `#b6bfcc`），stderr 红、命令行蓝——双主题下保持一致的可读性；exit 0 用 success token。
+- **Markdown、语法高亮与沉稳磨砂代码块**（`.md-body`）：正文与标题“上松下紧”间距统一由 `--prose-paragraph-gap` 驱动，行内 `:not(pre) > code` 暖灰/暗曜底配微敛淡靛字（暗色 `#a5b0e2`）、表格/引用/任务列表齐全；普通与常见编程语言代码块（Python、TS/JS、Rust、Go、C/C++、Java、Shell/PowerShell、JSON、TOML、YAML、SQL、HTML/CSS、Markdown、Diff、LaTeX 等）经本地 `highlight.js` 同步渲染低饱和「星雾（Muted Mist）」双主题语法色板，基础代码字色使用沉稳雾铅灰（暗色 `#b6bfcc` / 浅色 `#35332f`），字号由 `--code-font-size`（默认 `13px`）统一控制；普通/高亮代码块、`json` 树、`math` 公式、`mermaid` 图表及源码切换态（`.md-code-wrap` 与 `.cb-frame`）共用完全一致的 `1.45×` 段落外边距、`18px` 左内边距、无顶部光泽渐变的均匀沉稳磨砂底板与无底边分割线轻语顶栏（`.md-code-head` / `.cb-frame-header`），随 `luminous` / `etched` / `minimal` 三套风格自然适配；TikZ 矢量图在暗色主题下衬以 `.dark .cb-tikz` 暖白微晶内画板以保证黑墨线条与彩色标注的完整对比度；数学经 remark-math + KaTeX 排版（`$行内$` / `$$块级$$` / `\(...\)`，KaTeX 字体随包体分发）。变体：`.md-calm` 柔化加粗为 500；`.md-inline` 单行预览（思考面板折叠态——块元素与代码块行内化、隐藏代码顶栏、字重压平、链接惰性、数学行内尺寸且正立、省略号截断；整行 11.5px/380 细体微斜 oblique 8° + fg-faint，左端 12px 留白）；`.thinking-md` 展开态思考排版（与预览同字号同风格，fg-muted 更易读，加粗 500、斜体记号正立、公式正立）。
 
 ## 动效
 

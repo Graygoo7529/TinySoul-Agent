@@ -26,7 +26,7 @@ Context 页维护全局窗口上限、预留开销、压缩触发与目标比例
 - 工具页维护 MCP、ACP、Web 和执行能力。
 - 「界面与外观」分组下分设两页：
   - **界面页（`InterfacePage`）**：维护项目共享语言、界面密度、减少动画设置，以及客户端本机的顶栏自动隐藏、桌面关闭到系统托盘行为、本地数据目录与项目共享展示资产。
-  - **外观与风格页（`AppearancePage`）**：维护项目共享明暗主题（默认 `dark`）、组件风格（默认 `luminous`，提供 `luminous` / `etched` / `minimal` 三栏实时微缩示意图）、分层的界面字体（`font_sans`，默认思源宋体 `noto_serif`）与文档/对话字体（`font_prose`，默认思源宋体 `noto_serif`）、代码字体（`font_mono`）、字号（默认 `15`）、正文行距（默认 `1.7`）与段落间距（`paragraph_spacing`，默认 `0.75em`），并提供实时多段阅读排版预览。
+  - **外观与风格页（`AppearancePage`）**：维护项目共享明暗主题（默认 `dark`）、组件风格（默认 `luminous`，提供 `luminous` / `etched` / `minimal` 三栏实时微缩示意图）、分层的界面字体（`font_sans`，默认思源宋体 `noto_serif`）与文档/对话字体（`font_prose`，默认思源宋体 `noto_serif`）、代码字体（`font_mono`）、字号（默认 `15`）、代码块字号（`code_font_size`，默认 `13`）、正文行距（默认 `1.7`）与段落间距（`paragraph_spacing`，默认 `0.75em`），并提供包含正文与语法高亮代码块的实时阅读排版预览。
 
 总览先呈现运行配置与可应用状态，再呈现真实存在的本地修改、待激活修改和运行方案；配置来源与运行代次按需展开。底部应用栏统一处理全部草稿，总览只解释状态并提供定位。
 
@@ -54,7 +54,7 @@ Action 页面先显示情景下的可用状态、用途和模型绑定，再显�
 
 ## 共享语言与本地化
 
-界面页维护项目共享的 `locale`、密度与减少动画偏好，外观与风格页维护主题、`component_style`（`etched` / `luminous` / `minimal`，与主题组合在同一「外观与风格」卡片中并提供实时明暗联动的 CSS 微缩示意图）以及界面字体、文档字体、代码字体、字号、正文行距与段落间距。`locale` 只有 `zh-CN` 和 `en-US` 两个值，默认固定为 `zh-CN`，全部十一项项目级展示偏好统一保存到 PresentationService 的 `presentation/configs/interface.toml`；它们不进入 Agent 配置、连接凭据或浏览器本地连接目标。修改后当前客户端立即预览，其它客户端在重新读取项目展示配置后更新。
+界面页维护项目共享的 `locale`、密度与减少动画偏好，外观与风格页维护主题、`component_style`（`etched` / `luminous` / `minimal`，与主题组合在同一「外观与风格」卡片中并提供实时明暗联动的 CSS 微缩示意图）以及界面字体、文档字体、代码字体、字号、代码块字号、正文行距与段落间距。`locale` 只有 `zh-CN` 和 `en-US` 两个值，默认固定为 `zh-CN`，全部十二项项目级展示偏好统一保存到 PresentationService 的 `presentation/configs/interface.toml`；它们不进入 Agent 配置、连接凭据或浏览器本地连接目标。修改后当前客户端立即预览，其它客户端在重新读取项目展示配置后更新。
 
 前端固定文案集中在 `visualization/src/i18n/`，以稳定 message ID 组织双语字典；Settings 页面和导航通过页面/分组 ID 找到对应文案。ConfigCatalog 的字段、document 字段、collection 和 choice 使用后端声明的稳定 path/id/value 做中文显示投影；动态 surface/group 标题继续显示后端 source。英文直接使用后端当前 source catalog，中文没有登记的字段身份回退 source 文本。搜索同时索引源文本、本地化文本、稳定路径及项目展示偏好关键字。
 

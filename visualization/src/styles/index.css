@@ -49,27 +49,28 @@
   /* glass panels & shared motion curve */
   --glass-bg: rgba(250, 249, 245, 0.85);
   --ease-calm: cubic-bezier(0.22, 0.9, 0.3, 1);
-  /* JSON tree: muted type colors (calm, content-first) */
-  --jt-key: #4f6b8a;
-  --jt-string: #4f7f5f;
-  --jt-number: #656ab0;
-  --jt-boolean: #946c38;
-  --jt-punct: #9a968c;
-  --jt-peek: #8a877e;
   --code-bg: #efede5;
-  --code-fg: #242320;
-  --code-block-bg: rgba(255, 255, 255, 0.76);
-  --code-block-border: rgba(31, 30, 29, 0.115);
-  /* Muted Mist syntax palette (light warm paper) */
-  --hl-comment: #8a867c;
-  --hl-keyword: #4c46a6;
-  --hl-string: #366f4d;
-  --hl-title: #255d87;
-  --hl-number: #8d5724;
-  --hl-attr: #475872;
-  --hl-meta: #2c6a7a;
-  --hl-del: #b53838;
-  --hl-punct: #6e6a61;
+  --code-fg: #35332f;
+  --code-block-bg: rgba(245, 243, 236, 0.84);
+  --code-block-border: rgba(31, 30, 29, 0.105);
+  /* Muted Mist syntax palette (light warm paper, calm ink) */
+  --hl-comment: #88847a;
+  --hl-keyword: #4e499e;
+  --hl-string: #396b4d;
+  --hl-title: #2a5b82;
+  --hl-number: #875527;
+  --hl-attr: #485870;
+  --hl-meta: #2f6675;
+  --hl-del: #ad3b3b;
+  --hl-punct: #736f66;
+  /* JSON tree tokens harmonized with Muted Mist syntax palette */
+  --jt-key: var(--hl-attr);
+  --jt-string: var(--hl-string);
+  --jt-number: var(--hl-number);
+  --jt-boolean: var(--hl-keyword);
+  --jt-punct: var(--hl-punct);
+  --jt-peek: #88847a;
+  --jt-index: #8a867c;
   /* aurora accent: calm deep indigo→blue gradient (no violet), white-text
      safe; shared by bubbles, logo, primary actions */
   --accent-grad: linear-gradient(135deg, #4f46e5, #2563eb);
@@ -153,26 +154,28 @@
   --info: #38bdf8;
   --info-soft: rgba(56, 189, 248, 0.12);
   --glass-bg: rgba(21, 26, 35, 0.82);
-  --jt-key: #8298b5;
-  --jt-string: #87a892;
-  --jt-number: #9498c9;
-  --jt-boolean: #bfa08a;
-  --jt-punct: #4a5261;
-  --jt-peek: #525b69;
-  --code-bg: #1a1e26;
-  --code-fg: #cfd6e2;
-  --code-block-bg: rgba(12, 15, 21, 0.78);
-  --code-block-border: rgba(255, 255, 255, 0.088);
-  /* Muted Mist syntax palette (dark smoked obsidian, DeskTodo-inspired) */
-  --hl-comment: #6e7889;
-  --hl-keyword: #b4bef8;
-  --hl-string: #8ec0a4;
-  --hl-title: #8ebce4;
-  --hl-number: #d4ad86;
-  --hl-attr: #a8b9d8;
-  --hl-meta: #98c3d9;
-  --hl-del: #e5989b;
-  --hl-punct: #8c97a8;
+  --code-bg: #181c24;
+  --code-fg: #b6bfcc;
+  --code-block-bg: rgba(10, 13, 18, 0.84);
+  --code-block-border: rgba(255, 255, 255, 0.072);
+  /* Muted Mist syntax palette (dark smoked obsidian, calm grounded luminance) */
+  --hl-comment: #667080;
+  --hl-keyword: #98a4e3;
+  --hl-string: #7da990;
+  --hl-title: #7ca6c9;
+  --hl-number: #be9b77;
+  --hl-attr: #93a3c0;
+  --hl-meta: #83abc0;
+  --hl-del: #cc8588;
+  --hl-punct: #768192;
+  /* JSON tree tokens harmonized with Muted Mist syntax palette */
+  --jt-key: var(--hl-attr);
+  --jt-string: var(--hl-string);
+  --jt-number: var(--hl-number);
+  --jt-boolean: var(--hl-keyword);
+  --jt-punct: var(--hl-punct);
+  --jt-peek: #687384;
+  --jt-index: #667080;
   --accent-grad: linear-gradient(135deg, #4f46e5, #2563eb);
   --hue-violet: #a78bfa;
   --domain-core: var(--accent);
@@ -501,8 +504,8 @@ body {
   border-radius: 6px;
   border: 1px solid color-mix(in srgb, var(--line-strong) 55%, transparent);
   padding: 20px 24px;
-  --code-block-bg: rgba(255, 255, 255, 0.72);
-  --code-block-border: rgba(31, 30, 29, 0.12);
+  --code-block-bg: rgba(243, 241, 233, 0.82);
+  --code-block-border: rgba(31, 30, 29, 0.105);
   --etch: color-mix(in srgb, var(--term-green) 24%, var(--line-strong));
   --frame: color-mix(in srgb, var(--line-strong) 34%, transparent);
   background:
@@ -653,8 +656,8 @@ body {
    strong top-lip shade, faint bottom edge light); the terminal overlay is
    identical in both themes — it is a screen, not a surface */
 .dark .answer-card {
-  --code-block-bg: rgba(9, 10, 13, 0.68);
-  --code-block-border: rgba(255, 255, 255, 0.08);
+  --code-block-bg: rgba(8, 10, 14, 0.76);
+  --code-block-border: rgba(255, 255, 255, 0.068);
   --etch: color-mix(in srgb, var(--term-green) 18%, var(--line-strong));
   --frame: color-mix(in srgb, var(--line-strong) 36%, transparent);
   background:
@@ -916,7 +919,7 @@ input[type="range"].range-unset::-moz-range-thumb {
   color: var(--accent-strong);
 }
 .dark .md-body :not(pre) > code {
-  color: #b8c2f8;
+  color: #a5b0e2;
 }
 .md-body pre {
   margin: calc(var(--prose-paragraph-gap, 0.75em) * 1.45) 0;
@@ -931,7 +934,7 @@ input[type="range"].range-unset::-moz-range-thumb {
   padding: 0;
   font-family: var(--font-mono);
   color: var(--code-fg);
-  font-size: 13px;
+  font-size: var(--code-font-size, 13px);
   line-height: 1.65;
 }
 .md-body blockquote {
@@ -1000,6 +1003,11 @@ input[type="range"].range-unset::-moz-range-thumb {
 .md-compact .md-code-wrap { margin: 0.4em 0; border-radius: 8px; }
 .md-compact .md-code-head { padding: 4px 6px 0 10px; }
 .md-compact pre.md-code-pre { padding: 3px 10px 9px; }
+.md-compact pre code,
+.md-compact .md-json-view .json-tree {
+  font-size: 11.5px;
+  line-height: 1.5;
+}
 .md-compact table { margin: 0.35em 0; }
 .md-compact blockquote { margin: 0.3em 0; }
 
@@ -1084,14 +1092,29 @@ input[type="range"].range-unset::-moz-range-thumb {
   font-style: normal;
 }
 
-/* ---- JSON tree ---- */
+/* ---- JSON tree (shared across Markdown `json` blocks & inspector panels) ---- */
 .json-tree {
   font-family: var(--font-mono);
   font-size: 12.5px;
-  line-height: 1.55;
+  line-height: 1.6;
+  color: var(--code-fg);
+  overflow-x: auto;
+}
+.json-tree[data-framed="true"] {
+  border-radius: 9px;
+  border: 1px solid var(--code-block-border);
+  background: var(--code-block-bg);
+  padding: 10px 14px;
+}
+.json-tree[data-framed="false"] {
+  border: 0;
+  background: transparent;
 }
 .json-tree .jt-key {
   color: var(--jt-key);
+}
+.json-tree .jt-index {
+  color: var(--jt-index);
 }
 .json-tree .jt-string {
   color: var(--jt-string);
@@ -1104,6 +1127,7 @@ input[type="range"].range-unset::-moz-range-thumb {
 }
 .json-tree .jt-null {
   color: var(--fg-faint);
+  font-style: italic;
 }
 .json-tree .jt-punct {
   color: var(--jt-punct);
@@ -1113,50 +1137,62 @@ input[type="range"].range-unset::-moz-range-thumb {
   color: var(--jt-peek);
 }
 .json-tree .jt-count {
-  font-size: 0.92em;
+  font-size: 0.9em;
+}
+.json-tree .jt-row {
+  display: flex;
+  align-items: flex-start;
+  border-radius: 4px;
+  padding: 0 4px 0 2px;
+  margin-left: -2px;
+}
+.json-tree .jt-gutter {
+  width: 14px;
+  height: 1.6em;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.json-tree .jt-content {
+  min-width: 0;
+  word-break: break-word;
 }
 .json-tree .jt-toggle {
-  cursor: pointer;
   user-select: none;
   color: var(--fg-faint);
-  opacity: 0.45;
-  display: inline-block;
-  vertical-align: -1.5px;
-  transition: transform 0.12s, opacity 0.12s;
+  opacity: 0.55;
+  transition: transform 0.14s var(--ease-calm), opacity 0.14s var(--ease-calm), color 0.14s var(--ease-calm);
 }
 .json-tree .jt-toggle.open {
   transform: rotate(90deg);
 }
 .json-tree .jt-row:hover .jt-toggle {
-  opacity: 0.9;
+  opacity: 0.95;
+  color: var(--fg-muted);
 }
-/* nested levels: a hairline guide rail instead of bare padding */
+/* nested levels: hairline guide rail centered beneath the 14px parent gutter */
 .json-tree .jt-children {
-  margin-left: 6px;
-  border-left: 1px solid color-mix(in srgb, var(--line) 50%, transparent);
+  margin-left: 7px;
+  border-left: 1px solid color-mix(in srgb, var(--code-fg) 14%, transparent);
   padding-left: 11px;
 }
-/* row hover for easier scanning */
-.json-tree .jt-row {
-  border-radius: 4px;
-}
-.json-tree .jt-row:hover {
-  background: color-mix(in srgb, var(--hover) 55%, transparent);
+.json-tree .jt-row:not(.jt-close):hover {
+  background: color-mix(in srgb, var(--hover) 62%, transparent);
 }
 
 /* ---- terminal block (stdout/stderr) ---- */
 .term-block {
   font-family: var(--font-mono);
   font-size: 12px;
-  line-height: 1.5;
-  background: rgba(11, 12, 15, 0.88);
+  line-height: 1.55;
+  background: rgba(10, 12, 16, 0.88);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  color: #d4d8df;
-  border: 1px solid rgba(255, 255, 255, 0.085);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045);
+  color: #b6bfcc;
+  border: 1px solid rgba(255, 255, 255, 0.072);
   border-radius: 8px;
-  padding: 10px 12px;
+  padding: 10px 14px;
   overflow-x: auto;
   white-space: pre-wrap;
   word-break: break-all;
@@ -1438,35 +1474,26 @@ input[type="range"].range-unset::-moz-range-thumb {
 
 /* ---- Unified code & rich block frames (`.md-code-wrap` & `.cb-frame`):
    Plain/highlighted code, JSON trees, Math formulas, Mermaid diagrams, and
-   source-toggle views all share the exact same smoked-obsidian / warm-paper
-   glass well, top 1px specular sheen, whisper header, and 18px left inset ---- */
+   source-toggle views all share the exact same calm matte-glass well (no top
+   gloss gradient), whisper header, and 18px left inset ---- */
 .md-code-wrap,
 .cb-frame {
   position: relative;
   margin: calc(var(--prose-paragraph-gap, 0.75em) * 1.45) 0;
   border: 1px solid var(--code-block-border);
   border-radius: 10px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(255, 255, 255, 0.56) 100%),
-    var(--code-block-bg);
-  backdrop-filter: blur(12px) saturate(114%);
-  -webkit-backdrop-filter: blur(12px) saturate(114%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 2px 10px rgba(24, 23, 20, 0.04);
+  background: var(--code-block-bg);
+  backdrop-filter: blur(12px) saturate(110%);
+  -webkit-backdrop-filter: blur(12px) saturate(110%);
+  box-shadow: 0 2px 8px rgba(24, 23, 20, 0.03);
   overflow: hidden;
 }
 .dark .md-code-wrap,
 .dark .cb-frame {
-  background:
-    radial-gradient(80% 90% at 50% 0%, rgba(160, 176, 255, 0.032) 0%, transparent 70%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.032) 0%, rgba(255, 255, 255, 0.004) 48%),
-    var(--code-block-bg);
-  backdrop-filter: blur(14px) saturate(118%);
-  -webkit-backdrop-filter: blur(14px) saturate(118%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.068),
-    0 6px 20px rgba(0, 0, 0, 0.28);
+  background: var(--code-block-bg);
+  backdrop-filter: blur(14px) saturate(112%);
+  -webkit-backdrop-filter: blur(14px) saturate(112%);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
 }
 .md-body > :first-child {
   margin-top: 0;
@@ -1498,10 +1525,15 @@ input[type="range"].range-unset::-moz-range-thumb {
   padding: 2px 8px;
   font-size: 11px;
   color: var(--fg-muted);
-  transition: color 0.15s ease, background-color 0.15s ease;
+  outline: none;
+  transition: color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
 }
 .cb-frame-toggle:hover {
   background: var(--hover);
+  color: var(--fg);
+}
+.cb-frame-toggle:focus-visible {
+  box-shadow: var(--focus-ring);
   color: var(--fg);
 }
 .cb-frame-error {
@@ -1544,6 +1576,14 @@ pre.cb-frame-source {
   padding: 6px 18px 15px;
   overflow-x: auto;
 }
+pre.cb-frame-source code {
+  background: transparent;
+  padding: 0;
+  font-family: var(--font-mono);
+  color: var(--code-fg);
+  font-size: var(--code-font-size, 13px);
+  line-height: 1.65;
+}
 .cb-diagram {
   padding: 10px 18px 16px;
   overflow-x: auto;
@@ -1567,12 +1607,13 @@ pre.cb-frame-source {
   justify-content: center;
   overflow-x: auto;
 }
-/* JSON rich view inside the same frame; the tree loses its own card chrome. */
+/* JSON rich view inside the same frame; matches source padding, font size, and rhythm. */
 .md-json-view .json-tree {
   border: 0;
   background: transparent;
-  padding: 6px 18px 14px;
-  font-size: 12px;
+  padding: 6px 18px 15px;
+  font-size: var(--code-font-size, 13px);
+  line-height: 1.65;
 }
 
 /* Muted Mist syntax highlighting tokens (`highlight.js`) */
@@ -1850,33 +1891,24 @@ html[data-prose-font="noto_serif"] :is(.md-body:not(.md-compact):not(.md-calm):n
 .md-editor pre {
   border: 1px solid var(--code-block-border);
   border-radius: 10px;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.86) 0%, rgba(255, 255, 255, 0.56) 100%),
-    var(--code-block-bg);
-  backdrop-filter: blur(12px) saturate(114%);
-  -webkit-backdrop-filter: blur(12px) saturate(114%);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 2px 10px rgba(24, 23, 20, 0.04);
+  background: var(--code-block-bg);
+  backdrop-filter: blur(12px) saturate(110%);
+  -webkit-backdrop-filter: blur(12px) saturate(110%);
+  box-shadow: 0 2px 8px rgba(24, 23, 20, 0.03);
   padding: 12px 18px 14px;
   margin: calc(var(--prose-paragraph-gap, 0.75em) * 1.45) 0;
   overflow-x: auto;
 }
 .dark .md-editor pre {
-  background:
-    radial-gradient(80% 90% at 50% 0%, rgba(160, 176, 255, 0.032) 0%, transparent 70%),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.032) 0%, rgba(255, 255, 255, 0.004) 48%),
-    var(--code-block-bg);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.068),
-    0 6px 20px rgba(0, 0, 0, 0.28);
+  background: var(--code-block-bg);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.22);
 }
 .md-editor pre code {
   background: transparent;
   padding: 0;
   font-family: var(--font-mono);
   color: var(--code-fg);
-  font-size: 13px;
+  font-size: var(--code-font-size, 13px);
   line-height: 1.65;
 }
 .md-editor blockquote {
@@ -2107,8 +2139,8 @@ html[data-ui-style="luminous"] .composer-input::placeholder {
   font-size: 13px;
 }
 html[data-ui-style="luminous"] .answer-card {
-  --code-block-bg: rgba(244, 242, 235, 0.7);
-  --code-block-border: rgba(31, 30, 29, 0.11);
+  --code-block-bg: rgba(244, 242, 235, 0.82);
+  --code-block-border: rgba(31, 30, 29, 0.1);
   border-radius: 14px;
   border-color: color-mix(in srgb, var(--accent) 14%, var(--line));
   background: linear-gradient(180deg, #ffffff 0%, #fcfbf7 100%);
@@ -2118,8 +2150,8 @@ html[data-ui-style="luminous"] .answer-card {
     border-color 0.45s var(--ease-calm);
 }
 html[data-ui-style="luminous"].dark .answer-card {
-  --code-block-bg: rgba(10, 11, 14, 0.68);
-  --code-block-border: rgba(255, 255, 255, 0.088);
+  --code-block-bg: rgba(9, 11, 16, 0.78);
+  --code-block-border: rgba(255, 255, 255, 0.072);
   border-color: color-mix(in srgb, var(--accent) 18%, var(--line));
   background: linear-gradient(180deg, #19202e 0%, #141923 100%);
   box-shadow: var(--shadow-card);
@@ -2196,14 +2228,14 @@ html[data-ui-style="luminous"] .answer-streaming .md-body pre:not(.md-code-pre) 
   border-color: var(--line);
 }
 html[data-ui-style="luminous"] .answer-streaming .md-body pre code {
-  color: var(--fg);
+  color: var(--code-fg);
 }
 html[data-ui-style="luminous"] .answer-streaming .md-body :not(pre) > code {
   background: var(--code-bg);
   color: var(--accent-strong);
 }
 html[data-ui-style="luminous"].dark .answer-streaming .md-body :not(pre) > code {
-  color: var(--accent);
+  color: #a5b0e2;
 }
 html[data-ui-style="luminous"] .answer-streaming .md-body > :not(.md-code-wrap):last-child::after,
 html[data-ui-style="luminous"] .answer-settling .md-body > :not(.md-code-wrap):last-child::after,
@@ -2370,14 +2402,14 @@ html[data-ui-style="minimal"] .answer-streaming .md-body pre:not(.md-code-pre) {
   border-color: var(--line);
 }
 html[data-ui-style="minimal"] .answer-streaming .md-body pre code {
-  color: var(--fg);
+  color: var(--code-fg);
 }
 html[data-ui-style="minimal"] .answer-streaming .md-body :not(pre) > code {
   background: var(--code-bg);
   color: var(--accent-strong);
 }
 html[data-ui-style="minimal"].dark .answer-streaming .md-body :not(pre) > code {
-  color: var(--accent);
+  color: #a5b0e2;
 }
 html[data-ui-style="minimal"] .answer-streaming .md-body > :not(.md-code-wrap):last-child::after,
 html[data-ui-style="minimal"] .answer-settling .md-body > :not(.md-code-wrap):last-child::after,

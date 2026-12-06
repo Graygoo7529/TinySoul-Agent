@@ -61,6 +61,7 @@ it("projects UI vs prose typography, paragraph spacing, component style and moti
   expect(UI_PREFS_DEFAULTS.fontSans).toBe("noto_serif");
   expect(UI_PREFS_DEFAULTS.fontProse).toBe("noto_serif");
   expect(UI_PREFS_DEFAULTS.fontSize).toBe(15);
+  expect(UI_PREFS_DEFAULTS.codeFontSize).toBe(13);
   expect(UI_PREFS_DEFAULTS.lineHeight).toBe(1.7);
   const target = document.createElement("html");
   applyUiPrefsToDocument(
@@ -70,6 +71,7 @@ it("projects UI vs prose typography, paragraph spacing, component style and moti
       fontSans: "inter",
       fontProse: "noto_serif",
       fontSize: 16,
+      codeFontSize: 14,
       lineHeight: 1.75,
       paragraphSpacing: 0.9,
       density: "compact",
@@ -80,6 +82,7 @@ it("projects UI vs prose typography, paragraph spacing, component style and moti
   expect(target.style.getPropertyValue("--font-sans")).toContain("Inter");
   expect(target.style.getPropertyValue("--font-prose")).toContain("Noto Serif SC");
   expect(target.style.getPropertyValue("--ui-font-size")).toBe("16px");
+  expect(target.style.getPropertyValue("--code-font-size")).toBe("14px");
   expect(target.style.getPropertyValue("--prose-line-height")).toBe("1.75");
   expect(target.style.getPropertyValue("--prose-paragraph-gap")).toBe("0.9em");
   expect(target.style.getPropertyValue("--ui-density")).toBe("0.85");
@@ -127,12 +130,28 @@ it("saves theme, component style, UI/document fonts and spacing on AppearancePag
   expect(localStorage.getItem("tinysoul-ui-prefs")).toBeNull();
   expect(endpoint.calls("/v2/config/apply", "POST")).toHaveLength(0);
 
-  // Scoped appearance reset restores theme/style/fonts while preserving interface locale & density.
+  const codeSizeInput = container.querySelector<HTMLInputElement>(
+    `input[aria-label="${t("settings.codeFontSize", undefined, "en-US")}"]`,
+  )!;
+  expect(codeSizeInput.value).toBe("13");
+  await act(async () => {
+    codeSizeInput.focus();
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+    setter.call(codeSizeInput, "15");
+    codeSizeInput.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+  await act(async () => {
+    codeSizeInput.blur();
+  });
+  expect(config.values.code_font_size).toBe(15);
+
+  // Scoped appearance reset restores theme/style/fonts/codeFontSize while preserving interface locale & density.
   await click(t("settings.resetAppearanceDefaults", undefined, "en-US"));
   expect(config.values.theme).toBe(config.defaults.theme);
   expect(config.values.component_style).toBe(config.defaults.component_style);
   expect(config.values.font_sans).toBe(config.defaults.font_sans);
   expect(config.values.font_prose).toBe(config.defaults.font_prose);
+  expect(config.values.code_font_size).toBe(13);
   expect(config.values.locale).toBe("en-US");
   expect(config.values.density).toBe("compact");
   expect(useUiPrefsStore.getState().pending).toEqual({});

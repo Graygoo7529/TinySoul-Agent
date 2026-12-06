@@ -254,7 +254,8 @@ export function TextFileView({
               }}
               spellCheck={false}
               aria-label={t("workspace.fileEditor")}
-              className="min-h-0 min-w-0 flex-1 resize-none bg-bg px-5 py-4 font-mono text-[13px] leading-6 text-(--code-fg) outline-none"
+              style={{ fontSize: "var(--code-font-size, 13px)" }}
+              className="min-h-0 min-w-0 flex-1 resize-none bg-bg px-5 py-4 font-mono leading-[1.65] text-(--code-fg) outline-none"
             />
           )}
           {isMarkdown && editorView === "edit" && (
@@ -312,7 +313,10 @@ function LineView({
   highlight: { startLine: number; endLine: number };
 }): ReactElement {
   return (
-    <div className="font-mono text-[12px] leading-5">
+    <div
+      className="font-mono leading-[1.62]"
+      style={{ fontSize: "var(--code-font-size, 13px)" }}
+    >
       {lines.map((line, index) => {
         const number = index + 1;
         const hit =
@@ -326,7 +330,7 @@ function LineView({
             <span className="w-10 shrink-0 select-none pr-3 text-right text-fg-faint">
               {number}
             </span>
-            <span className="min-w-0 whitespace-pre-wrap break-words text-fg">
+            <span className="min-w-0 whitespace-pre-wrap break-words text-(--code-fg)">
               {line === "" ? " " : line}
             </span>
           </div>

@@ -25,6 +25,7 @@ class InterfaceChangesRequest(BaseModel):
     font_prose: ProseFont | None = None
     font_mono: MonoFont | None = None
     font_size: int | None = Field(default=None, strict=True, ge=12, le=18)
+    code_font_size: int | None = Field(default=None, strict=True, ge=11, le=18)
     line_height: float | None = Field(default=None, strict=True, ge=1.3, le=2.0)
     paragraph_spacing: float | None = Field(default=None, strict=True, ge=0.25, le=1.4)
     density: InterfaceDensity | None = None
@@ -47,6 +48,7 @@ class InterfaceChangesRequest(BaseModel):
             font_prose=self.font_prose,
             font_mono=self.font_mono,
             font_size=self.font_size,
+            code_font_size=self.code_font_size,
             line_height=self.line_height,
             paragraph_spacing=self.paragraph_spacing,
             density=self.density,

@@ -4,28 +4,33 @@ import { ChevronRight } from "lucide-react";
 
 /**
  * Collapsible, syntax-colored JSON tree. Colors come from the `--jt-*`
- * semantic tokens (muted per theme, calm and content-first). Nested levels
- * get a faint left indent guide; `defaultExpanded` expands the whole tree
- * (pass false for deliberately collapsed raw/diagnostic views). `defaultDepth`
- * auto-opens nodes shallower than it (1 = root only), so bounded views can
- * show the first levels without a click. Collapsed nodes peek at their first
- * entries inline, so a closed node still reads as its content, not a count.
+ * semantic tokens harmonized with the Muted Mist syntax palette. Every row
+ * reserves a fixed-width `.jt-gutter` so sibling keys align along a crisp
+ * vertical axis regardless of whether individual rows are expandable; nested
+ * levels render a hairline guide rail directly beneath the parent chevron.
+ *
+ * `framed` defaults to `true` for standalone inspector/settings panels (using
+ * the shared calm code well) and may be set to `false` inside framed Markdown
+ * `json` blocks (`.md-json-view`) to avoid double borders.
  */
 export function JsonTree({
   value,
   defaultExpanded = true,
   defaultDepth = 1,
   maxStringLength = 240,
+  framed = true,
 }: {
   value: unknown;
   defaultExpanded?: boolean;
   defaultDepth?: number;
   maxStringLength?: number;
+  framed?: boolean;
 }) {
   return (
-    <div className="json-tree overflow-x-auto rounded-lg border border-line bg-code-bg p-3">
+    <div className="json-tree" data-framed={framed ? "true" : "false"}>
       <JsonNode
         name={undefined}
+        indexLabel={undefined}
         value={value}
         depth={0}
         defaultExpanded={defaultExpanded}
@@ -38,6 +43,7 @@ export function JsonTree({
 
 interface NodeProps {
   name: string | undefined;
+  indexLabel: string | undefined;
   value: unknown;
   depth: number;
   defaultExpanded: boolean;
@@ -63,12 +69,21 @@ function peekValue(value: unknown): string {
   return Array.isArray(value) ? "[…]" : "{…}";
 }
 
-function JsonNode({ name, value, depth, defaultExpanded, defaultDepth, maxStringLength }: NodeProps) {
+function JsonNode({
+  name,
+  indexLabel,
+  value,
+  depth,
+  defaultExpanded,
+  defaultDepth,
+  maxStringLength,
+}: NodeProps) {
   const { t } = useI18n();
   const [open, setOpen] = useState(defaultExpanded || depth < defaultDepth);
   const isObject = value !== null && typeof value === "object";
+  const isArray = Array.isArray(value);
   const entries = isObject
-    ? Array.isArray(value)
+    ? isArray
       ? value.map((v, i) => [String(i), v] as const)
       : Object.entries(value as Record<string, unknown>)
     : [];
@@ -76,45 +91,74 @@ function JsonNode({ name, value, depth, defaultExpanded, defaultDepth, maxString
   const keyLabel =
     name !== undefined ? (
       <span className="jt-key">{JSON.stringify(name)}</span>
+    ) : indexLabel !== undefined ? (
+      <span className="jt-index">{indexLabel}</span>
     ) : null;
 
   if (!isObject) {
     return (
       <div className="jt-row">
-        {keyLabel}
-        {keyLabel && <span className="jt-punct">: </span>}
-        <Primitive value={value} maxStringLength={maxStringLength} />
+        <span className="jt-gutter" aria-hidden />
+        <span className="jt-content">
+          {keyLabel}
+          {keyLabel && <span className="jt-punct">: </span>}
+          <Primitive value={value} maxStringLength={maxStringLength} />
+        </span>
       </div>
     );
   }
 
-  const isArray = Array.isArray(value);
   const openBracket = isArray ? "[" : "{";
   const closeBracket = isArray ? "]" : "}";
+
+  if (entries.length === 0) {
+    return (
+      <div className="jt-row">
+        <span className="jt-gutter" aria-hidden />
+        <span className="jt-content">
+          {keyLabel}
+          {keyLabel && <span className="jt-punct">: </span>}
+          <span className="jt-punct">
+            {openBracket}
+            {closeBracket}
+          </span>
+        </span>
+      </div>
+    );
+  }
+
   const summary = isArray
     ? t("settings.arrayItems", { count: entries.length })
     : t("settings.objectKeys", { count: entries.length });
 
   return (
-    <div>
-      <span onClick={() => setOpen(!open)} className="jt-row cursor-pointer select-none">
-        <ChevronRight size={11} className={`jt-toggle ${open ? "open" : ""}`} />
-        {keyLabel}
-        {keyLabel && <span className="jt-punct">: </span>}
-        <span className="jt-punct">{openBracket}</span>
-        {!open && entries.length > 0 && (
-          <span className="jt-peek"> {peekEntries(entries, isArray)} </span>
-        )}
-        {!open && <span className="jt-punct">{closeBracket}</span>}
-        {!open && entries.length > 0 && <span className="jt-count"> · {summary}</span>}
-      </span>
+    <div className="jt-branch">
+      <div
+        onClick={() => setOpen(!open)}
+        className="jt-row jt-expandable cursor-pointer select-none"
+      >
+        <span className="jt-gutter" aria-hidden>
+          <ChevronRight size={11} className={`jt-toggle ${open ? "open" : ""}`} />
+        </span>
+        <span className="jt-content">
+          {keyLabel}
+          {keyLabel && <span className="jt-punct">: </span>}
+          <span className="jt-punct">{openBracket}</span>
+          {!open && (
+            <span className="jt-peek"> {peekEntries(entries, isArray)} </span>
+          )}
+          {!open && <span className="jt-punct">{closeBracket}</span>}
+          {!open && <span className="jt-count"> · {summary}</span>}
+        </span>
+      </div>
       {open && (
         <>
           <div className="jt-children">
             {entries.map(([k, v]) => (
               <JsonNode
                 key={k}
-                name={k}
+                name={isArray ? undefined : k}
+                indexLabel={isArray ? k : undefined}
                 value={v}
                 depth={depth + 1}
                 defaultExpanded={defaultExpanded}
@@ -123,8 +167,11 @@ function JsonNode({ name, value, depth, defaultExpanded, defaultDepth, maxString
               />
             ))}
           </div>
-          <div>
-            <span className="jt-punct">{closeBracket}</span>
+          <div className="jt-row jt-close">
+            <span className="jt-gutter" aria-hidden />
+            <span className="jt-content">
+              <span className="jt-punct">{closeBracket}</span>
+            </span>
           </div>
         </>
       )}

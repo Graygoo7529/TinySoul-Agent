@@ -39,6 +39,7 @@ class InterfaceSettingsResponse(ContractResponse):
     font_prose: ProseFont
     font_mono: MonoFont
     font_size: int
+    code_font_size: int
     line_height: float
     paragraph_spacing: float
     density: InterfaceDensity

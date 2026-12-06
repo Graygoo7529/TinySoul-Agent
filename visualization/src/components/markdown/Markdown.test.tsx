@@ -111,6 +111,49 @@ describe("Markdown code block registry", () => {
     expect(codeEl?.textContent).toBe('def greet(name: str) -> str:\n    return f"Hello {name}"\n');
   });
 
+  it("renders nested json fences as aligned frameless JsonTree with expand/collapse and source toggle", () => {
+    act(() => {
+      root.render(
+        <Markdown>
+          {
+            '```json\n{"theme":"dark","nested":{"code_font_size":13},"items":["a","b"],"empty":{}}\n```'
+          }
+        </Markdown>,
+      );
+    });
+    const tree = container.querySelector(".md-json-view > .json-tree");
+    expect(tree).not.toBeNull();
+    expect(tree?.getAttribute("data-framed")).toBe("false");
+    // Every row reserves `.jt-gutter` so primitive and expandable sibling keys stay aligned.
+    const rows = tree!.querySelectorAll(".jt-row");
+    expect(rows.length).toBeGreaterThanOrEqual(4);
+    for (const row of Array.from(rows)) {
+      expect(row.querySelector(".jt-gutter")).not.toBeNull();
+    }
+    expect(tree?.querySelector(".jt-index")?.textContent).toBe("0");
+
+    // Toggle collapse-all: nested children fold into inline peek while root keys stay visible.
+    const buttons = Array.from(container.querySelectorAll<HTMLButtonElement>(".md-code-head button"));
+    const collapseBtn = buttons.find((b) => b.textContent?.includes("折叠") || b.textContent?.includes("Collapse"));
+    expect(collapseBtn).toBeDefined();
+    act(() => {
+      collapseBtn!.click();
+    });
+    expect(container.querySelector(".jt-peek")?.textContent).toContain('"code_font_size": 13');
+
+    // Toggle to highlighted JSON source view and back to tree view.
+    const sourceBtn = Array.from(container.querySelectorAll<HTMLButtonElement>(".md-code-head button")).find(
+      (b) => b.textContent === "源码" || b.textContent === "Source",
+    );
+    expect(sourceBtn).toBeDefined();
+    act(() => {
+      sourceBtn!.click();
+    });
+    const sourceCode = container.querySelector("pre.md-code-pre > code.language-json");
+    expect(sourceCode).not.toBeNull();
+    expect(sourceCode?.querySelector(".hljs-attr")?.textContent).toBe('"theme"');
+  });
+
   it("registers the built-in diagram aliases", () => {
     expect(resolveCodeBlock("mermaid")).not.toBeNull();
     expect(resolveCodeBlock("flowchart")).not.toBeNull();

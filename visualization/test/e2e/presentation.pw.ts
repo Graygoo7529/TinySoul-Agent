@@ -49,6 +49,9 @@ test("shared interface edits persist to project TOML and assets use authenticate
   const fontSizeInput = page.getByLabel(t("settings.fontSize"), { exact: true });
   await fontSizeInput.fill("16");
   await fontSizeInput.press("Enter");
+  const codeFontSizeInput = page.getByLabel(t("settings.codeFontSize"), { exact: true });
+  await codeFontSizeInput.fill("14");
+  await codeFontSizeInput.press("Enter");
   const paragraphSpacingInput = page.getByLabel(t("settings.paragraphSpacing"), { exact: true });
   await paragraphSpacingInput.fill("0.9");
   await paragraphSpacingInput.press("Enter");
@@ -56,6 +59,7 @@ test("shared interface edits persist to project TOML and assets use authenticate
   const configPath = path.join(project, "presentation/configs/interface.toml");
   await expect.poll(() => readFileSync(configPath, "utf-8")).toMatch(/paragraph_spacing\s*=\s*0\.9/);
   expect(readFileSync(configPath, "utf-8")).toMatch(/font_size\s*=\s*16/);
+  expect(readFileSync(configPath, "utf-8")).toMatch(/code_font_size\s*=\s*14/);
   expect(readFileSync(configPath, "utf-8")).toMatch(/font_sans\s*=\s*"serif"/);
   expect(readFileSync(configPath, "utf-8")).toMatch(/font_prose\s*=\s*"inter"/);
   expect(readFileSync(configPath, "utf-8")).toMatch(/theme\s*=\s*"dark"/);
@@ -115,6 +119,7 @@ test("shared interface edits persist to project TOML and assets use authenticate
     await expect(second.locator("html")).toHaveAttribute("data-ui-font", "serif");
     await expect(second.locator("html")).toHaveAttribute("data-prose-font", "inter");
     await expect.poll(() => second.locator("html").evaluate((element) => (element as HTMLElement).style.getPropertyValue("--ui-font-size"))).toBe("16px");
+    await expect.poll(() => second.locator("html").evaluate((element) => (element as HTMLElement).style.getPropertyValue("--code-font-size"))).toBe("14px");
     await expect.poll(() => second.locator("html").evaluate((element) => (element as HTMLElement).style.getPropertyValue("--prose-paragraph-gap"))).toBe("0.9em");
   } finally {
     await other.close();

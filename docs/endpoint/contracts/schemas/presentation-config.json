@@ -52,6 +52,10 @@
           "title": "Font Size",
           "type": "integer"
         },
+        "code_font_size": {
+          "title": "Code Font Size",
+          "type": "integer"
+        },
         "line_height": {
           "title": "Line Height",
           "type": "number"
@@ -76,6 +80,7 @@
         "font_prose",
         "font_mono",
         "font_size",
+        "code_font_size",
         "line_height",
         "paragraph_spacing",
         "density",

@@ -12,6 +12,7 @@ export interface InterfaceSettings {
   font_prose: ProseFont;
   font_mono: MonoFont;
   font_size: number;
+  code_font_size: number;
   line_height: number;
   paragraph_spacing: number;
   density: "compact" | "comfortable" | "roomy";

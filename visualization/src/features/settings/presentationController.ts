@@ -76,6 +76,7 @@ export const APPEARANCE_PREF_KEYS: readonly (keyof UiPrefs)[] = [
   "fontSans",
   "fontProse",
   "fontSize",
+  "codeFontSize",
   "lineHeight",
   "paragraphSpacing",
   "fontMono",

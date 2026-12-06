@@ -23,6 +23,7 @@ GET 返回：
 | `font_prose` | `inherit` / `noto_serif` / `inter` / `system` / `serif`（默认 `noto_serif`） |
 | `font_mono` | `jetbrains` / `system` / `cascadia`（默认 `jetbrains`） |
 | `font_size` | 整数 12–18（默认 `15`） |
+| `code_font_size` | 整数 11–18（默认 `13`） |
 | `line_height` | 数值 1.3–2.0（默认 `1.7`） |
 | `paragraph_spacing` | 数值 0.25–1.4（默认 `0.75`，单位 em） |
 | `density` | `compact` / `comfortable` / `roomy`（默认 `comfortable`） |

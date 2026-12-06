@@ -270,6 +270,9 @@ test("representative page visual review", async ({ page }) => {
   await page.locator('[data-style-option="luminous"]').scrollIntoViewIfNeeded();
   await page.getByRole("button", { name: t("settings.theme.dark"), exact: true }).click();
   await shot(page, "10a2-settings-appearance-dark", page.locator('[data-style-option="luminous"]'));
+  await page.getByText(t("settings.prosePreviewTitle"), { exact: true }).scrollIntoViewIfNeeded();
+  await shot(page, "10a4-settings-appearance-prose-preview-dark", page.getByText(t("settings.prosePreviewTitle"), { exact: true }));
+  await page.locator('[data-style-option="luminous"]').scrollIntoViewIfNeeded();
   await page.getByRole("button", { name: t("settings.theme.light"), exact: true }).click();
 
   await settingsNav.getByRole("button", { name: t("settings.page.context.title"), exact: true }).click();
@@ -512,7 +515,17 @@ test("representative page visual review", async ({ page }) => {
         "```",
         "",
         "```json",
-        '{"theme": "dark", "style": "luminous", "font_size": 15, "line_height": 1.7}',
+        "{",
+        '  "theme": "dark",',
+        '  "style": "luminous",',
+        '  "typography": {',
+        '    "font_size": 15,',
+        '    "code_font_size": 13,',
+        '    "line_height": 1.7',
+        "  },",
+        '  "languages": ["python", "json", "rust"],',
+        '  "top_gloss": false',
+        "}",
         "```",
         "",
         "```math",
@@ -542,6 +555,8 @@ test("representative page visual review", async ({ page }) => {
   await shot(page, "17c-workspace-codeblocks-light", page.locator(".md-code-wrap").first());
   await page.getByTitle(t("shell.switchToDark"), { exact: true }).click();
   await shot(page, "17d-workspace-codeblocks-dark", page.locator(".md-code-wrap").first());
+  await page.getByRole("button", { name: t("resources.collapseAll"), exact: true }).click();
+  await shot(page, "17e-workspace-json-collapsed-dark", page.locator(".md-json-view").first());
   await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();
 
   await page.getByTitle(t("shell.runtime"), { exact: true }).click();
