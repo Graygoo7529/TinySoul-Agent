@@ -44,8 +44,10 @@ import { useAppStore } from "../../store/appStore";
 import { useConnectionStore } from "../../store/connectionStore";
 import {
   currentShortcuts,
+  formatShortcutInline,
   isRecordingShortcutTarget,
   matchesShortcut,
+  useShortcuts,
 } from "../../store/shortcutsStore";
 import { useUiPrefs } from "../../store/uiPrefsStore";
 import { parseLineFragment } from "../resources/reference";
@@ -95,6 +97,7 @@ export function TextFileView({
 }): ReactElement {
   useI18n();
   const { theme } = useUiPrefs();
+  const shortcuts = useShortcuts();
   const [retry, setRetry] = useState(0);
   const text = useWorkspaceText(ref, day, reloadToken + retry);
   const draftKey = workspaceDraftKey(day, ref);
@@ -113,14 +116,12 @@ export function TextFileView({
     [record.relative_path, record.media_type],
   );
 
-  const [sourceView, setSourceView] = useState(false);
   const [structuredRendered, setStructuredRendered] = useState(
     () => structuredKind === "mermaid" || structuredKind === "svg",
   );
   const [editorView, setEditorView] = useState<EditorView>("edit");
 
   useEffect(() => {
-    setSourceView(false);
     setStructuredRendered(structuredKind === "mermaid" || structuredKind === "svg");
     setEditorView("edit");
   }, [ref, structuredKind]);
@@ -262,7 +263,7 @@ export function TextFileView({
   const showLines =
     !editing &&
     !showStructuredView &&
-    (sourceView || !isMarkdown || targetLines !== null);
+    (!isMarkdown || targetLines !== null);
 
   const markdownOrigin = useMemo(
     () => ({ ref, day: day ?? undefined }),
@@ -283,10 +284,7 @@ export function TextFileView({
             <button
               type="button"
               className="hover:underline"
-              onClick={() => {
-                setSourceView(false);
-                onConsumeFragment();
-              }}
+              onClick={onConsumeFragment}
             >
               {t("workspace.showRendered")}
             </button>
@@ -300,6 +298,10 @@ export function TextFileView({
       )}
     </>
   );
+
+  const editButtonTitle = shortcuts.workspace_toggle_edit
+    ? `${t("common.edit")} (${formatShortcutInline(shortcuts.workspace_toggle_edit)})`
+    : t("common.edit");
 
   const headerRight = editing ? (
     <>
@@ -343,17 +345,6 @@ export function TextFileView({
     </>
   ) : (
     <>
-      {isMarkdown && targetLines === null && (
-        <Button
-          variant="ghost"
-          size="xs"
-          className={sourceView ? "bg-hover text-fg" : ""}
-          onClick={() => setSourceView((value) => !value)}
-        >
-          <Eye size={12} />
-          {sourceView ? t("workspace.rendered") : t("workspace.editorSource")}
-        </Button>
-      )}
       {canRenderStructured && (
         <Button
           variant="ghost"
@@ -368,7 +359,13 @@ export function TextFileView({
         </Button>
       )}
       {isActive && text.editable && (
-        <Button variant="outline" size="xs" onClick={() => void startEdit()}>
+        <Button
+          variant="outline"
+          size="xs"
+          title={editButtonTitle}
+          className="aurora-sheath btn-aurora-action px-2.5"
+          onClick={() => void startEdit()}
+        >
           <Pencil size={12} />
           {t("common.edit")}
         </Button>
@@ -411,7 +408,7 @@ export function TextFileView({
               spellCheck={false}
               aria-label={t("workspace.fileEditor")}
               style={{ fontSize: "var(--code-font-size, 13px)" }}
-              className="min-h-0 min-w-0 flex-1 resize-none bg-bg px-6 py-5 font-mono leading-[1.65] text-(--code-fg) outline-none"
+              className="min-h-0 min-w-0 flex-1 resize-none bg-transparent px-[clamp(28px,5vw,60px)] py-6 font-mono leading-[1.65] text-(--code-fg) caret-accent outline-none"
             />
           ) : isMarkdown && editorView === "edit" ? (
             <MarkdownEditor
@@ -435,7 +432,7 @@ export function TextFileView({
               theme={theme}
             />
           ) : (
-            <div className="min-h-0 min-w-0 flex-1 overflow-auto px-5 py-4">
+            <div className="min-h-0 min-w-0 flex-1 overflow-auto px-7 py-5">
               <LineView
                 lines={draft.split("\n")}
                 highlightedLines={highlightLinesToHtml(draft, highlightLang)}
@@ -452,7 +449,7 @@ export function TextFileView({
           theme={theme}
         />
       ) : showLines ? (
-        <div className="min-h-0 flex-1 overflow-auto px-5 py-4">
+        <div className="min-h-0 flex-1 overflow-auto px-7 py-5">
           <LineView
             lines={lines}
             highlightedLines={highlightedLines}
@@ -563,7 +560,7 @@ function LineView({
                 : "hover:bg-hover/40"
             }`}
           >
-            <span className="w-11 shrink-0 select-none pr-3.5 text-right text-fg-faint/80 tabular-nums">
+            <span className="mr-3.5 w-11 shrink-0 select-none border-r border-line/65 pr-3 text-right text-fg-faint/80 tabular-nums">
               {number}
             </span>
             {htmlLine !== undefined && line !== "" ? (

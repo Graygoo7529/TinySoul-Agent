@@ -24,10 +24,10 @@ Context 页维护全局窗口上限、预留开销、压缩触发与目标比例
 - 行为页维护 Action 的模型用途、Search 策略和 Loop 设置。模型绑定的编辑值按实现分支收窄（提交不含其它实现的字段），可选项留空即省略（默认值由后端 owner 解释），运行投影只读展示不参与编辑回填；"待应用"按草稿与保存快照的同形态比较。对象编辑页（`ObjectEditorLayout`）右栏与单页编辑器共享统一的居中 `max-w-3xl` 圆角悬浮卡片流布局。
 - 数据页维护 Home、Memory、Session、Workspace 等 owner 的配置。
 - 工具页维护 MCP、ACP、Web 和执行能力；集合布尔项与普通设置行统一消费像素级稳定的 `<Switch />` 原语并置于 `.settings-field-control` 对齐容器内。
-- 「界面与外观」分组下分设三页，均独立于 Agent generation 重载：
+- 「界面与外观」分组按 **界面 → 快捷键 → 外观与风格** 顺序分设三页，均纳入左上角全局设置搜索索引且独立于 Agent generation 重载：
   - **界面页（`InterfacePage`）**：维护项目共享语言、界面密度、减少动画设置，以及客户端本机的顶栏自动隐藏、桌面关闭到系统托盘行为、本地数据目录与项目共享展示资产。
-  - **外观与风格页（`AppearancePage`）**：维护项目共享明暗主题（默认 `dark`）、组件风格（默认 `luminous`，提供 `luminous` / `etched` / `minimal` 三栏实时微缩示意图）、分层的界面字体（`font_sans`，默认思源宋体 `noto_serif`）与文档/对话字体（`font_prose`，默认思源宋体 `noto_serif`）、代码字体（`font_mono`）、字号（默认 `15`）、代码块字号（`code_font_size`，默认 `13`）、正文行距（默认 `1.7`）与段落间距（`paragraph_spacing`，默认 `0.75em`），并提供包含正文与语法高亮代码块的实时阅读排版预览。
   - **快捷键页（`ShortcutsPage`）**：维护项目共享键盘快捷键（`presentation/configs/shortcuts.toml`），按全局导航（全屏 `F11`、语境 `Mod+Shift+C`、历史 `Mod+Shift+H`、设置 `Mod+,`）、工作区操作（保存 `Mod+S`、读写切换 `Mod+E`、重命名/移动 `F2`、检索 `Mod+Shift+F`）与 Markdown 编辑器（一级/二级/三级标题 `Mod+1/2/3`、代码块 `Mod+Shift+K`、数学公式块 `Mod+Shift+M`、引用块 `Mod+Shift+Q`）三组呈现，支持点击录制组合键、跨项冲突拦截、清空、单项重置与全部恢复默认。
+  - **外观与风格页（`AppearancePage`）**：维护项目共享明暗主题（默认 `dark`）、组件风格（默认 `luminous`，提供 `luminous` / `etched` / `minimal` 三栏实时微缩示意图）、分层的界面字体（`font_sans`，默认思源宋体 `noto_serif`）与文档/对话字体（`font_prose`，默认思源宋体 `noto_serif`）、代码字体（`font_mono`）、字号（默认 `15`）、代码块字号（`code_font_size`，默认 `13`）、正文行距（默认 `1.7`）与段落间距（`paragraph_spacing`，默认 `0.75em`），并提供同步真实主舞台底色、文档柔和墨色与代码块边框质感的实时阅读排版预览。
 
 总览先呈现运行配置与可应用状态，再呈现真实存在的本地修改、待激活修改和运行方案；配置来源与运行代次按需展开。底部应用栏统一处理全部草稿，总览只解释状态并提供定位。
 

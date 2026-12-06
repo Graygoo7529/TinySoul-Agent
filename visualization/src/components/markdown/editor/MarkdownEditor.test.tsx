@@ -168,4 +168,25 @@ describe("MarkdownEditor rich blocks, slash menu, and heading shortcuts", () => 
     });
     expect(onSave).toHaveBeenCalledTimes(1);
   });
+
+  it("decorates focused empty top-level paragraphs with a non-intrusive slash hint without altering serialized Markdown", async () => {
+    const onChange = vi.fn();
+    await act(async () => {
+      root.render(
+        <MarkdownEditor
+          value=""
+          onChange={onChange}
+          onSaveShortcut={() => undefined}
+          ariaLabel="Editor"
+        />,
+      );
+    });
+
+    const emptyParagraph = container.querySelector<HTMLParagraphElement>(
+      "p[data-slash-placeholder]",
+    );
+    expect(emptyParagraph).not.toBeNull();
+    expect(emptyParagraph?.getAttribute("data-slash-placeholder")).toContain("/");
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });

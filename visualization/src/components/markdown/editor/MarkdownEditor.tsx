@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { Editor } from "@tiptap/core";
+import { Extension, type Editor } from "@tiptap/core";
 import { TableKit } from "@tiptap/extension-table";
 import { Markdown } from "@tiptap/markdown";
+import { Plugin } from "@tiptap/pm/state";
+import { Decoration, DecorationSet } from "@tiptap/pm/view";
 import { EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Code2, Quote, Sigma, Table2, type LucideIcon } from "lucide-react";
@@ -140,6 +142,9 @@ export function MarkdownEditor({
   const onSaveRef = useRef(onSaveShortcut);
   onSaveRef.current = onSaveShortcut;
   const lastEmittedRef = useRef(value);
+  const slashHintText = t("workspace.slash.emptyHint");
+  const slashHintRef = useRef(slashHintText);
+  slashHintRef.current = slashHintText;
 
   const [slash, setSlash] = useState<SlashMenuState | null>(null);
   const slashRef = useRef<SlashMenuState | null>(null);
@@ -190,6 +195,42 @@ export function MarkdownEditor({
     [closeSlash],
   );
 
+  const slashHintExtension = useMemo(
+    () =>
+      Extension.create({
+        name: "tinysoulSlashPlaceholder",
+        addProseMirrorPlugins() {
+          return [
+            new Plugin({
+              props: {
+                decorations(state) {
+                  if (!state.selection.empty) return DecorationSet.empty;
+                  const { $from } = state.selection;
+                  if (
+                    $from.depth !== 1 ||
+                    $from.parent.type.name !== "paragraph" ||
+                    $from.parent.content.size !== 0
+                  ) {
+                    return DecorationSet.empty;
+                  }
+                  const docEmpty =
+                    state.doc.childCount === 1 &&
+                    state.doc.firstChild === $from.parent;
+                  return DecorationSet.create(state.doc, [
+                    Decoration.node($from.before(1), $from.after(1), {
+                      "data-slash-placeholder": slashHintRef.current,
+                      ...(docEmpty ? { "data-doc-empty": "true" } : {}),
+                    }),
+                  ]);
+                },
+              },
+            }),
+          ];
+        },
+      }),
+    [],
+  );
+
   const extensions = useMemo(
     () => [
       StarterKit.configure({
@@ -198,11 +239,12 @@ export function MarkdownEditor({
       RichCodeBlock,
       TableKit,
       DollarMath,
+      slashHintExtension,
       Markdown.configure({
         markedOptions: { gfm: true },
       }),
     ],
-    [],
+    [slashHintExtension],
   );
 
   const syncSlashFromState = useCallback(
@@ -451,7 +493,7 @@ export function MarkdownEditor({
         aria-label={t("workspace.slash.menuTitle")}
         style={{ position: "fixed", left: slash.left, top: slash.top }}
         onMouseDown={(event) => event.preventDefault()}
-        className="glass-elev shadow-pop animate-glass-in z-(--z-toast) w-68 rounded-xl border border-line p-1.5"
+        className="slash-menu-card glass-elev shadow-pop animate-glass-in z-(--z-toast) w-68 rounded-xl border border-line p-1.5"
       >
         <div className="flex items-center justify-between px-2.5 py-1 text-[10.5px] font-medium text-fg-faint">
           <span>{t("workspace.slash.menuTitle")}</span>
@@ -480,10 +522,10 @@ export function MarkdownEditor({
                   data-slash-item={item.id}
                   onMouseEnter={() => updateSelected(idx)}
                   onClick={() => insertSlashChoice(item.id)}
-                  className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left transition-colors ${
+                  className={`relative flex w-full items-center gap-2.5 rounded-lg border px-2.5 py-1.5 text-left transition-colors ${
                     active
-                      ? "bg-accent-soft/75 text-fg"
-                      : "text-fg-muted hover:bg-hover hover:text-fg"
+                      ? "aurora-sheath-calm bg-bg-elev text-fg dark:bg-white/[0.045]"
+                      : "border-transparent text-fg-muted hover:bg-hover hover:text-fg"
                   }`}
                 >
                   <span

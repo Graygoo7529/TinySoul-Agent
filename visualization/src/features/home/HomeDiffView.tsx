@@ -86,7 +86,7 @@ export function HomeDiffView({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex flex-wrap items-center gap-2 border-b border-line bg-bg-sidebar/45 px-4 py-2">
+      <div className="header-glint flex flex-wrap items-center gap-2 border-b border-line bg-bg-sidebar/45 px-4 py-2">
         <Button
           variant="ghost"
           size="xs"

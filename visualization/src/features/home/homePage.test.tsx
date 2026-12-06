@@ -238,6 +238,11 @@ describe("HomePage reading", () => {
       expect(heading?.textContent).toBe(title);
       expect(heading?.parentElement?.textContent).toContain(badge);
       expect(heading?.parentElement?.querySelector("span.rounded.border")?.textContent).toBe(ref);
+      expect(
+        heading?.parentElement?.querySelector(
+          `button[aria-label="${t("workspace.copyRef", { ref })}"]`,
+        ),
+      ).not.toBeNull();
     }
   });
 });

@@ -638,15 +638,30 @@ test("representative page visual review", async ({ page }) => {
   await page.getByRole("button", { name: t("resources.collapseAll"), exact: true }).click();
   await shot(page, "17e-workspace-json-collapsed-dark", page.locator(".md-json-view").first());
 
-  // Enter WYSIWYG MarkdownEditor, verify live KaTeX formula card + code block NodeView + `/` Slash menu!
+  // Enter WYSIWYG MarkdownEditor, verify single-frame code block (no inner <pre> border), live KaTeX formula card + `/` Slash menu!
   await page.getByRole("button", { name: t("common.edit"), exact: true }).click();
   const editorBox = page.locator(".md-editor");
   await expect(editorBox).toBeVisible({ timeout: BACKEND_WAIT });
   await expect(editorBox.locator(".cb-math .katex")).toBeVisible();
+  const innerPreBorder = await editorBox
+    .locator(".md-code-wrap > pre.md-code-pre")
+    .first()
+    .evaluate((el) => getComputedStyle(el).borderTopWidth);
+  expect(innerPreBorder).toBe("0px");
+  const outerWrapBorder = await editorBox
+    .locator(".md-code-wrap")
+    .first()
+    .evaluate((el) => getComputedStyle(el).borderTopWidth);
+  expect(outerWrapBorder).toBe("1px");
   await editorBox.locator("h1").click({ position: { x: 4, y: 10 } });
   await page.keyboard.press("Home");
   await page.keyboard.press("Enter");
   await page.keyboard.press("ArrowUp");
+  await expect(editorBox.locator("p[data-slash-placeholder]").first()).toHaveAttribute(
+    "data-slash-placeholder",
+    /\//,
+  );
+  await shot(page, "17e2-workspace-editor-clean-dark", editorBox.locator(".md-code-wrap").first());
   await page.keyboard.type("/");
   const slashMenu = page.locator('[data-slash-menu="true"]');
   await expect(slashMenu).toBeVisible({ timeout: BACKEND_WAIT });

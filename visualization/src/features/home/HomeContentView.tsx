@@ -10,9 +10,11 @@ import { t, useI18n } from "../../i18n";
  * supported operations (copy, quote, references), never a fake download.
  */
 
-import { useEffect, useMemo, type ReactElement } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import {
   AlertTriangle,
+  Check,
+  Copy,
   FileWarning,
   Link2,
   Loader2,
@@ -105,10 +107,34 @@ export function HomeContentView({
     page.error instanceof Error ? page.error.message : String(page.error ?? "");
   const semanticTitle = homeSemanticTitle(ref, page.items);
   const typeBadge = homeTypeBadge(ref);
+  const [copiedRef, setCopiedRef] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setCopiedRef(false);
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+    };
+  }, [ref]);
+
+  const handleCopyRef = () => {
+    void navigator.clipboard?.writeText(ref).catch(() => undefined);
+    setCopiedRef(true);
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopiedRef(false);
+      copyTimerRef.current = null;
+    }, 1400);
+  };
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="flex items-start gap-2 border-b border-line bg-bg-sidebar/45 px-5 py-2.5">
+      <div className="header-glint flex items-start gap-2 border-b border-line bg-bg-sidebar/45 px-5 py-2.5">
         <div className="min-w-0 flex-1">
           <div className="truncate text-[13px] font-medium" title={ref}>
             {semanticTitle}
@@ -118,7 +144,25 @@ export function HomeContentView({
               {view === "actual" ? t("home.actual") : t("home.effective")}
             </Badge>
             {typeBadge !== null && <Badge tone={typeBadge.tone}>{typeBadge.label}</Badge>}
-            <span className="max-w-full truncate rounded border border-line/60 bg-bg-sunken px-1 py-px font-mono" title={ref}>{ref}</span>
+            <span
+              className="max-w-full truncate rounded border border-line/60 bg-bg-sunken px-1.5 py-px font-mono text-fg-muted"
+              title={ref}
+            >
+              {ref}
+            </span>
+            <button
+              type="button"
+              onClick={handleCopyRef}
+              aria-label={t("workspace.copyRef", { ref })}
+              title={t("workspace.copyRef", { ref })}
+              className="inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded text-fg-faint transition-colors hover:bg-hover hover:text-fg focus-ring"
+            >
+              {copiedRef ? (
+                <Check size={11} className="shrink-0 text-success" />
+              ) : (
+                <Copy size={11} className="shrink-0" />
+              )}
+            </button>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-0.5">

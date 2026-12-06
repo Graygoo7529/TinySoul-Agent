@@ -143,15 +143,21 @@ export function HomePage(): ReactElement {
         >
           <Search size={12} />
           {t("home.searchContent")}</Button>
-        <Button variant="outline" size="xs" onClick={() => setOrganizeOpen(true)}>
+        <Button
+          variant="outline"
+          size="xs"
+          className="aurora-sheath btn-aurora-action px-2.5"
+          onClick={() => setOrganizeOpen(true)}
+        >
           <Sparkles size={12} />
-          {t("home.organize")}</Button>
+          {t("home.organize")}
+        </Button>
       </header>
 
       <div className="flex min-h-0 flex-1">
         {panel === "changes" ? <HomeChanges epoch={epoch} /> : <HomeDirectory epoch={epoch} />}
 
-        <div className="relative min-w-0 flex-1">
+        <div className="studio-stage relative min-w-0 flex-1">
           {ref === null && diffLink === null && (
             <div className="flex h-full items-center justify-center p-6">
               <EmptyState

@@ -56,7 +56,7 @@ export function WorkspaceResourceHeader({
   right: ReactNode;
 }): ReactElement {
   return (
-    <div className="flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-bg-sidebar/45 px-3.5 py-1.5">
+    <div className="header-glint flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-bg-sidebar/45 px-3.5 py-1.5">
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
         {left}
       </div>

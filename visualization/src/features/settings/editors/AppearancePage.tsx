@@ -338,34 +338,36 @@ function ProseRhythmPreview() {
       <div className="mb-2 text-[11px] font-semibold tracking-wide text-fg-faint uppercase">
         {t("settings.prosePreviewTitle")}
       </div>
-      <div className="md-body rounded-lg border border-line/80 bg-bg-elev px-4 py-3.5">
-        <p>{t("settings.prosePreviewP1")}</p>
-        <p>
-          {t("settings.prosePreviewP2").split("workspace:notes.md").map((part, idx, arr) =>
-            idx < arr.length - 1 ? (
-              <span key={idx}>
-                {part}
-                <code>workspace:notes.md</code>
-              </span>
-            ) : (
-              <span key={idx}>{part}</span>
-            ),
-          )}
-        </p>
-        <div className="md-code-wrap">
-          <div className="md-code-head">
-            <span className="md-code-lang">python</span>
-          </div>
-          <pre className="md-code-pre">
-            {highlightedSample !== null ? (
-              <code
-                className="language-python"
-                dangerouslySetInnerHTML={{ __html: highlightedSample }}
-              />
-            ) : (
-              <code className="language-python">{PREVIEW_CODE_SAMPLE}</code>
+      <div className="prose-preview-stage studio-stage rounded-lg border border-line/85 bg-bg px-5 py-4">
+        <div className="md-body">
+          <p>{t("settings.prosePreviewP1")}</p>
+          <p>
+            {t("settings.prosePreviewP2").split("workspace:notes.md").map((part, idx, arr) =>
+              idx < arr.length - 1 ? (
+                <span key={idx}>
+                  {part}
+                  <code>workspace:notes.md</code>
+                </span>
+              ) : (
+                <span key={idx}>{part}</span>
+              ),
             )}
-          </pre>
+          </p>
+          <div className="md-code-wrap">
+            <div className="md-code-head">
+              <span className="md-code-lang">python</span>
+            </div>
+            <pre className="md-code-pre">
+              {highlightedSample !== null ? (
+                <code
+                  className="language-python"
+                  dangerouslySetInnerHTML={{ __html: highlightedSample }}
+                />
+              ) : (
+                <code className="language-python">{PREVIEW_CODE_SAMPLE}</code>
+              )}
+            </pre>
+          </div>
         </div>
       </div>
     </div>

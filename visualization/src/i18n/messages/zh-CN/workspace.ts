@@ -103,6 +103,7 @@ export const workspaceMessages = {
   "workspace.dropOverlayHint": "松开以上传文件至 {target}",
   "workspace.dragMoveTarget": "移动至 {target}",
   "workspace.slash.menuTitle": "插入内容块",
+  "workspace.slash.emptyHint": "输入 / 插入代码块、公式、引用或表格…",
   "workspace.slash.noMatch": "无匹配的块类型",
   "workspace.slash.code.label": "代码块",
   "workspace.slash.code.desc": "插入支持语法着色与语言选择的代码块",

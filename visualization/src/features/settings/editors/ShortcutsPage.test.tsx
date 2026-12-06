@@ -20,6 +20,7 @@ import {
   recordShortcutFromEvent,
 } from "../../../store/shortcutsStore";
 import { resetPresentation } from "../presentationController";
+import { SETTINGS_GROUPS, searchConfig } from "../pages";
 import { ShortcutsPage } from "./ShortcutsPage";
 import shortcutsFixture from "../../../../test/fixtures/contracts/presentation-shortcuts.json";
 
@@ -219,5 +220,23 @@ describe("ShortcutsPage", () => {
     )!;
     await act(async () => resetAllBtn.click());
     expect(config.values.workspace_save).toBe("Mod+S");
+  });
+
+  it("places Keyboard Shortcuts above Appearance & Style in the sidebar and indexes shortcuts in global Settings search", () => {
+    const interfaceGroup = SETTINGS_GROUPS.find((g) => g.id === "interface");
+    expect(interfaceGroup?.pages).toEqual([
+      "interface",
+      "shortcuts",
+      "appearance",
+    ]);
+
+    const zhHits = searchConfig(null, "快捷键", 20, "zh-CN");
+    expect(zhHits.some((hit) => hit.page === "shortcuts")).toBe(true);
+    expect(
+      zhHits.find((hit) => hit.page === "shortcuts")?.subtitle,
+    ).toBe("presentation/configs/shortcuts.toml");
+
+    const enHits = searchConfig(null, "shortcut", 20, "en-US");
+    expect(enHits.some((hit) => hit.page === "shortcuts")).toBe(true);
   });
 });

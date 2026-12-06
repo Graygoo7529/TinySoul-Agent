@@ -36,11 +36,11 @@ export function RuntimePage(): ReactElement {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-bg">
-      <div className="space-y-3 border-b border-line bg-bg-sidebar/75 px-5 pb-3 pt-4">
+      <div className="header-glint space-y-3 border-b border-line bg-bg-sidebar/75 px-5 pb-3 pt-4">
         <OverviewStrip read={read} />
         <Tabs items={tabItems} value={tab} onChange={setTab} />
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="studio-stage min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-5xl px-5 py-4">
           {tab === "execution" ? (
             <ExecutionTab epoch={epoch} read={read} />

@@ -1003,6 +1003,16 @@ describe("Workspace code highlighting, structured preview, drop upload, and shor
     });
     await flush();
 
+    // Markdown read-only header highlights Edit with aurora sheath and omits redundant Source toggle
+    const editBtn = buttonByText(t("common.edit"));
+    expect(editBtn.className).toContain("aurora-sheath");
+    expect(editBtn.className).toContain("btn-aurora-action");
+    expect(
+      Array.from(container.querySelectorAll("button")).some(
+        (btn) => btn.textContent?.trim() === t("workspace.editorSource"),
+      ),
+    ).toBe(false);
+
     // New File pre-fills "notes/" when "notes/a.md" is selected
     const newFileBtn = container.querySelector<HTMLButtonElement>(
       `button[aria-label="${t("workspace.newFile")}"]`,

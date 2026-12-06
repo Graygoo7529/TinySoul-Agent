@@ -120,7 +120,7 @@ export function SettingsPage() {
       <SettingsNav />
       <div className="contents">
         <SettingsHeader connected={connected} />
-        <div className="settings-content min-h-0 min-w-0 overflow-y-auto">
+        <div className="settings-content studio-stage min-h-0 min-w-0 overflow-y-auto">
           {!connected && !presentationPage ? (
             <ConnectNotice />
           ) : (
@@ -200,7 +200,7 @@ function SettingsHeader({ connected }: { connected: boolean }) {
   const blocker = useConfigDraftStore((state) => activationBlocker(state));
 
   return (
-    <header className="settings-header flex min-h-14 min-w-0 items-center gap-3 border-b border-line bg-bg-sidebar px-5 py-2">
+    <header className="settings-header header-glint flex min-h-14 min-w-0 items-center gap-3 border-b border-line bg-bg-sidebar px-5 py-2">
       <div className="settings-header-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-hover text-fg-muted">
         <Settings2 size={17} />
       </div>

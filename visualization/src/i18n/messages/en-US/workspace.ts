@@ -103,6 +103,7 @@ export const workspaceMessages = {
   "workspace.dropOverlayHint": "Drop to upload files to {target}",
   "workspace.dragMoveTarget": "Move to {target}",
   "workspace.slash.menuTitle": "Insert block",
+  "workspace.slash.emptyHint": "Type / for code, math, quote or table…",
   "workspace.slash.noMatch": "No matching blocks",
   "workspace.slash.code.label": "Code block",
   "workspace.slash.code.desc": "Fenced code block with syntax highlighting and language picker",

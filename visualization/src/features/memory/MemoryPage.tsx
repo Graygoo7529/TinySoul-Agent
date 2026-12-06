@@ -153,9 +153,15 @@ export function MemoryPage(): ReactElement {
         >
           <Search size={12} />
           {t("memory.search")}</Button>
-        <Button variant="outline" size="xs" onClick={() => setOrganizeOpen(true)}>
+        <Button
+          variant="outline"
+          size="xs"
+          className="aurora-sheath btn-aurora-action px-2.5"
+          onClick={() => setOrganizeOpen(true)}
+        >
           <Sparkles size={12} />
-          {t("memory.organize")}</Button>
+          {t("memory.organize")}
+        </Button>
       </header>
 
       <div className="flex min-h-0 flex-1">
@@ -165,7 +171,7 @@ export function MemoryPage(): ReactElement {
           onOrganize={() => setOrganizeOpen(true)}
         />
 
-        <div className="relative min-w-0 flex-1">
+        <div className="studio-stage relative min-w-0 flex-1">
           {section === "active" ? (
             <ActiveMemoryView epoch={epoch} />
           ) : ref !== null ? (

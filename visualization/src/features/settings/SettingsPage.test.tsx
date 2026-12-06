@@ -310,11 +310,15 @@ describe("SettingsPage shell", () => {
     const interfaceIdx = navButtons.findIndex((item) =>
       item.textContent?.includes(t("settings.page.interface.title")),
     );
+    const shortcutsIdx = navButtons.findIndex((item) =>
+      item.textContent?.includes(t("settings.page.shortcuts.title")),
+    );
     const appearanceIdx = navButtons.findIndex((item) =>
       item.textContent?.includes(t("settings.page.appearance.title")),
     );
     expect(interfaceIdx).toBeGreaterThanOrEqual(0);
-    expect(appearanceIdx).toBe(interfaceIdx + 1);
+    expect(shortcutsIdx).toBe(interfaceIdx + 1);
+    expect(appearanceIdx).toBe(shortcutsIdx + 1);
 
     await act(async () => {
       navButtons[appearanceIdx]!.click();

@@ -323,7 +323,7 @@ export const SETTINGS_GROUPS: SettingsGroupDef[] = [
     pages: ["workspace", "context", "session", "home", "memory"],
   },
   { id: "system", title: "System & Diagnostics", pages: ["system", "network"] },
-  { id: "interface", title: "Interface & Appearance", pages: ["interface", "appearance", "shortcuts"] },
+  { id: "interface", title: "Interface & Appearance", pages: ["interface", "shortcuts", "appearance"] },
 ];
 
 /** True for shared project presentation pages (`interface.toml`, `shortcuts.toml` + `presentation/assets/`). */
@@ -410,7 +410,7 @@ export interface SettingsSearchHit {
 
 interface PresentationSearchEntry {
   key: string;
-  page: "interface" | "appearance";
+  page: "interface" | "appearance" | "shortcuts";
   titleKey:
     | "settings.language"
     | "settings.layoutMotion"
@@ -419,7 +419,10 @@ interface PresentationSearchEntry {
     | "settings.projectSharedAssets"
     | "settings.theme"
     | "settings.componentStyle"
-    | "settings.typography";
+    | "settings.typography"
+    | "settings.shortcuts.group.global.title"
+    | "settings.shortcuts.group.workspace.title"
+    | "settings.shortcuts.group.editor.title";
   keywords: readonly string[];
 }
 
@@ -515,6 +518,81 @@ const PRESENTATION_SEARCH_ENTRIES: readonly PresentationSearchEntry[] = [
       "窗口",
     ],
   },
+  {
+    key: "presentation.shortcuts.global",
+    page: "shortcuts",
+    titleKey: "settings.shortcuts.group.global.title",
+    keywords: [
+      "shortcut",
+      "shortcuts",
+      "hotkey",
+      "keybinding",
+      "toggle_fullscreen",
+      "open_context",
+      "open_history",
+      "open_settings",
+      "f11",
+      "快捷键",
+      "热键",
+      "组合键",
+      "切换全屏",
+      "语境抽屉",
+      "历史与语义图",
+    ],
+  },
+  {
+    key: "presentation.shortcuts.workspace",
+    page: "shortcuts",
+    titleKey: "settings.shortcuts.group.workspace.title",
+    keywords: [
+      "shortcut",
+      "shortcuts",
+      "hotkey",
+      "workspace_save",
+      "workspace_toggle_edit",
+      "workspace_rename",
+      "workspace_search",
+      "f2",
+      "快捷键",
+      "保存",
+      "编辑模式",
+      "重命名",
+      "移动",
+      "工作区检索",
+    ],
+  },
+  {
+    key: "presentation.shortcuts.editor",
+    page: "shortcuts",
+    titleKey: "settings.shortcuts.group.editor.title",
+    keywords: [
+      "shortcut",
+      "shortcuts",
+      "hotkey",
+      "markdown",
+      "slash",
+      "heading",
+      "h1",
+      "h2",
+      "h3",
+      "editor_heading_1",
+      "editor_heading_2",
+      "editor_heading_3",
+      "editor_code_block",
+      "editor_math_block",
+      "editor_blockquote",
+      "快捷键",
+      "一级标题",
+      "二级标题",
+      "三级标题",
+      "标题快捷键",
+      "数学公式",
+      "公式块",
+      "代码块",
+      "引用块",
+      "斜杠",
+    ],
+  },
 ];
 
 /** Search catalog fields, collections, document fields, and presentation preferences. */
@@ -586,7 +664,10 @@ export function searchConfig(
       kind: "presentation",
       title,
       path: null,
-      subtitle: "presentation/configs/interface.toml",
+      subtitle:
+        entry.page === "shortcuts"
+          ? "presentation/configs/shortcuts.toml"
+          : "presentation/configs/interface.toml",
       page: entry.page,
     });
   }

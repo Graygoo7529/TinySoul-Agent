@@ -317,6 +317,11 @@ describe("MemoryPage knowledge catalog", () => {
     expect(title?.parentElement?.textContent).toContain(t("memory.scopeConcept"));
     expect(title?.parentElement?.querySelector("svg.lucide-lightbulb")).not.toBeNull();
     expect(title?.parentElement?.querySelector("span.rounded.border")?.textContent).toBe("memory:concept/tinysoul");
+    expect(
+      title?.parentElement?.querySelector(
+        `button[aria-label="${t("workspace.copyRef", { ref: "memory:concept/tinysoul" })}"]`,
+      ),
+    ).not.toBeNull();
   });
 
   it("presents non-active statuses and redirects in Chinese without adding active badges", async () => {
