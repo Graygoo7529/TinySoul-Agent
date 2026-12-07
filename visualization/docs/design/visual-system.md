@@ -5,7 +5,7 @@
 「Luminous · 有光的工作台」：LiveStatus 运行态的流光与呼吸边框是全系统的语言——运行 = 光在流动，域 = 光的颜色，层级 = 光的抬升。
 
 - 四档空间表面极性（方案 5A · 纯黑通透工作台）：主画布底（`--bg`）· 略亮框架侧栏层（`--bg-sidebar`，承载 `NavRail`、`TopBar`、`StatusBar` 及 Workspace/Home/Memory/Settings 侧栏与页头）· 下沉凹槽面（`--bg-sunken`）· 悬浮抬升卡（`--bg-elev`），层级靠明度极性 + 半透微晶 hairline 边框 + 光泽投影表达。
-- 深色（纯黑黑曜工作台）为默认主题：主画布采用去藏青偏色的近纯黑 `--bg: #060709`，配略亮的建筑感框架侧栏 `--bg-sidebar: #0e1014`、超深内凹槽 `--bg-sunken: #030406`、悬浮卡 `--bg-elev: #13151b` 与通透微晶细线 `rgba(255, 255, 255, 0.076)`；浅色采用温润宣纸色系（Sonnet Warm Paper，`#faf9f5` 暖象牙主画布、`#f2f0e7` 微暖亚麻框架侧栏、`#ece9de` 下沉层、`#141413` 暖炭墨字与半透暖墨细线 `rgba(28, 27, 24, 0.095)`）。亮暗双主题由 CSS 变量驱动（`.dark` class 切换），所有组件只消费 token，不硬编码色值。
+- 深色（纯黑黑曜工作台）为默认主题：主画布采用去藏青偏色的近纯黑 `--bg: #060709`，配深邃通透的烟熏黑晶框架侧栏 `--bg-sidebar: #0a0c10`、超深内凹槽 `--bg-sunken: #030406`、悬浮卡 `--bg-elev: #13151b` 与通透微晶细线 `rgba(255, 255, 255, 0.076)`，形成 `6 → 10 → 19` 的等距黑晶明度阶梯；浅色采用温润宣纸色系（Sonnet Warm Paper，`#faf9f5` 暖象牙主画布、`#f2f0e7` 微暖亚麻框架侧栏、`#ece9de` 下沉层、`#141413` 暖炭墨字与半透暖墨细线 `rgba(28, 27, 24, 0.095)`）。亮暗双主题由 CSS 变量驱动（`.dark` class 切换），所有组件只消费 token，不硬编码色值。
 - aurora 强调渐变 + 行动域色系统；语义色（success/warning/danger/info）各配 soft 底。
 - 紧凑密度、清晰排版、动效服务于"运行中"语义。
 
@@ -17,7 +17,7 @@
 
 ```css
 /* 浅色（暖纸） */  --bg: #faf9f5;  --bg-sidebar: #f2f0e7;  --bg-elev: #ffffff;  --bg-sunken: #ece9de;
-/* 暗色（纯黑） */  --bg: #060709;  --bg-sidebar: #0e1014;  --bg-elev: #13151b;  --bg-sunken: #030406;
+/* 暗色（纯黑） */  --bg: #060709;  --bg-sidebar: #0a0c10;  --bg-elev: #13151b;  --bg-sunken: #030406;
 --fg / --fg-muted / --fg-faint；分层阅读墨色 --prose-doc-fg / --prose-doc-heading 与 --prose-chat-fg / --prose-chat-heading；半透 --line / --line-strong hairline。
 ```
 
@@ -89,7 +89,7 @@ Context 窗口条、已用构成细条与段预算行由前端 `segmentPresentat
   - 三档纯 GPU 合成层动感 `backdrop_motion`（`off` / `subtle` 默认 / `vivid`，经 `.stage-fx-host` 的 `.stage-fx-a / b / c / d` 纯 `translate3d` 与 `opacity` 合成动画驱动，`reduced_motion` 或 `plain` 时自动静止）：`starfield` 将中亮星拆入四组互质平铺星层（`1093×829`、`887×643`、`733×577`、`947×709`），按两组互质周期（`11.6s` 与 `16.6s`）的 `180°` 反相互补恒光通量呼吸曲线配斜向微视差漂移运行——单层星群谷值下探至 `0.04–0.05` 隐入夜空再柔和复亮至 `0.95–1.0`，而互补对总星光在任意时刻恒定守恒，既保证非周期群星交替明灭又彻底消除拍频全灭空窗；`blueprint` 呈现校准准星缓移与冷青光子扫描波；`aurora` 呈现极光帷幕轻柔舒展。
 - **插槽 ③ · 侧栏与顶栏外框（`chrome_style`）**：
   - 统一驱动全站左端 `NavRail`（`.chrome-rail`）、顶部 `TopBar`（`.chrome-header` / `.chrome-header-float`）、底部状态栏与设置操作栏（`.chrome-bar`），以及各工作台的左侧栏（`.chrome-sidebar`）和页头栏（`.chrome-header`）；动效与主画布插槽正交解耦，仅随 `backdrop_motion` 与 `reduced_motion` 联动。
-  - 四档外框：`starfield`（默认，星雾磨砂——在 `.chrome-sidebar`、`.chrome-rail`、`.chrome-header` 与 `.chrome-header-float` 独立层叠上下文内以大跨度稀疏平铺瓦片 `613×479` / `547×431` 承载约为主画布 `70%` 密度的微星层与 `180°` 反相恒光通量明灭曲线，使半透黑晶磨砂外框仅隐约透出少量疏朗漂移明灭的银星，层次安静内敛、不喧宾夺主）、`aurora`（极光琉璃，平滑双色柔晕无星粒）、`blueprint`（精密蚀刻，16px 微缩仪器格与青色校准顶晕）、`plain`（纯净暗曜）。
+  - 四档外框：`starfield`（默认，星雾磨砂——去除中段灰雾遮罩，以 `#0a0c10` 烟熏黑晶基底配顶底边缘极光折射、`1px` 内侧晶面高光脊，并在 `.chrome-sidebar`、`.chrome-rail`、`.chrome-header` 与 `.chrome-header-float` 独立层叠上下文内以宽跨度互质瓦片 `613×479` / `587×463` 承载约为主画布 `78%` 密度的微星层与 `180°` 反相恒光通量明灭曲线，使深邃半透的黑晶外框透出清澈从容的漂移明灭银星，层次通透内敛、不喧宾夺主）、`aurora`（极光琉璃，平滑双色柔晕无星粒）、`blueprint`（精密蚀刻，16px 微缩仪器格与青色校准顶晕）、`plain`（纯净暗曜）。
 
 ### 通用组件细节
 

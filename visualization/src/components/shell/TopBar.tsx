@@ -300,7 +300,7 @@ export function TopBar() {
   if (!autoHide) {
     return (
       <>
-        <header className="chrome-header flex h-10 shrink-0 items-center gap-1 bg-bg-sidebar/95 px-2 backdrop-blur-md sm:gap-1.5 sm:px-3.5">
+        <header className="chrome-header flex h-10 shrink-0 items-center gap-1 bg-bg-sidebar/82 px-2 backdrop-blur-md sm:gap-1.5 sm:px-3.5">
           {headerContent}
         </header>
         {modals}
