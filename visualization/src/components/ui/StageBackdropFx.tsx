@@ -9,6 +9,7 @@ export function StageBackdropFx() {
       <div className="stage-fx-a" />
       <div className="stage-fx-b" />
       <div className="stage-fx-c" />
+      <div className="stage-fx-d" />
     </div>
   );
 }

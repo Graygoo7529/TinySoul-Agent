@@ -86,10 +86,10 @@ Context 窗口条、已用构成细条与段预算行由前端 `segmentPresentat
 - **插槽 ② · 全站舞台画布（`backdrop`）与画布动感（`backdrop_motion`）**：
   - 统一驱动全高对话舞台 `.chat-stage-shell`（消除底部横断分割条，让居中毛玻璃 `.composer-box` 悬浮于连续完整的星辰/极光/网格画布之上，滚动区底缘经 `.chat-scroll-fade` 柔和消融）以及 Workspace、Home、Memory、Runtime、Settings 的主内容舞台 `.studio-stage`（文档滚动区施加边缘羽化的曜石护眼阅读柔幕，源码行号侧采用左锚定遮罩确保行号与正文零噪点、右侧留白自然透景）；`AppShell` `<main>` 顶缘（紧贴 `TopBar` 下沿）跨全站六大视图常驻 `1px` 晶面分割线 `.chat-stage-crest`（`[data-app-crest]`），当活跃 User Turn 或 Home/Memory Reflection Turn 正在执行（未处于等待用户回复或预算暂停）时呈现 `7.5s` 超慢速极光漫流。
   - 四档画布：`starfield`（默认，深空星云暗带 + 互质非周期多星等矢量微星与四角星芒，浅色自动切换暖纸晴昼星图）、`aurora`（天顶双色极光帷幕 + 细微星尘）、`blueprint`（24px/120px 双级工程坐标网格 + 校准准星 + 冷青顶晕）、`plain`（纯净真黑/暖纸）。
-  - 三档纯 GPU 合成层动感 `backdrop_motion`（`off` / `subtle` 默认 / `vivid`，经 `.stage-fx-host` 的 `.stage-fx-a / b / c` 纯 `translate3d` 与 `opacity` 合成动画驱动，`reduced_motion` 或 `plain` 时自动静止）：`starfield` 将中亮星拆入三组互质平铺星层（`1093×829`、`887×643`、`733×577`），以非对称「星辰明灭」呼吸曲线（谷值下探至 `0.04–0.06` 隐入夜空、峰值柔亮至 `0.94–1.0`）配互质周期与斜向天球微视差漂移营造群星此起彼伏的夜空呼吸感（静态兜底定格于阶梯星等亮度）；`blueprint` 呈现校准准星缓移与冷青光子扫描波；`aurora` 呈现极光帷幕轻柔舒展。
+  - 三档纯 GPU 合成层动感 `backdrop_motion`（`off` / `subtle` 默认 / `vivid`，经 `.stage-fx-host` 的 `.stage-fx-a / b / c / d` 纯 `translate3d` 与 `opacity` 合成动画驱动，`reduced_motion` 或 `plain` 时自动静止）：`starfield` 将中亮星拆入四组互质平铺星层（`1093×829`、`887×643`、`733×577`、`947×709`），按两组互质周期（`11.6s` 与 `16.6s`）的 `180°` 反相互补恒光通量呼吸曲线配斜向微视差漂移运行——单层星群谷值下探至 `0.04–0.05` 隐入夜空再柔和复亮至 `0.95–1.0`，而互补对总星光在任意时刻恒定守恒，既保证非周期群星交替明灭又彻底消除拍频全灭空窗；`blueprint` 呈现校准准星缓移与冷青光子扫描波；`aurora` 呈现极光帷幕轻柔舒展。
 - **插槽 ③ · 侧栏与顶栏外框（`chrome_style`）**：
   - 统一驱动全站左端 `NavRail`（`.chrome-rail`）、顶部 `TopBar`（`.chrome-header` / `.chrome-header-float`）、底部状态栏与设置操作栏（`.chrome-bar`），以及各工作台的左侧栏（`.chrome-sidebar`）和页头栏（`.chrome-header`）；动效与主画布插槽正交解耦，仅随 `backdrop_motion` 与 `reduced_motion` 联动。
-  - 四档外框：`starfield`（默认，星雾磨砂——在 `.chrome-sidebar`、`.chrome-rail`、`.chrome-header` 与 `.chrome-header-float` 独立层叠上下文内以微弱静态银河暗尘衬底配负 `z-index` 双组互质异步中亮银星/四芒微星层透过半透黑晶磨砂底 `#0e1014`，在侧栏与抬头均以 `4.5–6.0 px/s` 轻柔漂移并以 `0.04 ↔ 0.96` 深度此起彼伏交替明灭，不干扰控件与目录文本可读性）、`aurora`（极光琉璃，平滑双色柔晕无星粒）、`blueprint`（精密蚀刻，16px 微缩仪器格与青色校准顶晕）、`plain`（纯净暗曜）。
+  - 四档外框：`starfield`（默认，星雾磨砂——在 `.chrome-sidebar`、`.chrome-rail`、`.chrome-header` 与 `.chrome-header-float` 独立层叠上下文内以大跨度稀疏平铺瓦片 `613×479` / `547×431` 承载约为主画布 `70%` 密度的微星层与 `180°` 反相恒光通量明灭曲线，使半透黑晶磨砂外框仅隐约透出少量疏朗漂移明灭的银星，层次安静内敛、不喧宾夺主）、`aurora`（极光琉璃，平滑双色柔晕无星粒）、`blueprint`（精密蚀刻，16px 微缩仪器格与青色校准顶晕）、`plain`（纯净暗曜）。
 
 ### 通用组件细节
 

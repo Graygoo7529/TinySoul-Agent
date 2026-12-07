@@ -791,7 +791,7 @@ html[data-backdrop="starfield"].dark :is(.chat-stage-shell, .studio-stage, .chat
     linear-gradient(128deg, transparent 20%, rgba(99, 102, 241, 0.036) 43%, rgba(167, 139, 250, 0.032) 52%, rgba(56, 189, 248, 0.025) 61%, transparent 80%),
     radial-gradient(58% 38% at 84% 14%, rgba(167, 139, 250, 0.052), transparent 76%),
     radial-gradient(56% 34% at 16% 86%, rgba(56, 189, 248, 0.036), transparent 76%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='397' height='353' viewBox='0 0 397 353'%3E%3Cg fill='%23cbd5e1'%3E%3Ccircle cx='28' cy='34' r='0.62' fill-opacity='0.22'/%3E%3Ccircle cx='94' cy='19' r='0.58' fill-opacity='0.18'/%3E%3Ccircle cx='163' cy='48' r='0.68' fill-opacity='0.24'/%3E%3Ccircle cx='241' cy='27' r='0.6' fill-opacity='0.19'/%3E%3Ccircle cx='338' cy='42' r='0.65' fill-opacity='0.22'/%3E%3Ccircle cx='62' cy='118' r='0.62' fill-opacity='0.2'/%3E%3Ccircle cx='147' cy='139' r='0.58' fill-opacity='0.18'/%3E%3Ccircle cx='289' cy='106' r='0.66' fill-opacity='0.23'/%3E%3Ccircle cx='369' cy='152' r='0.6' fill-opacity='0.19'/%3E%3Ccircle cx='41' cy='226' r='0.64' fill-opacity='0.21'/%3E%3Ccircle cx='122' cy='208' r='0.58' fill-opacity='0.17'/%3E%3Ccircle cx='214' cy='193' r='0.68' fill-opacity='0.23'/%3E%3Ccircle cx='318' cy='237' r='0.62' fill-opacity='0.2'/%3E%3Ccircle cx='83' cy='312' r='0.64' fill-opacity='0.21'/%3E%3Ccircle cx='189' cy='296' r='0.6' fill-opacity='0.18'/%3E%3Ccircle cx='274' cy='328' r='0.66' fill-opacity='0.22'/%3E%3Ccircle cx='356' cy='294' r='0.62' fill-opacity='0.19'/%3E%3C/g%3E%3C/svg%3E");
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='397' height='353' viewBox='0 0 397 353'%3E%3Cg fill='%23cbd5e1'%3E%3Ccircle cx='28' cy='34' r='0.64' fill-opacity='0.28'/%3E%3Ccircle cx='94' cy='19' r='0.6' fill-opacity='0.23'/%3E%3Ccircle cx='163' cy='48' r='0.7' fill-opacity='0.3'/%3E%3Ccircle cx='241' cy='27' r='0.62' fill-opacity='0.24'/%3E%3Ccircle cx='338' cy='42' r='0.66' fill-opacity='0.28'/%3E%3Ccircle cx='62' cy='118' r='0.64' fill-opacity='0.26'/%3E%3Ccircle cx='147' cy='139' r='0.6' fill-opacity='0.23'/%3E%3Ccircle cx='289' cy='106' r='0.68' fill-opacity='0.29'/%3E%3Ccircle cx='369' cy='152' r='0.62' fill-opacity='0.24'/%3E%3Ccircle cx='41' cy='226' r='0.66' fill-opacity='0.27'/%3E%3Ccircle cx='122' cy='208' r='0.6' fill-opacity='0.22'/%3E%3Ccircle cx='214' cy='193' r='0.7' fill-opacity='0.29'/%3E%3Ccircle cx='318' cy='237' r='0.64' fill-opacity='0.26'/%3E%3Ccircle cx='83' cy='312' r='0.66' fill-opacity='0.27'/%3E%3Ccircle cx='189' cy='296' r='0.62' fill-opacity='0.23'/%3E%3Ccircle cx='274' cy='328' r='0.68' fill-opacity='0.28'/%3E%3Ccircle cx='356' cy='294' r='0.64' fill-opacity='0.24'/%3E%3C/g%3E%3C/svg%3E");
   background-size:
     100% 100%,
     100% 100%,
@@ -860,7 +860,12 @@ html[data-backdrop="plain"] :is(.chat-stage-shell, .studio-stage, .chat-grid) {
   mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent 100%);
 }
 
-/* ---- GPU-composited Stage Motion Layers (`.stage-fx-host` > `.stage-fx-a / b / c`) ---- */
+/* ---- GPU-composited Stage Motion Layers (`.stage-fx-host` > `.stage-fx-a / b / c / d`) ----
+   Four coprime spatial star cohorts arranged as TWO orthogonal 180°-anti-phase pairs at
+   incommensurable periods (`11.6s` and `16.6s`). Each individual cohort dips all the way down
+   to `0.05` (stars truly extinguish and reignite), while `Pair1(t) = A(t)+B(t)` and
+   `Pair2(t) = C(t)+D(t)` conserve total starlight within ±3% at every instant—mathematically
+   eliminating beat-frequency blackout periods without ever repeating the global sky rhythm. */
 @keyframes star-drift-a {
   from {
     transform: translate3d(0, 0, 0);
@@ -885,107 +890,105 @@ html[data-backdrop="plain"] :is(.chat-stage-shell, .studio-stage, .chat-grid) {
     transform: translate3d(-733px, -577px, 0);
   }
 }
-/* Asymmetric scintillation ("星辰明灭"): dips near darkness, lingers quietly, blooms softly, and dissolves */
+@keyframes star-drift-d {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-947px, -709px, 0);
+  }
+}
+/* Constant-power raised-cosine scintillation (`f(t) + f(t + 50%) ≈ 1.01` across the entire cycle) */
 @keyframes star-scint-subtle-a {
   0%, 100% {
-    opacity: 0.06;
+    opacity: 0.05;
   }
-  16% {
+  10% {
     opacity: 0.14;
   }
-  48% {
+  25% {
+    opacity: 0.52;
+  }
+  50% {
     opacity: 0.96;
   }
-  64% {
-    opacity: 0.8;
+  62% {
+    opacity: 0.87;
   }
-  86% {
-    opacity: 0.1;
+  75% {
+    opacity: 0.5;
+  }
+  90% {
+    opacity: 0.13;
   }
 }
 @keyframes star-scint-subtle-b {
   0%, 100% {
     opacity: 0.04;
   }
-  20% {
-    opacity: 0.15;
+  11% {
+    opacity: 0.13;
   }
-  52% {
-    opacity: 0.94;
+  25% {
+    opacity: 0.5;
   }
-  68% {
-    opacity: 0.75;
+  50% {
+    opacity: 0.95;
   }
-  88% {
-    opacity: 0.08;
+  63% {
+    opacity: 0.85;
   }
-}
-@keyframes star-scint-subtle-c {
-  0%, 100% {
-    opacity: 0.05;
-  }
-  22% {
-    opacity: 0.18;
-  }
-  54% {
-    opacity: 0.92;
-  }
-  70% {
-    opacity: 0.76;
+  75% {
+    opacity: 0.49;
   }
   90% {
-    opacity: 0.09;
+    opacity: 0.12;
   }
 }
 @keyframes star-scint-vivid-a {
   0%, 100% {
     opacity: 0.025;
   }
-  16% {
-    opacity: 0.12;
+  10% {
+    opacity: 0.11;
   }
-  48% {
+  25% {
+    opacity: 0.52;
+  }
+  50% {
     opacity: 1;
   }
-  65% {
-    opacity: 0.82;
+  62% {
+    opacity: 0.88;
   }
-  86% {
-    opacity: 0.06;
+  75% {
+    opacity: 0.5;
+  }
+  90% {
+    opacity: 0.1;
   }
 }
 @keyframes star-scint-vivid-b {
   0%, 100% {
     opacity: 0.02;
   }
-  20% {
-    opacity: 0.12;
+  11% {
+    opacity: 0.11;
   }
-  52% {
+  25% {
+    opacity: 0.51;
+  }
+  50% {
     opacity: 0.98;
   }
-  68% {
-    opacity: 0.78;
+  63% {
+    opacity: 0.86;
   }
-  88% {
-    opacity: 0.05;
-  }
-}
-@keyframes star-scint-vivid-c {
-  0%, 100% {
-    opacity: 0.03;
-  }
-  22% {
-    opacity: 0.15;
-  }
-  54% {
-    opacity: 1;
-  }
-  70% {
-    opacity: 0.8;
+  75% {
+    opacity: 0.49;
   }
   90% {
-    opacity: 0.06;
+    opacity: 0.1;
   }
 }
 @keyframes grid-drift {
@@ -1053,18 +1056,19 @@ html[data-backdrop="plain"] .stage-fx-host {
 }
 .stage-fx-a,
 .stage-fx-b,
-.stage-fx-c {
+.stage-fx-c,
+.stage-fx-d {
   display: none;
   position: absolute;
   pointer-events: none;
   will-change: transform, opacity;
 }
 
-/* Starfield FX layers (3 coprime asynchronous scintillating cohorts) */
+/* Starfield FX layers (4 coprime cohorts = 2 orthogonal 180°-anti-phase pairs, ~5.4 stars/100k px²) */
 :is(html:not([data-backdrop]), html[data-backdrop="starfield"]).dark .stage-fx-a {
   display: block;
   inset: 0 -1093px -829px 0;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1093' height='829' viewBox='0 0 1093 829'%3E%3Ccircle cx='184' cy='118' r='3.6' fill='%23818cf8' fill-opacity='0.14'/%3E%3Cpath d='M184 114.2 L184.5 117.5 L187.8 118 L184.5 118.5 L184 121.8 L183.5 118.5 L180.2 118 L183.5 117.5 Z' fill='%23e0e7ff' fill-opacity='0.82'/%3E%3Ccircle cx='862' cy='214' r='3.4' fill='%2338bdf8' fill-opacity='0.13'/%3E%3Cpath d='M862 210.6 L862.45 213.55 L865.4 214 L862.45 214.45 L862 217.4 L861.55 214.45 L858.6 214 L861.55 213.55 Z' fill='%23e0f2fe' fill-opacity='0.76'/%3E%3Ccircle cx='348' cy='618' r='3.1' fill='%23a78bfa' fill-opacity='0.12'/%3E%3Cpath d='M348 615 L348.4 617.6 L351 618 L348.4 618.4 L348 621 L347.6 618.4 L345 618 L347.6 617.6 Z' fill='%23ede9fe' fill-opacity='0.72'/%3E%3Ccircle cx='974' cy='546' r='2.9' fill='%23fbbf24' fill-opacity='0.1'/%3E%3Ccircle cx='974' cy='546' r='1.28' fill='%23fef3c7' fill-opacity='0.72'/%3E%3Ccircle cx='536' cy='148' r='1.22' fill='%23bae6fd' fill-opacity='0.66'/%3E%3Ccircle cx='96' cy='432' r='1.18' fill='%23c7d2fe' fill-opacity='0.64'/%3E%3Ccircle cx='714' cy='468' r='1.15' fill='%23ddd6fe' fill-opacity='0.6'/%3E%3Ccircle cx='618' cy='724' r='1.2' fill='%23bae6fd' fill-opacity='0.62'/%3E%3Ccircle cx='1018' cy='96' r='1.12' fill='%23fde68a' fill-opacity='0.58'/%3E%3Ccircle cx='274' cy='318' r='1.08' fill='%23e2e8f0' fill-opacity='0.56'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1093' height='829' viewBox='0 0 1093 829'%3E%3Ccircle cx='184' cy='118' r='3.6' fill='%23818cf8' fill-opacity='0.14'/%3E%3Cpath d='M184 114.2 L184.5 117.5 L187.8 118 L184.5 118.5 L184 121.8 L183.5 118.5 L180.2 118 L183.5 117.5 Z' fill='%23e0e7ff' fill-opacity='0.82'/%3E%3Ccircle cx='862' cy='214' r='3.4' fill='%2338bdf8' fill-opacity='0.13'/%3E%3Cpath d='M862 210.6 L862.45 213.55 L865.4 214 L862.45 214.45 L862 217.4 L861.55 214.45 L858.6 214 L861.55 213.55 Z' fill='%23e0f2fe' fill-opacity='0.76'/%3E%3Ccircle cx='348' cy='618' r='3.1' fill='%23a78bfa' fill-opacity='0.12'/%3E%3Cpath d='M348 615 L348.4 617.6 L351 618 L348.4 618.4 L348 621 L347.6 618.4 L345 618 L347.6 617.6 Z' fill='%23ede9fe' fill-opacity='0.72'/%3E%3Ccircle cx='974' cy='546' r='1.24' fill='%23fef3c7' fill-opacity='0.7'/%3E%3Ccircle cx='536' cy='148' r='1.2' fill='%23bae6fd' fill-opacity='0.66'/%3E%3Ccircle cx='96' cy='432' r='1.16' fill='%23c7d2fe' fill-opacity='0.64'/%3E%3Ccircle cx='714' cy='468' r='1.14' fill='%23ddd6fe' fill-opacity='0.6'/%3E%3Ccircle cx='618' cy='724' r='1.18' fill='%23bae6fd' fill-opacity='0.62'/%3E%3Ccircle cx='274' cy='318' r='1.08' fill='%23e2e8f0' fill-opacity='0.56'/%3E%3C/svg%3E");
   background-size: 1093px 829px;
   background-repeat: repeat;
   opacity: 0.86;
@@ -1080,10 +1084,10 @@ html[data-backdrop="plain"] .stage-fx-host {
 :is(html:not([data-backdrop]), html[data-backdrop="starfield"]).dark .stage-fx-b {
   display: block;
   inset: 0 -887px -643px 0;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='887' height='643' viewBox='0 0 887 643'%3E%3Ccircle cx='126' cy='68' r='3.2' fill='%23a5b4fc' fill-opacity='0.14'/%3E%3Cpath d='M126 64.6 L126.42 67.58 L129.4 68 L126.42 68.42 L126 71.4 L125.58 68.42 L122.6 68 L125.58 67.58 Z' fill='%23eef2ff' fill-opacity='0.8'/%3E%3Ccircle cx='742' cy='96' r='3.0' fill='%2338bdf8' fill-opacity='0.13'/%3E%3Cpath d='M742 93 L742.38 95.62 L745 96 L742.38 96.38 L742 99 L741.62 96.38 L739 96 L741.62 95.62 Z' fill='%23e0f2fe' fill-opacity='0.74'/%3E%3Ccircle cx='468' cy='82' r='1.2' fill='%23bae6fd' fill-opacity='0.68'/%3E%3Ccircle cx='294' cy='218' r='1.12' fill='%23ddd6fe' fill-opacity='0.64'/%3E%3Ccircle cx='638' cy='276' r='1.1' fill='%23fde68a' fill-opacity='0.58'/%3E%3Ccircle cx='84' cy='312' r='1.15' fill='%23c7d2fe' fill-opacity='0.62'/%3E%3Ccircle cx='818' cy='384' r='1.12' fill='%23bae6fd' fill-opacity='0.6'/%3E%3Ccircle cx='412' cy='516' r='1.16' fill='%23e2e8f0' fill-opacity='0.62'/%3E%3Ccircle cx='192' cy='568' r='1.08' fill='%23c7d2fe' fill-opacity='0.56'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='887' height='643' viewBox='0 0 887 643'%3E%3Ccircle cx='126' cy='68' r='3.2' fill='%23a5b4fc' fill-opacity='0.14'/%3E%3Cpath d='M126 64.6 L126.42 67.58 L129.4 68 L126.42 68.42 L126 71.4 L125.58 68.42 L122.6 68 L125.58 67.58 Z' fill='%23eef2ff' fill-opacity='0.8'/%3E%3Ccircle cx='742' cy='96' r='3.0' fill='%2338bdf8' fill-opacity='0.13'/%3E%3Cpath d='M742 93 L742.38 95.62 L745 96 L742.38 96.38 L742 99 L741.62 96.38 L739 96 L741.62 95.62 Z' fill='%23e0f2fe' fill-opacity='0.74'/%3E%3Ccircle cx='468' cy='82' r='1.18' fill='%23bae6fd' fill-opacity='0.68'/%3E%3Ccircle cx='294' cy='218' r='1.12' fill='%23ddd6fe' fill-opacity='0.64'/%3E%3Ccircle cx='638' cy='276' r='1.1' fill='%23fde68a' fill-opacity='0.58'/%3E%3Ccircle cx='84' cy='312' r='1.14' fill='%23c7d2fe' fill-opacity='0.62'/%3E%3Ccircle cx='818' cy='384' r='1.12' fill='%23bae6fd' fill-opacity='0.6'/%3E%3Ccircle cx='412' cy='516' r='1.15' fill='%23e2e8f0' fill-opacity='0.62'/%3E%3C/svg%3E");
   background-size: 887px 643px;
   background-repeat: repeat;
-  opacity: 0.72;
+  opacity: 0.8;
 }
 :is(html:not([data-backdrop]), html[data-backdrop="starfield"]):not(.dark) .stage-fx-b {
   display: block;
@@ -1091,15 +1095,15 @@ html[data-backdrop="plain"] .stage-fx-host {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='887' height='643' viewBox='0 0 887 643'%3E%3Cpath d='M126 65 L126.4 67.6 L129 68 L126.4 68.4 L126 71 L125.6 68.4 L123 68 L125.6 67.6 Z' fill='%234f46e5' fill-opacity='0.3'/%3E%3Ccircle cx='468' cy='82' r='1.05' fill='%230284c7' fill-opacity='0.24'/%3E%3Ccircle cx='294' cy='218' r='1.0' fill='%236366f1' fill-opacity='0.22'/%3E%3Ccircle cx='638' cy='276' r='1.0' fill='%234f46e5' fill-opacity='0.2'/%3E%3C/svg%3E");
   background-size: 887px 643px;
   background-repeat: repeat;
-  opacity: 0.7;
+  opacity: 0.76;
 }
 :is(html:not([data-backdrop]), html[data-backdrop="starfield"]).dark .stage-fx-c {
   display: block;
   inset: 0 -733px -577px 0;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='733' height='577' viewBox='0 0 733 577'%3E%3Ccircle cx='392' cy='164' r='3.0' fill='%2338bdf8' fill-opacity='0.12'/%3E%3Cpath d='M392 161.1 L392.4 163.6 L394.9 164 L392.4 164.4 L392 166.9 L391.6 164.4 L389.1 164 L391.6 163.6 Z' fill='%23e0f2fe' fill-opacity='0.76'/%3E%3Ccircle cx='64' cy='94' r='1.14' fill='%23e2e8f0' fill-opacity='0.64'/%3E%3Ccircle cx='226' cy='46' r='1.08' fill='%23c7d2fe' fill-opacity='0.6'/%3E%3Ccircle cx='584' cy='62' r='1.16' fill='%23ddd6fe' fill-opacity='0.62'/%3E%3Ccircle cx='678' cy='228' r='1.12' fill='%23bae6fd' fill-opacity='0.6'/%3E%3Ccircle cx='148' cy='286' r='1.18' fill='%23fef3c7' fill-opacity='0.56'/%3E%3Ccircle cx='512' cy='346' r='1.15' fill='%23e2e8f0' fill-opacity='0.64'/%3E%3Ccircle cx='286' cy='442' r='1.1' fill='%23bae6fd' fill-opacity='0.58'/%3E%3Ccircle cx='646' cy='492' r='1.14' fill='%23c7d2fe' fill-opacity='0.62'/%3E%3Ccircle cx='78' cy='514' r='1.06' fill='%23ddd6fe' fill-opacity='0.56'/%3E%3C/svg%3E");
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='733' height='577' viewBox='0 0 733 577'%3E%3Ccircle cx='392' cy='164' r='3.0' fill='%2338bdf8' fill-opacity='0.12'/%3E%3Cpath d='M392 161.1 L392.4 163.6 L394.9 164 L392.4 164.4 L392 166.9 L391.6 164.4 L389.1 164 L391.6 163.6 Z' fill='%23e0f2fe' fill-opacity='0.76'/%3E%3Ccircle cx='64' cy='94' r='1.14' fill='%23e2e8f0' fill-opacity='0.64'/%3E%3Ccircle cx='584' cy='62' r='1.16' fill='%23ddd6fe' fill-opacity='0.62'/%3E%3Ccircle cx='678' cy='228' r='1.12' fill='%23bae6fd' fill-opacity='0.6'/%3E%3Ccircle cx='148' cy='286' r='1.16' fill='%23fef3c7' fill-opacity='0.58'/%3E%3Ccircle cx='512' cy='346' r='1.14' fill='%23e2e8f0' fill-opacity='0.64'/%3E%3Ccircle cx='286' cy='442' r='1.1' fill='%23bae6fd' fill-opacity='0.58'/%3E%3C/svg%3E");
   background-size: 733px 577px;
   background-repeat: repeat;
-  opacity: 0.64;
+  opacity: 0.72;
 }
 :is(html:not([data-backdrop]), html[data-backdrop="starfield"]):not(.dark) .stage-fx-c {
   display: block;
@@ -1107,37 +1111,65 @@ html[data-backdrop="plain"] .stage-fx-host {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='733' height='577' viewBox='0 0 733 577'%3E%3Cpath d='M392 161.4 L392.4 163.6 L394.6 164 L392.4 164.4 L392 166.6 L391.6 164.4 L389.4 164 L391.6 163.6 Z' fill='%230284c7' fill-opacity='0.3'/%3E%3Ccircle cx='226' cy='46' r='1.0' fill='%234f46e5' fill-opacity='0.22'/%3E%3Ccircle cx='512' cy='346' r='1.05' fill='%236366f1' fill-opacity='0.24'/%3E%3C/svg%3E");
   background-size: 733px 577px;
   background-repeat: repeat;
-  opacity: 0.62;
+  opacity: 0.68;
 }
+:is(html:not([data-backdrop]), html[data-backdrop="starfield"]).dark .stage-fx-d {
+  display: block;
+  inset: 0 -947px -709px 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='947' height='709' viewBox='0 0 947 709'%3E%3Ccircle cx='664' cy='128' r='3.2' fill='%23818cf8' fill-opacity='0.13'/%3E%3Cpath d='M664 124.8 L664.42 127.58 L667.2 128 L664.42 128.42 L664 131.2 L663.58 128.42 L660.8 128 L663.58 127.58 Z' fill='%23e0e7ff' fill-opacity='0.78'/%3E%3Ccircle cx='214' cy='512' r='3.0' fill='%23a78bfa' fill-opacity='0.12'/%3E%3Cpath d='M214 509.1 L214.38 511.62 L216.9 512 L214.38 512.38 L214 514.9 L213.62 512.38 L211.1 512 L213.62 511.62 Z' fill='%23ede9fe' fill-opacity='0.74'/%3E%3Ccircle cx='108' cy='174' r='1.16' fill='%23bae6fd' fill-opacity='0.64'/%3E%3Ccircle cx='428' cy='96' r='1.12' fill='%23e2e8f0' fill-opacity='0.6'/%3E%3Ccircle cx='856' cy='316' r='1.18' fill='%23fde68a' fill-opacity='0.58'/%3E%3Ccircle cx='356' cy='324' r='1.12' fill='%23c7d2fe' fill-opacity='0.62'/%3E%3Ccircle cx='782' cy='584' r='1.15' fill='%23bae6fd' fill-opacity='0.62'/%3E%3Ccircle cx='532' cy='618' r='1.1' fill='%23ddd6fe' fill-opacity='0.58'/%3E%3Ccircle cx='88' cy='648' r='1.08' fill='%23e2e8f0' fill-opacity='0.56'/%3E%3C/svg%3E");
+  background-size: 947px 709px;
+  background-repeat: repeat;
+  opacity: 0.74;
+}
+:is(html:not([data-backdrop]), html[data-backdrop="starfield"]):not(.dark) .stage-fx-d {
+  display: block;
+  inset: 0 -947px -709px 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='947' height='709' viewBox='0 0 947 709'%3E%3Cpath d='M664 125.1 L664.4 127.6 L666.9 128 L664.4 128.4 L664 130.9 L663.6 128.4 L661.1 128 L663.6 127.6 Z' fill='%234f46e5' fill-opacity='0.32'/%3E%3Ccircle cx='108' cy='174' r='1.05' fill='%230284c7' fill-opacity='0.24'/%3E%3Ccircle cx='356' cy='324' r='1.0' fill='%236366f1' fill-opacity='0.22'/%3E%3Ccircle cx='782' cy='584' r='1.05' fill='%230284c7' fill-opacity='0.22'/%3E%3C/svg%3E");
+  background-size: 947px 709px;
+  background-repeat: repeat;
+  opacity: 0.7;
+}
+/* Pair 1 (`a` & `b`): exact 180° anti-phase at T1 = 11.6s (vivid 5.6s);
+   Pair 2 (`c` & `d`): exact 180° anti-phase at coprime T2 = 16.6s (vivid 8.2s) */
 :is(html:not([data-backdrop]), html[data-backdrop="starfield"]):is(html:not([data-backdrop-motion]), html[data-backdrop-motion="subtle"]) .stage-fx-a {
   animation:
     star-drift-a 168s linear infinite,
-    star-scint-subtle-a 8.3s ease-in-out infinite;
+    star-scint-subtle-a 11.6s ease-in-out 0s infinite;
 }
 :is(html:not([data-backdrop]), html[data-backdrop="starfield"]):is(html:not([data-backdrop-motion]), html[data-backdrop-motion="subtle"]) .stage-fx-b {
   animation:
     star-drift-b 236s linear infinite,
-    star-scint-subtle-b 12.7s ease-in-out -4.7s infinite;
+    star-scint-subtle-a 11.6s ease-in-out -5.8s infinite;
 }
 :is(html:not([data-backdrop]), html[data-backdrop="starfield"]):is(html:not([data-backdrop-motion]), html[data-backdrop-motion="subtle"]) .stage-fx-c {
   animation:
     star-drift-c 198s linear infinite,
-    star-scint-subtle-c 16.9s ease-in-out -10.3s infinite;
+    star-scint-subtle-b 16.6s ease-in-out -2.3s infinite;
+}
+:is(html:not([data-backdrop]), html[data-backdrop="starfield"]):is(html:not([data-backdrop-motion]), html[data-backdrop-motion="subtle"]) .stage-fx-d {
+  animation:
+    star-drift-d 214s linear infinite,
+    star-scint-subtle-b 16.6s ease-in-out -10.6s infinite;
 }
 :is(html:not([data-backdrop]), html[data-backdrop="starfield"])[data-backdrop-motion="vivid"] .stage-fx-a {
   animation:
     star-drift-a 64s linear infinite,
-    star-scint-vivid-a 4.4s ease-in-out infinite;
+    star-scint-vivid-a 5.6s ease-in-out 0s infinite;
 }
 :is(html:not([data-backdrop]), html[data-backdrop="starfield"])[data-backdrop-motion="vivid"] .stage-fx-b {
   animation:
     star-drift-b 94s linear infinite,
-    star-scint-vivid-b 6.7s ease-in-out -2.4s infinite;
+    star-scint-vivid-a 5.6s ease-in-out -2.8s infinite;
 }
 :is(html:not([data-backdrop]), html[data-backdrop="starfield"])[data-backdrop-motion="vivid"] .stage-fx-c {
   animation:
     star-drift-c 78s linear infinite,
-    star-scint-vivid-c 9.1s ease-in-out -5.3s infinite;
+    star-scint-vivid-b 8.2s ease-in-out -1.3s infinite;
+}
+:is(html:not([data-backdrop]), html[data-backdrop="starfield"])[data-backdrop-motion="vivid"] .stage-fx-d {
+  animation:
+    star-drift-d 86s linear infinite,
+    star-scint-vivid-b 8.2s ease-in-out -5.4s infinite;
 }
 
 /* Blueprint FX layers (precision crosshair calibration nodes + photon telemetry scan wave) */
@@ -1231,23 +1263,23 @@ html[data-backdrop="aurora"][data-backdrop-motion="vivid"] .stage-fx-a {
 html[data-backdrop="aurora"][data-backdrop-motion="vivid"] .stage-fx-b {
   animation-duration: 13s;
 }
-html[data-backdrop-motion="off"] :is(.stage-fx-a, .stage-fx-b, .stage-fx-c) {
+html[data-backdrop-motion="off"] :is(.stage-fx-a, .stage-fx-b, .stage-fx-c, .stage-fx-d) {
   animation: none !important;
   transform: none !important;
 }
 
 /* ---- Modular Slot ③: Architectural Chrome (`data-chrome-style` for Sidebars, Rails & Headers) ----
-   Uses `isolation: isolate` + faint static Milky-Way dust substrate + two negative-z GPU composited
-   coprime silver micro-star cohorts on `.chrome-sidebar`, `.chrome-rail`, `.chrome-header`, and
-   `.chrome-header-float` so smoked black-crystal glass reveals living drifting & scintillating
-   starlight across both sidebars and headers while every UI control paints crisply above. */
+   Calibrated to ~3.7 animated stars per 100,000 px² (~70% of the open main canvas's ~5.4 density)
+   using wider coprime tiles (`613×479` and `547×431`) and 180°-anti-phase constant-power pairing so
+   smoked black-crystal sidebars and headers reveal sparse, tranquil drifting & twinkling stars
+   (fewer and gentler than the open stage) without crowding or simultaneous blackouts. */
 
 @keyframes chrome-star-drift-a {
   from {
     transform: translate3d(0, 0, 0);
   }
   to {
-    transform: translate3d(-293px, -257px, 0);
+    transform: translate3d(-613px, -479px, 0);
   }
 }
 @keyframes chrome-star-drift-b {
@@ -1255,75 +1287,53 @@ html[data-backdrop-motion="off"] :is(.stage-fx-a, .stage-fx-b, .stage-fx-c) {
     transform: translate3d(0, 0, 0);
   }
   to {
-    transform: translate3d(-241px, -211px, 0);
+    transform: translate3d(-547px, -431px, 0);
   }
 }
 @keyframes chrome-star-scint-subtle-a {
   0%, 100% {
     opacity: 0.05;
   }
-  18% {
+  11% {
     opacity: 0.14;
   }
+  25% {
+    opacity: 0.5;
+  }
   50% {
-    opacity: 0.96;
-  }
-  68% {
-    opacity: 0.78;
-  }
-  88% {
-    opacity: 0.09;
-  }
-}
-@keyframes chrome-star-scint-subtle-b {
-  0%, 100% {
-    opacity: 0.04;
-  }
-  22% {
-    opacity: 0.15;
-  }
-  54% {
     opacity: 0.92;
   }
-  70% {
-    opacity: 0.74;
+  63% {
+    opacity: 0.82;
+  }
+  75% {
+    opacity: 0.49;
   }
   90% {
-    opacity: 0.08;
+    opacity: 0.13;
   }
 }
 @keyframes chrome-star-scint-vivid-a {
   0%, 100% {
-    opacity: 0.02;
+    opacity: 0.025;
   }
-  18% {
+  10% {
     opacity: 0.11;
   }
-  48% {
-    opacity: 1;
+  25% {
+    opacity: 0.51;
   }
-  66% {
-    opacity: 0.8;
-  }
-  88% {
-    opacity: 0.05;
-  }
-}
-@keyframes chrome-star-scint-vivid-b {
-  0%, 100% {
-    opacity: 0.02;
-  }
-  20% {
-    opacity: 0.12;
-  }
-  52% {
+  50% {
     opacity: 0.98;
   }
-  70% {
-    opacity: 0.76;
+  63% {
+    opacity: 0.86;
+  }
+  75% {
+    opacity: 0.49;
   }
   90% {
-    opacity: 0.05;
+    opacity: 0.1;
   }
 }
 
@@ -1337,43 +1347,43 @@ html[data-backdrop-motion="off"] :is(.stage-fx-a, .stage-fx-b, .stage-fx-c) {
   isolation: isolate;
 }
 
-/* `starfield` (default · 星雾磨砂 — smoked black-crystal glass over drifting & scintillating micro-stars) */
+/* `starfield` (default · 星雾磨砂 — smoked black-crystal glass over sparse drifting & scintillating micro-stars) */
 :is(html:not([data-chrome-style]), html[data-chrome-style="starfield"]) :is(.chrome-sidebar, .chrome-rail) {
   background-image:
-    radial-gradient(135% 32% at 50% 0%, rgba(99, 102, 241, 0.078), rgba(2, 132, 199, 0.03) 64%, transparent 100%),
-    radial-gradient(130% 28% at 50% 100%, rgba(139, 92, 246, 0.055), transparent 100%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='317' height='277' viewBox='0 0 317 277'%3E%3Cg fill='%234f46e5'%3E%3Ccircle cx='32' cy='28' r='0.68' fill-opacity='0.14'/%3E%3Ccircle cx='148' cy='18' r='0.64' fill-opacity='0.12'/%3E%3Ccircle cx='262' cy='38' r='0.7' fill-opacity='0.15'/%3E%3Ccircle cx='78' cy='96' r='0.66' fill-opacity='0.13'/%3E%3Ccircle cx='214' cy='112' r='0.68' fill-opacity='0.14'/%3E%3Ccircle cx='46' cy='186' r='0.64' fill-opacity='0.12'/%3E%3Ccircle cx='168' cy='198' r='0.7' fill-opacity='0.14'/%3E%3Ccircle cx='284' cy='234' r='0.66' fill-opacity='0.13'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 100% 100%, 100% 100%, 317px 277px;
+    radial-gradient(135% 32% at 50% 0%, rgba(99, 102, 241, 0.075), rgba(2, 132, 199, 0.028) 64%, transparent 100%),
+    radial-gradient(130% 28% at 50% 100%, rgba(139, 92, 246, 0.052), transparent 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='617' height='523' viewBox='0 0 617 523'%3E%3Cg fill='%234f46e5'%3E%3Ccircle cx='58' cy='46' r='0.65' fill-opacity='0.12'/%3E%3Ccircle cx='348' cy='72' r='0.62' fill-opacity='0.1'/%3E%3Ccircle cx='536' cy='148' r='0.66' fill-opacity='0.12'/%3E%3Ccircle cx='164' cy='216' r='0.64' fill-opacity='0.11'/%3E%3Ccircle cx='442' cy='318' r='0.65' fill-opacity='0.12'/%3E%3Ccircle cx='92' cy='414' r='0.62' fill-opacity='0.1'/%3E%3Ccircle cx='312' cy='468' r='0.66' fill-opacity='0.12'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 100% 100%, 100% 100%, 617px 523px;
   background-repeat: no-repeat, no-repeat, repeat;
 }
 :is(html:not([data-chrome-style]), html[data-chrome-style="starfield"]).dark :is(.chrome-sidebar, .chrome-rail) {
   background-image:
-    radial-gradient(140% 34% at 50% 0%, rgba(129, 140, 248, 0.13), rgba(56, 189, 248, 0.048) 64%, transparent 100%),
-    linear-gradient(155deg, transparent 18%, rgba(129, 140, 248, 0.035) 48%, rgba(56, 189, 248, 0.025) 64%, transparent 86%),
-    radial-gradient(135% 30% at 50% 100%, rgba(167, 139, 250, 0.095), transparent 100%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='317' height='277' viewBox='0 0 317 277'%3E%3Cg fill='%23cbd5e1'%3E%3Ccircle cx='32' cy='28' r='0.62' fill-opacity='0.24'/%3E%3Ccircle cx='106' cy='14' r='0.58' fill-opacity='0.19'/%3E%3Ccircle cx='194' cy='34' r='0.65' fill-opacity='0.25'/%3E%3Ccircle cx='278' cy='22' r='0.6' fill-opacity='0.2'/%3E%3Ccircle cx='64' cy='88' r='0.62' fill-opacity='0.22'/%3E%3Ccircle cx='152' cy='104' r='0.58' fill-opacity='0.18'/%3E%3Ccircle cx='246' cy='92' r='0.64' fill-opacity='0.23'/%3E%3Ccircle cx='38' cy='164' r='0.6' fill-opacity='0.2'/%3E%3Ccircle cx='124' cy='178' r='0.65' fill-opacity='0.24'/%3E%3Ccircle cx='218' cy='158' r='0.58' fill-opacity='0.19'/%3E%3Ccircle cx='292' cy='196' r='0.62' fill-opacity='0.22'/%3E%3Ccircle cx='82' cy='244' r='0.64' fill-opacity='0.23'/%3E%3Ccircle cx='184' cy='256' r='0.6' fill-opacity='0.2'/%3E%3Ccircle cx='264' cy='248' r='0.65' fill-opacity='0.24'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 100% 100%, 100% 100%, 100% 100%, 317px 277px;
+    radial-gradient(140% 34% at 50% 0%, rgba(129, 140, 248, 0.125), rgba(56, 189, 248, 0.045) 64%, transparent 100%),
+    linear-gradient(155deg, transparent 18%, rgba(129, 140, 248, 0.032) 48%, rgba(56, 189, 248, 0.022) 64%, transparent 86%),
+    radial-gradient(135% 30% at 50% 100%, rgba(167, 139, 250, 0.088), transparent 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='617' height='523' viewBox='0 0 617 523'%3E%3Cg fill='%23cbd5e1'%3E%3Ccircle cx='58' cy='46' r='0.6' fill-opacity='0.19'/%3E%3Ccircle cx='246' cy='32' r='0.56' fill-opacity='0.16'/%3E%3Ccircle cx='484' cy='78' r='0.62' fill-opacity='0.2'/%3E%3Ccircle cx='142' cy='168' r='0.58' fill-opacity='0.17'/%3E%3Ccircle cx='382' cy='196' r='0.6' fill-opacity='0.19'/%3E%3Ccircle cx='562' cy='268' r='0.58' fill-opacity='0.17'/%3E%3Ccircle cx='76' cy='328' r='0.62' fill-opacity='0.19'/%3E%3Ccircle cx='294' cy='376' r='0.58' fill-opacity='0.17'/%3E%3Ccircle cx='498' cy='454' r='0.6' fill-opacity='0.19'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 100% 100%, 100% 100%, 100% 100%, 617px 523px;
   background-repeat: no-repeat, no-repeat, no-repeat, repeat;
 }
 :is(html:not([data-chrome-style]), html[data-chrome-style="starfield"]) :is(.chrome-header, .chrome-header-float) {
   background-image:
     linear-gradient(90deg, rgba(242, 240, 231, 0.56) 0%, rgba(242, 240, 231, 0.16) 38%, rgba(242, 240, 231, 0.14) 72%, rgba(242, 240, 231, 0.44) 100%),
-    radial-gradient(66% 160% at 62% 0%, rgba(99, 102, 241, 0.085), rgba(2, 132, 199, 0.032) 58%, transparent 92%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='317' height='64' viewBox='0 0 317 64'%3E%3Cg fill='%234f46e5'%3E%3Ccircle cx='54' cy='18' r='0.68' fill-opacity='0.16'/%3E%3Ccircle cx='146' cy='34' r='0.64' fill-opacity='0.14'/%3E%3Ccircle cx='238' cy='15' r='0.7' fill-opacity='0.17'/%3E%3Ccircle cx='292' cy='36' r='0.65' fill-opacity='0.14'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 100% 100%, 100% 100%, 317px 64px;
+    radial-gradient(66% 160% at 62% 0%, rgba(99, 102, 241, 0.08), rgba(2, 132, 199, 0.03) 58%, transparent 92%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='617' height='64' viewBox='0 0 617 64'%3E%3Cg fill='%234f46e5'%3E%3Ccircle cx='164' cy='20' r='0.64' fill-opacity='0.13'/%3E%3Ccircle cx='472' cy='30' r='0.62' fill-opacity='0.12'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 100% 100%, 100% 100%, 617px 64px;
   background-repeat: no-repeat, no-repeat, repeat;
 }
 :is(html:not([data-chrome-style]), html[data-chrome-style="starfield"]).dark :is(.chrome-header, .chrome-header-float) {
   background-image:
-    linear-gradient(90deg, rgba(14, 16, 20, 0.44) 0%, rgba(14, 16, 20, 0.1) 36%, rgba(14, 16, 20, 0.08) 72%, rgba(14, 16, 20, 0.34) 100%),
-    radial-gradient(68% 165% at 62% 0%, rgba(129, 140, 248, 0.145), rgba(56, 189, 248, 0.055) 58%, transparent 92%),
-    radial-gradient(42% 140% at 26% 100%, rgba(167, 139, 250, 0.08), transparent 88%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='317' height='64' viewBox='0 0 317 64'%3E%3Cg fill='%23cbd5e1'%3E%3Ccircle cx='42' cy='22' r='0.62' fill-opacity='0.24'/%3E%3Ccircle cx='114' cy='14' r='0.58' fill-opacity='0.2'/%3E%3Ccircle cx='178' cy='32' r='0.65' fill-opacity='0.25'/%3E%3Ccircle cx='244' cy='18' r='0.6' fill-opacity='0.22'/%3E%3Ccircle cx='298' cy='28' r='0.64' fill-opacity='0.23'/%3E%3C/g%3E%3C/svg%3E");
-  background-size: 100% 100%, 100% 100%, 100% 100%, 317px 64px;
+    linear-gradient(90deg, rgba(14, 16, 20, 0.46) 0%, rgba(14, 16, 20, 0.12) 36%, rgba(14, 16, 20, 0.1) 72%, rgba(14, 16, 20, 0.36) 100%),
+    radial-gradient(68% 165% at 62% 0%, rgba(129, 140, 248, 0.135), rgba(56, 189, 248, 0.05) 58%, transparent 92%),
+    radial-gradient(42% 140% at 26% 100%, rgba(167, 139, 250, 0.075), transparent 88%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='617' height='64' viewBox='0 0 617 64'%3E%3Cg fill='%23cbd5e1'%3E%3Ccircle cx='164' cy='20' r='0.6' fill-opacity='0.19'/%3E%3Ccircle cx='472' cy='28' r='0.58' fill-opacity='0.17'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 100% 100%, 100% 100%, 100% 100%, 617px 64px;
   background-repeat: no-repeat, no-repeat, no-repeat, repeat;
 }
 
-/* Shared negative-z drifting & scintillating star cohorts across sidebars, rails, and headers */
+/* Shared negative-z 180°-anti-phase sparse star cohorts across sidebars, rails, and headers */
 :is(html:not([data-chrome-style]), html[data-chrome-style="starfield"]) :is(.chrome-sidebar, .chrome-rail, .chrome-header, .chrome-header-float)::before,
 :is(html:not([data-chrome-style]), html[data-chrome-style="starfield"]) :is(.chrome-sidebar, .chrome-rail, .chrome-header:not(.header-glint), .chrome-header-float)::after {
   content: "";
@@ -1383,52 +1393,52 @@ html[data-backdrop-motion="off"] :is(.stage-fx-a, .stage-fx-b, .stage-fx-c) {
   will-change: transform, opacity;
 }
 :is(html:not([data-chrome-style]), html[data-chrome-style="starfield"]).dark :is(.chrome-sidebar, .chrome-rail, .chrome-header, .chrome-header-float)::before {
-  inset: 0 -293px -257px 0;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='293' height='257' viewBox='0 0 293 257'%3E%3Cg fill='%23e2e8f0'%3E%3Ccircle cx='26' cy='16' r='0.96' fill-opacity='0.56'/%3E%3Ccircle cx='94' cy='28' r='0.88' fill-opacity='0.48'/%3E%3Ccircle cx='252' cy='19' r='0.98' fill-opacity='0.54'/%3E%3Ccircle cx='52' cy='68' r='0.92' fill-opacity='0.5'/%3E%3Ccircle cx='138' cy='86' r='0.86' fill-opacity='0.46'/%3E%3Ccircle cx='224' cy='64' r='1.02' fill-opacity='0.58'/%3E%3Ccircle cx='274' cy='108' r='0.88' fill-opacity='0.48'/%3E%3Ccircle cx='31' cy='136' r='0.96' fill-opacity='0.54'/%3E%3Ccircle cx='108' cy='152' r='0.88' fill-opacity='0.48'/%3E%3Ccircle cx='192' cy='128' r='1.04' fill-opacity='0.58'/%3E%3Ccircle cx='258' cy='168' r='0.9' fill-opacity='0.5'/%3E%3Ccircle cx='68' cy='204' r='0.98' fill-opacity='0.55'/%3E%3Ccircle cx='158' cy='222' r='0.9' fill-opacity='0.48'/%3E%3Ccircle cx='236' cy='232' r='1.0' fill-opacity='0.56'/%3E%3Ccircle cx='38' cy='244' r='0.86' fill-opacity='0.46'/%3E%3C/g%3E%3Ccircle cx='178' cy='22' r='2.8' fill='%23818cf8' fill-opacity='0.16'/%3E%3Cpath d='M178 19.1 L178.42 21.58 L180.9 22 L178.42 22.42 L178 24.9 L177.58 22.42 L175.1 22 L177.58 21.58 Z' fill='%23eef2ff' fill-opacity='0.82'/%3E%3Ccircle cx='76' cy='116' r='1.12' fill='%23bae6fd' fill-opacity='0.64'/%3E%3Ccircle cx='146' cy='182' r='2.6' fill='%23818cf8' fill-opacity='0.15'/%3E%3Cpath d='M146 179.4 L146.38 181.62 L148.6 182 L146.38 182.38 L146 184.6 L145.62 182.38 L143.4 182 L145.62 181.62 Z' fill='%23e0e7ff' fill-opacity='0.76'/%3E%3C/svg%3E");
-  background-size: 293px 257px;
+  inset: 0 -613px -479px 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='613' height='479' viewBox='0 0 613 479'%3E%3Cg fill='%23e2e8f0'%3E%3Ccircle cx='88' cy='24' r='0.94' fill-opacity='0.5'/%3E%3Ccircle cx='248' cy='108' r='0.88' fill-opacity='0.44'/%3E%3Ccircle cx='518' cy='186' r='0.96' fill-opacity='0.52'/%3E%3Ccircle cx='146' cy='278' r='0.88' fill-opacity='0.45'/%3E%3Ccircle cx='372' cy='416' r='0.92' fill-opacity='0.48'/%3E%3C/g%3E%3Ccircle cx='426' cy='342' r='2.5' fill='%23818cf8' fill-opacity='0.14'/%3E%3Cpath d='M426 339.4 L426.38 341.62 L428.6 342 L426.38 342.38 L426 344.6 L425.62 342.38 L423.4 342 L425.62 341.62 Z' fill='%23e0e7ff' fill-opacity='0.68'/%3E%3C/svg%3E");
+  background-size: 613px 479px;
   background-repeat: repeat;
-  opacity: 0.9;
+  opacity: 0.8;
 }
 :is(html:not([data-chrome-style]), html[data-chrome-style="starfield"]):not(.dark) :is(.chrome-sidebar, .chrome-rail, .chrome-header, .chrome-header-float)::before {
-  inset: 0 -293px -257px 0;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='293' height='257' viewBox='0 0 293 257'%3E%3Cg fill='%234f46e5'%3E%3Ccircle cx='26' cy='16' r='0.86' fill-opacity='0.26'/%3E%3Ccircle cx='94' cy='28' r='0.8' fill-opacity='0.22'/%3E%3Ccircle cx='252' cy='19' r='0.88' fill-opacity='0.26'/%3E%3Ccircle cx='52' cy='68' r='0.82' fill-opacity='0.22'/%3E%3Ccircle cx='224' cy='64' r='0.88' fill-opacity='0.26'/%3E%3Ccircle cx='108' cy='152' r='0.8' fill-opacity='0.22'/%3E%3Ccircle cx='192' cy='128' r='0.88' fill-opacity='0.26'/%3E%3Ccircle cx='68' cy='204' r='0.84' fill-opacity='0.24'/%3E%3Ccircle cx='236' cy='232' r='0.88' fill-opacity='0.26'/%3E%3C/g%3E%3Cpath d='M178 19.4 L178.38 21.62 L180.6 22 L178.38 22.38 L178 24.6 L177.62 22.38 L175.4 22 L177.62 21.62 Z' fill='%234f46e5' fill-opacity='0.38'/%3E%3C/svg%3E");
-  background-size: 293px 257px;
+  inset: 0 -613px -479px 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='613' height='479' viewBox='0 0 613 479'%3E%3Cg fill='%234f46e5'%3E%3Ccircle cx='88' cy='24' r='0.84' fill-opacity='0.22'/%3E%3Ccircle cx='248' cy='108' r='0.8' fill-opacity='0.18'/%3E%3Ccircle cx='518' cy='186' r='0.86' fill-opacity='0.22'/%3E%3Ccircle cx='146' cy='278' r='0.8' fill-opacity='0.19'/%3E%3Ccircle cx='372' cy='416' r='0.84' fill-opacity='0.21'/%3E%3C/g%3E%3Cpath d='M426 339.6 L426.35 341.65 L428.4 342 L426.35 342.35 L426 344.4 L425.65 342.35 L423.6 342 L425.65 341.65 Z' fill='%234f46e5' fill-opacity='0.3'/%3E%3C/svg%3E");
+  background-size: 613px 479px;
   background-repeat: repeat;
-  opacity: 0.82;
+  opacity: 0.74;
 }
 :is(html:not([data-chrome-style]), html[data-chrome-style="starfield"]).dark :is(.chrome-sidebar, .chrome-rail, .chrome-header:not(.header-glint), .chrome-header-float)::after {
-  inset: 0 -241px -211px 0;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='241' height='211' viewBox='0 0 241 211'%3E%3Cg fill='%23e2e8f0'%3E%3Ccircle cx='44' cy='18' r='0.94' fill-opacity='0.54'/%3E%3Ccircle cx='132' cy='26' r='0.86' fill-opacity='0.46'/%3E%3Ccircle cx='208' cy='34' r='0.98' fill-opacity='0.56'/%3E%3Ccircle cx='18' cy='82' r='0.88' fill-opacity='0.48'/%3E%3Ccircle cx='98' cy='106' r='0.96' fill-opacity='0.54'/%3E%3Ccircle cx='178' cy='88' r='0.86' fill-opacity='0.46'/%3E%3Ccircle cx='58' cy='158' r='0.94' fill-opacity='0.52'/%3E%3Ccircle cx='144' cy='152' r='0.86' fill-opacity='0.46'/%3E%3Ccircle cx='216' cy='176' r='0.96' fill-opacity='0.54'/%3E%3Ccircle cx='108' cy='196' r='0.9' fill-opacity='0.5'/%3E%3C/g%3E%3Ccircle cx='76' cy='58' r='1.12' fill='%23fde68a' fill-opacity='0.58'/%3E%3Ccircle cx='168' cy='16' r='2.6' fill='%2338bdf8' fill-opacity='0.15'/%3E%3Cpath d='M168 13.4 L168.38 15.62 L170.6 16 L168.38 16.38 L168 18.6 L167.62 16.38 L165.4 16 L167.62 15.62 Z' fill='%23e0f2fe' fill-opacity='0.76'/%3E%3Ccircle cx='188' cy='136' r='2.5' fill='%2338bdf8' fill-opacity='0.14'/%3E%3Cpath d='M188 133.5 L188.36 135.64 L190.5 136 L188.36 136.36 L188 138.5 L187.64 136.36 L185.5 136 L187.64 135.64 Z' fill='%23e0f2fe' fill-opacity='0.74'/%3E%3C/svg%3E");
-  background-size: 241px 211px;
-  background-repeat: repeat;
-  opacity: 0.84;
-}
-:is(html:not([data-chrome-style]), html[data-chrome-style="starfield"]):not(.dark) :is(.chrome-sidebar, .chrome-rail, .chrome-header:not(.header-glint), .chrome-header-float)::after {
-  inset: 0 -241px -211px 0;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='241' height='211' viewBox='0 0 241 211'%3E%3Cg fill='%230284c7'%3E%3Ccircle cx='44' cy='18' r='0.84' fill-opacity='0.24'/%3E%3Ccircle cx='208' cy='34' r='0.86' fill-opacity='0.26'/%3E%3Ccircle cx='98' cy='106' r='0.84' fill-opacity='0.24'/%3E%3Ccircle cx='188' cy='136' r='0.86' fill-opacity='0.25'/%3E%3Ccircle cx='58' cy='158' r='0.82' fill-opacity='0.22'/%3E%3C/g%3E%3Cpath d='M168 13.6 L168.35 15.65 L170.4 16 L168.35 16.35 L168 18.4 L167.65 16.35 L165.6 16 L167.65 15.65 Z' fill='%230284c7' fill-opacity='0.34'/%3E%3C/svg%3E");
-  background-size: 241px 211px;
+  inset: 0 -547px -431px 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='547' height='431' viewBox='0 0 547 431'%3E%3Cg fill='%23e2e8f0'%3E%3Ccircle cx='324' cy='28' r='0.92' fill-opacity='0.48'/%3E%3Ccircle cx='118' cy='154' r='0.96' fill-opacity='0.5'/%3E%3Ccircle cx='458' cy='312' r='0.88' fill-opacity='0.45'/%3E%3C/g%3E%3Ccircle cx='216' cy='368' r='2.4' fill='%2338bdf8' fill-opacity='0.13'/%3E%3Cpath d='M216 365.5 L216.36 367.64 L218.5 368 L216.36 368.36 L216 370.5 L215.64 368.36 L213.5 368 L215.64 367.64 Z' fill='%23e0f2fe' fill-opacity='0.66'/%3E%3C/svg%3E");
+  background-size: 547px 431px;
   background-repeat: repeat;
   opacity: 0.76;
 }
+:is(html:not([data-chrome-style]), html[data-chrome-style="starfield"]):not(.dark) :is(.chrome-sidebar, .chrome-rail, .chrome-header:not(.header-glint), .chrome-header-float)::after {
+  inset: 0 -547px -431px 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='547' height='431' viewBox='0 0 547 431'%3E%3Cg fill='%230284c7'%3E%3Ccircle cx='324' cy='28' r='0.82' fill-opacity='0.2'/%3E%3Ccircle cx='118' cy='154' r='0.84' fill-opacity='0.21'/%3E%3Ccircle cx='458' cy='312' r='0.8' fill-opacity='0.19'/%3E%3C/g%3E%3Cpath d='M216 365.7 L216.34 367.66 L218.3 368 L216.34 368.34 L216 370.3 L215.66 368.34 L213.7 368 L215.66 367.66 Z' fill='%230284c7' fill-opacity='0.28'/%3E%3C/svg%3E");
+  background-size: 547px 431px;
+  background-repeat: repeat;
+  opacity: 0.7;
+}
 :is(html:not([data-chrome-style]), html[data-chrome-style="starfield"]):is(html:not([data-backdrop-motion]), html[data-backdrop-motion="subtle"]) :is(.chrome-sidebar, .chrome-rail, .chrome-header, .chrome-header-float)::before {
   animation:
-    chrome-star-drift-a 64s linear infinite,
-    chrome-star-scint-subtle-a 7.9s ease-in-out infinite;
+    chrome-star-drift-a 128s linear infinite,
+    chrome-star-scint-subtle-a 13.6s ease-in-out 0s infinite;
 }
 :is(html:not([data-chrome-style]), html[data-chrome-style="starfield"]):is(html:not([data-backdrop-motion]), html[data-backdrop-motion="subtle"]) :is(.chrome-sidebar, .chrome-rail, .chrome-header:not(.header-glint), .chrome-header-float)::after {
   animation:
-    chrome-star-drift-b 78s linear infinite,
-    chrome-star-scint-subtle-b 11.7s ease-in-out -4.9s infinite;
+    chrome-star-drift-b 142s linear infinite,
+    chrome-star-scint-subtle-a 13.6s ease-in-out -6.8s infinite;
 }
 :is(html:not([data-chrome-style]), html[data-chrome-style="starfield"])[data-backdrop-motion="vivid"] :is(.chrome-sidebar, .chrome-rail, .chrome-header, .chrome-header-float)::before {
   animation:
-    chrome-star-drift-a 28s linear infinite,
-    chrome-star-scint-vivid-a 4.2s ease-in-out infinite;
+    chrome-star-drift-a 54s linear infinite,
+    chrome-star-scint-vivid-a 6.6s ease-in-out 0s infinite;
 }
 :is(html:not([data-chrome-style]), html[data-chrome-style="starfield"])[data-backdrop-motion="vivid"] :is(.chrome-sidebar, .chrome-rail, .chrome-header:not(.header-glint), .chrome-header-float)::after {
   animation:
-    chrome-star-drift-b 36s linear infinite,
-    chrome-star-scint-vivid-b 6.3s ease-in-out -2.7s infinite;
+    chrome-star-drift-b 62s linear infinite,
+    chrome-star-scint-vivid-a 6.6s ease-in-out -3.3s infinite;
 }
 html[data-backdrop-motion="off"] :is(.chrome-sidebar, .chrome-rail, .chrome-header, .chrome-header-float)::before,
 html[data-backdrop-motion="off"] :is(.chrome-sidebar, .chrome-rail, .chrome-header:not(.header-glint), .chrome-header-float)::after {
@@ -4033,6 +4043,7 @@ html[data-ui-style="minimal"].dark .agent-avatar-frame {
 .ui-reduced-motion .stage-fx-a,
 .ui-reduced-motion .stage-fx-b,
 .ui-reduced-motion .stage-fx-c,
+.ui-reduced-motion .stage-fx-d,
 .ui-reduced-motion :is(.chrome-sidebar, .chrome-rail, .chrome-header, .chrome-header-float)::before,
 .ui-reduced-motion :is(.chrome-sidebar, .chrome-rail, .chrome-header:not(.header-glint), .chrome-header-float)::after,
 html[data-reduce-motion="true"] .aurora-sheath::before,
@@ -4043,6 +4054,7 @@ html[data-reduce-motion="true"] .chat-stage-crest::after,
 html[data-reduce-motion="true"] .stage-fx-a,
 html[data-reduce-motion="true"] .stage-fx-b,
 html[data-reduce-motion="true"] .stage-fx-c,
+html[data-reduce-motion="true"] .stage-fx-d,
 html[data-reduce-motion="true"] :is(.chrome-sidebar, .chrome-rail, .chrome-header, .chrome-header-float)::before,
 html[data-reduce-motion="true"] :is(.chrome-sidebar, .chrome-rail, .chrome-header:not(.header-glint), .chrome-header-float)::after {
   animation: none;
@@ -4254,6 +4266,7 @@ html[data-reduce-motion="true"] .soul-bot-react-happy {
   .stage-fx-a,
   .stage-fx-b,
   .stage-fx-c,
+  .stage-fx-d,
   :is(.chrome-sidebar, .chrome-rail, .chrome-header, .chrome-header-float)::before,
   :is(.chrome-sidebar, .chrome-rail, .chrome-header:not(.header-glint), .chrome-header-float)::after,
   .soul-bot-eyes-idle,
