@@ -47,7 +47,7 @@ export function SettingsNav() {
   return (
     <SettingsPicker kind="pages" label={t("settings.nav.label")}>{(close) => <nav className="chrome-sidebar flex h-full min-h-0 flex-col border-r border-line bg-bg-sidebar">
       <div className="border-b border-line p-2.5">
-        <div className="flex items-center gap-1.5 rounded-lg border border-line bg-bg px-2 py-1.5 focus-within:border-accent/50">
+        <div className="flex items-center gap-1.5 rounded-lg border border-line bg-bg-sunken/65 px-2 py-1.5 focus-within:border-accent/50 dark:bg-black/25">
           <Search size={13} className="shrink-0 text-fg-faint" />
           <input
             value={query}

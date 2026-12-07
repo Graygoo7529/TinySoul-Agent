@@ -57,8 +57,6 @@ export const memoryMessages = {
   "memory.recent": "近期记忆",
   "memory.recentTimelineSection": "近期脉络",
   "memory.recentKnowledgeSection": "近期关联知识",
-  "memory.todayActive": "今日活动记忆",
-  "memory.unorganizedRecord": "活动记录 · 待沉淀",
   "memory.viewRawActiveMemory": "查看原始 Memory.md",
   "memory.viewSettledDaily": "查看已整理日记",
   "memory.filterKind": "按类型筛选",

@@ -57,8 +57,6 @@ export const memoryMessages = {
   "memory.recent": "Recent",
   "memory.recentTimelineSection": "Recent timeline",
   "memory.recentKnowledgeSection": "Recent linked knowledge",
-  "memory.todayActive": "Today's active memory",
-  "memory.unorganizedRecord": "Active record · unorganized",
   "memory.viewRawActiveMemory": "View raw Memory.md",
   "memory.viewSettledDaily": "View settled daily log",
   "memory.filterKind": "Filter by kind",

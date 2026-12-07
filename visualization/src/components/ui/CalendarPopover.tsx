@@ -26,10 +26,8 @@ export interface CalendarPopoverProps {
   selectedDay: string | null;
   /** Current active day (`YYYY-MM-DD`) when known. */
   activeDay: string | null;
-  /** Days known to already have a settled `memory:daily/YYYY-MM-DD` log. */
-  settledDailyDays?: ReadonlySet<string>;
-  /** Days known to have unorganized records awaiting a `daily` log. */
-  pendingDailyDays?: ReadonlySet<string>;
+  /** Additional ISO dates known to hold domain records (e.g. settled `memory:daily/*` logs). */
+  extraRecordedDays?: ReadonlySet<string>;
   /**
    * When true (e.g. Reflection target_day custom picker), any calendar date up
    * to `activeDay` may be selected even if not listed in `days`.
@@ -98,8 +96,7 @@ export function CalendarPopover({
   days = null,
   selectedDay,
   activeDay,
-  settledDailyDays,
-  pendingDailyDays,
+  extraRecordedDays,
   allowAnyPastDay = false,
   nullForActive = true,
   variant = "icon",
@@ -167,14 +164,11 @@ export function CalendarPopover({
     if (inferredActiveDay !== null) set.add(inferredActiveDay);
     for (const entry of days ?? []) set.add(entry.day);
     for (const entry of pagedDays) set.add(entry.day);
-    if (settledDailyDays) {
-      for (const d of settledDailyDays) set.add(d);
-    }
-    if (pendingDailyDays) {
-      for (const d of pendingDailyDays) set.add(d);
+    if (extraRecordedDays) {
+      for (const d of extraRecordedDays) set.add(d);
     }
     return set;
-  }, [inferredActiveDay, days, pagedDays, settledDailyDays, pendingDailyDays]);
+  }, [inferredActiveDay, days, pagedDays, extraRecordedDays]);
 
   const earliestKnownIso = useMemo(() => {
     let earliest: string | null = null;
@@ -312,14 +306,13 @@ export function CalendarPopover({
         : selectedDay
       : null;
 
-  const hasDomainClues =
-    (settledDailyDays !== undefined && settledDailyDays.size > 0) ||
-    (pendingDailyDays !== undefined && pendingDailyDays.size > 0);
-
   const portalRoot =
     typeof document !== "undefined"
       ? (document.getElementById("root") ?? document.body)
       : null;
+
+  const showFooter =
+    inferredActiveDay !== null || (nullForActive && !isActiveSelection);
 
   const popover = open ? (
     <div
@@ -373,18 +366,16 @@ export function CalendarPopover({
         ))}
       </div>
 
-      {/* 7-column day grid */}
+      {/* 7-column dotless luminous day grid */}
       <div className="grid grid-cols-7 gap-1" role="grid" aria-label={ariaLabel}>
         {Array.from({ length: leadingBlanks }).map((_, idx) => (
-          <span key={`blank-${idx}`} aria-hidden="true" className="h-8" />
+          <span key={`blank-${idx}`} aria-hidden="true" className="h-7.5" />
         ))}
         {Array.from({ length: totalDays }).map((_, index) => {
           const dayNum = index + 1;
           const iso = formatIsoDay(viewMonth.year, viewMonth.month, dayNum);
           const isTodayActive = iso === inferredActiveDay;
           const isRecorded = recordedSet.has(iso);
-          const isPendingDaily = pendingDailyDays?.has(iso) ?? false;
-          const isSettledDaily = settledDailyDays?.has(iso) ?? false;
           const isFuture = iso > maxAllowedIso;
           const selectable =
             !isFuture &&
@@ -397,38 +388,28 @@ export function CalendarPopover({
               ? isActiveSelection
               : effectiveSelectedIso === iso;
 
-          const dotClass = isTodayActive
-            ? "bg-success shadow-[0_0_5px_rgba(34,197,94,0.65)]"
-            : isPendingDaily
-              ? "bg-warning shadow-[0_0_5px_rgba(245,158,11,0.55)]"
-              : isSettledDaily
-                ? "bg-accent shadow-[0_0_5px_rgba(99,102,241,0.55)]"
-                : isRecorded
-                  ? "bg-info/75 dark:bg-slate-300/75"
-                  : null;
-
           let cellClass =
-            "relative flex h-8 w-full flex-col items-center justify-center rounded-lg border text-[11.5px] tabular-nums transition-colors focus-ring ";
+            "relative flex h-7.5 w-full items-center justify-center rounded-lg border text-[11.5px] tabular-nums transition-colors focus-ring ";
           if (selected) {
             if (isTodayActive || !nullForActive) {
               cellClass +=
-                "aurora-sheath bg-accent-soft/40 font-semibold text-fg dark:bg-white/[0.08]";
+                "aurora-sheath bg-accent-soft/40 font-semibold text-fg dark:bg-white/[0.085]";
             } else {
               cellClass +=
-                "border-warning/60 bg-warning-soft/55 font-semibold text-warning shadow-[0_0_12px_-3px_rgba(245,158,11,0.35)]";
+                "border-warning/60 bg-warning-soft/55 font-semibold text-warning shadow-[0_0_12px_-3px_rgba(245,158,11,0.32)]";
             }
           } else if (isTodayActive) {
             cellClass +=
-              "cursor-pointer border-accent/35 bg-accent-soft/15 font-medium text-fg hover:border-accent/55 hover:bg-accent-soft/25";
+              "cursor-pointer border-accent/40 bg-accent-soft/15 font-semibold text-accent hover:border-accent/60 hover:bg-accent-soft/25";
           } else if (isRecorded) {
             cellClass +=
-              "aurora-sheath-hover cursor-pointer border-line/45 bg-bg-elev/60 font-medium text-fg hover:bg-hover dark:bg-white/[0.03]";
+              "aurora-sheath-hover cursor-pointer border-line/55 bg-bg-elev/70 font-medium text-fg hover:bg-hover dark:border-white/[0.085] dark:bg-white/[0.045]";
           } else if (selectable) {
             cellClass +=
-              "cursor-pointer border-transparent text-fg-muted/85 hover:border-line hover:bg-hover hover:text-fg";
+              "cursor-pointer border-transparent text-fg-muted/80 hover:border-line hover:bg-hover hover:text-fg";
           } else {
             cellClass +=
-              "cursor-default border-transparent text-fg-faint/55";
+              "cursor-default border-transparent text-fg-faint/45";
           }
 
           return (
@@ -454,56 +435,34 @@ export function CalendarPopover({
               className={cellClass}
             >
               <span className="leading-none">{dayNum}</span>
-              {dotClass !== null && (
-                <span
-                  aria-hidden="true"
-                  className={`mt-0.5 h-1 w-1 rounded-full ${dotClass}`}
-                />
-              )}
             </button>
           );
         })}
       </div>
 
-      {/* Footer: subtle optical legend + 1-click return to active day */}
-      <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-line/70 pt-2 text-[10.5px] text-fg-faint">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1">
-            <span className="h-1.5 w-1.5 rounded-full bg-success" />
-            {t("resources.calendar.legendActive")}
+      {/* Slim dotless footer: subtle active-day anchor + 1-click return when archived */}
+      {showFooter && (
+        <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-line/65 pt-2 text-[10.5px] text-fg-faint">
+          <span className="font-mono text-[10.5px] text-fg-faint/85 tabular-nums">
+            {inferredActiveDay !== null
+              ? `${t("resources.calendar.legendActive")} · ${inferredActiveDay}`
+              : ""}
           </span>
-          {hasDomainClues ? (
-            <>
-              <span className="inline-flex items-center gap-1">
-                <span className="h-1.5 w-1.5 rounded-full bg-warning" />
-                {t("resources.calendar.legendPendingDaily")}
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-                {t("resources.calendar.legendSettledDaily")}
-              </span>
-            </>
-          ) : (
-            <span className="inline-flex items-center gap-1">
-              <span className="h-1.5 w-1.5 rounded-full bg-info/75 dark:bg-slate-300/75" />
-              {t("resources.calendar.legendRecorded")}
-            </span>
+          {nullForActive && !isActiveSelection && (
+            <button
+              type="button"
+              onClick={() => {
+                onChange(null);
+                setOpen(false);
+              }}
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-accent transition-colors hover:bg-accent-soft/60 focus-ring"
+            >
+              <CornerUpLeft size={11} className="shrink-0" />
+              <span>{t("workspace.switchToActiveDay")}</span>
+            </button>
           )}
         </div>
-        {nullForActive && !isActiveSelection && (
-          <button
-            type="button"
-            onClick={() => {
-              onChange(null);
-              setOpen(false);
-            }}
-            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-accent transition-colors hover:bg-accent-soft/60 focus-ring"
-          >
-            <CornerUpLeft size={11} className="shrink-0" />
-            <span>{t("workspace.switchToActiveDay")}</span>
-          </button>
-        )}
-      </div>
+      )}
     </div>
   ) : null;
 

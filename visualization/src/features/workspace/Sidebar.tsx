@@ -344,6 +344,7 @@ export function Sidebar({
       {/* Row 1: 40px datum-aligned view switcher ([Outline | Files | Trash]) + calendar popover */}
       <div className="flex h-10 shrink-0 items-center justify-between gap-1.5 border-b border-line px-2.5">
         <Tabs<WorkspacePanel>
+          compact
           items={[
             {
               value: "outline",

@@ -25,16 +25,19 @@ import type { MemoryCatalogItem } from "./catalogModel";
 import {
   ACTIVE_MEMORY_NODE_ID,
   applyCameraAngles,
+  buildAmbientStardust,
   buildCelestialConstellation,
   easeCelestial,
-  fitStarLabel,
   interpolateCelestialPositions,
   projectCelestialPoint,
+  rotateSphereTowardFocus,
   type ActiveMemoryGraphAnchor,
+  type AmbientDustStar,
   type CelestialNode,
   type ProjectedStar,
   type Vec3,
 } from "./constellationModel";
+import { memoryKindMeta } from "./kindMeta";
 
 export interface MemoryStarMapProps {
   mode: "pod" | "stage";
@@ -67,7 +70,14 @@ export function MemoryStarMap({
   const isDark = theme === "dark";
   const motionEnabled = !reducedMotion && backdropMotion !== "off";
 
-  const maxNodes = mode === "stage" ? 64 : 28;
+  const maxNodes = mode === "stage" ? 68 : 30;
+  const dustCount = mode === "stage" ? 96 : 44;
+
+  const ambientDust = useMemo(
+    () => buildAmbientStardust(dustCount),
+    [dustCount],
+  );
+
   const constellation = useMemo(
     () =>
       buildCelestialConstellation({
@@ -79,8 +89,9 @@ export function MemoryStarMap({
     [catalogItems, activeMemory, focusId, maxNodes],
   );
 
-  // Live 3D unit-sphere positions driven by celestial rotation when `constellation` changes.
+  // Live 3D unit-sphere positions for factual memory nodes and ambient deep-sky dust
   const livePositionsRef = useRef<Map<string, Vec3>>(new Map());
+  const liveDustRef = useRef<Vec3[]>(ambientDust.map((s) => s.pos));
   const [positions, setPositions] = useState<Map<string, Vec3>>(() => {
     const initial = new Map<string, Vec3>();
     for (const node of constellation.nodes) {
@@ -88,6 +99,14 @@ export function MemoryStarMap({
     }
     return initial;
   });
+  const [dustPositions, setDustPositions] = useState<Vec3[]>(() =>
+    ambientDust.map((s) => s.pos),
+  );
+
+  useEffect(() => {
+    liveDustRef.current = ambientDust.map((s) => s.pos);
+    setDustPositions(liveDustRef.current);
+  }, [ambientDust]);
 
   useEffect(() => {
     if (!motionEnabled || livePositionsRef.current.size === 0) {
@@ -101,6 +120,11 @@ export function MemoryStarMap({
     }
 
     const snapshotStart = new Map(livePositionsRef.current);
+    const snapshotDustStart = [...liveDustRef.current];
+    const focusStart: Vec3 =
+      (constellation.focusId !== null
+        ? snapshotStart.get(constellation.focusId)
+        : undefined) ?? [0, 0, 1];
     const startedAt = performance.now();
     let rafId = 0;
 
@@ -112,8 +136,13 @@ export function MemoryStarMap({
         constellation,
         u,
       );
+      const rotatedDust = snapshotDustStart.map((vec) =>
+        rotateSphereTowardFocus(vec, focusStart, u),
+      );
       livePositionsRef.current = interpolated;
+      liveDustRef.current = rotatedDust;
       setPositions(interpolated);
+      setDustPositions(rotatedDust);
       if (rawT < 1) {
         rafId = window.requestAnimationFrame(tick);
       }
@@ -125,7 +154,7 @@ export function MemoryStarMap({
     };
   }, [constellation, motionEnabled]);
 
-  // Interactive camera rotation & zoom (primarily for full-stage mode; subtle reset on focus change in pod)
+  // Interactive camera rotation & zoom (primarily for full-stage mode)
   const [camera, setCamera] = useState<{
     yaw: number;
     pitch: number;
@@ -182,7 +211,6 @@ export function MemoryStarMap({
   const handlePointerUp = (event: ReactPointerEvent<SVGSVGElement>) => {
     const drag = dragStateRef.current;
     if (drag !== null && drag.pointerId === event.pointerId) {
-      // Delay clearing `moved` by a macrotask only when a drag occurred so click handlers suppress drag-clicks
       const wasMoved = drag.moved;
       if (!wasMoved) {
         dragStateRef.current = null;
@@ -201,15 +229,15 @@ export function MemoryStarMap({
     const factor = event.deltaY < 0 ? 1.09 : 1 / 1.09;
     setCamera((prev) => ({
       ...prev,
-      zoom: Math.max(0.65, Math.min(2.25, prev.zoom * factor)),
+      zoom: Math.max(0.65, Math.min(2.35, prev.zoom * factor)),
     }));
   };
 
   const svgW = mode === "stage" ? 920 : 272;
-  const svgH = mode === "stage" ? 620 : 196;
+  const svgH = mode === "stage" ? 620 : 192;
   const centerX = svgW / 2;
-  const centerY = svgH / 2 + (mode === "pod" ? 2 : 4);
-  const globeRadius = mode === "stage" ? 186 : 64;
+  const centerY = svgH / 2;
+  const globeRadius = mode === "stage" ? 196 : 68;
 
   const projectedById = useMemo(() => {
     const map = new Map<string, ProjectedStar>();
@@ -239,6 +267,32 @@ export function MemoryStarMap({
     globeRadius,
   ]);
 
+  const projectedDust = useMemo(
+    () =>
+      ambientDust.map((star, idx) => {
+        const rawVec = dustPositions[idx] ?? star.pos;
+        const viewed = applyCameraAngles(rawVec, camera.yaw, camera.pitch);
+        const proj = projectCelestialPoint(
+          viewed,
+          centerX,
+          centerY,
+          globeRadius * star.shellScale,
+          camera.zoom,
+        );
+        return { star, proj };
+      }),
+    [
+      ambientDust,
+      dustPositions,
+      camera.yaw,
+      camera.pitch,
+      camera.zoom,
+      centerX,
+      centerY,
+      globeRadius,
+    ],
+  );
+
   // Sort back-to-front (`z` ascending) so foreground stars crisp-overlap distant sky stars.
   const depthSortedNodes = useMemo(
     () =>
@@ -249,31 +303,6 @@ export function MemoryStarMap({
       }),
     [constellation.nodes, projectedById],
   );
-
-  // Limit permanent 1-hop labels in compact pod mode to top 6 closest/highest-degree neighbors
-  const visibleLabelIds = useMemo(() => {
-    const set = new Set<string>();
-    if (constellation.focusId !== null) set.add(constellation.focusId);
-    const hop1 = constellation.nodes
-      .filter((n) => n.hop === 1)
-      .sort((a, b) => {
-        const da = projectedById.get(a.id)?.depth ?? 0;
-        const db = projectedById.get(b.id)?.depth ?? 0;
-        return db - da;
-      });
-    const cap = mode === "stage" ? 22 : 6;
-    for (const node of hop1.slice(0, cap)) {
-      set.add(node.id);
-    }
-    if (mode === "stage") {
-      const hop2 = constellation.nodes
-        .filter((n) => n.hop === 2)
-        .filter((n) => (projectedById.get(n.id)?.depth ?? 0) > 0.54)
-        .slice(0, 12);
-      for (const node of hop2) set.add(node.id);
-    }
-    return set;
-  }, [constellation.focusId, constellation.nodes, projectedById, mode]);
 
   const focusedNode =
     constellation.focusId !== null
@@ -296,10 +325,6 @@ export function MemoryStarMap({
       );
     }
 
-    const ringStroke = isDark
-      ? "rgba(186, 198, 228, 0.085)"
-      : "rgba(30, 41, 59, 0.08)";
-
     return (
       <svg
         viewBox={`0 0 ${svgW} ${svgH}`}
@@ -314,50 +339,67 @@ export function MemoryStarMap({
         }`}
       >
         <defs>
-          <radialGradient id={`star-core-glow-${mode}`} cx="50%" cy="50%" r="50%">
+          {/* Deep-space nebula depth well (no mechanical rings) */}
+          <radialGradient id={`nebula-core-${mode}`} cx="50%" cy="50%" r="54%">
             <stop
               offset="0%"
-              stopColor={isDark ? "#a5b4fc" : "#6366f1"}
-              stopOpacity={isDark ? "0.26" : "0.14"}
+              stopColor={isDark ? "#818cf8" : "#6366f1"}
+              stopOpacity={isDark ? "0.14" : "0.075"}
             />
             <stop
-              offset="60%"
-              stopColor={isDark ? "#6366f1" : "#6366f1"}
-              stopOpacity={isDark ? "0.06" : "0.03"}
+              offset="46%"
+              stopColor={isDark ? "#38bdf8" : "#4f46e5"}
+              stopOpacity={isDark ? "0.045" : "0.024"}
+            />
+            <stop offset="100%" stopColor="transparent" stopOpacity="0" />
+          </radialGradient>
+          <radialGradient id={`nebula-wisp-${mode}`} cx="38%" cy="36%" r="48%">
+            <stop
+              offset="0%"
+              stopColor={isDark ? "#a78bfa" : "#8b5cf6"}
+              stopOpacity={isDark ? "0.075" : "0.035"}
             />
             <stop offset="100%" stopColor="transparent" stopOpacity="0" />
           </radialGradient>
         </defs>
 
-        {/* Subtle celestial astrolabe orbit rings */}
+        {/* Deep-space cosmic nebula backdrop */}
         <circle
           cx={centerX}
           cy={centerY}
-          r={globeRadius * 1.12 * camera.zoom}
-          fill={`url(#star-core-glow-${mode})`}
+          r={globeRadius * 1.48 * camera.zoom}
+          fill={`url(#nebula-core-${mode})`}
           pointerEvents="none"
         />
         <circle
           cx={centerX}
           cy={centerY}
-          r={globeRadius * 0.56 * camera.zoom}
-          fill="none"
-          stroke={ringStroke}
-          strokeWidth={0.9}
-          strokeDasharray="2.5 4.5"
-          pointerEvents="none"
-        />
-        <circle
-          cx={centerX}
-          cy={centerY}
-          r={globeRadius * 1.02 * camera.zoom}
-          fill="none"
-          stroke={ringStroke}
-          strokeWidth={0.85}
+          r={globeRadius * 1.32 * camera.zoom}
+          fill={`url(#nebula-wisp-${mode})`}
           pointerEvents="none"
         />
 
-        {/* Geodesic constellation filaments */}
+        {/* 3D parallax ambient deep-sky stardust shell (rotates with sphere & camera) */}
+        <g pointerEvents="none">
+          {projectedDust.map(({ star, proj }) => {
+            const depthFade = 0.25 + 0.75 * Math.pow(proj.depth, 1.35);
+            const alpha =
+              star.luminosity * depthFade * (isDark ? 0.85 : 0.48);
+            const r = star.radius * (0.72 + 0.36 * proj.depth);
+            return (
+              <circle
+                key={star.key}
+                cx={proj.x}
+                cy={proj.y}
+                r={r}
+                fill={dustColorForTint(star.tint, isDark)}
+                fillOpacity={alpha}
+              />
+            );
+          })}
+        </g>
+
+        {/* Gossamer geodesic constellation filaments (strictly real reference edges) */}
         <g pointerEvents="none">
           {constellation.edges.map((edge) => {
             const pA = projectedById.get(edge.source);
@@ -368,10 +410,10 @@ export function MemoryStarMap({
               hoveredId !== null &&
               (edge.source === hoveredId || edge.target === hoveredId);
 
-            // Slight spherical arc toward/away from center so chords read as celestial arcs
+            // Subtle celestial arc curvature
             const midX = (pA.x + pB.x) * 0.5;
             const midY = (pA.y + pB.y) * 0.5;
-            const bend = 0.08;
+            const bend = 0.075;
             const ctrlX = midX + (midX - centerX) * bend;
             const ctrlY = midY + (midY - centerY) * bend;
             const d = `M ${pA.x.toFixed(1)} ${pA.y.toFixed(1)} Q ${ctrlX.toFixed(1)} ${ctrlY.toFixed(1)} ${pB.x.toFixed(1)} ${pB.y.toFixed(1)}`;
@@ -381,9 +423,9 @@ export function MemoryStarMap({
             let width: number;
 
             if (isHoveredEdge) {
-              stroke = isDark ? "#c7d2fe" : "#4f46e5";
-              opacity = 0.88;
-              width = mode === "stage" ? 1.65 : 1.35;
+              stroke = isDark ? "#e0e7ff" : "#4f46e5";
+              opacity = 0.82;
+              width = mode === "stage" ? 1.15 : 0.95;
             } else if (edge.tier === "primary") {
               stroke =
                 edge.focusRelation === "incoming"
@@ -393,16 +435,16 @@ export function MemoryStarMap({
                   : isDark
                     ? "#a5b4fc"
                     : "#4f46e5";
-              opacity = (0.28 + avgDepth * 0.42) * (hoveredId ? 0.55 : 1);
-              width = mode === "stage" ? 1.25 : 1.05;
+              opacity = (0.16 + avgDepth * 0.34) * (hoveredId ? 0.45 : 1);
+              width = mode === "stage" ? 0.85 : 0.7;
             } else if (edge.tier === "secondary") {
               stroke = isDark ? "#94a3b8" : "#64748b";
-              opacity = (0.1 + avgDepth * 0.24) * (hoveredId ? 0.45 : 1);
-              width = 0.85;
+              opacity = (0.06 + avgDepth * 0.16) * (hoveredId ? 0.38 : 1);
+              width = 0.55;
             } else {
               stroke = isDark ? "#64748b" : "#94a3b8";
-              opacity = 0.06 + avgDepth * 0.12;
-              width = 0.7;
+              opacity = 0.035 + avgDepth * 0.08;
+              width = 0.45;
             }
 
             return (
@@ -418,7 +460,7 @@ export function MemoryStarMap({
           })}
         </g>
 
-        {/* Star nodes sorted back-to-front */}
+        {/* Pinpoint star nodes sorted back-to-front (zero permanent text labels) */}
         {depthSortedNodes.map((node) => {
           const proj = projectedById.get(node.id);
           if (!proj) return null;
@@ -428,64 +470,36 @@ export function MemoryStarMap({
 
           const baseR = isFocus
             ? mode === "stage"
-              ? 6.4
-              : 4.8
+              ? 3.2
+              : 2.45
             : node.hop === 1
               ? mode === "stage"
-                ? 4.2
-                : 3.1
+                ? 2.15
+                : 1.7
               : node.hop === 2
                 ? mode === "stage"
-                  ? 3.1
-                  : 2.2
+                  ? 1.45
+                  : 1.15
                 : mode === "stage"
-                  ? 2.3
-                  : 1.65;
+                  ? 1.05
+                  : 0.82;
 
           const r =
             baseR *
-            (0.68 + 0.48 * Math.pow(proj.depth, 1.15)) *
-            (isHovered ? 1.22 : 1);
+            (0.68 + 0.46 * Math.pow(proj.depth, 1.2)) *
+            (isHovered ? 1.28 : 1);
 
           const alpha = isFocus
             ? 1
             : isHovered
               ? 0.98
-              : Math.max(0.16, 0.16 + 0.84 * Math.pow(proj.depth, 1.45));
+              : Math.max(0.14, 0.14 + 0.86 * Math.pow(proj.depth, 1.55));
 
-          const showLabel =
-            isFocus || isHovered || visibleLabelIds.has(node.id);
-          const dx = proj.x - centerX;
-          const dy = proj.y - centerY;
-          const radialSide: "left" | "right" | "center" = isFocus
-            ? "center"
-            : dx < -16
-              ? "left"
-              : dx > 16
-                ? "right"
-                : "center";
-          const labelX =
-            radialSide === "left"
-              ? proj.x - r - 4.5
-              : radialSide === "right"
-                ? proj.x + r + 4.5
-                : proj.x;
-          const labelY = isFocus
-            ? proj.y + r + (mode === "stage" ? 15 : 12.5)
-            : radialSide !== "center"
-              ? proj.y + 3.2
-              : dy < 0
-                ? proj.y - r - 5
-                : proj.y + r + 11;
-          const labelAnchor =
-            radialSide === "left"
-              ? "end"
-              : radialSide === "right"
-                ? "start"
-                : "middle";
-
-          const maxChars =
-            mode === "stage" ? (isFocus ? 26 : 18) : isFocus ? 15 : 10;
+          const spikeSpan = isFocus
+            ? r * (mode === "stage" ? 3.8 : 3.4)
+            : isHovered
+              ? r * 3.1
+              : 0;
 
           return (
             <g
@@ -517,41 +531,51 @@ export function MemoryStarMap({
               }
               className="cursor-pointer outline-none"
             >
-              {/* Generous invisible pointer hit target */}
+              {/* Generous invisible pointer hit target for effortless pinpoint selection */}
               <circle
                 cx={proj.x}
                 cy={proj.y}
-                r={Math.max(10, r + 6)}
+                r={mode === "stage" ? 12 : 10}
                 fill="transparent"
               />
 
-              {/* Soft outer corona halo */}
+              {/* Multi-layered soft astronomical glow (replaces flat large discs) */}
               {(isFocus || node.hop <= 1 || isHovered) && (
-                <circle
-                  cx={proj.x}
-                  cy={proj.y}
-                  r={r * (isFocus ? 2.85 : isHovered ? 2.5 : 2.05)}
-                  fill={color}
+                <>
+                  <circle
+                    cx={proj.x}
+                    cy={proj.y}
+                    r={r * (isFocus ? 4.4 : isHovered ? 3.8 : 2.9)}
+                    fill={color}
+                    fillOpacity={
+                      (isFocus ? 0.085 : isHovered ? 0.09 : 0.048) * alpha
+                    }
+                  />
+                  <circle
+                    cx={proj.x}
+                    cy={proj.y}
+                    r={r * (isFocus ? 2.35 : isHovered ? 2.15 : 1.75)}
+                    fill={color}
+                    fillOpacity={
+                      (isFocus ? 0.2 : isHovered ? 0.19 : 0.11) * alpha
+                    }
+                  />
+                </>
+              )}
+
+              {/* Delicate 4-point diffraction spikes on focused / hovered star */}
+              {spikeSpan > 0 && (
+                <path
+                  d={fourPointSpikePath(proj.x, proj.y, spikeSpan, r * 0.36)}
+                  fill={isDark ? "#eef2ff" : color}
                   fillOpacity={
-                    (isFocus ? 0.22 : isHovered ? 0.2 : 0.12) * alpha
+                    (isFocus ? (isDark ? 0.78 : 0.52) : isDark ? 0.65 : 0.45) *
+                    alpha
                   }
                 />
               )}
 
-              {/* Focus astrolabe reticle ring */}
-              {isFocus && (
-                <circle
-                  cx={proj.x}
-                  cy={proj.y}
-                  r={r * 1.9}
-                  fill="none"
-                  stroke={color}
-                  strokeOpacity={isDark ? 0.55 : 0.45}
-                  strokeWidth={1}
-                />
-              )}
-
-              {/* Star gem core */}
+              {/* Pinpoint star gem core */}
               <circle
                 cx={proj.x}
                 cy={proj.y}
@@ -560,46 +584,15 @@ export function MemoryStarMap({
                 fillOpacity={alpha}
               />
 
-              {/* Specular hot-white pinpoint inside foreground stars */}
-              {(isFocus || proj.depth > 0.58) && (
+              {/* Incandescent hot-white star heart */}
+              {(isFocus || isHovered || proj.depth > 0.54) && (
                 <circle
                   cx={proj.x}
                   cy={proj.y}
-                  r={Math.max(0.8, r * 0.42)}
+                  r={Math.max(0.55, r * 0.48)}
                   fill="#ffffff"
-                  fillOpacity={(isDark ? 0.85 : 0.7) * alpha}
+                  fillOpacity={(isDark ? 0.92 : 0.78) * alpha}
                 />
-              )}
-
-              {/* Depth-of-field star label (radially anchored outward to avoid center overlap) */}
-              {showLabel && (
-                <text
-                  x={labelX}
-                  y={labelY}
-                  textAnchor={labelAnchor}
-                  fontSize={
-                    mode === "stage"
-                      ? isFocus
-                        ? 12.5
-                        : 11
-                      : isFocus
-                        ? 10.5
-                        : 9.5
-                  }
-                  fontWeight={isFocus || isHovered ? 600 : 450}
-                  style={{
-                    fill: isFocus || isHovered ? "var(--fg)" : "var(--fg-muted)",
-                    fillOpacity: isFocus || isHovered ? 0.96 : Math.min(0.86, alpha),
-                    paintOrder: "stroke",
-                    stroke: isDark
-                      ? "rgba(8, 10, 14, 0.88)"
-                      : "rgba(250, 249, 245, 0.92)",
-                    strokeWidth: mode === "stage" ? 3.2 : 2.6,
-                    strokeLinejoin: "round",
-                  }}
-                >
-                  {fitStarLabel(node.label, maxChars)}
-                </text>
               )}
             </g>
           );
@@ -609,6 +602,10 @@ export function MemoryStarMap({
   };
 
   if (mode === "stage") {
+    const hoverKindLabel =
+      hoveredNode !== null && hoveredNode.kind !== "active"
+        ? memoryKindMeta(hoveredNode.kind).label
+        : null;
     return (
       <div className="flex h-full min-h-0 flex-col">
         {/* 40px datum-aligned Full-Stage Star-Map Header */}
@@ -658,13 +655,18 @@ export function MemoryStarMap({
         <div className="relative min-h-0 flex-1 overflow-hidden">
           {renderAstrolabeSvg()}
           {hoveredNode !== null && (
-            <div className="glass-elev pointer-events-none absolute bottom-4 left-4 flex items-center gap-2 rounded-lg border border-line px-3 py-1.5 text-[11.5px] text-fg shadow-card">
+            <div className="glass-elev aurora-sheath-calm pointer-events-none absolute bottom-4 left-4 flex items-center gap-2 rounded-lg border px-3 py-1.5 text-[11.5px] text-fg shadow-card">
               <span
-                className="h-2 w-2 rounded-full"
+                className="h-1.5 w-1.5 shrink-0 rounded-full"
                 style={{ backgroundColor: starColorForNode(hoveredNode, isDark) }}
               />
               <span className="font-medium">{hoveredNode.label}</span>
-              <span className="font-mono text-[10.5px] text-fg-faint">
+              {hoverKindLabel !== null && (
+                <span className="text-[10.5px] text-fg-muted">
+                  · {hoverKindLabel}
+                </span>
+              )}
+              <span className="font-mono text-[10px] text-fg-faint">
                 {hoveredNode.id}
               </span>
             </div>
@@ -674,26 +676,33 @@ export function MemoryStarMap({
     );
   }
 
-  // Compact sidebar pod mode (`mode === "pod"`)
+  // Frameless sidebar pod mode (`mode === "pod"`) — seamlessly blends into `.chrome-sidebar` star-mist
   return (
     <div
       data-memory-starmap-pod
-      className="shrink-0 border-t border-line/85 bg-bg-sunken/35 dark:bg-black/20"
+      className="relative shrink-0 bg-linear-to-b from-transparent via-bg-sunken/15 to-bg-sunken/35 dark:via-black/10 dark:to-black/28"
     >
+      {/* Center-fading whisper glint divider instead of a hard full-width box border */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none mx-3 h-px bg-linear-to-r from-transparent via-line-strong/80 to-transparent"
+      />
       <div className="flex h-7.5 items-center justify-between gap-1 px-2.5">
         <button
           type="button"
           onClick={onToggleCollapse}
+          title={
+            focusedNode !== null
+              ? `${focusedNode.label} · ${t("memory.starmap.connections", { count: constellation.focusDegree })}`
+              : t("memory.starmap.title")
+          }
           className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left text-[11px] font-medium text-fg-muted transition-colors hover:text-fg focus-ring"
         >
-          <Sparkles size={11.5} className="shrink-0 text-accent/85" />
-          <span className="truncate">{t("memory.starmap.title")}</span>
-          {constellation.nodes.length > 0 && (
-            <span className="shrink-0 font-mono text-[10px] text-fg-faint tabular-nums">
-              ·{" "}
-              {t("memory.starmap.connections", {
-                count: constellation.focusDegree,
-              })}
+          <Sparkles size={11} className="shrink-0 text-accent/80" />
+          <span className="shrink-0">{t("memory.starmap.title")}</span>
+          {focusedNode !== null && (
+            <span className="min-w-0 truncate text-[10.5px] font-normal text-fg-faint">
+              · {focusedNode.label}
             </span>
           )}
         </button>
@@ -736,10 +745,10 @@ export function MemoryStarMap({
       </div>
 
       {!collapsed && (
-        <div className="relative h-49 w-full overflow-hidden">
+        <div className="relative h-48 w-full overflow-hidden">
           {renderAstrolabeSvg()}
-          {hoveredNode !== null && hoveredNode.id !== constellation.focusId && (
-            <div className="glass-elev pointer-events-none absolute inset-x-2 bottom-1.5 flex items-center justify-between gap-1.5 rounded-md border border-line/80 px-2 py-1 text-[10.5px] text-fg">
+          {hoveredNode !== null && (
+            <div className="glass-elev aurora-sheath-calm pointer-events-none absolute inset-x-2.5 bottom-1.5 flex items-center justify-between gap-1.5 rounded-md border px-2 py-1 text-[10.5px] text-fg">
               <span className="flex min-w-0 items-center gap-1.5 truncate">
                 <span
                   className="h-1.5 w-1.5 shrink-0 rounded-full"
@@ -750,11 +759,13 @@ export function MemoryStarMap({
                 <span className="truncate font-medium">{hoveredNode.label}</span>
               </span>
               <span className="shrink-0 font-mono text-[9.5px] text-fg-faint">
-                {hoveredNode.hop === 1
-                  ? "1-hop"
-                  : hoveredNode.hop === 2
-                    ? "2-hop"
-                    : ""}
+                {hoveredNode.hop === 0
+                  ? "•"
+                  : hoveredNode.hop === 1
+                    ? "1-hop"
+                    : hoveredNode.hop === 2
+                      ? "2-hop"
+                      : ""}
               </span>
             </div>
           )}
@@ -762,6 +773,44 @@ export function MemoryStarMap({
       )}
     </div>
   );
+}
+
+/** Crisp 4-point astronomical diffraction spike path centered at `(cx, cy)`. */
+function fourPointSpikePath(
+  cx: number,
+  cy: number,
+  arm: number,
+  waist: number,
+): string {
+  const x = cx;
+  const y = cy;
+  return [
+    `M ${x.toFixed(2)} ${(y - arm).toFixed(2)}`,
+    `L ${(x + waist).toFixed(2)} ${(y - waist).toFixed(2)}`,
+    `L ${(x + arm).toFixed(2)} ${y.toFixed(2)}`,
+    `L ${(x + waist).toFixed(2)} ${(y + waist).toFixed(2)}`,
+    `L ${x.toFixed(2)} ${(y + arm).toFixed(2)}`,
+    `L ${(x - waist).toFixed(2)} ${(y + waist).toFixed(2)}`,
+    `L ${(x - arm).toFixed(2)} ${y.toFixed(2)}`,
+    `L ${(x - waist).toFixed(2)} ${(y - waist).toFixed(2)}`,
+    "Z",
+  ].join(" ");
+}
+
+function dustColorForTint(
+  tint: AmbientDustStar["tint"],
+  isDark: boolean,
+): string {
+  switch (tint) {
+    case "indigo":
+      return isDark ? "#a5b4fc" : "#4f46e5";
+    case "ice":
+      return isDark ? "#bae6fd" : "#0284c7";
+    case "warm":
+      return isDark ? "#fde68a" : "#b45309";
+    default:
+      return isDark ? "#cbd5e1" : "#64748b";
+  }
 }
 
 function starColorForNode(node: CelestialNode, isDark: boolean): string {

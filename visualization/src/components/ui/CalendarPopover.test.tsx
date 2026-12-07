@@ -86,6 +86,8 @@ describe("CalendarPopover", () => {
     expect(recordedCell.getAttribute("aria-selected")).toBe("true");
     expect(unrecordedCell.disabled).toBe(true);
     expect(futureCell.disabled).toBe(true);
+    // Dotless calendar cells: status is conveyed purely by luminous surface & rim styling
+    expect(dialog.querySelectorAll(".rounded-full")).toHaveLength(0);
 
     // Clicking active day emits null when nullForActive=true (default)
     await act(async () => {
@@ -105,8 +107,7 @@ describe("CalendarPopover", () => {
           activeDay={ACTIVE}
           allowAnyPastDay
           nullForActive={false}
-          settledDailyDays={new Set(["2026-09-25"])}
-          pendingDailyDays={new Set(["2026-09-28"])}
+          extraRecordedDays={new Set(["2026-09-25", "2026-09-28"])}
           onChange={onChange}
         />,
       );

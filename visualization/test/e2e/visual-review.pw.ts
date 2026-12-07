@@ -573,7 +573,24 @@ test("representative page visual review", async ({ page }) => {
   await shot(page, "14b-home-actual-dark", page.locator("main .md-body:visible").first());
   await page.getByRole("button", { name: t("home.changes"), exact: true }).click();
   await shot(page, "14c-home-changes-dark", page.getByRole("button", { name: t("home.changes"), exact: true }));
-  // Verify upgraded luminous ReflectionDialog opened from TopBar
+  // Verify both TopBar (`.chrome-header`) and Sidebar (`.chrome-sidebar`) actively run star drift & scintillation animations
+  const chromeMotion = await page.evaluate(() => {
+    const header = document.querySelector("header.chrome-header");
+    const sidebar = document.querySelector("aside.chrome-sidebar");
+    return {
+      headerBefore: header ? getComputedStyle(header, "::before").animationName : "",
+      headerAfter: header ? getComputedStyle(header, "::after").animationName : "",
+      sidebarBefore: sidebar ? getComputedStyle(sidebar, "::before").animationName : "",
+      sidebarAfter: sidebar ? getComputedStyle(sidebar, "::after").animationName : "",
+    };
+  });
+  expect(chromeMotion.headerBefore).toContain("chrome-star-drift-a");
+  expect(chromeMotion.headerBefore).toContain("chrome-star-scint-subtle-a");
+  expect(chromeMotion.headerAfter).toContain("chrome-star-drift-b");
+  expect(chromeMotion.sidebarBefore).toContain("chrome-star-drift-a");
+  expect(chromeMotion.sidebarAfter).toContain("chrome-star-drift-b");
+
+  // Verify upgraded luminous ReflectionDialog opened from TopBar (Home ↔ Memory smooth alignment)
   await page.getByRole("button", { name: t("shell.organize"), exact: true }).click();
   await shot(
     page,
@@ -581,6 +598,16 @@ test("representative page visual review", async ({ page }) => {
     page.getByRole("button", { name: t("resources.startHomeReflection"), exact: true }),
     false,
   );
+  const homeDialogHeight = await page.locator('[role="dialog"]').first().evaluate((el) => el.getBoundingClientRect().height);
+  await page.getByRole("button", { name: new RegExp(t("resources.memoryReflectionTitle")) }).click();
+  await shot(
+    page,
+    "14e-reflection-dialog-memory-dark",
+    page.getByRole("button", { name: t("resources.startMemoryReflection"), exact: true }),
+    false,
+  );
+  const memoryDialogHeight = await page.locator('[role="dialog"]').first().evaluate((el) => el.getBoundingClientRect().height);
+  expect(Math.abs(homeDialogHeight - memoryDialogHeight)).toBeLessThanOrEqual(24);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: t("home.effective"), exact: true }).click();
   await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();

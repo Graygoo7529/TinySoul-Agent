@@ -10,11 +10,13 @@ export function Tabs<T extends string>({
   items,
   value,
   onChange,
+  compact = false,
   className = "",
 }: {
   items: TabItem<T>[];
   value: T;
   onChange: (value: T) => void;
+  compact?: boolean;
   className?: string;
 }) {
   return (
@@ -28,7 +30,11 @@ export function Tabs<T extends string>({
             key={item.value}
             type="button"
             onClick={() => onChange(item.value)}
-            className={`relative inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-[12.5px] font-medium transition-colors ${
+            className={`relative inline-flex h-7 items-center whitespace-nowrap rounded-md border font-medium transition-colors ${
+              compact
+                ? "gap-1 px-2 text-[12px]"
+                : "gap-1.5 px-2.5 text-[12.5px]"
+            } ${
               active
                 ? "aurora-sheath-calm bg-bg-elev text-accent dark:bg-white/[0.04]"
                 : "border-transparent text-fg-muted hover:text-fg"

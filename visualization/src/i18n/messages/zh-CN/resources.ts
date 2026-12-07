@@ -68,7 +68,6 @@ export const resourcesMessages = {
   "resources.stepsLabel": "步骤：",
   "resources.pendingHomeReview": "当前有 {count} 项运行修改，Home 整理会审核并决定是否纳入基线。",
   "resources.pendingSkills": "有 {count} 项 Skill memory 待整理。",
-  "resources.findEarlier": "继续向前查找（早于 {day}）",
   "resources.findRelated": "查找与 {label} 相关的文档",
   "resources.notReference": "这段文字不是资源引用。",
   "resources.relativeOrigin": "打开相对引用需要其来源资源。",
@@ -106,17 +105,10 @@ export const resourcesMessages = {
   "resources.calendar.nextMonth": "下个月",
   "resources.calendar.monthLabel": "{year} 年 {month} 月",
   "resources.calendar.weekdays": "一,二,三,四,五,六,日",
-  "resources.calendar.legendActive": "活动日",
-  "resources.calendar.legendRecorded": "有归档",
-  "resources.calendar.legendPendingDaily": "待沉淀",
-  "resources.calendar.legendSettledDaily": "已沉淀",
-  "resources.calendar.pickOtherDay": "选择其它日期",
+  "resources.calendar.legendActive": "当前活动日",
+  "resources.calendar.pickOtherDay": "更多日期",
   "resources.homeReflectionTitle": "Home 整理",
-  "resources.homeReflectionSubtitle": "审阅运行时变更并决定是否纳入基线",
   "resources.memoryReflectionTitle": "Memory 整理",
-  "resources.memoryReflectionSubtitle": "将选定日期的记录提炼为长期结构化记忆",
   "resources.pendingChangesBadge": "{count} 项待审",
-  "resources.homeUpToDateBadge": "与基线一致",
-  "resources.pendingDaysBadge": "{count} 天待沉淀",
-  "resources.settledDailyBadge": "已有日记"
+  "resources.pendingDaysBadge": "{count} 天待沉淀"
 } as const;

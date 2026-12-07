@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { MemoryCatalogItem } from "./catalogModel";
 import {
   ACTIVE_MEMORY_NODE_ID,
+  buildAmbientStardust,
   buildCelestialConstellation,
   deriveRecentMemories,
   interpolateCelestialPositions,
@@ -174,5 +175,17 @@ describe("buildCelestialConstellation and 3D spherical rotation", () => {
     expect(
       Math.hypot(antipodalMid[0], antipodalMid[1], antipodalMid[2]),
     ).toBeCloseTo(1, 5);
+  });
+
+  it("generates deterministic 3D Fibonacci-sphere ambient stardust with pinpoint radii", () => {
+    const dustA = buildAmbientStardust(44);
+    const dustB = buildAmbientStardust(44);
+    expect(dustA).toHaveLength(44);
+    expect(dustA).toEqual(dustB);
+    for (const star of dustA) {
+      expect(Math.hypot(star.pos[0], star.pos[1], star.pos[2])).toBeCloseTo(1, 5);
+      expect(star.radius).toBeLessThan(1);
+      expect(star.shellScale).toBeGreaterThan(1.1);
+    }
   });
 });

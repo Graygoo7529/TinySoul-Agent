@@ -32,6 +32,8 @@ export function Modal({
       }}
     >
       <div
+        role="dialog"
+        aria-modal="true"
         className={`animate-glass-in glass-panel max-h-[85vh] w-full ${width} overflow-hidden rounded-xl border border-line shadow-pop`}
       >
         <div className="flex items-center justify-between border-b border-line px-5 py-3.5">

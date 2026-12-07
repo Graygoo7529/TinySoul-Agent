@@ -290,8 +290,15 @@ describe("MemoryPage knowledge catalog", () => {
       }),
     );
     await renderPage();
-    expect(container.querySelector("[data-memory-active-card]")).not.toBeNull();
-    expect(container.querySelector('[data-memory-starmap="pod"]')).not.toBeNull();
+    const activeCard = container.querySelector("[data-memory-active-card]");
+    expect(activeCard).not.toBeNull();
+    // Pinned today's active Memory.md row is named directly by YYYY-MM-DD without colored status dots
+    expect(activeCard?.textContent).toContain(ACTIVE);
+    expect(activeCard?.querySelector(".rounded-full")).toBeNull();
+    const podSvg = container.querySelector('[data-memory-starmap="pod"]');
+    expect(podSvg).not.toBeNull();
+    // Deep-space pinpoint star-map omits permanent SVG <text> labels
+    expect(podSvg?.querySelectorAll("text")).toHaveLength(0);
     // Duplicate sidebar organize button is removed (centralized in TopBar)
     expect(
       container.querySelector(`button[aria-label="${t("memory.organize")}"]`),
@@ -759,34 +766,45 @@ describe("MemoryPage organize", () => {
     expect(container.querySelector(`textarea[aria-label="${t("resources.instructionInput")}"]`)).toBeNull();
   });
 
-  it("pages further back through next_before instead of trusting the first page", async () => {
+  it("allows picking an earlier historical date outside the top suggested capsules via CalendarPopover", async () => {
     endpoint.get("/v2/memory/active", () => jsonResponse(activePage(ACTIVE, [])));
-    endpoint.get("/v2/reflection", (request) =>
-      queryOf(request, "before") === null
-        ? jsonResponse(availability())
-        : jsonResponse(
-            availability({
-              memory_days: ["2026-09-20"],
-              missing_daily_days: [],
-              next_before: null,
-              scanned_days: 5,
-            }),
-          ),
+    endpoint.get("/v2/reflection", () => jsonResponse(availability()));
+    endpoint.post("/v2/reflection", () =>
+      jsonResponse({ accepted: true, command_id: "reflect-2", turn_id: "turn-2" }),
     );
     await renderPage();
     await act(async () => {
       buttonByText(t("memory.organize")).click();
     });
     await flush();
-    expect(container.textContent).toContain("2026-09-28");
-    expect(container.textContent).not.toContain("2026-09-20");
+    expect(document.body.textContent).toContain("2026-09-28");
+    expect(document.body.textContent).not.toContain("2026-09-20");
 
+    const pickerTrigger = document.body.querySelector<HTMLButtonElement>(
+      `button[aria-label="${t("resources.customDay")}"]`,
+    )!;
     await act(async () => {
-      buttonByText("继续向前查找").click();
+      pickerTrigger.click();
     });
-    const reads = endpoint.calls("/v2/reflection");
-    expect(reads).toHaveLength(2);
-    expect(queryOf(reads[1], "before")).toBe("2026-09-26");
-    expect(container.textContent).toContain("2026-09-20");
+    await flush();
+
+    const earlierCell = document.body.querySelector<HTMLButtonElement>(
+      '[data-day-option="2026-09-20"]',
+    )!;
+    await act(async () => {
+      earlierCell.click();
+    });
+    await flush();
+
+    expect(document.body.textContent).toContain("2026-09-20");
+    await act(async () => {
+      buttonByText("开始 Memory 整理").click();
+    });
+    const posts = endpoint.calls("/v2/reflection", "POST");
+    expect(posts).toHaveLength(1);
+    expect(bodyJson(posts[0])).toMatchObject({
+      kind: "memory",
+      target_day: "2026-09-20",
+    });
   });
 });

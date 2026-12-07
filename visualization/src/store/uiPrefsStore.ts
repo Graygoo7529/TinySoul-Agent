@@ -185,10 +185,9 @@ export function applyUiPrefsToDocument(
       : PROSE_STACKS[prefs.fontProse];
   const backdrop = prefs.backdrop ?? "starfield";
   const chromeStyle = prefs.chromeStyle ?? "starfield";
-  const effectiveMotion: BackdropMotionChoice =
-    prefs.reducedMotion || backdrop === "plain"
-      ? "off"
-      : (prefs.backdropMotion ?? "subtle");
+  const effectiveMotion: BackdropMotionChoice = prefs.reducedMotion
+    ? "off"
+    : (prefs.backdropMotion ?? "subtle");
   element.style.setProperty("--font-sans", SANS_STACKS[prefs.fontSans]);
   element.style.setProperty("--font-prose", proseStack);
   element.style.setProperty("--font-mono", MONO_STACKS[prefs.fontMono]);

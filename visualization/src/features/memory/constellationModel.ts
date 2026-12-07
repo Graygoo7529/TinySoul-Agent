@@ -450,17 +450,58 @@ export function easeCelestial(t: number): number {
   return 1 - Math.pow(1 - clamped, 3.2);
 }
 
-/** Width-aware truncation for star labels (CJK counts ~1.7x Latin char width). */
-export function fitStarLabel(label: string, maxUnits = 14): string {
-  let units = 0;
-  let used = 0;
-  for (const ch of label) {
-    const w = ch >= "⺀" ? 1.65 : 1;
-    if (units + w > maxUnits) break;
-    units += w;
-    used += ch.length;
+export interface AmbientDustStar {
+  key: string;
+  /** Unit-sphere direction `[x, y, z]`. */
+  pos: Vec3;
+  /** Radial shell multiplier (`1.18..1.72`) so ambient sky spans wider than the constellation core. */
+  shellScale: number;
+  /** Base pinpoint radius in px (`0.42..0.82`). */
+  radius: number;
+  /** Base opacity multiplier (`0.12..0.38`). */
+  luminosity: number;
+  tint: "silver" | "indigo" | "ice" | "warm";
+}
+
+const DUST_TINTS: readonly AmbientDustStar["tint"][] = [
+  "silver",
+  "indigo",
+  "silver",
+  "ice",
+  "silver",
+  "warm",
+];
+
+/**
+ * Deterministic 3D Fibonacci-sphere ambient stardust shell (`pointerEvents="none"`).
+ * Rotates together with the celestial sphere & camera to convey vast 3D space depth
+ * without introducing any non-factual graph nodes or edges.
+ */
+export function buildAmbientStardust(count: number): AmbientDustStar[] {
+  const stars: AmbientDustStar[] = [];
+  const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < count; i += 1) {
+    const seed = `dust-${i}`;
+    const y = 1 - ((i + 0.5) / Math.max(1, count)) * 2;
+    const radial = Math.sqrt(Math.max(0, 1 - y * y));
+    const phi = i * goldenAngle + (hashUnit(seed, 19) - 0.5) * 0.28;
+    const pos: Vec3 = normalizeVec3([
+      Math.cos(phi) * radial,
+      y,
+      Math.sin(phi) * radial,
+    ]);
+    const u1 = hashUnit(seed, 43);
+    const u2 = hashUnit(seed, 79);
+    stars.push({
+      key: seed,
+      pos,
+      shellScale: 1.18 + u1 * 0.56,
+      radius: 0.42 + u2 * 0.42,
+      luminosity: 0.12 + u1 * 0.26,
+      tint: DUST_TINTS[i % DUST_TINTS.length]!,
+    });
   }
-  return used >= label.length ? label : `${label.slice(0, used)}…`;
+  return stars;
 }
 
 /**

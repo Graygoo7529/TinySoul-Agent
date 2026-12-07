@@ -8,6 +8,9 @@ import {
 import { createPortal } from "react-dom";
 import {
   Check,
+  Clock,
+  FileText,
+  Library,
   ListFilter,
   MessagesSquare,
   RotateCcw,
@@ -206,12 +209,29 @@ export function MemoryNav({
 
   return (
     <aside className="chrome-sidebar flex h-full w-68 shrink-0 flex-col border-r border-line bg-bg-sidebar">
-      {/* Row 1: 40px datum-aligned 2-Tab header matching HomePage */}
+      {/* Row 1: 40px datum-aligned 2-Tab header matching HomePage & Workspace */}
       <div className="flex h-10 shrink-0 items-center justify-between gap-1.5 border-b border-line px-2.5">
         <Tabs<MemoryNavTab>
+          compact
           items={[
-            { value: "recent", label: t("memory.recent") },
-            { value: "library", label: t("memory.persistent") },
+            {
+              value: "recent",
+              label: (
+                <span className="inline-flex items-center gap-1">
+                  <Clock size={11.5} strokeWidth={1.7} />
+                  <span>{t("memory.recent")}</span>
+                </span>
+              ),
+            },
+            {
+              value: "library",
+              label: (
+                <span className="inline-flex items-center gap-1">
+                  <Library size={11.5} strokeWidth={1.7} />
+                  <span>{t("memory.persistent")}</span>
+                </span>
+              ),
+            },
           ]}
           value={navTab}
           onChange={(next) => useMemoryPage.getState().setNavTab(next)}
@@ -224,8 +244,7 @@ export function MemoryNav({
               days={days}
               selectedDay={activeDay}
               activeDay={inferredActiveDay}
-              settledDailyDays={recent.settledDailyDays}
-              pendingDailyDays={recent.pendingDailyDays}
+              extraRecordedDays={recent.settledDailyDays}
               activeLabel={(day) => t("memory.activeDate", { day })}
               archivedLabel={(day) => t("memory.archivedDate", { day })}
               fallbackActiveLabel={t("history.activeDay")}
@@ -260,32 +279,44 @@ export function MemoryNav({
                 {t("memory.recentTimelineSection")}
               </div>
 
-              {/* Pinned Today's Active Memory.md */}
+              {/* Pinned Today's Active Memory.md — named directly as YYYY-MM-DD without green dot */}
               <button
                 type="button"
                 data-memory-active-card
+                title={
+                  inferredActiveDay
+                    ? t("memory.activeDate", { day: inferredActiveDay })
+                    : "Memory.md"
+                }
                 onClick={() => {
                   useMemoryPage.getState().openActiveMemory(null);
                   if (stageMode === "starmap") {
                     useMemoryPage.getState().setStageMode("document");
                   }
                 }}
-                className={`relative flex w-full cursor-pointer items-center justify-between gap-2 rounded-md border px-2 py-1.5 text-left text-[12.5px] transition-colors focus-ring ${
+                className={`relative flex w-full cursor-pointer items-center justify-between gap-1.5 rounded-md border px-2 py-1.5 text-left text-[12.5px] transition-colors focus-ring ${
                   isTodayActiveSelected
                     ? "aurora-sheath-calm bg-bg-elev font-medium text-fg dark:bg-white/[0.045]"
                     : "border-transparent text-fg-muted hover:bg-hover hover:text-fg"
                 }`}
               >
-                <span className="flex min-w-0 items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-success shadow-[0_0_5px_rgba(34,197,94,0.55)]"
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <FileText
+                    size={12.5}
+                    strokeWidth={1.65}
+                    className={`shrink-0 ${
+                      isTodayActiveSelected ? "text-accent" : "text-fg-faint"
+                    }`}
                   />
-                  <span className="truncate">{t("memory.todayActive")}</span>
+                  <span className="truncate tabular-nums">
+                    {inferredActiveDay ?? "Memory.md"}
+                  </span>
                 </span>
-                <span className="shrink-0 font-mono text-[10.5px] text-fg-faint tabular-nums">
-                  {inferredActiveDay ? inferredActiveDay.slice(5) : "Memory.md"}
-                </span>
+                {inferredActiveDay !== null && (
+                  <span className="shrink-0 font-mono text-[10.5px] text-fg-faint">
+                    Memory.md
+                  </span>
+                )}
               </button>
 
               {/* Explicit archived Memory.md selection indicator when opened via calendar */}
@@ -302,16 +333,20 @@ export function MemoryNav({
                         useMemoryPage.getState().setStageMode("document");
                       }
                     }}
-                    className="aurora-sheath-calm relative flex w-full cursor-pointer items-center justify-between gap-2 rounded-md border bg-bg-elev px-2 py-1.5 text-left text-[12px] font-medium text-fg dark:bg-white/[0.045]"
+                    className="aurora-sheath-calm relative flex w-full cursor-pointer items-center justify-between gap-1.5 rounded-md border bg-bg-elev px-2 py-1.5 text-left text-[12.5px] font-medium text-fg dark:bg-white/[0.045]"
                   >
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-warning" />
-                      <span className="truncate font-mono text-[11.5px]">
-                        Memory.md
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <FileText
+                        size={12.5}
+                        strokeWidth={1.65}
+                        className="shrink-0 text-warning"
+                      />
+                      <span className="truncate tabular-nums">
+                        {activeDay}
                       </span>
                     </span>
-                    <span className="shrink-0 font-mono text-[10.5px] text-warning tabular-nums">
-                      {activeDay}
+                    <span className="shrink-0 font-mono text-[10.5px] text-warning">
+                      Memory.md
                     </span>
                   </button>
                 )}
@@ -336,23 +371,26 @@ export function MemoryNav({
                       }
                     }}
                     title={t("memory.archivedDate", { day: entry.day })}
-                    className={`relative flex w-full cursor-pointer items-center justify-between gap-2 rounded-md border px-2 py-1.5 text-left text-[12px] transition-colors focus-ring ${
+                    className={`relative flex w-full cursor-pointer items-center justify-between gap-1.5 rounded-md border px-2 py-1.5 text-left text-[12.5px] transition-colors focus-ring ${
                       selected
                         ? "aurora-sheath-calm bg-bg-elev font-medium text-fg dark:bg-white/[0.045]"
                         : "border-transparent text-fg-muted hover:bg-hover hover:text-fg"
                     }`}
                   >
-                    <span className="flex min-w-0 items-center gap-2">
-                      <span
-                        aria-hidden="true"
-                        className="h-1.5 w-1.5 shrink-0 rounded-full bg-warning/85"
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      <FileText
+                        size={12.5}
+                        strokeWidth={1.65}
+                        className={`shrink-0 ${
+                          selected ? "text-accent" : "text-fg-faint"
+                        }`}
                       />
-                      <span className="truncate font-mono text-[11.5px]">
+                      <span className="truncate tabular-nums">
                         {entry.day}
                       </span>
                     </span>
-                    <span className="shrink-0 text-[10.5px] text-fg-faint">
-                      {t("memory.unorganizedRecord")}
+                    <span className="shrink-0 font-mono text-[10.5px] text-fg-faint">
+                      Memory.md
                     </span>
                   </button>
                 );
@@ -605,18 +643,18 @@ function KindFilterPopoverButton({
             ref={triggerRef}
             type="button"
             aria-label={t("memory.filterKind")}
+            title={`${t("memory.filterKind")} · ${activeMeta.label}`}
             aria-haspopup="listbox"
             aria-expanded={open}
             data-kind-filter-trigger
             onClick={() => setOpen((prev) => !prev)}
-            className="inline-flex cursor-pointer items-center gap-1 pr-1 focus-ring"
+            className="inline-flex h-6 cursor-pointer items-center justify-center pr-0.5 focus-ring"
           >
             <ActiveIcon
-              size={11.5}
+              size={13}
               strokeWidth={1.7}
               className={activeMeta.iconClass}
             />
-            <span>{activeMeta.label}</span>
           </button>
           <button
             type="button"

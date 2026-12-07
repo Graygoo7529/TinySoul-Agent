@@ -13,7 +13,7 @@ import { t, useI18n, message } from "../../i18n";
  */
 
 import { useCallback, useEffect, type ReactElement } from "react";
-import { House, Search } from "lucide-react";
+import { GitCompareArrows, House, Layers, Search } from "lucide-react";
 
 import type { SearchPage } from "../../api/v2/types";
 import type { SearchRequestBody } from "../../api/v2/clients";
@@ -119,10 +119,35 @@ export function HomePage(): ReactElement {
         <aside className="chrome-sidebar flex h-full w-68 shrink-0 flex-col border-r border-line bg-bg-sidebar">
           <div className="flex h-10 shrink-0 items-center justify-between gap-1.5 border-b border-line px-2.5">
             <Tabs<"effective" | "actual" | "changes">
+              compact
               items={[
-                { value: "effective", label: t("home.effective") },
-                { value: "actual", label: t("home.actual") },
-                { value: "changes", label: t("home.changes") },
+                {
+                  value: "effective",
+                  label: (
+                    <span className="inline-flex items-center gap-1">
+                      <Layers size={11.5} strokeWidth={1.7} />
+                      <span>{t("home.effective")}</span>
+                    </span>
+                  ),
+                },
+                {
+                  value: "actual",
+                  label: (
+                    <span className="inline-flex items-center gap-1">
+                      <House size={11.5} strokeWidth={1.7} />
+                      <span>{t("home.actual")}</span>
+                    </span>
+                  ),
+                },
+                {
+                  value: "changes",
+                  label: (
+                    <span className="inline-flex items-center gap-1">
+                      <GitCompareArrows size={11.5} strokeWidth={1.7} />
+                      <span>{t("home.changes")}</span>
+                    </span>
+                  ),
+                },
               ]}
               value={panel === "changes" ? "changes" : view}
               onChange={(next) => {

@@ -4,23 +4,24 @@ import { t, useI18n, message, LocalizedText, type UiText } from "../../i18n";
  *
  * One explicit grant per submit: Home asks for kind=home with instructions
  * only — no target-day control (that belongs to Memory); Memory requires an
- * explicit source day. The suggested days come from the owner availability
- * projection (missing daily first, then any day that may be organized again);
- * `next_before` pages further back instead of treating the first page as the
- * whole archive. A day without a daily is a clue, never an authorization, and
- * a day that already has a daily stays selectable.
+ * explicit source day. Suggested days come from the owner availability
+ * projection (missing daily first, then recent days that may be organized
+ * again), while `CalendarPopover` pages arbitrarily far back across months.
  *
- * The Reflection shares the root queue: when other root work is active or
- * queued the dialog says so; acceptance opens the corresponding Chat card.
+ * Both modes share a unified three-tier geometry (spring-sliding mode switch,
+ * equal-height scope bar, and optional instructions) so switching Home ↔ Memory
+ * glides smoothly without layout jumps.
  */
 
 import { useEffect, useMemo, useState, type ReactElement } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import {
   AlertTriangle,
   BookMarked,
   CalendarClock,
   Check,
   House,
+  Layers,
   Loader2,
   Sparkles,
 } from "lucide-react";
@@ -34,6 +35,7 @@ import { Modal } from "../../components/ui/Modal";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { CalendarPopover } from "../../components/ui/CalendarPopover";
+import { SegmentedControl } from "../../components/ui/SegmentedControl";
 import { showRuntimeTurn } from "../chat/turnController";
 import { selectActiveDay, useConnectionStore } from "../../store/connectionStore";
 import { randomId } from "../../utils/randomId";
@@ -87,12 +89,12 @@ export function ReflectionDialog({
   onClose,
 }: ReflectionDialogProps): ReactElement {
   useI18n();
+  const reducedMotion = useReducedMotion();
   const [kind, setKind] = useState<"home" | "memory">(lockedKind ?? defaultKind);
   const [availability, setAvailability] = useState<ReflectionAvailability | null>(
     null,
   );
   const [loadError, setLoadError] = useState<UiText | null>(null);
-  const [earlierBusy, setEarlierBusy] = useState(false);
   const [targetDay, setTargetDay] = useState<string | null>(null);
   const [customDay, setCustomDay] = useState<string | null>(null);
   const [instructions, setInstructions] = useState(initialInstructions ?? "");
@@ -137,17 +139,16 @@ export function ReflectionDialog({
     [availability],
   );
 
-  const pendingSet = useMemo(
-    () => new Set(availability?.missing_daily_days ?? []),
-    [availability],
+  const topCandidates = useMemo<DayCandidate[]>(() => {
+    const missing = candidates.filter((c) => c.missingDaily);
+    const settled = candidates.filter((c) => !c.missingDaily);
+    return [...missing, ...settled].slice(0, 3);
+  }, [candidates]);
+
+  const recordedMemoryDays = useMemo(
+    () => new Set(candidates.map((c) => c.day)),
+    [candidates],
   );
-  const settledSet = useMemo(() => {
-    const set = new Set<string>();
-    for (const d of availability?.memory_days ?? []) {
-      if (!pendingSet.has(d)) set.add(d);
-    }
-    return set;
-  }, [availability, pendingSet]);
 
   // The default suggestion lands once availability arrives; the user may
   // always override it — it is never forced to the current execution day.
@@ -155,43 +156,6 @@ export function ReflectionDialog({
     if (kind !== "memory" || availability === null) return;
     setTargetDay((current) => current ?? suggestedTargetDay(candidates));
   }, [kind, availability, candidates]);
-
-  const loadEarlier = () => {
-    const clients = useConnectionStore.getState().clients;
-    const before = availability?.next_before ?? null;
-    if (clients === null || before === null || earlierBusy) return;
-    setEarlierBusy(true);
-    clients.reflection
-      .availability({ before })
-      .then((response) => {
-        setAvailability((current) =>
-          current === null
-            ? response.availability
-            : {
-                ...response.availability,
-                memory_days: [
-                  ...current.memory_days,
-                  ...response.availability.memory_days.filter(
-                    (day) => !current.memory_days.includes(day),
-                  ),
-                ],
-                missing_daily_days: [
-                  ...current.missing_daily_days,
-                  ...response.availability.missing_daily_days.filter(
-                    (day) => !current.missing_daily_days.includes(day),
-                  ),
-                ],
-                scanned_days:
-                  current.scanned_days + response.availability.scanned_days,
-              },
-        );
-        setEarlierBusy(false);
-      })
-      .catch((error: unknown) => {
-        setEarlierBusy(false);
-        setLoadError(error instanceof Error ? error.message : String(error));
-      });
-  };
 
   const effectiveTargetDay = customDay ?? targetDay;
 
@@ -254,90 +218,67 @@ export function ReflectionDialog({
 
   return (
     <Modal title={title} onClose={onClose} width="max-w-lg">
-      <div className="space-y-4">
-        {/* Dual-mode Luminous Segmented Cards */}
+      <div className="space-y-3.5">
+        {/* Tier 1: Compact spring-sliding dual-mode switcher */}
         {!lockedKind && (
-          <div
-            role="tablist"
-            aria-label={t("shell.organize")}
-            className="grid grid-cols-2 gap-2 rounded-xl border border-line bg-bg-sunken/75 p-1.5"
-          >
-            {(["home", "memory"] as const).map((value) => {
-              const active = kind === value;
-              const isHome = value === "home";
-              return (
-                <button
-                  key={value}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  disabled={busy}
-                  onClick={() => {
-                    setKind(value);
-                    setSubmitError(null);
-                  }}
-                  className={`relative flex cursor-pointer flex-col gap-1 rounded-lg border px-3 py-2 text-left transition-colors disabled:opacity-50 focus-ring ${
-                    active
-                      ? "aurora-sheath-calm bg-bg-elev text-fg shadow-2xs dark:bg-white/[0.055]"
-                      : "border-transparent text-fg-muted hover:bg-hover/70 hover:text-fg"
-                  }`}
-                >
-                  <div className="flex w-full items-center justify-between gap-1.5">
-                    <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold">
-                      {isHome ? (
-                        <House
-                          size={13.5}
-                          strokeWidth={1.7}
-                          className={active ? "text-domain-home" : "text-fg-faint"}
-                        />
-                      ) : (
-                        <BookMarked
-                          size={13.5}
-                          strokeWidth={1.7}
-                          className={active ? "text-accent" : "text-fg-faint"}
-                        />
-                      )}
-                      <span>
-                        {isHome
-                          ? t("resources.homeReflectionTitle")
-                          : t("resources.memoryReflectionTitle")}
-                      </span>
-                    </span>
-                    {availability !== null && (
-                      <Badge
-                        tone={
-                          isHome
-                            ? homePendingTotal > 0
-                              ? "purple"
-                              : "gray"
-                            : memoryPendingCount > 0
-                              ? "yellow"
-                              : "gray"
-                        }
-                      >
-                        {isHome
-                          ? homePendingTotal > 0
-                            ? t("resources.pendingChangesBadge", {
-                                count: homePendingTotal,
-                              })
-                            : t("resources.homeUpToDateBadge")
-                          : memoryPendingCount > 0
-                            ? t("resources.pendingDaysBadge", {
-                                count: memoryPendingCount,
-                              })
-                            : `${candidates.length}`}
+          <SegmentedControl<"home" | "memory">
+            fullWidth
+            layoutId="reflection-dialog-mode-pill"
+            ariaLabel={t("shell.organize")}
+            disabled={busy}
+            value={kind}
+            onChange={(next) => {
+              setKind(next);
+              setSubmitError(null);
+            }}
+            className="p-1"
+            items={[
+              {
+                value: "home",
+                label: (
+                  <span className="inline-flex items-center gap-1.5 py-0.5">
+                    <House
+                      size={13}
+                      strokeWidth={1.7}
+                      className={
+                        kind === "home" ? "text-domain-home" : "text-fg-faint"
+                      }
+                    />
+                    <span>{t("resources.homeReflectionTitle")}</span>
+                    {availability !== null && homePendingTotal > 0 && (
+                      <Badge tone="purple">
+                        {t("resources.pendingChangesBadge", {
+                          count: homePendingTotal,
+                        })}
                       </Badge>
                     )}
-                  </div>
-                  <span className="line-clamp-1 text-[11px] leading-4 text-fg-faint">
-                    {isHome
-                      ? t("resources.homeReflectionSubtitle")
-                      : t("resources.memoryReflectionSubtitle")}
                   </span>
-                </button>
-              );
-            })}
-          </div>
+                ),
+              },
+              {
+                value: "memory",
+                label: (
+                  <span className="inline-flex items-center gap-1.5 py-0.5">
+                    <BookMarked
+                      size={13}
+                      strokeWidth={1.7}
+                      className={
+                        kind === "memory" ? "text-accent" : "text-fg-faint"
+                      }
+                    />
+                    <span>{t("resources.memoryReflectionTitle")}</span>
+                    {availability !== null && memoryPendingCount > 0 && (
+                      <Badge tone="yellow">
+                        {t("resources.pendingDaysBadge", {
+                          count: memoryPendingCount,
+                        })}
+                      </Badge>
+                    )}
+                  </span>
+                ),
+              },
+            ]}
+          />
         )}
 
         {queueBusy && (
@@ -354,162 +295,152 @@ export function ReflectionDialog({
           </div>
         )}
 
-        {availability === null && loadError === null && (
-          <div className="flex items-center gap-2 rounded-xl border border-line/70 bg-bg-sunken/45 px-3.5 py-3 text-[12px] text-fg-faint">
-            <Loader2 size={13.5} className="animate-spin-slow text-accent" />
-            <span>{t("resources.loadingReflection")}</span>
-          </div>
-        )}
-
-        {/* Home Reflection status summary card */}
-        {kind === "home" && availability !== null && (
-          <div className="rounded-xl border border-line bg-bg-sunken/50 px-3.5 py-2.5 text-[12.5px] leading-5 text-fg-muted dark:bg-white/[0.025]">
-            {availability.home_change_count > 0 ||
-            availability.home_skill_memory_count > 0 ? (
-              <div className="space-y-1">
-                <p>
-                  {t("resources.pendingHomeReview", {
-                    count: availability.home_change_count,
-                  })}
-                </p>
-                {availability.home_skill_memory_count > 0 && (
-                  <p className="text-[12px] text-fg-faint">
-                    {t("resources.pendingSkills", {
-                      count: availability.home_skill_memory_count,
-                    })}
-                  </p>
-                )}
+        {/* Tier 2: Unified equal-height Scope Slot with smooth cross-dissolve */}
+        {loadError === null && (
+          <div className="flex min-h-[52px] items-center rounded-xl border border-line bg-bg-sunken/50 px-3 py-2 dark:bg-white/[0.025]">
+            {availability === null ? (
+              <div className="flex items-center gap-2 text-[12px] text-fg-faint">
+                <Loader2 size={13.5} className="animate-spin-slow text-accent" />
+                <span>{t("resources.loadingReflection")}</span>
               </div>
             ) : (
-              <p>{t("resources.noHomeChanges")}</p>
-            )}
-          </div>
-        )}
-
-        {/* Memory Reflection target-day capsules + Luminous CalendarPopover */}
-        {kind === "memory" && availability !== null && (
-          <section aria-label={t("resources.targetDay")} className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-[12px] font-semibold text-fg">
-                {t("resources.targetDay")}
-              </h3>
-              <CalendarPopover
-                variant="pill"
-                ariaLabel={t("resources.customDay")}
-                pillLabel={
-                  customDay !== null
-                    ? customDay
-                    : t("resources.calendar.pickOtherDay")
-                }
-                selectedDay={effectiveTargetDay}
-                activeDay={availability.checked_day || currentActiveDay}
-                settledDailyDays={settledSet}
-                pendingDailyDays={pendingSet}
-                allowAnyPastDay
-                nullForActive={false}
-                onChange={(picked) => {
-                  if (picked === null) return;
-                  if (candidates.some((c) => c.day === picked)) {
-                    setCustomDay(null);
-                    setTargetDay(picked);
-                  } else {
-                    setCustomDay(picked);
-                  }
-                }}
-              />
-            </div>
-
-            {candidates.length === 0 && customDay === null ? (
-              <p className="rounded-xl border border-dashed border-line bg-bg-sunken/40 px-3 py-2.5 text-[12px] text-fg-faint">
-                {t("resources.noSuggestedDay")}
-              </p>
-            ) : (
-              <div className="max-h-44 space-y-1 overflow-y-auto rounded-xl border border-line bg-bg-sunken/55 p-1.5">
-                {customDay !== null &&
-                  !candidates.some((c) => c.day === customDay) && (
-                    <label className="aurora-sheath-calm relative flex cursor-pointer items-center justify-between gap-2 rounded-lg border bg-bg-elev px-2.5 py-1.5 text-[12.5px] font-medium text-fg dark:bg-white/[0.05]">
-                      <span className="flex items-center gap-2">
-                        <input
-                          type="radio"
-                          name="reflection-target-day"
-                          className="sr-only"
-                          checked
-                          onChange={() => undefined}
-                        />
-                        <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-                        <span className="font-mono text-[11.5px]">
-                          {customDay}
-                        </span>
-                      </span>
-                      <Check size={12.5} className="shrink-0 text-accent" />
-                    </label>
-                  )}
-                {candidates.map((candidate) => {
-                  const selected =
-                    customDay === null && targetDay === candidate.day;
-                  return (
-                    <label
-                      key={candidate.day}
-                      className={`relative flex cursor-pointer items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 text-[12.5px] transition-colors ${
-                        selected
-                          ? "aurora-sheath-calm bg-bg-elev font-medium text-fg dark:bg-white/[0.05]"
-                          : "border-transparent text-fg-muted hover:bg-hover hover:text-fg"
-                      }`}
-                    >
-                      <span className="flex min-w-0 items-center gap-2">
-                        <input
-                          type="radio"
-                          name="reflection-target-day"
-                          className="sr-only"
-                          checked={selected}
-                          onChange={() => {
-                            setCustomDay(null);
-                            setTargetDay(candidate.day);
-                          }}
-                        />
-                        <span
-                          aria-hidden="true"
-                          className={`h-1.5 w-1.5 shrink-0 rounded-full ${
-                            candidate.missingDaily
-                              ? "bg-warning shadow-[0_0_5px_rgba(245,158,11,0.55)]"
-                              : "bg-accent/80"
-                          }`}
-                        />
-                        <span className="font-mono text-[11.5px]">
-                          {candidate.day}
-                        </span>
-                        {candidate.missingDaily ? (
-                          <Badge tone="yellow" title={t("resources.noDailyHint")}>
-                            {t("resources.noDaily")}
-                          </Badge>
-                        ) : (
-                          <span className="text-[11px] text-fg-faint">
-                            {t("resources.settledDailyBadge")}
-                          </span>
-                        )}
-                      </span>
-                      {selected && (
-                        <Check size={12.5} className="shrink-0 text-accent" />
-                      )}
-                    </label>
-                  );
-                })}
-              </div>
-            )}
-
-            {availability.next_before !== null && (
-              <Button
-                variant="ghost"
-                size="xs"
-                loading={earlierBusy}
-                onClick={loadEarlier}
+              <motion.div
+                key={kind}
+                initial={reducedMotion ? false : { opacity: 0, y: 2 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: reducedMotion ? 0 : 0.16, ease: "easeOut" }}
+                className="w-full"
               >
-                {t("resources.findEarlier", { day: availability.next_before })}
-              </Button>
+                {kind === "home" ? (
+                  <div className="flex items-center gap-2 text-[12.5px] leading-5 text-fg-muted">
+                    <Layers
+                      size={13.5}
+                      strokeWidth={1.65}
+                      className="shrink-0 text-domain-home/85"
+                    />
+                    <div className="min-w-0 flex-1">
+                      {availability.home_change_count > 0 ? (
+                        <span>
+                          {t("resources.pendingHomeReview", {
+                            count: availability.home_change_count,
+                          })}
+                          {availability.home_skill_memory_count > 0
+                            ? ` ${t("resources.pendingSkills", {
+                                count: availability.home_skill_memory_count,
+                              })}`
+                            : ""}
+                        </span>
+                      ) : availability.home_skill_memory_count > 0 ? (
+                        <span>
+                          {t("resources.pendingSkills", {
+                            count: availability.home_skill_memory_count,
+                          })}
+                        </span>
+                      ) : (
+                        <span>{t("resources.noHomeChanges")}</span>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    aria-label={t("resources.targetDay")}
+                    className="flex flex-wrap items-center justify-between gap-1.5"
+                  >
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {customDay !== null &&
+                        !topCandidates.some((c) => c.day === customDay) && (
+                          <label className="aurora-sheath-calm relative inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border bg-bg-elev px-2.5 text-[11.5px] font-medium text-fg dark:bg-white/[0.06]">
+                            <input
+                              type="radio"
+                              name="reflection-target-day"
+                              className="sr-only"
+                              checked
+                              onChange={() => undefined}
+                            />
+                            <span className="font-mono tabular-nums">
+                              {customDay}
+                            </span>
+                            <Check size={11.5} className="shrink-0 text-accent" />
+                          </label>
+                        )}
+                      {topCandidates.map((candidate) => {
+                        const selected =
+                          customDay === null && targetDay === candidate.day;
+                        return (
+                          <label
+                            key={candidate.day}
+                            title={
+                              candidate.missingDaily
+                                ? t("resources.noDailyHint")
+                                : candidate.day
+                            }
+                            className={`relative inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-[11.5px] transition-colors ${
+                              selected
+                                ? "aurora-sheath-calm bg-bg-elev font-medium text-fg dark:bg-white/[0.06]"
+                                : "border-line/75 bg-bg-elev/55 text-fg-muted hover:bg-hover hover:text-fg dark:bg-white/[0.02]"
+                            }`}
+                          >
+                            <input
+                              type="radio"
+                              name="reflection-target-day"
+                              className="sr-only"
+                              checked={selected}
+                              onChange={() => {
+                                setCustomDay(null);
+                                setTargetDay(candidate.day);
+                              }}
+                            />
+                            <span className="font-mono tabular-nums">
+                              {candidate.day}
+                            </span>
+                            {candidate.missingDaily && (
+                              <span className="text-[10.5px] text-warning/90">
+                                · {t("resources.noDaily")}
+                              </span>
+                            )}
+                            {selected && (
+                              <Check
+                                size={11.5}
+                                className="shrink-0 text-accent"
+                              />
+                            )}
+                          </label>
+                        );
+                      })}
+                      {topCandidates.length === 0 && customDay === null && (
+                        <span className="text-[12px] text-fg-faint">
+                          {t("resources.noSuggestedDay")}
+                        </span>
+                      )}
+                    </div>
+
+                    <CalendarPopover
+                      variant="pill"
+                      ariaLabel={t("resources.customDay")}
+                      pillLabel={t("resources.calendar.pickOtherDay")}
+                      selectedDay={effectiveTargetDay}
+                      activeDay={availability.checked_day || currentActiveDay}
+                      extraRecordedDays={recordedMemoryDays}
+                      allowAnyPastDay
+                      nullForActive={false}
+                      onChange={(picked) => {
+                        if (picked === null) return;
+                        if (topCandidates.some((c) => c.day === picked)) {
+                          setCustomDay(null);
+                          setTargetDay(picked);
+                        } else {
+                          setCustomDay(picked);
+                        }
+                      }}
+                    />
+                  </div>
+                )}
+              </motion.div>
             )}
-          </section>
+          </div>
         )}
 
+        {/* Tier 3: Optional instructions */}
         <section
           aria-label={t("resources.instructions")}
           className="space-y-1.5"
@@ -539,7 +470,7 @@ export function ReflectionDialog({
           </div>
         )}
 
-        <div className="flex items-center justify-end gap-2 pt-1">
+        <div className="flex items-center justify-end gap-2 pt-0.5">
           <Button variant="ghost" size="sm" onClick={onClose}>
             {t("runtime.cancel")}
           </Button>

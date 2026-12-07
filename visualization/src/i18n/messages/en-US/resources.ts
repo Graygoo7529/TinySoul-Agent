@@ -68,7 +68,6 @@ export const resourcesMessages = {
   "resources.stepsLabel": "Steps:",
   "resources.pendingHomeReview": "{count} runtime changes await Home reflection review.",
   "resources.pendingSkills": "{count} skill memories await reflection.",
-  "resources.findEarlier": "Find earlier dates (before {day})",
   "resources.findRelated": "Find documents related to {label}",
   "resources.notReference": "This text is not a resource reference.",
   "resources.relativeOrigin": "A relative reference needs the resource it was read from.",
@@ -106,17 +105,10 @@ export const resourcesMessages = {
   "resources.calendar.nextMonth": "Next month",
   "resources.calendar.monthLabel": "{year}-{month}",
   "resources.calendar.weekdays": "Mo,Tu,We,Th,Fr,Sa,Su",
-  "resources.calendar.legendActive": "Active",
-  "resources.calendar.legendRecorded": "Archived",
-  "resources.calendar.legendPendingDaily": "Pending daily",
-  "resources.calendar.legendSettledDaily": "Settled",
-  "resources.calendar.pickOtherDay": "Pick another date",
+  "resources.calendar.legendActive": "Active day",
+  "resources.calendar.pickOtherDay": "More dates",
   "resources.homeReflectionTitle": "Home Reflection",
-  "resources.homeReflectionSubtitle": "Review runtime overlay changes into baseline",
   "resources.memoryReflectionTitle": "Memory Reflection",
-  "resources.memoryReflectionSubtitle": "Distill a day's records into persistent memory",
   "resources.pendingChangesBadge": "{count} pending",
-  "resources.homeUpToDateBadge": "Up to date",
-  "resources.pendingDaysBadge": "{count} pending",
-  "resources.settledDailyBadge": "Daily settled"
+  "resources.pendingDaysBadge": "{count} pending"
 } as const;

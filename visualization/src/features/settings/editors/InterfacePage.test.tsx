@@ -122,6 +122,21 @@ it("projects UI vs prose typography, paragraph spacing, and the three composable
   expect(target.getAttribute("data-chrome-style")).toBe("aurora");
   expect(target.getAttribute("data-prose-font")).toBe("system");
   expect(target.classList.contains(REDUCED_MOTION_CLASS)).toBe(false);
+
+  // Orthogonal slot decoupling: a plain stage backdrop does not disable chrome starfield motion
+  applyUiPrefsToDocument(
+    {
+      ...UI_PREFS_DEFAULTS,
+      backdrop: "plain",
+      backdropMotion: "subtle",
+      chromeStyle: "starfield",
+      reducedMotion: false,
+    },
+    target,
+  );
+  expect(target.getAttribute("data-backdrop")).toBe("plain");
+  expect(target.getAttribute("data-chrome-style")).toBe("starfield");
+  expect(target.getAttribute("data-backdrop-motion")).toBe("subtle");
 });
 
 it("saves theme, harmony presets, three surface slots, motion, UI/document fonts and spacing on AppearancePage and scopes reset to appearance keys", async () => {
