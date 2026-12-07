@@ -1,15 +1,33 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$defs": {
-    "ChatBackdrop": {
+    "BackdropMotion": {
       "enum": [
-        "follow",
-        "aurora",
+        "off",
+        "subtle",
+        "vivid"
+      ],
+      "title": "BackdropMotion",
+      "type": "string"
+    },
+    "BackdropStyle": {
+      "enum": [
         "starfield",
+        "aurora",
         "blueprint",
         "plain"
       ],
-      "title": "ChatBackdrop",
+      "title": "BackdropStyle",
+      "type": "string"
+    },
+    "ChromeStyle": {
+      "enum": [
+        "starfield",
+        "aurora",
+        "blueprint",
+        "plain"
+      ],
+      "title": "ChromeStyle",
       "type": "string"
     },
     "ComponentStyle": {
@@ -50,8 +68,14 @@
         "component_style": {
           "$ref": "#/$defs/ComponentStyle"
         },
-        "chat_backdrop": {
-          "$ref": "#/$defs/ChatBackdrop"
+        "backdrop": {
+          "$ref": "#/$defs/BackdropStyle"
+        },
+        "backdrop_motion": {
+          "$ref": "#/$defs/BackdropMotion"
+        },
+        "chrome_style": {
+          "$ref": "#/$defs/ChromeStyle"
         },
         "font_sans": {
           "$ref": "#/$defs/SansFont"
@@ -90,7 +114,9 @@
         "locale",
         "theme",
         "component_style",
-        "chat_backdrop",
+        "backdrop",
+        "backdrop_motion",
+        "chrome_style",
         "font_sans",
         "font_prose",
         "font_mono",

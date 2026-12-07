@@ -36,6 +36,9 @@ test("shared interface edits persist to project TOML and assets use authenticate
   await page.getByRole("button", { name: t("connection.connect"), exact: true }).click();
   await expect(page.locator("html")).toHaveClass(/dark/);
   await expect(page.locator("html")).toHaveAttribute("data-ui-style", "luminous");
+  await expect(page.locator("html")).toHaveAttribute("data-backdrop", "starfield");
+  await expect(page.locator("html")).toHaveAttribute("data-backdrop-motion", "subtle");
+  await expect(page.locator("html")).toHaveAttribute("data-chrome-style", "starfield");
   await expect(page.locator("html")).toHaveAttribute("data-ui-font", "noto_serif");
   await expect(page.locator("html")).toHaveAttribute("data-prose-font", "noto_serif");
   await page.getByTitle(t("shell.settings"), { exact: true }).click();
@@ -43,9 +46,12 @@ test("shared interface edits persist to project TOML and assets use authenticate
   await expect(page.getByRole("button", { name: t("settings.theme.dark"), exact: true })).toBeEnabled();
   await page.locator('[data-style-option="etched"]').click();
   await expect(page.locator("html")).toHaveAttribute("data-ui-style", "etched");
-  await expect(page.locator("html")).toHaveAttribute("data-chat-backdrop", "blueprint");
-  await page.locator('[data-backdrop-option="starfield"]').click();
-  await expect(page.locator("html")).toHaveAttribute("data-chat-backdrop", "starfield");
+  await page.locator('[data-backdrop-option="blueprint"]').click();
+  await expect(page.locator("html")).toHaveAttribute("data-backdrop", "blueprint");
+  await page.locator('[data-motion-control]').getByRole("button", { name: t("settings.motion.vivid"), exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-backdrop-motion", "vivid");
+  await page.locator('[data-chrome-option="aurora"]').click();
+  await expect(page.locator("html")).toHaveAttribute("data-chrome-style", "aurora");
   await page.getByLabel(t("settings.interfaceFont"), { exact: true }).selectOption("serif");
   await page.getByLabel(t("settings.documentFont"), { exact: true }).selectOption("inter");
   await expect(page.locator("html")).toHaveAttribute("data-prose-font", "inter");
@@ -67,7 +73,9 @@ test("shared interface edits persist to project TOML and assets use authenticate
   expect(readFileSync(configPath, "utf-8")).toMatch(/font_prose\s*=\s*"inter"/);
   expect(readFileSync(configPath, "utf-8")).toMatch(/theme\s*=\s*"dark"/);
   expect(readFileSync(configPath, "utf-8")).toMatch(/component_style\s*=\s*"etched"/);
-  expect(readFileSync(configPath, "utf-8")).toMatch(/chat_backdrop\s*=\s*"starfield"/);
+  expect(readFileSync(configPath, "utf-8")).toMatch(/backdrop\s*=\s*"blueprint"/);
+  expect(readFileSync(configPath, "utf-8")).toMatch(/backdrop_motion\s*=\s*"vivid"/);
+  expect(readFileSync(configPath, "utf-8")).toMatch(/chrome_style\s*=\s*"aurora"/);
 
   await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();
   await expect.poll(() => readFileSync(configPath, "utf-8")).toMatch(/theme\s*=\s*"light"/);
@@ -120,7 +128,9 @@ test("shared interface edits persist to project TOML and assets use authenticate
     await expect(second.locator("html")).toHaveClass(/dark/);
     await expect(second.locator("html")).toHaveAttribute("lang", "en-US");
     await expect(second.locator("html")).toHaveAttribute("data-ui-style", "etched");
-    await expect(second.locator("html")).toHaveAttribute("data-chat-backdrop", "starfield");
+    await expect(second.locator("html")).toHaveAttribute("data-backdrop", "blueprint");
+    await expect(second.locator("html")).toHaveAttribute("data-backdrop-motion", "vivid");
+    await expect(second.locator("html")).toHaveAttribute("data-chrome-style", "aurora");
     await expect(second.locator("html")).toHaveAttribute("data-ui-font", "serif");
     await expect(second.locator("html")).toHaveAttribute("data-prose-font", "inter");
     await expect.poll(() => second.locator("html").evaluate((element) => (element as HTMLElement).style.getPropertyValue("--ui-font-size"))).toBe("16px");

@@ -12,7 +12,9 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from tinysoul.gateway.presentation import (
-    ChatBackdrop,
+    BackdropMotion,
+    BackdropStyle,
+    ChromeStyle,
     ComponentStyle,
     InterfaceDensity,
     InterfaceLocale,
@@ -36,7 +38,9 @@ class InterfaceSettingsResponse(ContractResponse):
     locale: InterfaceLocale
     theme: ThemeMode
     component_style: ComponentStyle
-    chat_backdrop: ChatBackdrop
+    backdrop: BackdropStyle
+    backdrop_motion: BackdropMotion
+    chrome_style: ChromeStyle
     font_sans: SansFont
     font_prose: ProseFont
     font_mono: MonoFont

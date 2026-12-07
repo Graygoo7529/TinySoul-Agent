@@ -310,7 +310,7 @@ export function Sidebar({
   return (
     <aside
       data-ws-drop-dir=""
-      className={`flex h-full w-68 shrink-0 flex-col border-r border-line bg-bg-sidebar transition-shadow ${
+      className={`chrome-sidebar flex h-full w-68 shrink-0 flex-col border-r border-line bg-bg-sidebar transition-shadow ${
         activeDropDir === "" ? "ring-2 ring-inset ring-accent/55" : ""
       }`}
     >

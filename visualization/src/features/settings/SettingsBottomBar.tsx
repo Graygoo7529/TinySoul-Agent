@@ -146,7 +146,7 @@ export function SettingsBottomBar() {
           })}
         </div>
       )}
-      <footer className="settings-footer flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 border-t border-line bg-bg-sidebar px-4 py-2">
+      <footer className="settings-footer chrome-bar flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 border-t border-line bg-bg-sidebar px-4 py-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-[12px] text-fg-muted">
           {draftCount > 0 ? (
             <button

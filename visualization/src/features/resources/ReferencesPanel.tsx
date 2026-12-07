@@ -170,7 +170,7 @@ export function ReferencesPanel(props: ReferencesPanelProps): ReactElement {
       }`}
       aria-label={t("resources.references")}
     >
-      <header className="flex items-center gap-2 border-b border-line bg-bg-sidebar/95 px-3 py-2.5">
+      <header className="chrome-header header-glint flex items-center gap-2 border-b border-line bg-bg-sidebar/95 px-3 py-2.5">
         <Link2 size={14} className="shrink-0 text-fg-faint" />
         <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{t("resources.references")}</h2>
         {graphAvailable && (

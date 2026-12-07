@@ -4,7 +4,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from pydantic_core import PydanticCustomError
 
 from tinysoul.gateway.presentation import (
-    ChatBackdrop,
+    BackdropMotion,
+    BackdropStyle,
+    ChromeStyle,
     ComponentStyle,
     InterfaceLocale,
     InterfaceDensity,
@@ -24,7 +26,9 @@ class InterfaceChangesRequest(BaseModel):
     locale: InterfaceLocale | None = None
     theme: ThemeMode | None = None
     component_style: ComponentStyle | None = None
-    chat_backdrop: ChatBackdrop | None = None
+    backdrop: BackdropStyle | None = None
+    backdrop_motion: BackdropMotion | None = None
+    chrome_style: ChromeStyle | None = None
     font_sans: SansFont | None = None
     font_prose: ProseFont | None = None
     font_mono: MonoFont | None = None
@@ -48,7 +52,9 @@ class InterfaceChangesRequest(BaseModel):
             locale=self.locale,
             theme=self.theme,
             component_style=self.component_style,
-            chat_backdrop=self.chat_backdrop,
+            backdrop=self.backdrop,
+            backdrop_motion=self.backdrop_motion,
+            chrome_style=self.chrome_style,
             font_sans=self.font_sans,
             font_prose=self.font_prose,
             font_mono=self.font_mono,

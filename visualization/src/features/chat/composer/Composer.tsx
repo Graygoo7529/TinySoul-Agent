@@ -68,11 +68,11 @@ export function Composer() {
     : t("chat.composer.sendHint");
 
   return (
-    <div className="border-t border-line bg-bg px-4 pt-3 pb-4">
+    <div className="relative z-[2] px-4 pt-1.5 pb-4">
       <div className="mx-auto max-w-3xl">
         <div className={`composer-box rounded-xl border transition-[border-color,box-shadow] ${
-          readOnly ? "composer-readonly border-line bg-bg opacity-60"
-            : "border-line-strong/85 bg-bg-elev shadow-card"
+          readOnly ? "composer-readonly border-line bg-bg/85 opacity-60"
+            : "border-line-strong/85 bg-bg-elev/90 shadow-card"
         }`}>
           <div className="flex items-start px-3.5 pt-3 pb-1">
             <span className="composer-prompt mr-2 leading-6 select-none" aria-hidden="true">›</span>

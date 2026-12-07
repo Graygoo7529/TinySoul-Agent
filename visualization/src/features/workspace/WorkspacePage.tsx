@@ -33,6 +33,7 @@ import type { WorkspaceManifest, SearchPage } from "../../api/v2/types";
 import type { SearchRequestBody } from "../../api/v2/clients";
 import { Button } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { StageBackdropFx } from "../../components/ui/StageBackdropFx";
 import { Tabs } from "../../components/ui/Tabs";
 import { useAppStore } from "../../store/appStore";
 import {
@@ -330,7 +331,7 @@ export function WorkspacePage(): ReactElement {
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      <header className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-line bg-bg-sidebar px-3.5 py-1.5">
+      <header className="chrome-header header-glint flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-line bg-bg-sidebar px-3.5 py-1.5">
         <Tabs
           items={[
             { value: "files", label: t("workspace.filesTab") },
@@ -437,70 +438,73 @@ export function WorkspacePage(): ReactElement {
           externalDropDir={externalDropDir}
         />
 
-        <div className="studio-stage flex min-w-0 flex-1 flex-col">
-          {manifestStatus === "error" && manifest === null ? (
-            <div className="flex flex-1 items-center justify-center p-6">
-              <EmptyState
-                title={t("workspace.manifestUnread")}
-                description={t("workspace.manifestUnavailable")}
-                action={
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => void loadManifest(true)}
-                  >
-                    <RotateCcw size={13} />
-                    {t("common.retry")}
-                  </Button>
-                }
+        <div className="studio-stage relative flex min-w-0 flex-1 flex-col overflow-hidden">
+          <StageBackdropFx />
+          <div className="relative z-[1] flex min-h-0 min-w-0 flex-1 flex-col">
+            {manifestStatus === "error" && manifest === null ? (
+              <div className="flex flex-1 items-center justify-center p-6">
+                <EmptyState
+                  title={t("workspace.manifestUnread")}
+                  description={t("workspace.manifestUnavailable")}
+                  action={
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void loadManifest(true)}
+                    >
+                      <RotateCcw size={13} />
+                      {t("common.retry")}
+                    </Button>
+                  }
+                />
+              </div>
+            ) : record !== null ? (
+              <FilePanel
+                viewDay={viewDay}
+                activeDay={activeDay}
+                record={record}
+                records={manifest?.records ?? []}
+                fragment={fragment}
+                mutations={mutations}
+                directoryStats={dirStats}
               />
-            </div>
-          ) : record !== null ? (
-            <FilePanel
-              viewDay={viewDay}
-              activeDay={activeDay}
-              record={record}
-              records={manifest?.records ?? []}
-              fragment={fragment}
-              mutations={mutations}
-              directoryStats={dirStats}
-            />
-          ) : ref !== null && manifestStatus === "ready" ? (
-            <div className="flex flex-1 items-center justify-center p-6">
-              <EmptyState
-                title={t("workspace.notInManifest")}
-                description={
-                  <>
-                    <span className="font-mono text-[11px]">{ref}</span>{" "}
-                    {t("workspace.notInIndex", { day: manifest?.day ?? "" })}
-                  </>
-                }
-                action={
-                  <Button variant="outline" size="sm" onClick={() => select(null)}>
-                    {t("workspace.backToTree")}
-                  </Button>
-                }
-              />
-            </div>
-          ) : manifestStatus === "loading" && manifest === null ? (
-            <div className="flex flex-1 items-center justify-center text-fg-faint">
-              <Loader2 size={18} className="animate-spin-slow" />
-            </div>
-          ) : (
-            <div className="flex flex-1 items-center justify-center p-6">
-              <EmptyState
-                icon={<FolderOpen size={26} />}
-                title={t("shell.workspace")}
-                description={
-                  isActive
-                    ? t("workspace.selectFile")
-                    : t("workspace.archiveReadOnly", {
-                        day: manifest?.day ?? viewDay ?? "",
-                      })
-                }
-              />
-            </div>
-          )}
+            ) : ref !== null && manifestStatus === "ready" ? (
+              <div className="flex flex-1 items-center justify-center p-6">
+                <EmptyState
+                  title={t("workspace.notInManifest")}
+                  description={
+                    <>
+                      <span className="font-mono text-[11px]">{ref}</span>{" "}
+                      {t("workspace.notInIndex", { day: manifest?.day ?? "" })}
+                    </>
+                  }
+                  action={
+                    <Button variant="outline" size="sm" onClick={() => select(null)}>
+                      {t("workspace.backToTree")}
+                    </Button>
+                  }
+                />
+              </div>
+            ) : manifestStatus === "loading" && manifest === null ? (
+              <div className="flex flex-1 items-center justify-center text-fg-faint">
+                <Loader2 size={18} className="animate-spin-slow" />
+              </div>
+            ) : (
+              <div className="flex flex-1 items-center justify-center p-6">
+                <EmptyState
+                  icon={<FolderOpen size={26} />}
+                  title={t("shell.workspace")}
+                  description={
+                    isActive
+                      ? t("workspace.selectFile")
+                      : t("workspace.archiveReadOnly", {
+                          day: manifest?.day ?? viewDay ?? "",
+                        })
+                  }
+                />
+              </div>
+            )}
+          </div>
         </div>
 
         {externalDropDir !== null && (

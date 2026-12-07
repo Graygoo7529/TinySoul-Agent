@@ -1,6 +1,8 @@
 /** Project-scoped presentation contracts; independent of Agent generation/day. */
 export type ComponentStyle = "etched" | "luminous" | "minimal";
-export type ChatBackdrop = "follow" | "aurora" | "starfield" | "blueprint" | "plain";
+export type BackdropStyle = "starfield" | "aurora" | "blueprint" | "plain";
+export type BackdropMotion = "off" | "subtle" | "vivid";
+export type ChromeStyle = "starfield" | "aurora" | "blueprint" | "plain";
 export type SansFont = "inter" | "system" | "noto_serif" | "serif";
 export type ProseFont = "inherit" | "noto_serif" | "inter" | "system" | "serif";
 export type MonoFont = "jetbrains" | "system" | "cascadia";
@@ -9,7 +11,9 @@ export interface InterfaceSettings {
   locale: "zh-CN" | "en-US";
   theme: "light" | "dark";
   component_style: ComponentStyle;
-  chat_backdrop: ChatBackdrop;
+  backdrop: BackdropStyle;
+  backdrop_motion: BackdropMotion;
+  chrome_style: ChromeStyle;
   font_sans: SansFont;
   font_prose: ProseFont;
   font_mono: MonoFont;

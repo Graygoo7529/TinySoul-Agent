@@ -54,6 +54,7 @@ import {
 import { openTurnProcess } from "../trace/entries";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Button } from "../../components/ui/Button";
+import { StageBackdropFx } from "../../components/ui/StageBackdropFx";
 import { conversationOrigin } from "../../components/markdown/origin";
 import { Composer } from "./composer/Composer";
 import { AgentRow, BudgetCard, InteractionRow, TurnFooter, UserBubble } from "./trail/ConversationRows";
@@ -73,8 +74,9 @@ export function ChatView() {
   const pendingQuestion = useTurnStore(selectPendingQuestion);
 
   return (
-    <div className="relative flex h-full min-h-0 flex-col">
-      <div className="min-h-0 flex-1">
+    <div className="chat-stage-shell relative flex h-full min-h-0 flex-col bg-bg">
+      <StageBackdropFx />
+      <div className="relative z-[1] min-h-0 flex-1">
         <ConversationView />
       </div>
       {!pendingQuestion && <Composer />}
@@ -533,7 +535,6 @@ function ConversationView() {
           data-active={running ? "true" : "false"}
           className="chat-stage-crest"
         />
-        <div aria-hidden="true" className="chat-backdrop-fx" />
         <div
           ref={scrollRef}
           onScroll={scroll.onScroll}
@@ -542,7 +543,7 @@ function ConversationView() {
           className={`chat-grid relative z-[1] min-h-0 flex-1 overflow-y-auto ${
             (snapshot?.question ?? pendingQuestion) !== null
               ? "scroll-pb-[min(76vh,40rem)]"
-              : ""
+              : "chat-scroll-fade"
           }`}
         >
           <div ref={contentRef} className="mx-auto max-w-3xl space-y-8 px-4 py-6">

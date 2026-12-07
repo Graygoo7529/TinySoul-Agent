@@ -20,6 +20,7 @@ import type { SearchRequestBody } from "../../api/v2/clients";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
+import { StageBackdropFx } from "../../components/ui/StageBackdropFx";
 import { Tabs } from "../../components/ui/Tabs";
 import { useAppStore } from "../../store/appStore";
 import { useConnectionStore } from "../../store/connectionStore";
@@ -113,7 +114,7 @@ export function HomePage(): ReactElement {
 
   return (
     <div className="relative flex h-full min-h-0 flex-col bg-bg">
-      <header className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-line bg-bg-sidebar px-3.5 py-1.5">
+      <header className="chrome-header header-glint flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-line bg-bg-sidebar px-3.5 py-1.5">
         <Tabs
           items={[
             { value: "effective", label: t("home.effective") },
@@ -157,33 +158,36 @@ export function HomePage(): ReactElement {
       <div className="flex min-h-0 flex-1">
         {panel === "changes" ? <HomeChanges epoch={epoch} /> : <HomeDirectory epoch={epoch} />}
 
-        <div className="studio-stage relative min-w-0 flex-1">
-          {ref === null && diffLink === null && (
-            <div className="flex h-full items-center justify-center p-6">
-              <EmptyState
-                icon={<House size={26} />}
-                title={t("shell.home")}
-                description={
-                  view === "effective"
-                    ? t("home.effectiveEmpty")
-                    : t("home.actualEmpty")
-                }
-                action={
-                  <Badge tone="purple">{view === "effective" ? t("home.effectiveView") : t("home.actualView")}</Badge>
-                }
-              />
-            </div>
-          )}
-          {ref !== null && (
-            <div className={diffLink === null ? "h-full" : "hidden"}>
-              <HomeContentView epoch={epoch} ref={ref} view={view} fragment={fragment} />
-            </div>
-          )}
-          {diffLink !== null && (
-            <div className="h-full">
-              <HomeDiffView epoch={epoch} ref={diffLink} />
-            </div>
-          )}
+        <div className="studio-stage relative min-w-0 flex-1 overflow-hidden">
+          <StageBackdropFx />
+          <div className="relative z-[1] h-full">
+            {ref === null && diffLink === null && (
+              <div className="flex h-full items-center justify-center p-6">
+                <EmptyState
+                  icon={<House size={26} />}
+                  title={t("shell.home")}
+                  description={
+                    view === "effective"
+                      ? t("home.effectiveEmpty")
+                      : t("home.actualEmpty")
+                  }
+                  action={
+                    <Badge tone="purple">{view === "effective" ? t("home.effectiveView") : t("home.actualView")}</Badge>
+                  }
+                />
+              </div>
+            )}
+            {ref !== null && (
+              <div className={diffLink === null ? "h-full" : "hidden"}>
+                <HomeContentView epoch={epoch} ref={ref} view={view} fragment={fragment} />
+              </div>
+            )}
+            {diffLink !== null && (
+              <div className="h-full">
+                <HomeDiffView epoch={epoch} ref={diffLink} />
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

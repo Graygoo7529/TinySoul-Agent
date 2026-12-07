@@ -37,7 +37,7 @@ export function StatusBar() {
         : t("shell.turnActive");
 
   return (
-    <footer className="flex h-7 shrink-0 items-center gap-2.5 overflow-hidden border-t border-line bg-bg-sidebar px-3 text-[11px] text-fg-muted tabular-nums whitespace-nowrap">
+    <footer className="chrome-bar flex h-7 shrink-0 items-center gap-2.5 overflow-hidden border-t border-line bg-bg-sidebar px-3 text-[11px] text-fg-muted tabular-nums whitespace-nowrap">
       <span className="flex shrink-0 items-center gap-1.5">
         <span
           className={`h-1.5 w-1.5 rounded-full ${

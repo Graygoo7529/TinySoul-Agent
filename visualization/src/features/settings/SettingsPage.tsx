@@ -5,6 +5,7 @@ import { Loader2, RefreshCw, Settings2, Unplug } from "lucide-react";
 
 import { Button, IconButton } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { StageBackdropFx } from "../../components/ui/StageBackdropFx";
 import { disconnect } from "../../app/connection";
 import { clearStoredBrowserTarget } from "../../app/discovery";
 import { useConnectionStore } from "../../store/connectionStore";
@@ -120,14 +121,17 @@ export function SettingsPage() {
       <SettingsNav />
       <div className="contents">
         <SettingsHeader connected={connected} />
-        <div className="settings-content studio-stage min-h-0 min-w-0 overflow-y-auto">
-          {!connected && !presentationPage ? (
-            <ConnectNotice />
-          ) : (
-            <div key={page} className="settings-page-in">
-              <PageContent pageId={page} />
-            </div>
-          )}
+        <div className="settings-content studio-stage relative min-h-0 min-w-0 overflow-hidden">
+          <StageBackdropFx />
+          <div className="relative z-[1] h-full overflow-y-auto">
+            {!connected && !presentationPage ? (
+              <ConnectNotice />
+            ) : (
+              <div key={page} className="settings-page-in min-h-full">
+                <PageContent pageId={page} />
+              </div>
+            )}
+          </div>
         </div>
         {connected && !presentationPage && <SettingsBottomBar />}
       </div>
@@ -200,7 +204,7 @@ function SettingsHeader({ connected }: { connected: boolean }) {
   const blocker = useConfigDraftStore((state) => activationBlocker(state));
 
   return (
-    <header className="settings-header header-glint flex min-h-14 min-w-0 items-center gap-3 border-b border-line bg-bg-sidebar px-5 py-2">
+    <header className="settings-header chrome-header header-glint flex min-h-14 min-w-0 items-center gap-3 border-b border-line bg-bg-sidebar px-5 py-2">
       <div className="settings-header-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-hover text-fg-muted">
         <Settings2 size={17} />
       </div>

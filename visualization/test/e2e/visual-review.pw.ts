@@ -24,7 +24,16 @@ test.beforeEach(async ({ request }) => {
   const { address, token } = backendConnection();
   const response = await request.patch(`http://${address}/v2/presentation/configs/interface`, {
     headers: { Authorization: `Bearer ${token}` },
-    data: { changes: { locale: "zh-CN", theme: "light", component_style: "etched", chat_backdrop: "follow" } },
+    data: {
+      changes: {
+        locale: "zh-CN",
+        theme: "light",
+        component_style: "etched",
+        backdrop: "starfield",
+        backdrop_motion: "subtle",
+        chrome_style: "starfield",
+      },
+    },
   });
   expect(response.ok()).toBe(true);
 });
@@ -156,40 +165,44 @@ test("representative page visual review", async ({ page }) => {
   await page.getByTitle(t("shell.pinTopBar"), { exact: true }).click();
   await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();
 
-  // Review Luminous and Minimal component styles + switchable Chat Backdrops across Light and Dark.
+  // Review Luminous/Etched/Minimal + composable Stage Backdrop & Chrome across Light and Dark.
   const { address, token } = backendConnection();
   const setStyle = async (
     component_style: "etched" | "luminous" | "minimal",
     theme: "light" | "dark",
-    chat_backdrop: "follow" | "aurora" | "starfield" | "blueprint" | "plain" = "follow",
+    backdrop: "starfield" | "aurora" | "blueprint" | "plain" = "starfield",
+    chrome_style: "starfield" | "aurora" | "blueprint" | "plain" = "starfield",
+    backdrop_motion: "off" | "subtle" | "vivid" = "subtle",
   ) => {
     const res = await page.request.patch(`http://${address}/v2/presentation/configs/interface`, {
       headers: { Authorization: `Bearer ${token}` },
-      data: { changes: { component_style, theme, chat_backdrop } },
+      data: { changes: { component_style, theme, backdrop, chrome_style, backdrop_motion } },
     });
     expect(res.ok()).toBe(true);
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-ui-style", component_style);
+    await expect(page.locator("html")).toHaveAttribute("data-backdrop", backdrop);
+    await expect(page.locator("html")).toHaveAttribute("data-chrome-style", chrome_style);
     await expect(page.locator(".answer-card")).toHaveCount(2, { timeout: BACKEND_WAIT });
   };
-  await setStyle("luminous", "light");
+  await setStyle("luminous", "light", "aurora", "aurora");
   await shot(page, "06b-chat-luminous-light", finalAnswer);
-  await setStyle("luminous", "dark");
+  await setStyle("luminous", "dark", "aurora", "aurora");
   await shot(page, "06c-chat-luminous-dark", finalAnswer);
-  // Capture Deep-Space Starfield (`starfield`) + hovered `.ref-chip-link` capsule in dark & light!
-  await setStyle("luminous", "dark", "starfield");
-  await expect(page.locator("html")).toHaveAttribute("data-chat-backdrop", "starfield");
+  // Capture default Stellar Glass (`luminous` + `starfield` stage + `starfield` chrome) + full-bleed composer + hovered `.ref-chip-link`!
+  await setStyle("luminous", "dark", "starfield", "starfield", "subtle");
   const chatRefChip = firstAnswer.locator("code.ref-chip-link").first();
   await expect(chatRefChip).toBeVisible();
   await chatRefChip.hover();
   await shot(page, "06i-chat-starfield-dark", finalAnswer, false);
   await page.mouse.move(10, 200);
-  await setStyle("luminous", "light", "starfield");
+  await setStyle("luminous", "light", "starfield", "starfield", "subtle");
   await shot(page, "06j-chat-starfield-light", finalAnswer);
-  await setStyle("luminous", "dark", "blueprint");
-  await shot(page, "06k-chat-luminous-blueprint-dark", finalAnswer);
-  await setStyle("luminous", "dark", "follow");
-  // Capture NavRail bottom-left Host & Connection frosted popover in default dark+luminous mode.
+  // Capture Cyber Blueprint (`etched` + `blueprint` stage + `blueprint` chrome + `vivid` scan wave)!
+  await setStyle("etched", "dark", "blueprint", "blueprint", "vivid");
+  await shot(page, "06k-chat-cyber-blueprint-dark", finalAnswer);
+  await setStyle("luminous", "dark", "starfield", "starfield", "subtle");
+  // Capture NavRail bottom-left Host & Connection frosted popover in default dark Stellar Glass mode.
   await page.getByTitle(t("shell.hostAndConnection"), { exact: true }).click();
   await shot(
     page,
@@ -198,11 +211,11 @@ test("representative page visual review", async ({ page }) => {
     false,
   );
   await page.keyboard.press("Escape");
-  await setStyle("minimal", "light");
+  await setStyle("minimal", "light", "plain", "plain", "off");
   await shot(page, "06d-chat-minimal-light", finalAnswer);
-  await setStyle("minimal", "dark");
+  await setStyle("minimal", "dark", "plain", "plain", "off");
   await shot(page, "06e-chat-minimal-dark", finalAnswer);
-  await setStyle("etched", "light");
+  await setStyle("luminous", "light", "starfield", "starfield", "subtle");
 
   // Organize today's Session so both SessionOrganizeView and SessionMap v2 are visually verified.
   await composer.fill(organizeText);
@@ -287,6 +300,8 @@ test("representative page visual review", async ({ page }) => {
   await page.locator('[data-style-option="luminous"]').scrollIntoViewIfNeeded();
   await page.getByRole("button", { name: t("settings.theme.dark"), exact: true }).click();
   await shot(page, "10a2-settings-appearance-dark", page.locator('[data-style-option="luminous"]'));
+  await page.locator('[data-chrome-option="starfield"]').scrollIntoViewIfNeeded();
+  await shot(page, "10a2b-settings-appearance-chrome-dark", page.locator('[data-chrome-option="starfield"]'));
   await page.getByText(t("settings.prosePreviewTitle"), { exact: true }).scrollIntoViewIfNeeded();
   await shot(page, "10a4-settings-appearance-prose-preview-dark", page.getByText(t("settings.prosePreviewTitle"), { exact: true }));
   await page.locator('[data-style-option="luminous"]').scrollIntoViewIfNeeded();
@@ -695,8 +710,30 @@ test("representative page visual review", async ({ page }) => {
   await shot(page, "17g-workspace-editor-slash-light", slashMenu, false);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: t("common.discard"), exact: true }).click();
+  // Capture Workspace in Dark Cyber Blueprint (`blueprint` stage + `blueprint` sidebar & header chrome)
+  await page.request.patch(`http://${address}/v2/presentation/configs/interface`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: { changes: { theme: "dark", component_style: "etched", backdrop: "blueprint", chrome_style: "blueprint", backdrop_motion: "vivid" } },
+  });
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-chrome-style", "blueprint");
+  await page.getByTitle(t("shell.workspace"), { exact: true }).click();
+  const blueprintCodeEntry = page.getByText("code-preview.md", { exact: true }).first();
+  await expect(blueprintCodeEntry).toBeVisible({ timeout: BACKEND_WAIT });
+  await blueprintCodeEntry.click();
+  await expect(page.locator(".md-code-wrap").first()).toBeVisible({ timeout: BACKEND_WAIT });
+  await shot(page, "17h-workspace-cyber-blueprint-dark", page.locator(".md-code-wrap").first());
+  // Restore default Starfield stage & chrome, capture Dark Runtime stage + header, then return to Light for remaining shots
+  await page.request.patch(`http://${address}/v2/presentation/configs/interface`, {
+    headers: { Authorization: `Bearer ${token}` },
+    data: { changes: { theme: "dark", component_style: "luminous", backdrop: "starfield", chrome_style: "starfield", backdrop_motion: "subtle" } },
+  });
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-chrome-style", "starfield");
 
   await page.getByTitle(t("shell.runtime"), { exact: true }).click();
+  await shot(page, "18b-runtime-execution-dark", page.getByRole("button", { name: t("runtime.execution"), exact: true }));
+  await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();
   await shot(page, "18-runtime-execution-light", page.getByRole("button", { name: t("runtime.execution"), exact: true }));
   await page.getByRole("button", { name: t("runtime.jobs"), exact: true }).click();
   await shot(page, "19-runtime-jobs-light", page.getByRole("button", { name: t("runtime.jobs"), exact: true }));

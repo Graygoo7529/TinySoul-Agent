@@ -20,6 +20,7 @@ import type { DayEntry, SearchPage } from "../../api/v2/types";
 import type { SearchRequestBody } from "../../api/v2/clients";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Button } from "../../components/ui/Button";
+import { StageBackdropFx } from "../../components/ui/StageBackdropFx";
 import { Tabs } from "../../components/ui/Tabs";
 import { useAppStore } from "../../store/appStore";
 import { useConnectionStore } from "../../store/connectionStore";
@@ -127,7 +128,7 @@ export function MemoryPage(): ReactElement {
 
   return (
     <div className="relative flex h-full min-h-0 flex-col bg-bg">
-      <header className="flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-line bg-bg-sidebar px-3.5 py-1.5">
+      <header className="chrome-header header-glint flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-line bg-bg-sidebar px-3.5 py-1.5">
         <Tabs<MemorySection>
           items={[
             { value: "active", label: t("memory.active") },
@@ -171,20 +172,23 @@ export function MemoryPage(): ReactElement {
           onOrganize={() => setOrganizeOpen(true)}
         />
 
-        <div className="studio-stage relative min-w-0 flex-1">
-          {section === "active" ? (
-            <ActiveMemoryView epoch={epoch} />
-          ) : ref !== null ? (
-            <MemoryDocumentView epoch={epoch} ref={ref} fragment={fragment} />
-          ) : (
-            <div className="flex h-full items-center justify-center p-6">
-              <EmptyState
-                icon={<Brain size={26} />}
-                title={t("memory.persistent")}
-                description={t("memory.libraryHint")}
-              />
-            </div>
-          )}
+        <div className="studio-stage relative min-w-0 flex-1 overflow-hidden">
+          <StageBackdropFx />
+          <div className="relative z-[1] h-full">
+            {section === "active" ? (
+              <ActiveMemoryView epoch={epoch} />
+            ) : ref !== null ? (
+              <MemoryDocumentView epoch={epoch} ref={ref} fragment={fragment} />
+            ) : (
+              <div className="flex h-full items-center justify-center p-6">
+                <EmptyState
+                  icon={<Brain size={26} />}
+                  title={t("memory.persistent")}
+                  description={t("memory.libraryHint")}
+                />
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

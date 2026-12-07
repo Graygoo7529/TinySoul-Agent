@@ -55,10 +55,12 @@ async function click(text: string) {
   await act(async () => button!.click());
 }
 
-it("projects UI vs prose typography, paragraph spacing, component style, chat backdrop and motion into the document", () => {
+it("projects UI vs prose typography, paragraph spacing, and the three composable surface slots into the document", () => {
   expect(UI_PREFS_DEFAULTS.theme).toBe("dark");
   expect(UI_PREFS_DEFAULTS.componentStyle).toBe("luminous");
-  expect(UI_PREFS_DEFAULTS.chatBackdrop).toBe("follow");
+  expect(UI_PREFS_DEFAULTS.backdrop).toBe("starfield");
+  expect(UI_PREFS_DEFAULTS.backdropMotion).toBe("subtle");
+  expect(UI_PREFS_DEFAULTS.chromeStyle).toBe("starfield");
   expect(UI_PREFS_DEFAULTS.fontSans).toBe("noto_serif");
   expect(UI_PREFS_DEFAULTS.fontProse).toBe("noto_serif");
   expect(UI_PREFS_DEFAULTS.fontSize).toBe(15);
@@ -69,7 +71,9 @@ it("projects UI vs prose typography, paragraph spacing, component style, chat ba
     {
       ...UI_PREFS_DEFAULTS,
       componentStyle: "etched",
-      chatBackdrop: "follow",
+      backdrop: "blueprint",
+      backdropMotion: "vivid",
+      chromeStyle: "blueprint",
       fontSans: "inter",
       fontProse: "noto_serif",
       fontSize: 16,
@@ -89,8 +93,10 @@ it("projects UI vs prose typography, paragraph spacing, component style, chat ba
   expect(target.style.getPropertyValue("--prose-paragraph-gap")).toBe("0.9em");
   expect(target.style.getPropertyValue("--ui-density")).toBe("0.85");
   expect(target.getAttribute("data-ui-style")).toBe("etched");
-  expect(target.getAttribute("data-chat-backdrop")).toBe("blueprint");
-  expect(target.getAttribute("data-chat-backdrop-pref")).toBe("follow");
+  expect(target.getAttribute("data-backdrop")).toBe("blueprint");
+  // reducedMotion forces effective backdrop-motion to "off"
+  expect(target.getAttribute("data-backdrop-motion")).toBe("off");
+  expect(target.getAttribute("data-chrome-style")).toBe("blueprint");
   expect(target.getAttribute("data-ui-font")).toBe("inter");
   expect(target.getAttribute("data-prose-font")).toBe("noto_serif");
   expect(target.classList.contains(REDUCED_MOTION_CLASS)).toBe(true);
@@ -99,7 +105,9 @@ it("projects UI vs prose typography, paragraph spacing, component style, chat ba
     {
       ...UI_PREFS_DEFAULTS,
       componentStyle: "minimal",
-      chatBackdrop: "starfield",
+      backdrop: "starfield",
+      backdropMotion: "vivid",
+      chromeStyle: "aurora",
       fontSans: "system",
       fontProse: "inherit",
       fontMono: "cascadia",
@@ -109,25 +117,46 @@ it("projects UI vs prose typography, paragraph spacing, component style, chat ba
   expect(target.style.getPropertyValue("--font-prose")).toBe(target.style.getPropertyValue("--font-sans"));
   expect(target.style.getPropertyValue("--font-mono")).toContain("Cascadia Code");
   expect(target.getAttribute("data-ui-style")).toBe("minimal");
-  expect(target.getAttribute("data-chat-backdrop")).toBe("starfield");
-  expect(target.getAttribute("data-chat-backdrop-pref")).toBe("starfield");
+  expect(target.getAttribute("data-backdrop")).toBe("starfield");
+  expect(target.getAttribute("data-backdrop-motion")).toBe("vivid");
+  expect(target.getAttribute("data-chrome-style")).toBe("aurora");
   expect(target.getAttribute("data-prose-font")).toBe("system");
   expect(target.classList.contains(REDUCED_MOTION_CLASS)).toBe(false);
 });
 
-it("saves theme, component style, chat backdrop, UI/document fonts and spacing on AppearancePage and scopes reset to appearance keys", async () => {
+it("saves theme, harmony presets, three surface slots, motion, UI/document fonts and spacing on AppearancePage and scopes reset to appearance keys", async () => {
   config.values = { ...config.defaults, locale: "en-US", density: "compact" };
   await act(async () => root.render(<AppearancePage />));
+  // Ensure clean naming (no "(default)" / "（默认）" clutter in preset or slot labels)
+  expect(container.textContent).not.toContain("(default)");
+  expect(container.textContent).not.toContain("默认）");
+
   await click(t("settings.theme.light", undefined, "en-US"));
   expect(config.values.theme).toBe("light");
-  const etchedRadio = container.querySelector('[data-style-option="etched"]') as HTMLButtonElement | null;
-  expect(etchedRadio).not.toBeNull();
-  await act(async () => etchedRadio!.click());
+
+  // One-click harmony preset populates all three slots + motion
+  const cyberPreset = container.querySelector('[data-harmony-preset="cyber"]') as HTMLButtonElement | null;
+  expect(cyberPreset).not.toBeNull();
+  await act(async () => cyberPreset!.click());
   expect(config.values.component_style).toBe("etched");
-  const starfieldRadio = container.querySelector('[data-backdrop-option="starfield"]') as HTMLButtonElement | null;
-  expect(starfieldRadio).not.toBeNull();
-  await act(async () => starfieldRadio!.click());
-  expect(config.values.chat_backdrop).toBe("starfield");
+  expect(config.values.backdrop).toBe("blueprint");
+  expect(config.values.backdrop_motion).toBe("subtle");
+  expect(config.values.chrome_style).toBe("blueprint");
+
+  // Orthogonal individual slot overrides
+  const auroraBackdrop = container.querySelector('[data-backdrop-option="aurora"]') as HTMLButtonElement | null;
+  expect(auroraBackdrop).not.toBeNull();
+  await act(async () => auroraBackdrop!.click());
+  expect(config.values.backdrop).toBe("aurora");
+  expect(config.values.chrome_style).toBe("blueprint");
+
+  const starMistChrome = container.querySelector('[data-chrome-option="starfield"]') as HTMLButtonElement | null;
+  expect(starMistChrome).not.toBeNull();
+  await act(async () => starMistChrome!.click());
+  expect(config.values.chrome_style).toBe("starfield");
+
+  await click(t("settings.motion.vivid", undefined, "en-US"));
+  expect(config.values.backdrop_motion).toBe("vivid");
 
   const uiFontSelect = container.querySelector<HTMLSelectElement>(
     `select[aria-label="${t("settings.interfaceFont", undefined, "en-US")}"]`,
@@ -162,11 +191,13 @@ it("saves theme, component style, chat backdrop, UI/document fonts and spacing o
   });
   expect(config.values.code_font_size).toBe(15);
 
-  // Scoped appearance reset restores theme/style/backdrop/fonts/codeFontSize while preserving interface locale & density.
+  // Scoped appearance reset restores theme/style/backdrop/motion/chrome/fonts/codeFontSize while preserving interface locale & density.
   await click(t("settings.resetAppearanceDefaults", undefined, "en-US"));
   expect(config.values.theme).toBe(config.defaults.theme);
   expect(config.values.component_style).toBe(config.defaults.component_style);
-  expect(config.values.chat_backdrop).toBe(config.defaults.chat_backdrop);
+  expect(config.values.backdrop).toBe(config.defaults.backdrop);
+  expect(config.values.backdrop_motion).toBe(config.defaults.backdrop_motion);
+  expect(config.values.chrome_style).toBe(config.defaults.chrome_style);
   expect(config.values.font_sans).toBe(config.defaults.font_sans);
   expect(config.values.font_prose).toBe(config.defaults.font_prose);
   expect(config.values.code_font_size).toBe(13);

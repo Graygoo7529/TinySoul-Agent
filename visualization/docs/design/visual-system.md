@@ -75,14 +75,21 @@ Context 窗口条、已用构成细条与段预算行由前端 `segmentPresentat
 - 圆角递进：按钮/徽章 6px（rounded-md）→ 输入/折叠块/行 8px（rounded-lg）→ 卡片/弹窗 12px（rounded-xl）→ 聊天气泡 16px（rounded-2xl，用户去右上、Agent 去左上）。
 - 卡片内边距 16px；步骤栈/列表间距 4–6px。
 
-## 组件风格与对话画布体系（Component Style & Chat Backdrop）
+## 模块化三大表面插槽体系（Composable Surface Slots）
 
-项目共享界面设置（`PresentationService` → `presentation/configs/interface.toml`）通过 `component_style` 提供三套自洽的表面语言（`<html data-ui-style="etched | luminous | minimal">`），并通过 `chat_backdrop` 独立或跟随控制主对话画布（`<html data-chat-backdrop="aurora | starfield | blueprint | plain">`，默认 `follow` 自动映射）：
+项目共享界面设置（`PresentationService` → `presentation/configs/interface.toml`）将界面外观拆分为正交、可自由组装的三大物理表面插槽，分别映射至根节点属性 `<html data-ui-style>`、`<html data-backdrop>` + `<html data-backdrop-motion>` 与 `<html data-chrome-style>`：
 
-- **`luminous` · 温润光泽（默认风格）**：磨砂高光气泡；强化镜面顶缘高光（Specular Rim）与漫反射阴影；流式阶段直接在 `14px` 悬浮卡面上显现正文，配顶部流动极光细带与靛蓝光束光标，结算时柔光收拢定格为带 1px 静态极光金线顶脊的通透文档卡（极光凝结）；跟随态默认搭配 `aurora` 极光微光画布。
-- **`etched` · 科技蚀刻**：微晶描边气泡；流式阶段为暗色石墨终端机窗 + 青色准星角标 + 荧光绿块状光标 + 扫描刷新带，结算时蚀刻头自上而下擦除，凝结为 `6px` 圆角的微内凹铭牌（四角荧光绿 L 准星 + 柔和内框线）；跟随态默认搭配 `blueprint` 双层蓝图坐标网格画布。
-- **`minimal` · 极简阅读**：低饱和素雅气泡，移除多层阴影与光晕；回答区域采用无外框正文流，仅以左侧 `2px` 渐隐导引细线承托，流式阶段以 `1.5px` 主题色细竖线光标直接落墨，代码块与表格保留清爽 `1px` 线框（纸面落墨）；跟随态默认搭配 `plain` 纯净无纹画布。
-- **可切换对话画布（`chat_backdrop`）**：除跟随风格外，用户可自由组合任意组件风格与 `aurora`（天顶极光柔晕 + 细微星尘）、`starfield`（深空星云暗带 + 互质非周期多星等矢量微星与四角星芒 + 天顶慢速呼吸亮星，浅色自动切换暖纸晴昼星图）、`blueprint`（24px/120px 坐标网格 + 冷青顶晕）或 `plain`（纯净真黑/暖纸）；对话画布视口顶端常驻 `1px` 晶面边线 `.chat-stage-crest`，运行态下保持纤薄并以 `7.5s` 超慢速流光漫流呼应下方运行卡片。
+- **插槽 ① · 对话卡片与气泡（`component_style`）**：
+  - **`luminous` · 温润光泽（默认）**：磨砂高光气泡；强化镜面顶缘高光（Specular Rim）与漫反射阴影；流式阶段直接在 `14px` 悬浮卡面上显现正文，配顶部流动极光细带与靛蓝光束光标，结算时柔光收拢定格为带 1px 静态极光金线顶脊的通透文档卡（极光凝结）。
+  - **`etched` · 科技蚀刻**：微晶描边气泡；流式阶段为暗色石墨终端机窗 + 青色准星角标 + 荧光绿块状光标 + 扫描刷新带，结算时蚀刻头自上而下擦除，凝结为 `6px` 圆角的微内凹铭牌（四角荧光绿 L 准星 + 柔和内框线）。
+  - **`minimal` · 极简阅读**：低饱和素雅气泡，移除多层阴影与光晕；回答区域采用无外框正文流，仅以左侧 `2px` 渐隐导引细线承托，流式阶段以 `1.5px` 主题色细竖线光标直接落墨，代码块与表格保留清爽 `1px` 线框（纸面落墨）。
+- **插槽 ② · 全站舞台画布（`backdrop`）与画布动感（`backdrop_motion`）**：
+  - 统一驱动全高对话舞台 `.chat-stage-shell`（消除底部横断分割条，让居中毛玻璃 `.composer-box` 悬浮于连续完整的星辰/极光/网格画布之上，滚动区底缘经 `.chat-scroll-fade` 柔和消融）以及 Workspace、Home、Memory、Runtime、Settings 的主内容舞台 `.studio-stage`（文档与代码滚动区施加边缘羽化的曜石护眼阅读柔幕，保证两侧留白透景且字下零噪点干扰）；对话视口顶端常驻 `1px` 晶面边线 `.chat-stage-crest`，运行态下以 `7.5s` 超慢速流光漫流呼应运行卡片。
+  - 四档画布：`starfield`（默认，深空星云暗带 + 互质非周期多星等矢量微星与四角星芒，浅色自动切换暖纸晴昼星图）、`aurora`（天顶双色极光帷幕 + 细微星尘）、`blueprint`（24px/120px 双级工程坐标网格 + 校准准星 + 冷青顶晕）、`plain`（纯净真黑/暖纸）。
+  - 三档纯 GPU 合成层动感 `backdrop_motion`（`off` / `subtle` 默认 / `vivid`，经 `.stage-fx-host` 双层 `translate3d` 整数周期循环与 `opacity` 呼吸驱动，`reduced_motion` 或 `plain` 时自动静止）：`starfield` 呈现错相星烁与斜向天球视差漫漂，`blueprint` 呈现校准准星缓移与冷青光子扫描波，`aurora` 呈现极光帷幕轻柔舒展。
+- **插槽 ③ · 侧栏与顶栏外框（`chrome_style`）**：
+  - 统一驱动全站左端 `NavRail`（`.chrome-rail`）、顶部 `TopBar`（`.chrome-header` / `.chrome-header-float`）、底部状态栏与设置操作栏（`.chrome-bar`），以及各工作台的左侧栏（`.chrome-sidebar`，采用上下双端渐隐遮罩透景，确保中部密集文件树与导航项清晰易读）和页头栏（`.chrome-header`）。
+  - 四档外框：`starfield`（默认，星雾磨砂）、`aurora`（极光琉璃，平滑双色柔晕无星粒）、`blueprint`（精密蚀刻，16px 微缩仪器格与青色校准顶晕）、`plain`（纯净暗曜）。
 
 ### 通用组件细节
 

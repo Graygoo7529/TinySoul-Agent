@@ -54,7 +54,7 @@ export function MemoryNav({
 }): ReactElement {
   const section = useMemoryPage((s) => s.section);
   return (
-    <aside className="flex h-full w-68 shrink-0 flex-col border-r border-line bg-bg-sidebar">
+    <aside className="chrome-sidebar flex h-full w-68 shrink-0 flex-col border-r border-line bg-bg-sidebar">
       {section === "active" ? (
         <ActiveNav days={days} />
       ) : (

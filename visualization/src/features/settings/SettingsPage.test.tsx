@@ -280,7 +280,9 @@ describe("SettingsPage shell", () => {
           locale: "zh-CN",
           theme: "light",
           component_style: "etched",
-          chat_backdrop: "follow",
+          backdrop: "starfield",
+          backdrop_motion: "subtle",
+          chrome_style: "starfield",
           font_sans: "inter",
           font_mono: "jetbrains",
           font_size: 14,
@@ -292,7 +294,9 @@ describe("SettingsPage shell", () => {
           locale: "zh-CN",
           theme: "light",
           component_style: "etched",
-          chat_backdrop: "follow",
+          backdrop: "starfield",
+          backdrop_motion: "subtle",
+          chrome_style: "starfield",
           font_sans: "inter",
           font_mono: "jetbrains",
           font_size: 14,
@@ -352,17 +356,31 @@ describe("SettingsPage shell", () => {
     await flush();
     expect(useSettingsUiStore.getState().page).toBe("appearance");
 
-    // Search for chat backdrop keyword ("深空星辰") also routes to AppearancePage
+    // Search for stage backdrop ("深空星辰") and chrome style ("星雾磨砂") both route to AppearancePage
     await act(async () => {
       useSettingsUiStore.getState().setPage("overview");
       setInputValue(input, "深空星辰");
     });
     const backdropHit = [...container.querySelectorAll<HTMLButtonElement>("nav button")].find((item) =>
-      item.textContent?.includes(t("settings.chatBackdrop")),
+      item.textContent?.includes(t("settings.stageBackdrop")),
     );
     expect(backdropHit).toBeDefined();
     await act(async () => {
       backdropHit!.click();
+    });
+    await flush();
+    expect(useSettingsUiStore.getState().page).toBe("appearance");
+
+    await act(async () => {
+      useSettingsUiStore.getState().setPage("overview");
+      setInputValue(input, "星雾磨砂");
+    });
+    const chromeHit = [...container.querySelectorAll<HTMLButtonElement>("nav button")].find((item) =>
+      item.textContent?.includes(t("settings.chromeStyle")),
+    );
+    expect(chromeHit).toBeDefined();
+    await act(async () => {
+      chromeHit!.click();
     });
     await flush();
     expect(useSettingsUiStore.getState().page).toBe("appearance");

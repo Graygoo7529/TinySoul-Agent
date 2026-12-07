@@ -161,11 +161,11 @@ export function HomeDiffView({
           />
         </div>
       ) : mode === "unified" ? (
-        <div className="min-h-0 flex-1 overflow-auto px-2 py-2">
+        <div className="ws-reading-veil min-h-0 flex-1 overflow-auto px-2 py-2">
           <UnifiedRows lines={lines} />
         </div>
       ) : (
-        <div className="min-h-0 flex-1 overflow-auto px-2 py-2">
+        <div className="ws-reading-veil min-h-0 flex-1 overflow-auto px-2 py-2">
           <SideBySideRows rows={sideRows} />
         </div>
       )}

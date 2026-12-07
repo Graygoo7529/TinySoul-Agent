@@ -408,7 +408,7 @@ export function TextFileView({
               spellCheck={false}
               aria-label={t("workspace.fileEditor")}
               style={{ fontSize: "var(--code-font-size, 13px)" }}
-              className="min-h-0 min-w-0 flex-1 resize-none bg-transparent px-[clamp(28px,5vw,60px)] py-6 font-mono leading-[1.65] text-(--code-fg) caret-accent outline-none"
+              className="ws-reading-veil min-h-0 min-w-0 flex-1 resize-none bg-transparent px-[clamp(28px,5vw,60px)] py-6 font-mono leading-[1.65] text-(--code-fg) caret-accent outline-none"
             />
           ) : isMarkdown && editorView === "edit" ? (
             <MarkdownEditor
@@ -432,7 +432,7 @@ export function TextFileView({
               theme={theme}
             />
           ) : (
-            <div className="min-h-0 min-w-0 flex-1 overflow-auto px-7 py-5">
+            <div className="ws-reading-veil min-h-0 min-w-0 flex-1 overflow-auto px-7 py-5">
               <LineView
                 lines={draft.split("\n")}
                 highlightedLines={highlightLinesToHtml(draft, highlightLang)}
@@ -449,7 +449,7 @@ export function TextFileView({
           theme={theme}
         />
       ) : showLines ? (
-        <div className="min-h-0 flex-1 overflow-auto px-7 py-5">
+        <div className="ws-reading-veil min-h-0 flex-1 overflow-auto px-7 py-5">
           <LineView
             lines={lines}
             highlightedLines={highlightedLines}
@@ -498,7 +498,7 @@ function StructuredResourceView({
 }): ReactElement | null {
   if (kind === "json") {
     return (
-      <div className="min-h-0 flex-1 overflow-auto px-6 py-5">
+      <div className="ws-reading-veil min-h-0 flex-1 overflow-auto px-6 py-5">
         <div className="mx-auto max-w-5xl">
           <JsonTree value={parsedJson} defaultDepth={2} />
         </div>

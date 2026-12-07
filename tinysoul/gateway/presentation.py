@@ -48,10 +48,22 @@ class ComponentStyle(StrEnum):
     MINIMAL = "minimal"
 
 
-class ChatBackdrop(StrEnum):
-    FOLLOW = "follow"
-    AURORA = "aurora"
+class BackdropStyle(StrEnum):
     STARFIELD = "starfield"
+    AURORA = "aurora"
+    BLUEPRINT = "blueprint"
+    PLAIN = "plain"
+
+
+class BackdropMotion(StrEnum):
+    OFF = "off"
+    SUBTLE = "subtle"
+    VIVID = "vivid"
+
+
+class ChromeStyle(StrEnum):
+    STARFIELD = "starfield"
+    AURORA = "aurora"
     BLUEPRINT = "blueprint"
     PLAIN = "plain"
 
@@ -110,7 +122,9 @@ class InterfaceSettings:
     locale: InterfaceLocale = InterfaceLocale.ZH_CN
     theme: ThemeMode = ThemeMode.DARK
     component_style: ComponentStyle = ComponentStyle.LUMINOUS
-    chat_backdrop: ChatBackdrop = ChatBackdrop.FOLLOW
+    backdrop: BackdropStyle = BackdropStyle.STARFIELD
+    backdrop_motion: BackdropMotion = BackdropMotion.SUBTLE
+    chrome_style: ChromeStyle = ChromeStyle.STARFIELD
     font_sans: SansFont = SansFont.NOTO_SERIF
     font_prose: ProseFont = ProseFont.NOTO_SERIF
     font_mono: MonoFont = MonoFont.JETBRAINS
@@ -126,7 +140,9 @@ class InterfaceSettings:
             ("locale", InterfaceLocale),
             ("theme", ThemeMode),
             ("component_style", ComponentStyle),
-            ("chat_backdrop", ChatBackdrop),
+            ("backdrop", BackdropStyle),
+            ("backdrop_motion", BackdropMotion),
+            ("chrome_style", ChromeStyle),
             ("font_sans", SansFont),
             ("font_prose", ProseFont),
             ("font_mono", MonoFont),
@@ -182,10 +198,20 @@ class InterfaceSettings:
                 data.get("component_style", defaults.component_style),
                 "component_style",
             ),
-            chat_backdrop=_enum(
-                ChatBackdrop,
-                data.get("chat_backdrop", defaults.chat_backdrop),
-                "chat_backdrop",
+            backdrop=_enum(
+                BackdropStyle,
+                data.get("backdrop", defaults.backdrop),
+                "backdrop",
+            ),
+            backdrop_motion=_enum(
+                BackdropMotion,
+                data.get("backdrop_motion", defaults.backdrop_motion),
+                "backdrop_motion",
+            ),
+            chrome_style=_enum(
+                ChromeStyle,
+                data.get("chrome_style", defaults.chrome_style),
+                "chrome_style",
             ),
             font_sans=_enum(
                 SansFont, data.get("font_sans", defaults.font_sans), "font_sans"
@@ -211,7 +237,9 @@ class InterfaceSettings:
             "locale": self.locale.value,
             "theme": self.theme.value,
             "component_style": self.component_style.value,
-            "chat_backdrop": self.chat_backdrop.value,
+            "backdrop": self.backdrop.value,
+            "backdrop_motion": self.backdrop_motion.value,
+            "chrome_style": self.chrome_style.value,
             "font_sans": self.font_sans.value,
             "font_prose": self.font_prose.value,
             "font_mono": self.font_mono.value,
@@ -229,7 +257,9 @@ class InterfaceSettingsPatch:
     locale: InterfaceLocale | None = None
     theme: ThemeMode | None = None
     component_style: ComponentStyle | None = None
-    chat_backdrop: ChatBackdrop | None = None
+    backdrop: BackdropStyle | None = None
+    backdrop_motion: BackdropMotion | None = None
+    chrome_style: ChromeStyle | None = None
     font_sans: SansFont | None = None
     font_prose: ProseFont | None = None
     font_mono: MonoFont | None = None
@@ -251,9 +281,15 @@ class InterfaceSettingsPatch:
             component_style=self.component_style
             if self.component_style is not None
             else settings.component_style,
-            chat_backdrop=self.chat_backdrop
-            if self.chat_backdrop is not None
-            else settings.chat_backdrop,
+            backdrop=self.backdrop
+            if self.backdrop is not None
+            else settings.backdrop,
+            backdrop_motion=self.backdrop_motion
+            if self.backdrop_motion is not None
+            else settings.backdrop_motion,
+            chrome_style=self.chrome_style
+            if self.chrome_style is not None
+            else settings.chrome_style,
             font_sans=self.font_sans
             if self.font_sans is not None
             else settings.font_sans,

@@ -1,17 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check } from "lucide-react";
+import { Check, Sparkles } from "lucide-react";
 
 import { useI18n } from "../../../i18n";
 import { highlightCodeToHtml } from "../../../components/markdown/highlightCode";
 import { SectionCard } from "../../../components/ui/Card";
 import { SegmentedControl } from "../../../components/ui/SegmentedControl";
+import { StageBackdropFx } from "../../../components/ui/StageBackdropFx";
 import {
   CODE_FONT_SIZE_RANGE,
   FONT_SIZE_RANGE,
   LINE_HEIGHT_RANGE,
   PARAGRAPH_SPACING_RANGE,
-  resolveChatBackdrop,
-  type ChatBackdropChoice,
+  type BackdropChoice,
+  type BackdropMotionChoice,
+  type ChromeStyleChoice,
   type ComponentStyleChoice,
   type MonoFontChoice,
   type ProseFontChoice,
@@ -23,6 +25,7 @@ import {
   APPEARANCE_PREF_KEYS,
   resetInterfacePrefs,
   setInterfacePref,
+  updateInterface,
 } from "../presentationController";
 import { SettingsPageBody } from "./draftCompositeControls";
 import {
@@ -32,9 +35,10 @@ import {
 } from "./InterfacePage";
 
 /**
- * Shared project appearance & style settings (`外观与风格`): theme, cohesive
- * component surface style, UI vs document/prose typography, code font, and
- * reading rhythm (line height & paragraph spacing), backed by `PresentationService`
+ * Shared project appearance & style settings (`外观与风格`): theme, quick
+ * harmony presets, three orthogonal composable surface slots (`component_style`,
+ * `backdrop` + `backdrop_motion`, `chrome_style`), UI vs document/prose
+ * typography, code font, and reading rhythm, backed by `PresentationService`
  * (`presentation/configs/interface.toml`).
  */
 
@@ -64,14 +68,74 @@ const THEME_OPTIONS: { value: ThemeMode; label: string }[] = [
   { value: "dark", label: "Dark" },
 ];
 
-const COMPONENT_STYLES: ComponentStyleChoice[] = ["luminous", "etched", "minimal"];
+const COMPONENT_STYLES: readonly ComponentStyleChoice[] = [
+  "luminous",
+  "etched",
+  "minimal",
+];
 
-const CHAT_BACKDROPS: ChatBackdropChoice[] = [
-  "follow",
-  "aurora",
+const STAGE_BACKDROPS: readonly BackdropChoice[] = [
   "starfield",
+  "aurora",
   "blueprint",
   "plain",
+];
+
+const BACKDROP_MOTIONS: readonly BackdropMotionChoice[] = [
+  "off",
+  "subtle",
+  "vivid",
+];
+
+const CHROME_STYLES: readonly ChromeStyleChoice[] = [
+  "starfield",
+  "aurora",
+  "blueprint",
+  "plain",
+];
+
+interface HarmonyPreset {
+  id: "stellar" | "cyber" | "aurora" | "ink";
+  componentStyle: ComponentStyleChoice;
+  backdrop: BackdropChoice;
+  backdropMotion: BackdropMotionChoice;
+  chromeStyle: ChromeStyleChoice;
+  swatchClass: string;
+}
+
+const HARMONY_PRESETS: readonly HarmonyPreset[] = [
+  {
+    id: "stellar",
+    componentStyle: "luminous",
+    backdrop: "starfield",
+    backdropMotion: "subtle",
+    chromeStyle: "starfield",
+    swatchClass: "bg-gradient-to-br from-indigo-400 via-violet-400 to-sky-400",
+  },
+  {
+    id: "cyber",
+    componentStyle: "etched",
+    backdrop: "blueprint",
+    backdropMotion: "subtle",
+    chromeStyle: "blueprint",
+    swatchClass: "bg-gradient-to-br from-teal-400 via-cyan-400 to-emerald-400",
+  },
+  {
+    id: "aurora",
+    componentStyle: "luminous",
+    backdrop: "aurora",
+    backdropMotion: "subtle",
+    chromeStyle: "aurora",
+    swatchClass: "bg-gradient-to-br from-indigo-400 via-sky-400 to-purple-400",
+  },
+  {
+    id: "ink",
+    componentStyle: "minimal",
+    backdrop: "plain",
+    backdropMotion: "off",
+    chromeStyle: "plain",
+    swatchClass: "bg-gradient-to-br from-zinc-400 to-zinc-600",
+  },
 ];
 
 export function AppearancePage() {
@@ -109,7 +173,60 @@ export function AppearancePage() {
             />
           </PrefRow>
 
+          {/* Quick Harmony Presets */}
           <div className="mt-3 border-t border-line/70 pt-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-[13px] font-medium text-fg">
+                  <Sparkles size={13} className="text-accent" />
+                  <span>{t("settings.harmonyPresets")}</span>
+                </div>
+                <div className="mt-0.5 text-[11px] text-fg-muted">
+                  {t("settings.harmonyPresetsDescription")}
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {HARMONY_PRESETS.map((preset) => {
+                  const active =
+                    prefs.componentStyle === preset.componentStyle &&
+                    prefs.backdrop === preset.backdrop &&
+                    prefs.backdropMotion === preset.backdropMotion &&
+                    prefs.chromeStyle === preset.chromeStyle;
+                  const label = t(`settings.preset.${preset.id}.label`);
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      aria-pressed={active}
+                      data-harmony-preset={preset.id}
+                      onClick={() =>
+                        updateInterface({
+                          componentStyle: preset.componentStyle,
+                          backdrop: preset.backdrop,
+                          backdropMotion: preset.backdropMotion,
+                          chromeStyle: preset.chromeStyle,
+                        })
+                      }
+                      className={`relative inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] font-medium transition-[border-color,background-color,color,box-shadow] duration-150 focus-ring ${
+                        active
+                          ? "aurora-sheath-calm bg-bg-elev text-fg dark:bg-white/[0.05]"
+                          : "border-line bg-bg-elev/70 text-fg-muted enabled:hover:border-line-strong enabled:hover:bg-hover/50 enabled:hover:text-fg"
+                      }`}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className={`h-2 w-2 rounded-full ${preset.swatchClass}`}
+                      />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+
+          {/* Slot 1: Cards & Chat Bubbles */}
+          <div className="mt-3.5 border-t border-line/70 pt-3.5">
             <div className="mb-2.5">
               <div className="text-[13px] font-medium text-fg">
                 {t("settings.componentStyle")}
@@ -148,16 +265,7 @@ export function AppearancePage() {
                       <span className="text-[12.5px] font-semibold text-fg">
                         {label}
                       </span>
-                      <span
-                        aria-hidden
-                        className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-full border transition-colors ${
-                          selected
-                            ? "border-accent bg-accent text-white"
-                            : "border-line-strong bg-bg text-transparent"
-                        }`}
-                      >
-                        <Check size={10} strokeWidth={3} />
-                      </span>
+                      <RadioIndicator selected={selected} />
                     </div>
                     <span className="mt-1 line-clamp-2 text-[11px] leading-4 text-fg-muted">
                       {desc}
@@ -168,22 +276,45 @@ export function AppearancePage() {
             </div>
           </div>
 
+          {/* Slot 2: Full-App Stage Backdrop + Motion */}
           <div className="mt-3.5 border-t border-line/70 pt-3.5">
-            <div className="mb-2.5">
-              <div className="text-[13px] font-medium text-fg">
-                {t("settings.chatBackdrop")}
+            <div className="mb-2.5 flex flex-wrap items-start justify-between gap-2.5">
+              <div className="min-w-0 flex-1">
+                <div className="text-[13px] font-medium text-fg">
+                  {t("settings.stageBackdrop")}
+                </div>
+                <div className="mt-0.5 text-[11px] text-fg-muted">
+                  {t("settings.stageBackdropDescription")}
+                </div>
               </div>
-              <div className="mt-0.5 text-[11px] text-fg-muted">
-                {t("settings.chatBackdropDescription")}
+              <div
+                data-motion-control
+                className={`flex shrink-0 items-center gap-2 transition-opacity ${
+                  prefs.backdrop === "plain" || prefs.reducedMotion ? "opacity-55" : ""
+                }`}
+              >
+                <span className="text-[11.5px] text-fg-muted">
+                  {t("settings.backdropMotion")}
+                </span>
+                <SegmentedControl
+                  ariaLabel={t("settings.backdropMotion")}
+                  layoutId="appearance-backdrop-motion"
+                  items={BACKDROP_MOTIONS.map((motion) => ({
+                    value: motion,
+                    label: t(`settings.motion.${motion}`),
+                  }))}
+                  value={prefs.backdropMotion}
+                  onChange={(next) => setInterfacePref("backdropMotion", next)}
+                />
               </div>
             </div>
             <div
               role="radiogroup"
-              aria-label={t("settings.chatBackdrop")}
-              className="grid grid-cols-2 gap-2 sm:grid-cols-5"
+              aria-label={t("settings.stageBackdrop")}
+              className="grid grid-cols-2 gap-2.5 sm:grid-cols-4"
             >
-              {CHAT_BACKDROPS.map((backdrop) => {
-                const selected = prefs.chatBackdrop === backdrop;
+              {STAGE_BACKDROPS.map((backdrop) => {
+                const selected = prefs.backdrop === backdrop;
                 const label = t(`settings.backdrop.${backdrop}.label`);
                 const desc = t(`settings.backdrop.${backdrop}.desc`);
                 return (
@@ -195,32 +326,72 @@ export function AppearancePage() {
                     title={desc}
                     data-backdrop-option={backdrop}
                     onClick={() => {
-                      if (!selected) setInterfacePref("chatBackdrop", backdrop);
+                      if (!selected) setInterfacePref("backdrop", backdrop);
                     }}
-                    className={`group relative flex flex-col overflow-hidden rounded-xl border p-2 text-left transition-[border-color,box-shadow,background-color] duration-150 focus-ring ${
+                    className={`group relative flex flex-col overflow-hidden rounded-xl border p-2.5 text-left transition-[border-color,box-shadow,background-color] duration-150 focus-ring ${
                       selected
                         ? "aurora-sheath-calm bg-bg-elev dark:bg-white/[0.03]"
                         : "border-line bg-bg-elev enabled:hover:border-line-strong enabled:hover:bg-hover/40"
                     }`}
                   >
-                    <BackdropMiniature
-                      backdrop={backdrop}
-                      componentStyle={prefs.componentStyle}
-                    />
+                    <BackdropMiniature backdrop={backdrop} />
                     <div className="mt-2 flex w-full items-center justify-between gap-1.5">
-                      <span className="truncate text-[12px] font-semibold text-fg">
+                      <span className="truncate text-[12.5px] font-semibold text-fg">
                         {label}
                       </span>
-                      <span
-                        aria-hidden
-                        className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border transition-colors ${
-                          selected
-                            ? "border-accent bg-accent text-white"
-                            : "border-line-strong bg-bg text-transparent"
-                        }`}
-                      >
-                        <Check size={9} strokeWidth={3} />
+                      <RadioIndicator selected={selected} small />
+                    </div>
+                    <span className="mt-0.5 line-clamp-2 text-[10.5px] leading-3.5 text-fg-muted">
+                      {desc}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Slot 3: Sidebars & Headers Chrome */}
+          <div className="mt-3.5 border-t border-line/70 pt-3.5">
+            <div className="mb-2.5">
+              <div className="text-[13px] font-medium text-fg">
+                {t("settings.chromeStyle")}
+              </div>
+              <div className="mt-0.5 text-[11px] text-fg-muted">
+                {t("settings.chromeStyleDescription")}
+              </div>
+            </div>
+            <div
+              role="radiogroup"
+              aria-label={t("settings.chromeStyle")}
+              className="grid grid-cols-2 gap-2.5 sm:grid-cols-4"
+            >
+              {CHROME_STYLES.map((chrome) => {
+                const selected = prefs.chromeStyle === chrome;
+                const label = t(`settings.chrome.${chrome}.label`);
+                const desc = t(`settings.chrome.${chrome}.desc`);
+                return (
+                  <button
+                    key={chrome}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    title={desc}
+                    data-chrome-option={chrome}
+                    onClick={() => {
+                      if (!selected) setInterfacePref("chromeStyle", chrome);
+                    }}
+                    className={`group relative flex flex-col overflow-hidden rounded-xl border p-2.5 text-left transition-[border-color,box-shadow,background-color] duration-150 focus-ring ${
+                      selected
+                        ? "aurora-sheath-calm bg-bg-elev dark:bg-white/[0.03]"
+                        : "border-line bg-bg-elev enabled:hover:border-line-strong enabled:hover:bg-hover/40"
+                    }`}
+                  >
+                    <ChromeMiniature chrome={chrome} />
+                    <div className="mt-2 flex w-full items-center justify-between gap-1.5">
+                      <span className="truncate text-[12.5px] font-semibold text-fg">
+                        {label}
                       </span>
+                      <RadioIndicator selected={selected} small />
                     </div>
                     <span className="mt-0.5 line-clamp-2 text-[10.5px] leading-3.5 text-fg-muted">
                       {desc}
@@ -383,6 +554,29 @@ export function AppearancePage() {
   );
 }
 
+function RadioIndicator({
+  selected,
+  small = false,
+}: {
+  selected: boolean;
+  small?: boolean;
+}) {
+  return (
+    <span
+      aria-hidden
+      className={`flex shrink-0 items-center justify-center rounded-full border transition-colors ${
+        small ? "h-3.5 w-3.5" : "h-4 w-4"
+      } ${
+        selected
+          ? "border-accent bg-accent text-white"
+          : "border-line-strong bg-bg text-transparent"
+      }`}
+    >
+      <Check size={small ? 9 : 10} strokeWidth={3} />
+    </span>
+  );
+}
+
 function FontPreview({ family, mono }: { family: string; mono: boolean }) {
   return (
     <div
@@ -411,8 +605,9 @@ function ProseRhythmPreview() {
       <div className="mb-2 text-[11px] font-semibold tracking-wide text-fg-faint uppercase">
         {t("settings.prosePreviewTitle")}
       </div>
-      <div className="prose-preview-stage studio-stage rounded-lg border border-line/85 bg-bg px-5 py-4">
-        <div className="md-body">
+      <div className="prose-preview-stage studio-stage relative overflow-hidden rounded-lg border border-line/85 bg-bg px-5 py-4">
+        <StageBackdropFx />
+        <div className="md-body relative z-[1]">
           <p>
             {t("settings.prosePreviewP1").split("：").length === 2 ? (
               <>
@@ -461,40 +656,66 @@ function ProseRhythmPreview() {
   );
 }
 
-function BackdropMiniature({
-  backdrop,
-  componentStyle,
-}: {
-  backdrop: ChatBackdropChoice;
-  componentStyle: ComponentStyleChoice;
-}) {
-  const effective = resolveChatBackdrop(componentStyle, backdrop);
+function BackdropMiniature({ backdrop }: { backdrop: BackdropChoice }) {
   const surfaceClass =
-    effective === "aurora"
+    backdrop === "aurora"
       ? "backdrop-mini-aurora"
-      : effective === "starfield"
+      : backdrop === "starfield"
         ? "backdrop-mini-starfield"
-        : effective === "blueprint"
+        : backdrop === "blueprint"
           ? "backdrop-mini-blueprint"
           : "";
   return (
     <div
       aria-hidden
-      className={`${surfaceClass} relative flex h-12 w-full flex-col justify-between overflow-hidden rounded-lg border border-line bg-bg p-1.5`}
+      className={`${surfaceClass} relative flex h-13 w-full flex-col justify-between overflow-hidden rounded-lg border border-line bg-bg px-2 py-1.5`}
     >
       <span className="style-mini-aurora-rim pointer-events-none absolute inset-x-2 top-0 h-px opacity-75" />
-      <div className="flex items-center justify-between gap-1">
-        {backdrop === "follow" ? (
-          <span className="rounded bg-bg-elev/85 px-1 py-px font-mono text-[8.5px] text-fg-faint ring-1 ring-line/70">
-            AUTO
-          </span>
-        ) : (
-          <span />
-        )}
-        <div className="h-2 w-8 rounded-full rounded-tr-[2px] border border-accent/30 bg-accent-soft/80" />
+      <div className="ml-auto h-2 w-8 rounded-full rounded-tr-[2px] border border-accent/30 bg-accent-soft/80" />
+      <div className="mx-auto flex w-4/5 items-center justify-between rounded-[5px] border border-line-strong/80 bg-bg-elev/85 px-1.5 py-1 backdrop-blur-[2px]">
+        <div className="h-1 w-1/2 rounded-full bg-fg-muted/55" />
+        <div className="h-1.5 w-1.5 rounded-[2px] bg-accent/80" />
       </div>
-      <div className="rounded-[4px] border border-line/80 bg-bg-elev/85 px-1.5 py-1">
-        <div className="h-1 w-3/4 rounded-full bg-fg/60" />
+    </div>
+  );
+}
+
+function ChromeMiniature({ chrome }: { chrome: ChromeStyleChoice }) {
+  const chromeClass =
+    chrome === "starfield"
+      ? "chrome-mini-starfield"
+      : chrome === "aurora"
+        ? "chrome-mini-aurora"
+        : chrome === "blueprint"
+          ? "chrome-mini-blueprint"
+          : "";
+  return (
+    <div
+      aria-hidden
+      className="relative flex h-13 w-full flex-col overflow-hidden rounded-lg border border-line bg-bg"
+    >
+      {/* Top header bezel */}
+      <div
+        className={`${chromeClass} flex h-3.5 shrink-0 items-center justify-between border-b border-line bg-bg-sidebar px-1.5`}
+      >
+        <div className="flex items-center gap-1">
+          <span className="h-1.5 w-1.5 rounded-full bg-accent/75" />
+          <span className="h-1 w-7 rounded-full bg-fg/45" />
+        </div>
+        <span className="h-1 w-4 rounded-full bg-fg-faint/45" />
+      </div>
+      {/* Left sidebar bezel + recessed main stage */}
+      <div className="flex min-h-0 flex-1">
+        <div
+          className={`${chromeClass} flex w-8 shrink-0 flex-col gap-1 border-r border-line bg-bg-sidebar p-1.5`}
+        >
+          <span className="h-1 w-full rounded-full bg-accent/55" />
+          <span className="h-1 w-4/5 rounded-full bg-fg-muted/35" />
+          <span className="h-1 w-3/5 rounded-full bg-fg-faint/30" />
+        </div>
+        <div className="flex flex-1 items-end justify-center p-1.5">
+          <div className="h-2 w-4/5 rounded-[3px] border border-line/70 bg-bg-elev/70" />
+        </div>
       </div>
     </div>
   );

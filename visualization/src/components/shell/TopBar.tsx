@@ -296,7 +296,7 @@ export function TopBar() {
   if (!autoHide) {
     return (
       <>
-        <header className="flex h-10 shrink-0 items-center gap-1 border-b border-line bg-bg-sidebar/95 px-2 backdrop-blur-md sm:gap-1.5 sm:px-3.5">
+        <header className="chrome-header header-glint flex h-10 shrink-0 items-center gap-1 border-b border-line bg-bg-sidebar/95 px-2 backdrop-blur-md sm:gap-1.5 sm:px-3.5">
           {headerContent}
         </header>
         {modals}
@@ -323,7 +323,7 @@ export function TopBar() {
               setFocusWithin(false);
             }
           }}
-          className={`glass-elev shadow-pop absolute inset-x-2.5 top-1.5 z-20 flex h-10 items-center gap-1 rounded-xl border border-line/90 px-2.5 transition-[transform,opacity] duration-200 sm:gap-1.5 sm:px-3.5 ${
+          className={`glass-elev chrome-header-float shadow-pop absolute inset-x-2.5 top-1.5 z-20 flex h-10 items-center gap-1 rounded-xl border border-line/90 px-2.5 transition-[transform,opacity] duration-200 sm:gap-1.5 sm:px-3.5 ${
             revealed
               ? "pointer-events-auto translate-y-0 opacity-100"
               : "pointer-events-none -translate-y-3 opacity-0"

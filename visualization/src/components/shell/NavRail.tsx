@@ -329,7 +329,7 @@ export function NavRail() {
   const connected = useConnectionStore((s) => s.phase === "connected");
 
   return (
-    <nav className="flex w-[52px] shrink-0 flex-col items-center border-r border-line bg-bg-sidebar py-3">
+    <nav className="chrome-rail flex w-[52px] shrink-0 flex-col items-center border-r border-line bg-bg-sidebar py-3">
       <NavRailMascot connected={connected} unreachable={unreachable} />
       <div className="flex flex-col gap-1.5">
         {navItems.map(({ tab, label, icon: Icon }) => {

@@ -10,6 +10,7 @@
 import type { ReactElement } from "react";
 
 import { useI18n } from "../../i18n";
+import { StageBackdropFx } from "../../components/ui/StageBackdropFx";
 import { Tabs } from "../../components/ui/Tabs";
 import { useConnectionStore } from "../../store/connectionStore";
 import { AcpTab } from "./tabs/acpTab";
@@ -36,24 +37,27 @@ export function RuntimePage(): ReactElement {
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-bg">
-      <div className="header-glint space-y-3 border-b border-line bg-bg-sidebar/75 px-5 pb-3 pt-4">
+      <div className="chrome-header header-glint space-y-3 border-b border-line bg-bg-sidebar/90 px-5 pb-3 pt-4">
         <OverviewStrip read={read} />
         <Tabs items={tabItems} value={tab} onChange={setTab} />
       </div>
-      <div className="studio-stage min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-5xl px-5 py-4">
-          {tab === "execution" ? (
-            <ExecutionTab epoch={epoch} read={read} />
-          ) : tab === "jobs" ? (
-            // Keyed by epoch: a reconnect rebinds the tab's turn cleanly.
-            <JobsTab key={epoch} epoch={epoch} />
-          ) : tab === "acp" ? (
-            <AcpTab epoch={epoch} />
-          ) : tab === "mcp" ? (
-            <McpTab epoch={epoch} />
-          ) : (
-            <EnvironmentTab epoch={epoch} />
-          )}
+      <div className="studio-stage relative min-h-0 flex-1 overflow-hidden">
+        <StageBackdropFx />
+        <div className="relative z-[1] h-full overflow-y-auto">
+          <div className="mx-auto max-w-5xl px-5 py-4">
+            {tab === "execution" ? (
+              <ExecutionTab epoch={epoch} read={read} />
+            ) : tab === "jobs" ? (
+              // Keyed by epoch: a reconnect rebinds the tab's turn cleanly.
+              <JobsTab key={epoch} epoch={epoch} />
+            ) : tab === "acp" ? (
+              <AcpTab epoch={epoch} />
+            ) : tab === "mcp" ? (
+              <McpTab epoch={epoch} />
+            ) : (
+              <EnvironmentTab epoch={epoch} />
+            )}
+          </div>
         </div>
       </div>
     </div>

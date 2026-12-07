@@ -765,75 +765,15 @@ body {
   color: var(--term-green);
 }
 
-/* ---- switchable chat canvas backdrops (`data-chat-backdrop`):
-   - blueprint: 24px minor / 120px major coordinate graph + zenith cyan wash
-   - aurora:    zenith dual-hue aurora wash + horizon glow + fine stardust
-   - starfield: deep-space nebula veil + coprime multi-magnitude vector stars
-                with 4-point diffraction glints + slow zenith twinkle layer
-   - plain:     unadorned matte studio ground ---- */
-.chat-grid,
-html[data-chat-backdrop="blueprint"] .chat-grid {
-  background-image:
-    radial-gradient(80% 36% at 50% 0%, rgba(13, 148, 136, 0.038), transparent 76%),
-    linear-gradient(rgba(13, 148, 136, 0.03) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(13, 148, 136, 0.03) 1px, transparent 1px),
-    linear-gradient(rgba(13, 148, 136, 0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(13, 148, 136, 0.05) 1px, transparent 1px);
-  background-size:
-    100% 100%,
-    24px 24px,
-    24px 24px,
-    120px 120px,
-    120px 120px;
-  background-repeat: no-repeat, repeat, repeat, repeat, repeat;
-}
-.dark .chat-grid,
-html[data-chat-backdrop="blueprint"].dark .chat-grid {
-  background-image:
-    radial-gradient(82% 38% at 50% 0%, rgba(45, 212, 191, 0.042), rgba(56, 189, 248, 0.018) 48%, transparent 78%),
-    linear-gradient(rgba(45, 212, 191, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(45, 212, 191, 0.025) 1px, transparent 1px),
-    linear-gradient(rgba(45, 212, 191, 0.045) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(45, 212, 191, 0.045) 1px, transparent 1px);
-  background-size:
-    100% 100%,
-    24px 24px,
-    24px 24px,
-    120px 120px,
-    120px 120px;
-  background-repeat: no-repeat, repeat, repeat, repeat, repeat;
-}
+/* ---- Modular Slot ②: Full-App Stage Backdrops (`data-backdrop`) & Motion (`data-backdrop-motion`)
+   Shared across `.chat-stage-shell` (full-height Chat including around the floating Composer),
+   `.studio-stage` (Workspace, Home, Memory, Runtime, Settings main stages), and standalone
+   `.chat-grid` (e.g. ConnectScreen). Inside `.chat-stage-shell`, `.chat-grid` stays transparent
+   so one continuous canvas flows uninterrupted from top crest to bottom edge. ---- */
 
-html:not([data-chat-backdrop])[data-ui-style="luminous"] .chat-grid,
-html[data-chat-backdrop="aurora"] .chat-grid {
-  background-image:
-    radial-gradient(92% 44% at 50% 0%, rgba(99, 102, 241, 0.068), rgba(14, 165, 233, 0.026) 52%, transparent 84%),
-    radial-gradient(52% 32% at 86% 6%, rgba(139, 92, 246, 0.026), transparent 76%),
-    radial-gradient(66% 28% at 50% 100%, rgba(99, 102, 241, 0.032), transparent 78%),
-    radial-gradient(circle, rgba(99, 102, 241, 0.036) 1px, transparent 1.2px);
-  background-size:
-    100% 100%,
-    100% 100%,
-    100% 100%,
-    32px 32px;
-  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
-}
-html:not([data-chat-backdrop])[data-ui-style="luminous"].dark .chat-grid,
-html[data-chat-backdrop="aurora"].dark .chat-grid {
-  background-image:
-    radial-gradient(90% 42% at 50% 0%, rgba(129, 140, 248, 0.074), rgba(56, 189, 248, 0.026) 50%, transparent 84%),
-    radial-gradient(50% 34% at 86% 6%, rgba(167, 139, 250, 0.034), transparent 76%),
-    radial-gradient(68% 30% at 50% 100%, rgba(99, 102, 241, 0.04), transparent 78%),
-    radial-gradient(circle, rgba(199, 210, 254, 0.026) 1px, transparent 1.2px);
-  background-size:
-    100% 100%,
-    100% 100%,
-    100% 100%,
-    32px 32px;
-  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
-}
-
-html[data-chat-backdrop="starfield"] .chat-grid {
+/* Default & `starfield`: Deep-Space Nebula + Multi-Magnitude Non-Periodic Starlight */
+:is(.chat-stage-shell, .studio-stage, .chat-grid),
+html[data-backdrop="starfield"] :is(.chat-stage-shell, .studio-stage, .chat-grid) {
   background-image:
     radial-gradient(94% 46% at 50% 0%, rgba(99, 102, 241, 0.062), rgba(2, 132, 199, 0.022) 52%, transparent 86%),
     radial-gradient(56% 36% at 84% 12%, rgba(139, 92, 246, 0.032), transparent 76%),
@@ -844,53 +784,473 @@ html[data-chat-backdrop="starfield"] .chat-grid {
     397px 353px;
   background-repeat: no-repeat, no-repeat, repeat;
 }
-html[data-chat-backdrop="starfield"].dark .chat-grid {
+.dark :is(.chat-stage-shell, .studio-stage, .chat-grid),
+html[data-backdrop="starfield"].dark :is(.chat-stage-shell, .studio-stage, .chat-grid) {
   background-image:
     radial-gradient(94% 46% at 50% 0%, rgba(105, 118, 248, 0.088), rgba(56, 189, 248, 0.03) 50%, transparent 85%),
     linear-gradient(128deg, transparent 20%, rgba(99, 102, 241, 0.034) 43%, rgba(167, 139, 250, 0.03) 52%, rgba(56, 189, 248, 0.024) 61%, transparent 80%),
     radial-gradient(58% 38% at 84% 14%, rgba(167, 139, 250, 0.05), transparent 76%),
     radial-gradient(56% 34% at 16% 86%, rgba(56, 189, 248, 0.034), transparent 76%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1093' height='829' viewBox='0 0 1093 829'%3E%3Ccircle cx='184' cy='118' r='3.6' fill='%23818cf8' fill-opacity='0.11'/%3E%3Cpath d='M184 114.4 L184.5 117.5 L187.6 118 L184.5 118.5 L184 121.6 L183.5 118.5 L180.4 118 L183.5 117.5 Z' fill='%23e0e7ff' fill-opacity='0.74'/%3E%3Ccircle cx='862' cy='214' r='3.4' fill='%2338bdf8' fill-opacity='0.1'/%3E%3Cpath d='M862 210.8 L862.45 213.55 L865.2 214 L862.45 214.45 L862 217.2 L861.55 214.45 L858.8 214 L861.55 213.55 Z' fill='%23e0f2fe' fill-opacity='0.68'/%3E%3Ccircle cx='348' cy='618' r='3.1' fill='%23a78bfa' fill-opacity='0.09'/%3E%3Cpath d='M348 615.1 L348.4 617.6 L350.9 618 L348.4 618.4 L348 620.9 L347.6 618.4 L345.1 618 L347.6 617.6 Z' fill='%23ede9fe' fill-opacity='0.64'/%3E%3Ccircle cx='974' cy='546' r='2.9' fill='%23fbbf24' fill-opacity='0.08'/%3E%3Ccircle cx='974' cy='546' r='1.2' fill='%23fef3c7' fill-opacity='0.64'/%3E%3Ccircle cx='536' cy='148' r='1.2' fill='%23bae6fd' fill-opacity='0.58'/%3E%3Ccircle cx='96' cy='432' r='1.15' fill='%23c7d2fe' fill-opacity='0.55'/%3E%3Ccircle cx='714' cy='468' r='1.12' fill='%23ddd6fe' fill-opacity='0.52'/%3E%3Ccircle cx='618' cy='724' r='1.18' fill='%23bae6fd' fill-opacity='0.54'/%3E%3Ccircle cx='1018' cy='96' r='1.1' fill='%23fde68a' fill-opacity='0.48'/%3E%3C/svg%3E"),
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='397' height='353' viewBox='0 0 397 353'%3E%3Cg fill='%23cbd5e1'%3E%3Ccircle cx='28' cy='34' r='0.7' fill-opacity='0.3'/%3E%3Ccircle cx='94' cy='19' r='0.65' fill-opacity='0.24'/%3E%3Ccircle cx='163' cy='48' r='0.8' fill-opacity='0.34'/%3E%3Ccircle cx='241' cy='27' r='0.68' fill-opacity='0.26'/%3E%3Ccircle cx='338' cy='42' r='0.75' fill-opacity='0.32'/%3E%3Ccircle cx='62' cy='118' r='0.72' fill-opacity='0.28'/%3E%3Ccircle cx='147' cy='139' r='0.65' fill-opacity='0.24'/%3E%3Ccircle cx='289' cy='106' r='0.78' fill-opacity='0.34'/%3E%3Ccircle cx='369' cy='152' r='0.68' fill-opacity='0.25'/%3E%3Ccircle cx='41' cy='226' r='0.75' fill-opacity='0.3'/%3E%3Ccircle cx='122' cy='208' r='0.66' fill-opacity='0.22'/%3E%3Ccircle cx='214' cy='193' r='0.8' fill-opacity='0.32'/%3E%3Ccircle cx='318' cy='237' r='0.7' fill-opacity='0.27'/%3E%3Ccircle cx='83' cy='312' r='0.74' fill-opacity='0.3'/%3E%3Ccircle cx='189' cy='296' r='0.68' fill-opacity='0.25'/%3E%3Ccircle cx='274' cy='328' r='0.76' fill-opacity='0.31'/%3E%3Ccircle cx='356' cy='294' r='0.7' fill-opacity='0.26'/%3E%3C/g%3E%3Ccircle cx='116' cy='74' r='1.05' fill='%23c7d2fe' fill-opacity='0.52'/%3E%3Ccircle cx='264' cy='68' r='1.15' fill='%23bae6fd' fill-opacity='0.56'/%3E%3Ccircle cx='48' cy='167' r='1.0' fill='%23fde68a' fill-opacity='0.44'/%3E%3Ccircle cx='198' cy='124' r='1.12' fill='%23ddd6fe' fill-opacity='0.5'/%3E%3Ccircle cx='332' cy='188' r='1.08' fill='%23c7d2fe' fill-opacity='0.48'/%3E%3Ccircle cx='156' cy='258' r='1.15' fill='%23bae6fd' fill-opacity='0.52'/%3E%3Ccircle cx='298' cy='278' r='1.02' fill='%23fef3c7' fill-opacity='0.45'/%3E%3C/svg%3E");
   background-size:
     100% 100%,
     100% 100%,
     100% 100%,
     100% 100%,
-    1093px 829px,
     397px 353px;
-  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, repeat, repeat;
+  background-repeat: no-repeat, no-repeat, no-repeat, no-repeat, repeat;
 }
 
-html:not([data-chat-backdrop])[data-ui-style="minimal"] .chat-grid,
-html[data-chat-backdrop="plain"] .chat-grid {
+/* `aurora`: Zenith dual-hue aurora wash + horizon glow + fine stardust */
+html[data-backdrop="aurora"] :is(.chat-stage-shell, .studio-stage, .chat-grid) {
+  background-image:
+    radial-gradient(92% 44% at 50% 0%, rgba(99, 102, 241, 0.068), rgba(14, 165, 233, 0.026) 52%, transparent 84%),
+    radial-gradient(52% 32% at 86% 6%, rgba(139, 92, 246, 0.026), transparent 76%),
+    radial-gradient(66% 28% at 50% 100%, rgba(99, 102, 241, 0.032), transparent 78%),
+    radial-gradient(circle, rgba(99, 102, 241, 0.036) 1px, transparent 1.2px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 32px 32px;
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+}
+html[data-backdrop="aurora"].dark :is(.chat-stage-shell, .studio-stage, .chat-grid) {
+  background-image:
+    radial-gradient(90% 42% at 50% 0%, rgba(129, 140, 248, 0.074), rgba(56, 189, 248, 0.026) 50%, transparent 84%),
+    radial-gradient(50% 34% at 86% 6%, rgba(167, 139, 250, 0.034), transparent 76%),
+    radial-gradient(68% 30% at 50% 100%, rgba(99, 102, 241, 0.04), transparent 78%),
+    radial-gradient(circle, rgba(199, 210, 254, 0.026) 1px, transparent 1.2px);
+  background-size: 100% 100%, 100% 100%, 100% 100%, 32px 32px;
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+}
+
+/* `blueprint`: 24px minor / 120px major coordinate graph + zenith cyan wash */
+html[data-backdrop="blueprint"] :is(.chat-stage-shell, .studio-stage, .chat-grid) {
+  background-image:
+    radial-gradient(80% 36% at 50% 0%, rgba(13, 148, 136, 0.038), transparent 76%),
+    linear-gradient(rgba(13, 148, 136, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(13, 148, 136, 0.03) 1px, transparent 1px),
+    linear-gradient(rgba(13, 148, 136, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(13, 148, 136, 0.05) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px, 24px 24px, 120px 120px, 120px 120px;
+  background-repeat: no-repeat, repeat, repeat, repeat, repeat;
+}
+html[data-backdrop="blueprint"].dark :is(.chat-stage-shell, .studio-stage, .chat-grid) {
+  background-image:
+    radial-gradient(82% 38% at 50% 0%, rgba(45, 212, 191, 0.045), rgba(56, 189, 248, 0.02) 48%, transparent 78%),
+    linear-gradient(rgba(45, 212, 191, 0.026) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(45, 212, 191, 0.026) 1px, transparent 1px),
+    linear-gradient(rgba(45, 212, 191, 0.048) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(45, 212, 191, 0.048) 1px, transparent 1px);
+  background-size: 100% 100%, 24px 24px, 24px 24px, 120px 120px, 120px 120px;
+  background-repeat: no-repeat, repeat, repeat, repeat, repeat;
+}
+
+/* `plain`: Unadorned matte ground */
+html[data-backdrop="plain"] :is(.chat-stage-shell, .studio-stage, .chat-grid) {
   background-image: none;
 }
 
-@keyframes starfield-twinkle {
-  0%,
-  100% {
-    opacity: 0.34;
+/* Inside `.chat-stage-shell` (or nested `.prose-preview-stage` inside Settings), avoid double-painting `.chat-grid` */
+.chat-stage-shell .chat-grid,
+.dark .chat-stage-shell .chat-grid {
+  background-image: none !important;
+}
+
+/* Soft bottom dissolve mask above the floating `.composer-box` */
+.chat-scroll-fade {
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent 100%);
+}
+
+/* ---- GPU-composited Stage Motion Layers (`.stage-fx-host` > `.stage-fx-a` + `.stage-fx-b`) ---- */
+@keyframes star-drift-a {
+  from {
+    transform: translate3d(0, 0, 0);
   }
-  50% {
-    opacity: 0.86;
+  to {
+    transform: translate3d(-1093px, -829px, 0);
   }
 }
-.chat-backdrop-fx {
-  display: none;
+@keyframes star-drift-b {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-887px, -643px, 0);
+  }
+}
+@keyframes star-twinkle-subtle-a {
+  0%, 100% {
+    opacity: 0.56;
+  }
+  50% {
+    opacity: 0.94;
+  }
+}
+@keyframes star-twinkle-subtle-b {
+  0%, 100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 0.84;
+  }
+}
+@keyframes star-twinkle-vivid-a {
+  0%, 100% {
+    opacity: 0.3;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@keyframes star-twinkle-vivid-b {
+  0%, 100% {
+    opacity: 0.18;
+  }
+  50% {
+    opacity: 0.98;
+  }
+}
+@keyframes grid-drift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(-240px, -240px, 0);
+  }
+}
+@keyframes grid-pulse {
+  0%, 100% {
+    opacity: 0.38;
+  }
+  50% {
+    opacity: 0.88;
+  }
+}
+@keyframes blueprint-scan {
+  0% {
+    transform: translate3d(0, -48%, 0);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, 48%, 0);
+    opacity: 0;
+  }
+}
+@keyframes aurora-undulate-a {
+  0%, 100% {
+    transform: translate3d(-3%, 1.5%, 0) scale(1);
+    opacity: 0.65;
+  }
+  50% {
+    transform: translate3d(4%, -2%, 0) scale(1.06);
+    opacity: 1;
+  }
+}
+@keyframes aurora-undulate-b {
+  0%, 100% {
+    transform: translate3d(3.5%, -1%, 0) scale(1.04);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(-4%, 2.5%, 0) scale(0.98);
+    opacity: 0.92;
+  }
+}
+
+.stage-fx-host {
   position: absolute;
   inset: 0;
+  overflow: hidden;
   pointer-events: none;
   z-index: 0;
 }
-html[data-chat-backdrop="starfield"].dark .chat-backdrop-fx {
+html[data-backdrop="plain"] .stage-fx-host {
+  display: none;
+}
+.stage-fx-a,
+.stage-fx-b {
+  display: none;
+  position: absolute;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+/* Starfield FX layers (luminaries + counter-phase zenith sparkles) */
+:is(html:not([data-backdrop]), html[data-backdrop="starfield"]).dark .stage-fx-a {
   display: block;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='887' height='643' viewBox='0 0 887 643'%3E%3Ccircle cx='126' cy='68' r='3.1' fill='%23a5b4fc' fill-opacity='0.11'/%3E%3Cpath d='M126 64.8 L126.42 67.58 L129.2 68 L126.42 68.42 L126 71.2 L125.58 68.42 L122.8 68 L125.58 67.58 Z' fill='%23eef2ff' fill-opacity='0.72'/%3E%3Ccircle cx='742' cy='96' r='2.9' fill='%2338bdf8' fill-opacity='0.1'/%3E%3Cpath d='M742 93.2 L742.38 95.62 L744.8 96 L742.38 96.38 L742 98.8 L741.62 96.38 L739.2 96 L741.62 95.62 Z' fill='%23e0f2fe' fill-opacity='0.66'/%3E%3Ccircle cx='468' cy='82' r='1.18' fill='%23bae6fd' fill-opacity='0.64'/%3E%3Ccircle cx='294' cy='218' r='1.1' fill='%23ddd6fe' fill-opacity='0.58'/%3E%3Ccircle cx='638' cy='276' r='1.08' fill='%23fde68a' fill-opacity='0.52'/%3E%3Ccircle cx='84' cy='312' r='1.12' fill='%23c7d2fe' fill-opacity='0.56'/%3E%3Ccircle cx='818' cy='384' r='1.1' fill='%23bae6fd' fill-opacity='0.54'/%3E%3C/svg%3E");
+  inset: 0 -1093px -829px 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1093' height='829' viewBox='0 0 1093 829'%3E%3Ccircle cx='184' cy='118' r='3.6' fill='%23818cf8' fill-opacity='0.12'/%3E%3Cpath d='M184 114.4 L184.5 117.5 L187.6 118 L184.5 118.5 L184 121.6 L183.5 118.5 L180.4 118 L183.5 117.5 Z' fill='%23e0e7ff' fill-opacity='0.78'/%3E%3Ccircle cx='862' cy='214' r='3.4' fill='%2338bdf8' fill-opacity='0.11'/%3E%3Cpath d='M862 210.8 L862.45 213.55 L865.2 214 L862.45 214.45 L862 217.2 L861.55 214.45 L858.8 214 L861.55 213.55 Z' fill='%23e0f2fe' fill-opacity='0.72'/%3E%3Ccircle cx='348' cy='618' r='3.1' fill='%23a78bfa' fill-opacity='0.1'/%3E%3Cpath d='M348 615.1 L348.4 617.6 L350.9 618 L348.4 618.4 L348 620.9 L347.6 618.4 L345.1 618 L347.6 617.6 Z' fill='%23ede9fe' fill-opacity='0.68'/%3E%3Ccircle cx='974' cy='546' r='2.9' fill='%23fbbf24' fill-opacity='0.09'/%3E%3Ccircle cx='974' cy='546' r='1.25' fill='%23fef3c7' fill-opacity='0.68'/%3E%3Ccircle cx='536' cy='148' r='1.2' fill='%23bae6fd' fill-opacity='0.6'/%3E%3Ccircle cx='96' cy='432' r='1.15' fill='%23c7d2fe' fill-opacity='0.58'/%3E%3Ccircle cx='714' cy='468' r='1.12' fill='%23ddd6fe' fill-opacity='0.54'/%3E%3Ccircle cx='618' cy='724' r='1.18' fill='%23bae6fd' fill-opacity='0.56'/%3E%3Ccircle cx='1018' cy='96' r='1.1' fill='%23fde68a' fill-opacity='0.52'/%3E%3C/svg%3E");
+  background-size: 1093px 829px;
+  background-repeat: repeat;
+  opacity: 0.85;
+}
+:is(html:not([data-backdrop]), html[data-backdrop="starfield"]):not(.dark) .stage-fx-a {
+  display: block;
+  inset: 0 -1093px -829px 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1093' height='829' viewBox='0 0 1093 829'%3E%3Cpath d='M184 114.6 L184.5 117.5 L187.4 118 L184.5 118.5 L184 121.4 L183.5 118.5 L180.6 118 L183.5 117.5 Z' fill='%234f46e5' fill-opacity='0.34'/%3E%3Cpath d='M862 211 L862.45 213.55 L865 214 L862.45 214.45 L862 217 L861.55 214.45 L859 214 L861.55 213.55 Z' fill='%230284c7' fill-opacity='0.3'/%3E%3Ccircle cx='536' cy='148' r='1.1' fill='%234f46e5' fill-opacity='0.24'/%3E%3Ccircle cx='348' cy='618' r='1.1' fill='%236366f1' fill-opacity='0.22'/%3E%3C/svg%3E");
+  background-size: 1093px 829px;
+  background-repeat: repeat;
+  opacity: 0.82;
+}
+:is(html:not([data-backdrop]), html[data-backdrop="starfield"]).dark .stage-fx-b {
+  display: block;
+  inset: 0 -887px -643px 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='887' height='643' viewBox='0 0 887 643'%3E%3Ccircle cx='126' cy='68' r='3.1' fill='%23a5b4fc' fill-opacity='0.12'/%3E%3Cpath d='M126 64.8 L126.42 67.58 L129.2 68 L126.42 68.42 L126 71.2 L125.58 68.42 L122.8 68 L125.58 67.58 Z' fill='%23eef2ff' fill-opacity='0.76'/%3E%3Ccircle cx='742' cy='96' r='2.9' fill='%2338bdf8' fill-opacity='0.11'/%3E%3Cpath d='M742 93.2 L742.38 95.62 L744.8 96 L742.38 96.38 L742 98.8 L741.62 96.38 L739.2 96 L741.62 95.62 Z' fill='%23e0f2fe' fill-opacity='0.7'/%3E%3Ccircle cx='468' cy='82' r='1.18' fill='%23bae6fd' fill-opacity='0.66'/%3E%3Ccircle cx='294' cy='218' r='1.1' fill='%23ddd6fe' fill-opacity='0.6'/%3E%3Ccircle cx='638' cy='276' r='1.08' fill='%23fde68a' fill-opacity='0.54'/%3E%3Ccircle cx='84' cy='312' r='1.12' fill='%23c7d2fe' fill-opacity='0.58'/%3E%3Ccircle cx='818' cy='384' r='1.1' fill='%23bae6fd' fill-opacity='0.56'/%3E%3C/svg%3E");
   background-size: 887px 643px;
   background-repeat: repeat;
-  -webkit-mask-image: linear-gradient(to bottom, #000 12%, rgba(0, 0, 0, 0.48) 54%, transparent 90%);
-  mask-image: linear-gradient(to bottom, #000 12%, rgba(0, 0, 0, 0.48) 54%, transparent 90%);
-  animation: starfield-twinkle 11s ease-in-out infinite;
+  opacity: 0.68;
+}
+:is(html:not([data-backdrop]), html[data-backdrop="starfield"]):is(html:not([data-backdrop-motion]), html[data-backdrop-motion="subtle"]) .stage-fx-a {
+  animation:
+    star-drift-a 165s linear infinite,
+    star-twinkle-subtle-a 9.5s ease-in-out infinite;
+}
+:is(html:not([data-backdrop]), html[data-backdrop="starfield"]):is(html:not([data-backdrop-motion]), html[data-backdrop-motion="subtle"]) .stage-fx-b {
+  animation:
+    star-drift-b 240s linear infinite,
+    star-twinkle-subtle-b 13.5s ease-in-out -4.2s infinite;
+}
+:is(html:not([data-backdrop]), html[data-backdrop="starfield"])[data-backdrop-motion="vivid"] .stage-fx-a {
+  animation:
+    star-drift-a 64s linear infinite,
+    star-twinkle-vivid-a 5.2s ease-in-out infinite;
+}
+:is(html:not([data-backdrop]), html[data-backdrop="starfield"])[data-backdrop-motion="vivid"] .stage-fx-b {
+  animation:
+    star-drift-b 96s linear infinite,
+    star-twinkle-vivid-b 7.4s ease-in-out -3.1s infinite;
+}
+
+/* Blueprint FX layers (precision crosshair calibration nodes + photon telemetry scan wave) */
+html[data-backdrop="blueprint"] .stage-fx-a {
+  display: block;
+  inset: 0 -240px -240px 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg stroke='%230d9488' stroke-width='1' stroke-opacity='0.22'%3E%3Cpath d='M116 120 H124 M120 116 V124'/%3E%3Cpath d='M236 240 H240 M240 236 V240 M0 240 H4 M240 0 V4'/%3E%3C/g%3E%3Ccircle cx='120' cy='120' r='1.2' fill='%230284c7' fill-opacity='0.26'/%3E%3C/svg%3E");
+  background-size: 240px 240px;
+  background-repeat: repeat;
+  opacity: 0.55;
+}
+html[data-backdrop="blueprint"].dark .stage-fx-a {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Cg stroke='%232dd4bf' stroke-width='1' stroke-opacity='0.26'%3E%3Cpath d='M115.5 120 H124.5 M120 115.5 V124.5'/%3E%3Cpath d='M236 240 H240 M240 236 V240 M0 240 H4 M240 0 V4'/%3E%3C/g%3E%3Ccircle cx='120' cy='120' r='1.3' fill='%2338bdf8' fill-opacity='0.36'/%3E%3C/svg%3E");
+  opacity: 0.62;
+}
+html[data-backdrop="blueprint"][data-backdrop-motion="subtle"] .stage-fx-a {
+  animation:
+    grid-drift 90s linear infinite,
+    grid-pulse 8.5s ease-in-out infinite;
+}
+html[data-backdrop="blueprint"][data-backdrop-motion="vivid"] .stage-fx-a {
+  animation:
+    grid-drift 38s linear infinite,
+    grid-pulse 4.6s ease-in-out infinite;
+}
+html[data-backdrop="blueprint"]:is([data-backdrop-motion="subtle"], [data-backdrop-motion="vivid"]) .stage-fx-b {
+  display: block;
+  inset: -45% 0;
+  background: linear-gradient(
+    166deg,
+    transparent 41%,
+    rgba(13, 148, 136, 0.03) 48.8%,
+    rgba(2, 132, 199, 0.055) 50%,
+    transparent 54%
+  );
+  animation: blueprint-scan 16s ease-in-out infinite;
+}
+html[data-backdrop="blueprint"].dark[data-backdrop-motion="subtle"] .stage-fx-b {
+  background: linear-gradient(
+    166deg,
+    transparent 41%,
+    rgba(45, 212, 191, 0.034) 48.8%,
+    rgba(56, 189, 248, 0.062) 50%,
+    transparent 54.5%
+  );
+}
+html[data-backdrop="blueprint"][data-backdrop-motion="vivid"] .stage-fx-b {
+  background: linear-gradient(
+    166deg,
+    transparent 38%,
+    rgba(13, 148, 136, 0.055) 49%,
+    rgba(2, 132, 199, 0.11) 50%,
+    transparent 55%
+  );
+  animation: blueprint-scan 8.8s ease-in-out infinite;
+}
+html[data-backdrop="blueprint"].dark[data-backdrop-motion="vivid"] .stage-fx-b {
+  background: linear-gradient(
+    166deg,
+    transparent 38%,
+    rgba(45, 212, 191, 0.068) 49%,
+    rgba(56, 189, 248, 0.135) 50%,
+    rgba(45, 212, 191, 0.03) 51.2%,
+    transparent 56%
+  );
+  animation: blueprint-scan 8.8s ease-in-out infinite;
+}
+
+/* Aurora FX layers (undulating zenith curtains) */
+html[data-backdrop="aurora"]:is([data-backdrop-motion="subtle"], [data-backdrop-motion="vivid"]) .stage-fx-a {
+  display: block;
+  inset: -14%;
+  background: radial-gradient(62% 40% at 36% 8%, rgba(99, 102, 241, 0.06), transparent 76%);
+  animation: aurora-undulate-a 19s ease-in-out infinite;
+}
+html[data-backdrop="aurora"].dark:is([data-backdrop-motion="subtle"], [data-backdrop-motion="vivid"]) .stage-fx-a {
+  background: radial-gradient(62% 40% at 36% 8%, rgba(129, 140, 248, 0.075), transparent 76%);
+}
+html[data-backdrop="aurora"]:is([data-backdrop-motion="subtle"], [data-backdrop-motion="vivid"]) .stage-fx-b {
+  display: block;
+  inset: -14%;
+  background: radial-gradient(56% 36% at 72% 14%, rgba(14, 165, 233, 0.045), rgba(139, 92, 246, 0.035) 48%, transparent 78%);
+  animation: aurora-undulate-b 24s ease-in-out infinite;
+}
+html[data-backdrop="aurora"].dark:is([data-backdrop-motion="subtle"], [data-backdrop-motion="vivid"]) .stage-fx-b {
+  background: radial-gradient(56% 36% at 72% 14%, rgba(56, 189, 248, 0.058), rgba(167, 139, 250, 0.045) 48%, transparent 78%);
+}
+html[data-backdrop="aurora"][data-backdrop-motion="vivid"] .stage-fx-a {
+  animation-duration: 10s;
+}
+html[data-backdrop="aurora"][data-backdrop-motion="vivid"] .stage-fx-b {
+  animation-duration: 13s;
+}
+html[data-backdrop-motion="off"] :is(.stage-fx-a, .stage-fx-b) {
+  animation: none !important;
+  transform: none !important;
+}
+
+/* ---- Modular Slot ③: Architectural Chrome (`data-chrome-style` for Sidebars, Rails & Headers) ----
+   Uses layered background sandwiches so center dense file-tree / menu items stay crystal legible
+   while headers and top/bottom sidebar zones reveal cohesive star-mist, aurora glass, or micro-grid. */
+
+/* `starfield` (default · 星雾磨砂) */
+:is(html:not([data-chrome-style]), html[data-chrome-style="starfield"]) :is(.chrome-sidebar, .chrome-rail) {
+  background-image:
+    linear-gradient(180deg, rgba(242, 240, 231, 0.28) 0%, rgba(242, 240, 231, 0.86) 24%, rgba(242, 240, 231, 0.96) 50%, rgba(242, 240, 231, 0.86) 76%, rgba(242, 240, 231, 0.34) 100%),
+    radial-gradient(130% 24% at 50% 0%, rgba(99, 102, 241, 0.08), rgba(2, 132, 199, 0.03) 62%, transparent 100%),
+    radial-gradient(125% 22% at 50% 100%, rgba(139, 92, 246, 0.055), transparent 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='251' height='223' viewBox='0 0 251 223'%3E%3Cg fill='%234f46e5'%3E%3Ccircle cx='28' cy='24' r='0.8' fill-opacity='0.26'/%3E%3Ccircle cx='96' cy='18' r='0.7' fill-opacity='0.2'/%3E%3Ccircle cx='182' cy='32' r='0.85' fill-opacity='0.28'/%3E%3Ccircle cx='226' cy='62' r='0.75' fill-opacity='0.2'/%3E%3Ccircle cx='44' cy='184' r='0.8' fill-opacity='0.24'/%3E%3Ccircle cx='148' cy='198' r='0.85' fill-opacity='0.25'/%3E%3Ccircle cx='214' cy='176' r='0.75' fill-opacity='0.22'/%3E%3C/g%3E%3Cpath d='M142 36.2 L142.4 38.6 L144.8 39 L142.4 39.4 L142 41.8 L141.6 39.4 L139.2 39 L141.6 38.6 Z' fill='%234f46e5' fill-opacity='0.36'/%3E%3C/svg%3E");
+  background-size: 100% 100%, 100% 100%, 100% 100%, 251px 223px;
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+}
+:is(html:not([data-chrome-style]), html[data-chrome-style="starfield"]).dark :is(.chrome-sidebar, .chrome-rail) {
+  background-image:
+    linear-gradient(180deg, rgba(14, 16, 20, 0.16) 0%, rgba(14, 16, 20, 0.8) 25%, rgba(14, 16, 20, 0.95) 50%, rgba(14, 16, 20, 0.8) 76%, rgba(14, 16, 20, 0.22) 100%),
+    radial-gradient(135% 26% at 50% 0%, rgba(129, 140, 248, 0.135), rgba(56, 189, 248, 0.048) 62%, transparent 100%),
+    radial-gradient(130% 24% at 50% 100%, rgba(167, 139, 250, 0.095), transparent 100%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='251' height='223' viewBox='0 0 251 223'%3E%3Cg fill='%23cbd5e1'%3E%3Ccircle cx='24' cy='22' r='0.75' fill-opacity='0.42'/%3E%3Ccircle cx='78' cy='14' r='0.68' fill-opacity='0.34'/%3E%3Ccircle cx='134' cy='28' r='0.85' fill-opacity='0.48'/%3E%3Ccircle cx='198' cy='19' r='0.72' fill-opacity='0.38'/%3E%3Ccircle cx='232' cy='52' r='0.8' fill-opacity='0.4'/%3E%3Ccircle cx='52' cy='58' r='0.68' fill-opacity='0.3'/%3E%3Ccircle cx='168' cy='66' r='0.75' fill-opacity='0.34'/%3E%3Ccircle cx='34' cy='168' r='0.75' fill-opacity='0.36'/%3E%3Ccircle cx='112' cy='186' r='0.82' fill-opacity='0.44'/%3E%3Ccircle cx='186' cy='174' r='0.7' fill-opacity='0.34'/%3E%3Ccircle cx='224' cy='202' r='0.8' fill-opacity='0.42'/%3E%3Ccircle cx='66' cy='208' r='0.72' fill-opacity='0.36'/%3E%3C/g%3E%3Ccircle cx='158' cy='42' r='2.6' fill='%23818cf8' fill-opacity='0.14'/%3E%3Cpath d='M158 39.2 L158.4 41.6 L160.8 42 L158.4 42.4 L158 44.8 L157.6 42.4 L155.2 42 L157.6 41.6 Z' fill='%23e0e7ff' fill-opacity='0.72'/%3E%3Ccircle cx='88' cy='196' r='1.05' fill='%23bae6fd' fill-opacity='0.55'/%3E%3C/svg%3E");
+  background-size: 100% 100%, 100% 100%, 100% 100%, 251px 223px;
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+}
+:is(html:not([data-chrome-style]), html[data-chrome-style="starfield"]) :is(.chrome-header, .chrome-header-float) {
+  background-image:
+    linear-gradient(90deg, rgba(242, 240, 231, 0.72) 0%, rgba(242, 240, 231, 0.25) 38%, rgba(242, 240, 231, 0.2) 72%, rgba(242, 240, 231, 0.55) 100%),
+    radial-gradient(66% 160% at 62% 0%, rgba(99, 102, 241, 0.085), rgba(2, 132, 199, 0.032) 58%, transparent 92%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='463' height='64' viewBox='0 0 463 64'%3E%3Cg fill='%234f46e5'%3E%3Ccircle cx='86' cy='16' r='0.8' fill-opacity='0.22'/%3E%3Ccircle cx='178' cy='38' r='0.75' fill-opacity='0.2'/%3E%3Ccircle cx='254' cy='14' r='0.9' fill-opacity='0.28'/%3E%3Ccircle cx='332' cy='42' r='0.8' fill-opacity='0.22'/%3E%3Ccircle cx='408' cy='20' r='0.75' fill-opacity='0.2'/%3E%3C/g%3E%3Cpath d='M294 20.4 L294.4 22.6 L296.6 23 L294.4 23.4 L294 25.6 L293.6 23.4 L291.4 23 L293.6 22.6 Z' fill='%234f46e5' fill-opacity='0.36'/%3E%3C/svg%3E");
+  background-size: 100% 100%, 100% 100%, 463px 64px;
+  background-repeat: no-repeat, no-repeat, repeat;
+}
+:is(html:not([data-chrome-style]), html[data-chrome-style="starfield"]).dark :is(.chrome-header, .chrome-header-float) {
+  background-image:
+    linear-gradient(90deg, rgba(14, 16, 20, 0.72) 0%, rgba(14, 16, 20, 0.18) 36%, rgba(14, 16, 20, 0.14) 72%, rgba(14, 16, 20, 0.5) 100%),
+    radial-gradient(68% 165% at 62% 0%, rgba(129, 140, 248, 0.14), rgba(56, 189, 248, 0.052) 58%, transparent 92%),
+    radial-gradient(42% 140% at 26% 100%, rgba(167, 139, 250, 0.075), transparent 88%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='463' height='64' viewBox='0 0 463 64'%3E%3Cg fill='%23cbd5e1'%3E%3Ccircle cx='72' cy='18' r='0.75' fill-opacity='0.38'/%3E%3Ccircle cx='146' cy='42' r='0.7' fill-opacity='0.32'/%3E%3Ccircle cx='212' cy='15' r='0.88' fill-opacity='0.48'/%3E%3Ccircle cx='268' cy='44' r='0.75' fill-opacity='0.36'/%3E%3Ccircle cx='348' cy='16' r='0.85' fill-opacity='0.44'/%3E%3Ccircle cx='392' cy='40' r='0.72' fill-opacity='0.34'/%3E%3Ccircle cx='438' cy='22' r='0.78' fill-opacity='0.38'/%3E%3C/g%3E%3Ccircle cx='306' cy='24' r='2.6' fill='%23818cf8' fill-opacity='0.15'/%3E%3Cpath d='M306 21.2 L306.4 23.6 L308.8 24 L306.4 24.4 L306 26.8 L305.6 24.4 L303.2 24 L305.6 23.6 Z' fill='%23eef2ff' fill-opacity='0.76'/%3E%3Ccircle cx='182' cy='28' r='1.0' fill='%23bae6fd' fill-opacity='0.54'/%3E%3C/svg%3E");
+  background-size: 100% 100%, 100% 100%, 100% 100%, 463px 64px;
+  background-repeat: no-repeat, no-repeat, no-repeat, repeat;
+}
+:is(html:not([data-chrome-style]), html[data-chrome-style="starfield"]).dark .chrome-bar {
+  background-image: radial-gradient(60% 180% at 50% 100%, rgba(129, 140, 248, 0.065), transparent 88%);
+}
+
+/* `aurora` (极光琉璃 — smooth dual-hue frosted glass, zero star particles) */
+html[data-chrome-style="aurora"] :is(.chrome-sidebar, .chrome-rail) {
+  background-image:
+    radial-gradient(130% 28% at 50% 0%, rgba(99, 102, 241, 0.095), rgba(14, 165, 233, 0.036) 62%, transparent 100%),
+    radial-gradient(125% 24% at 50% 100%, rgba(139, 92, 246, 0.06), transparent 100%);
+  background-repeat: no-repeat;
+}
+html[data-chrome-style="aurora"].dark :is(.chrome-sidebar, .chrome-rail) {
+  background-image:
+    radial-gradient(135% 30% at 50% 0%, rgba(129, 140, 248, 0.13), rgba(56, 189, 248, 0.048) 62%, transparent 100%),
+    radial-gradient(130% 24% at 50% 100%, rgba(167, 139, 250, 0.085), transparent 100%);
+  background-repeat: no-repeat;
+}
+html[data-chrome-style="aurora"] :is(.chrome-header, .chrome-header-float) {
+  background-image:
+    radial-gradient(72% 170% at 58% 0%, rgba(99, 102, 241, 0.09), rgba(14, 165, 233, 0.038) 60%, transparent 92%),
+    radial-gradient(40% 140% at 22% 100%, rgba(139, 92, 246, 0.05), transparent 85%);
+  background-repeat: no-repeat;
+}
+html[data-chrome-style="aurora"].dark :is(.chrome-header, .chrome-header-float) {
+  background-image:
+    radial-gradient(72% 170% at 58% 0%, rgba(129, 140, 248, 0.135), rgba(56, 189, 248, 0.055) 60%, transparent 92%),
+    radial-gradient(42% 140% at 22% 100%, rgba(167, 139, 250, 0.075), transparent 86%);
+  background-repeat: no-repeat;
+}
+html[data-chrome-style="aurora"].dark .chrome-bar {
+  background-image: radial-gradient(60% 180% at 50% 100%, rgba(56, 189, 248, 0.055), transparent 88%);
+}
+
+/* `blueprint` (精密蚀刻 — edge-veiled 16px instrument micro-grid & cyan calibration wash) */
+html[data-chrome-style="blueprint"] :is(.chrome-sidebar, .chrome-rail) {
+  background-image:
+    linear-gradient(180deg, rgba(242, 240, 231, 0.28) 0%, rgba(242, 240, 231, 0.85) 26%, rgba(242, 240, 231, 0.94) 50%, rgba(242, 240, 231, 0.85) 76%, rgba(242, 240, 231, 0.34) 100%),
+    radial-gradient(130% 24% at 50% 0%, rgba(13, 148, 136, 0.075), transparent 95%),
+    linear-gradient(rgba(13, 148, 136, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(13, 148, 136, 0.05) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 16px 16px, 16px 16px;
+  background-repeat: no-repeat, no-repeat, repeat, repeat;
+}
+html[data-chrome-style="blueprint"].dark :is(.chrome-sidebar, .chrome-rail) {
+  background-image:
+    linear-gradient(180deg, rgba(14, 16, 20, 0.18) 0%, rgba(14, 16, 20, 0.82) 26%, rgba(14, 16, 20, 0.94) 50%, rgba(14, 16, 20, 0.82) 76%, rgba(14, 16, 20, 0.24) 100%),
+    radial-gradient(130% 26% at 50% 0%, rgba(45, 212, 191, 0.095), rgba(56, 189, 248, 0.035) 60%, transparent 100%),
+    linear-gradient(rgba(45, 212, 191, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(45, 212, 191, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 16px 16px, 16px 16px;
+  background-repeat: no-repeat, no-repeat, repeat, repeat;
+}
+html[data-chrome-style="blueprint"] :is(.chrome-header, .chrome-header-float) {
+  background-image:
+    linear-gradient(90deg, rgba(242, 240, 231, 0.72) 0%, rgba(242, 240, 231, 0.25) 40%, rgba(242, 240, 231, 0.55) 100%),
+    radial-gradient(66% 160% at 60% 0%, rgba(13, 148, 136, 0.075), transparent 90%),
+    linear-gradient(rgba(13, 148, 136, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(13, 148, 136, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 16px 16px, 16px 16px;
+  background-repeat: no-repeat, no-repeat, repeat, repeat;
+}
+html[data-chrome-style="blueprint"].dark :is(.chrome-header, .chrome-header-float) {
+  background-image:
+    linear-gradient(90deg, rgba(14, 16, 20, 0.72) 0%, rgba(14, 16, 20, 0.2) 40%, rgba(14, 16, 20, 0.52) 100%),
+    radial-gradient(68% 160% at 60% 0%, rgba(45, 212, 191, 0.1), rgba(56, 189, 248, 0.04) 60%, transparent 90%),
+    linear-gradient(rgba(45, 212, 191, 0.042) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(45, 212, 191, 0.042) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 16px 16px, 16px 16px;
+  background-repeat: no-repeat, no-repeat, repeat, repeat;
+}
+html[data-chrome-style="blueprint"].dark .chrome-header.header-glint::after {
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(45, 212, 191, 0.3) 30%,
+    rgba(56, 189, 248, 0.26) 70%,
+    transparent
+  );
+}
+html[data-chrome-style="blueprint"].dark .chrome-bar {
+  background-image: radial-gradient(60% 180% at 50% 100%, rgba(45, 212, 191, 0.055), transparent 88%);
+}
+
+/* `plain` (纯净暗曜 — pure matte architectural bezel) */
+html[data-chrome-style="plain"] :is(.chrome-sidebar, .chrome-rail, .chrome-header, .chrome-header-float, .chrome-bar) {
+  background-image: none;
+}
+html[data-chrome-style="plain"] .chrome-header.header-glint::after {
+  display: none;
 }
 
 /* ---- persistent architectural top crest & restrained running resonance (`.chat-stage-crest`) ---- */
@@ -1001,23 +1361,11 @@ html[data-chat-backdrop="starfield"].dark .chat-backdrop-fx {
   animation: stage-crest-veil 7.5s ease-in-out infinite;
 }
 
-/* ---- whisper ambient studio glow for document, workspace, runtime & settings stages ---- */
-.studio-stage {
-  background-image:
-    radial-gradient(76% 36% at 50% 0%, rgba(99, 102, 241, 0.034), rgba(14, 165, 233, 0.014) 48%, transparent 80%),
-    radial-gradient(46% 28% at 86% 2%, rgba(139, 92, 246, 0.02), transparent 72%);
-  background-repeat: no-repeat;
-}
-.dark .studio-stage {
-  background-image:
-    radial-gradient(78% 38% at 50% 0%, rgba(129, 140, 248, 0.05), rgba(56, 189, 248, 0.02) 48%, transparent 82%),
-    radial-gradient(48% 30% at 86% 2%, rgba(167, 139, 250, 0.028), transparent 74%);
-  background-repeat: no-repeat;
-}
-
-/* ---- composer box: top specular aurora crest + interactive hollow aurora rim ---- */
+/* ---- composer box: floating frosted crystal pod + top specular crest + interactive rim ---- */
 .composer-box {
   position: relative;
+  backdrop-filter: blur(14px) saturate(130%);
+  -webkit-backdrop-filter: blur(14px) saturate(130%);
 }
 .composer-box:not(.composer-readonly)::after {
   content: "";
@@ -2296,16 +2644,59 @@ html[data-prose-font="noto_serif"] :is(.md-body:not(.md-compact):not(.md-calm):n
               0 0 16px rgba(var(--accent-rgb), 0.15);
 }
 
-/* ---- Editorial document reading scroll & WYSIWYG markdown editor ---- */
+/* ---- Editorial document reading scroll & WYSIWYG markdown editor ----
+   When a textured stage backdrop (`starfield`, `aurora`, `blueprint`) is active,
+   a feathered center reading veil protects serif glyphs & punctuation while
+   preserving ambient starlight / grid visibility across the wide side margins. */
 .doc-reading-scroll {
+  position: relative;
+  z-index: 1;
   padding: 28px clamp(36px, 5vw, 60px);
 }
 .md-editor-host {
+  position: relative;
+  z-index: 1;
   flex: 1;
   min-width: 0;
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+html:not([data-backdrop="plain"]) :is(.doc-reading-scroll, .md-editor-host) {
+  background: linear-gradient(
+    90deg,
+    rgba(250, 249, 245, 0.28) 0%,
+    rgba(250, 249, 245, 0.86) 15%,
+    rgba(250, 249, 245, 0.94) 50%,
+    rgba(250, 249, 245, 0.86) 85%,
+    rgba(250, 249, 245, 0.28) 100%
+  );
+}
+html:not([data-backdrop="plain"]).dark :is(.doc-reading-scroll, .md-editor-host) {
+  background: linear-gradient(
+    90deg,
+    rgba(6, 7, 9, 0.24) 0%,
+    rgba(6, 7, 9, 0.84) 15%,
+    rgba(6, 7, 9, 0.93) 50%,
+    rgba(6, 7, 9, 0.84) 85%,
+    rgba(6, 7, 9, 0.24) 100%
+  );
+}
+html:not([data-backdrop="plain"]) .ws-reading-veil {
+  background: linear-gradient(
+    90deg,
+    rgba(250, 249, 245, 0.94) 0%,
+    rgba(250, 249, 245, 0.92) 56%,
+    rgba(250, 249, 245, 0.28) 100%
+  );
+}
+html:not([data-backdrop="plain"]).dark .ws-reading-veil {
+  background: linear-gradient(
+    90deg,
+    rgba(6, 7, 9, 0.92) 0%,
+    rgba(6, 7, 9, 0.9) 56%,
+    rgba(6, 7, 9, 0.24) 100%
+  );
 }
 .md-editor {
   flex: 1;
@@ -2599,6 +2990,38 @@ html[data-prose-font="noto_serif"] :is(.md-body:not(.md-compact):not(.md-calm):n
     linear-gradient(90deg, rgba(45, 212, 191, 0.085) 1px, transparent 1px);
   background-size: 100% 100%, 8px 8px, 8px 8px;
 }
+.chrome-mini-starfield {
+  background-image:
+    radial-gradient(120% 90% at 65% 0%, rgba(99, 102, 241, 0.18), transparent 85%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='48' viewBox='0 0 64 48'%3E%3Ccircle cx='8' cy='7' r='0.8' fill='%234f46e5' fill-opacity='0.34'/%3E%3Ccircle cx='26' cy='6' r='0.75' fill='%230284c7' fill-opacity='0.3'/%3E%3Ccircle cx='52' cy='7' r='0.85' fill='%234f46e5' fill-opacity='0.36'/%3E%3Ccircle cx='9' cy='38' r='0.8' fill='%236366f1' fill-opacity='0.3'/%3E%3C/svg%3E");
+  background-size: 100% 100%, 64px 48px;
+}
+.dark .chrome-mini-starfield {
+  background-image:
+    radial-gradient(120% 95% at 65% 0%, rgba(129, 140, 248, 0.25), rgba(56, 189, 248, 0.1) 55%, transparent 90%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='64' height='48' viewBox='0 0 64 48'%3E%3Ccircle cx='7' cy='6' r='0.85' fill='%23e0e7ff' fill-opacity='0.72'/%3E%3Ccircle cx='24' cy='5' r='0.75' fill='%23bae6fd' fill-opacity='0.68'/%3E%3Ccircle cx='46' cy='6' r='1.0' fill='%23eef2ff' fill-opacity='0.85'/%3E%3Ccircle cx='8' cy='36' r='0.8' fill='%23ddd6fe' fill-opacity='0.62'/%3E%3Ccircle cx='14' cy='43' r='0.7' fill='%23cbd5e1' fill-opacity='0.52'/%3E%3C/svg%3E");
+  background-size: 100% 100%, 64px 48px;
+}
+.chrome-mini-aurora {
+  background-image: radial-gradient(120% 100% at 55% 0%, rgba(99, 102, 241, 0.2), rgba(14, 165, 233, 0.09) 55%, transparent 92%);
+}
+.dark .chrome-mini-aurora {
+  background-image: radial-gradient(120% 100% at 55% 0%, rgba(129, 140, 248, 0.26), rgba(56, 189, 248, 0.12) 55%, transparent 92%);
+}
+.chrome-mini-blueprint {
+  background-image:
+    radial-gradient(110% 90% at 60% 0%, rgba(13, 148, 136, 0.14), transparent 85%),
+    linear-gradient(rgba(13, 148, 136, 0.1) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(13, 148, 136, 0.1) 1px, transparent 1px);
+  background-size: 100% 100%, 6px 6px, 6px 6px;
+}
+.dark .chrome-mini-blueprint {
+  background-image:
+    radial-gradient(110% 90% at 60% 0%, rgba(45, 212, 191, 0.18), transparent 85%),
+    linear-gradient(rgba(45, 212, 191, 0.11) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(45, 212, 191, 0.11) 1px, transparent 1px);
+  background-size: 100% 100%, 6px 6px, 6px 6px;
+}
 
 @keyframes aurora-ribbon {
   from {
@@ -2819,9 +3242,6 @@ html[data-ui-style="minimal"].dark .md-editor pre:not(.md-code-pre):not(.cb-fram
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
   box-shadow: none;
-}
-html[data-ui-style="minimal"] .studio-stage {
-  background-image: none;
 }
 html[data-ui-style="minimal"] .composer-box::before,
 html[data-ui-style="minimal"] .composer-box::after {
@@ -3337,13 +3757,15 @@ html[data-ui-style="minimal"].dark .agent-avatar-frame {
 .ui-reduced-motion .composer-box::before,
 .ui-reduced-motion .chat-stage-crest::before,
 .ui-reduced-motion .chat-stage-crest::after,
-.ui-reduced-motion .chat-backdrop-fx,
+.ui-reduced-motion .stage-fx-a,
+.ui-reduced-motion .stage-fx-b,
 html[data-reduce-motion="true"] .aurora-sheath::before,
 html[data-reduce-motion="true"] .effort-override-sheath::before,
 html[data-reduce-motion="true"] .composer-box::before,
 html[data-reduce-motion="true"] .chat-stage-crest::before,
 html[data-reduce-motion="true"] .chat-stage-crest::after,
-html[data-reduce-motion="true"] .chat-backdrop-fx {
+html[data-reduce-motion="true"] .stage-fx-a,
+html[data-reduce-motion="true"] .stage-fx-b {
   animation: none;
 }
 
@@ -3550,7 +3972,8 @@ html[data-reduce-motion="true"] .soul-bot-react-happy {
   .composer-box::before,
   .chat-stage-crest::before,
   .chat-stage-crest::after,
-  .chat-backdrop-fx,
+  .stage-fx-a,
+  .stage-fx-b,
   .soul-bot-eyes-idle,
   .soul-bot-eyes-thinking,
   .soul-bot-spark-thinking,

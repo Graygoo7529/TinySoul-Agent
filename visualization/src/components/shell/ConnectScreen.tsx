@@ -4,6 +4,7 @@ import { PlugZap } from "lucide-react";
 import { connect } from "../../app/connection";
 import { useConnectionStore } from "../../store/connectionStore";
 import { Button } from "../ui/Button";
+import { StageBackdropFx } from "../ui/StageBackdropFx";
 
 /**
  * Shown when no backend connection is established: a manual address + token
@@ -25,8 +26,9 @@ export function ConnectScreen() {
   };
 
   return (
-    <div className="chat-grid flex h-full items-center justify-center bg-bg p-6">
-      <div className="w-full max-w-md rounded-xl border border-line bg-bg-elev p-6 shadow-card">
+    <div className="chat-grid relative flex h-full items-center justify-center overflow-hidden bg-bg p-6">
+      <StageBackdropFx />
+      <div className="relative z-[1] w-full max-w-md rounded-xl border border-line bg-bg-elev p-6 shadow-card">
         <div className="mb-1 flex items-center gap-2">
           <PlugZap size={17} className="text-accent" />
           <h1 className="text-base font-semibold">{t("connection.title")}</h1>

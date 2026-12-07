@@ -419,7 +419,8 @@ interface PresentationSearchEntry {
     | "settings.projectSharedAssets"
     | "settings.theme"
     | "settings.componentStyle"
-    | "settings.chatBackdrop"
+    | "settings.stageBackdrop"
+    | "settings.chromeStyle"
     | "settings.typography"
     | "settings.shortcuts.group.global.title"
     | "settings.shortcuts.group.workspace.title"
@@ -475,27 +476,58 @@ const PRESENTATION_SEARCH_ENTRIES: readonly PresentationSearchEntry[] = [
     ],
   },
   {
-    key: "presentation.chat_backdrop",
+    key: "presentation.backdrop",
     page: "appearance",
-    titleKey: "settings.chatBackdrop",
+    titleKey: "settings.stageBackdrop",
     keywords: [
-      "chat_backdrop",
-      "chat backdrop",
       "backdrop",
+      "backdrop_motion",
+      "stage backdrop",
       "canvas",
       "aurora",
       "starfield",
       "stars",
+      "twinkle",
       "blueprint",
       "plain",
+      "舞台画布",
+      "全站画布",
+      "背景画布",
       "对话画布",
-      "对话背景",
+      "画布动感",
+      "闪烁",
       "深空星辰",
       "星辰",
       "星空",
       "极光微光",
       "蓝图网格",
       "纯净无纹",
+    ],
+  },
+  {
+    key: "presentation.chrome_style",
+    page: "appearance",
+    titleKey: "settings.chromeStyle",
+    keywords: [
+      "chrome_style",
+      "chrome style",
+      "sidebar",
+      "header",
+      "topbar",
+      "bezel",
+      "starfield",
+      "aurora",
+      "blueprint",
+      "plain",
+      "侧栏",
+      "顶栏",
+      "抬头",
+      "外框",
+      "侧栏与顶栏",
+      "星雾磨砂",
+      "极光琉璃",
+      "精密蚀刻",
+      "纯净暗曜",
     ],
   },
   {

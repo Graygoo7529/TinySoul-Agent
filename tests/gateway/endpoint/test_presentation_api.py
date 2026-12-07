@@ -31,7 +31,9 @@ def test_presentation_works_without_agent_binding_and_preserves_values(
                     "locale": "en-US",
                     "theme": "light",
                     "component_style": "etched",
-                    "chat_backdrop": "starfield",
+                    "backdrop": "blueprint",
+                    "backdrop_motion": "vivid",
+                    "chrome_style": "aurora",
                     "font_prose": "inherit",
                     "code_font_size": 14,
                     "paragraph_spacing": 0.9,
@@ -46,13 +48,17 @@ def test_presentation_works_without_agent_binding_and_preserves_values(
         assert parsed.values.theme == "light"
         assert parsed.values.locale == "en-US"
         assert parsed.values.component_style == "etched"
-        assert parsed.values.chat_backdrop == "starfield"
+        assert parsed.values.backdrop == "blueprint"
+        assert parsed.values.backdrop_motion == "vivid"
+        assert parsed.values.chrome_style == "aurora"
         assert parsed.values.font_prose == "inherit"
         assert parsed.values.code_font_size == 14
         assert parsed.values.paragraph_spacing == 0.9
         assert parsed.defaults.theme == "dark"
         assert parsed.defaults.component_style == "luminous"
-        assert parsed.defaults.chat_backdrop == "follow"
+        assert parsed.defaults.backdrop == "starfield"
+        assert parsed.defaults.backdrop_motion == "subtle"
+        assert parsed.defaults.chrome_style == "starfield"
         assert parsed.defaults.font_sans == "noto_serif"
         assert parsed.defaults.font_prose == "noto_serif"
         assert parsed.defaults.font_size == 15
@@ -65,7 +71,9 @@ def test_presentation_works_without_agent_binding_and_preserves_values(
         )
         assert second.json()["values"]["theme"] == "light"
         assert second.json()["values"]["component_style"] == "etched"
-        assert second.json()["values"]["chat_backdrop"] == "starfield"
+        assert second.json()["values"]["backdrop"] == "blueprint"
+        assert second.json()["values"]["backdrop_motion"] == "vivid"
+        assert second.json()["values"]["chrome_style"] == "aurora"
         assert second.json()["values"]["font_prose"] == "inherit"
         assert client.get(path, headers=_auth()).json()["values"]["font_size"] == 16
         assert (
@@ -77,8 +85,12 @@ def test_presentation_works_without_agent_binding_and_preserves_values(
             {"theme": None},
             {"component_style": "neon"},
             {"component_style": None},
-            {"chat_backdrop": "unknown"},
-            {"chat_backdrop": None},
+            {"backdrop": "follow"},
+            {"backdrop": None},
+            {"backdrop_motion": "turbo"},
+            {"backdrop_motion": None},
+            {"chrome_style": "unknown"},
+            {"chrome_style": None},
             {"font_prose": "comic"},
             {"font_prose": None},
             {"paragraph_spacing": 0.1},

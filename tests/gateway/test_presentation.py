@@ -7,7 +7,9 @@ from pathlib import Path
 import pytest
 
 from tinysoul.gateway.presentation import (
-    ChatBackdrop,
+    BackdropMotion,
+    BackdropStyle,
+    ChromeStyle,
     ComponentStyle,
     InterfaceDocument,
     InterfaceLocale,
@@ -77,7 +79,9 @@ async def test_legacy_interface_file_without_locale_uses_default(tmp_path: Path)
     assert document.values.locale is InterfaceLocale.ZH_CN
     assert document.values.theme is ThemeMode.LIGHT
     assert document.values.component_style is ComponentStyle.LUMINOUS
-    assert document.values.chat_backdrop is ChatBackdrop.FOLLOW
+    assert document.values.backdrop is BackdropStyle.STARFIELD
+    assert document.values.backdrop_motion is BackdropMotion.SUBTLE
+    assert document.values.chrome_style is ChromeStyle.STARFIELD
     assert document.values.font_sans is SansFont.NOTO_SERIF
     assert document.values.font_prose is ProseFont.NOTO_SERIF
     assert document.values.font_size == 15
@@ -125,7 +129,9 @@ async def test_component_style_defaults_to_luminous_and_persists_variants(
     initial = await service.configuration("interface")
     assert isinstance(initial, InterfaceDocument)
     assert initial.values.component_style is ComponentStyle.LUMINOUS
-    assert initial.values.chat_backdrop is ChatBackdrop.FOLLOW
+    assert initial.values.backdrop is BackdropStyle.STARFIELD
+    assert initial.values.backdrop_motion is BackdropMotion.SUBTLE
+    assert initial.values.chrome_style is ChromeStyle.STARFIELD
     for style in (ComponentStyle.ETCHED, ComponentStyle.MINIMAL, ComponentStyle.LUMINOUS):
         saved = await service.save_configuration(
             "interface", InterfaceSettingsPatch(component_style=style)
@@ -141,24 +147,56 @@ async def test_component_style_defaults_to_luminous_and_persists_variants(
             == style.value
         )
     for backdrop in (
-        ChatBackdrop.STARFIELD,
-        ChatBackdrop.AURORA,
-        ChatBackdrop.BLUEPRINT,
-        ChatBackdrop.PLAIN,
-        ChatBackdrop.FOLLOW,
+        BackdropStyle.AURORA,
+        BackdropStyle.BLUEPRINT,
+        BackdropStyle.PLAIN,
+        BackdropStyle.STARFIELD,
     ):
         saved_backdrop = await service.save_configuration(
-            "interface", InterfaceSettingsPatch(chat_backdrop=backdrop)
+            "interface", InterfaceSettingsPatch(backdrop=backdrop)
         )
         assert isinstance(saved_backdrop, InterfaceDocument)
-        assert saved_backdrop.values.chat_backdrop is backdrop
+        assert saved_backdrop.values.backdrop is backdrop
         assert (
             tomllib.loads(
                 (tmp_path / "presentation/configs/interface.toml").read_text(
                     encoding="utf-8"
                 )
-            )["chat_backdrop"]
+            )["backdrop"]
             == backdrop.value
+        )
+    for motion in (BackdropMotion.OFF, BackdropMotion.VIVID, BackdropMotion.SUBTLE):
+        saved_motion = await service.save_configuration(
+            "interface", InterfaceSettingsPatch(backdrop_motion=motion)
+        )
+        assert isinstance(saved_motion, InterfaceDocument)
+        assert saved_motion.values.backdrop_motion is motion
+        assert (
+            tomllib.loads(
+                (tmp_path / "presentation/configs/interface.toml").read_text(
+                    encoding="utf-8"
+                )
+            )["backdrop_motion"]
+            == motion.value
+        )
+    for chrome in (
+        ChromeStyle.AURORA,
+        ChromeStyle.BLUEPRINT,
+        ChromeStyle.PLAIN,
+        ChromeStyle.STARFIELD,
+    ):
+        saved_chrome = await service.save_configuration(
+            "interface", InterfaceSettingsPatch(chrome_style=chrome)
+        )
+        assert isinstance(saved_chrome, InterfaceDocument)
+        assert saved_chrome.values.chrome_style is chrome
+        assert (
+            tomllib.loads(
+                (tmp_path / "presentation/configs/interface.toml").read_text(
+                    encoding="utf-8"
+                )
+            )["chrome_style"]
+            == chrome.value
         )
 
 
@@ -220,7 +258,9 @@ async def test_concurrent_field_updates_preserve_each_other(tmp_path: Path) -> N
         'locale = "fr-FR"',
         'theme = "unknown"',
         'component_style = "neon"',
-        'chat_backdrop = "galaxy_gif"',
+        'backdrop = "follow"',
+        'backdrop_motion = "hyper"',
+        'chrome_style = "gold"',
         'font_prose = "comic"',
         "font_size = true",
         "font_size = 30",

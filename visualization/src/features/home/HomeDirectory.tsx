@@ -89,7 +89,7 @@ export function HomeDirectory({ epoch }: { epoch: number }): ReactElement {
     groups.guidance.length === 0;
 
   return (
-    <aside className="flex h-full w-68 shrink-0 flex-col border-r border-line bg-bg-sidebar">
+    <aside className="chrome-sidebar flex h-full w-68 shrink-0 flex-col border-r border-line bg-bg-sidebar">
       <div className="border-b border-line px-3 py-2">
         <input
           value={filter}

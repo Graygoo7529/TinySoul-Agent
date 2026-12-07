@@ -45,7 +45,7 @@ export function SettingsNav() {
   const searching = query.trim() !== "";
 
   return (
-    <SettingsPicker kind="pages" label={t("settings.nav.label")}>{(close) => <nav className="flex h-full min-h-0 flex-col border-r border-line bg-bg-sidebar">
+    <SettingsPicker kind="pages" label={t("settings.nav.label")}>{(close) => <nav className="chrome-sidebar flex h-full min-h-0 flex-col border-r border-line bg-bg-sidebar">
       <div className="border-b border-line p-2.5">
         <div className="flex items-center gap-1.5 rounded-lg border border-line bg-bg px-2 py-1.5 focus-within:border-accent/50">
           <Search size={13} className="shrink-0 text-fg-faint" />

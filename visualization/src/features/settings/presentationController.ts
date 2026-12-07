@@ -87,7 +87,9 @@ export const INTERFACE_PREF_KEYS: readonly (keyof UiPrefs)[] = [
 export const APPEARANCE_PREF_KEYS: readonly (keyof UiPrefs)[] = [
   "theme",
   "componentStyle",
-  "chatBackdrop",
+  "backdrop",
+  "backdropMotion",
+  "chromeStyle",
   "fontSans",
   "fontProse",
   "fontSize",

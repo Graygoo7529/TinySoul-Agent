@@ -96,7 +96,7 @@ export function ObjectEditorLayout({
   const visibleItems = items.filter((item) => `${item.id} ${item.group ?? ""}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   return (
     <div className="settings-object-layout min-h-full min-w-0" data-unselected={selected === null}>
-      <SettingsPicker kind="objects" label={selected ?? t("settings.selectObjectTitle", { title })}>{(close) => <aside className="settings-object-aside min-h-0 overflow-y-auto border-r border-line bg-bg-sidebar/70">
+      <SettingsPicker kind="objects" label={selected ?? t("settings.selectObjectTitle", { title })}>{(close) => <aside className="settings-object-aside chrome-sidebar min-h-0 overflow-y-auto border-r border-line bg-bg-sidebar/80">
         <div className="settings-object-aside-head flex items-center justify-between gap-2 border-b border-line px-3.5 py-2.5">
           <div className="min-w-0">
             <div className="text-[12.5px] font-semibold text-fg">{title}</div>
