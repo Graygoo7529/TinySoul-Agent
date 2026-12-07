@@ -403,8 +403,14 @@ export function resetAppStores(): void {
   useUiPrefsStore.setState(initialUiPrefsState());
   useConnectionStore.getState().reset();
   useTurnStore.getState().reset();
-  useAppStore.setState({ toasts: [] });
+  useComposerDraft.setState({ draft: "", focusSeq: 0 });
+  useAppStore.setState({
+    toasts: [],
+    sidebarCollapsed: { workspace: false, home: false, memory: false },
+    workspaceDockStyle: "orb",
+  });
 }
+import { useComposerDraft } from "../features/chat/composer/composerDraft";
 import { resetContextLayoutCache } from "../features/context/useContextLayout";
 import { resetSessionContextStore } from "../features/context/sessionContextStore";
 import { resetLocalStoreForTests } from "./localStore/localStore";

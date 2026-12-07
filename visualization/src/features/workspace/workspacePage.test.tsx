@@ -18,8 +18,10 @@ import {
   resetAppStores,
   wireConnectedStores,
 } from "../../app/testing";
+import { useAppStore } from "../../store/appStore";
 import { useInspectorStore } from "../../store/inspectorStore";
 import { useUiPrefsStore } from "../../store/uiPrefsStore";
+import { useComposerDraft } from "../chat/composer/composerDraft";
 import { resetTurnController } from "../chat/turnController";
 import { useWorkspacePage } from "./store";
 import { resolveWorkspaceMoveTarget } from "./Sidebar";
@@ -31,6 +33,16 @@ import {
 } from "../../components/markdown/highlightCode";
 
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+
+if (typeof Range !== "undefined") {
+  Range.prototype.getBoundingClientRect ??= () => new DOMRect(0, 0, 0, 0);
+  Range.prototype.getClientRects ??= () =>
+    ({
+      length: 0,
+      item: () => null,
+      [Symbol.iterator]: function* () {},
+    }) as unknown as DOMRectList;
+}
 
 const ACTIVE = "2026-09-29";
 const ARCHIVE = "2026-09-28";
@@ -52,6 +64,10 @@ beforeEach(() => {
     panel: "files",
     searchOpen: false,
     drafts: {},
+    quickDraft: "",
+    activeDocument: null,
+    scrollState: { scrollable: false, progress: 0, activeOutlineId: null },
+    activeControllers: null,
   });
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -1074,7 +1090,7 @@ describe("Workspace code highlighting, structured preview, drop upload, and shor
     expect(container.querySelector('[role="textbox"]')).not.toBeNull();
   });
 
-  it("switches to the Outline placeholder tab and binds archived read-only days via the compact calendar popover", async () => {
+  it("switches to the Outline tab and binds archived read-only days via the compact calendar popover", async () => {
     endpoint.get("/v2/workspace/manifest", (request) =>
       queryOf(request, "day") === ARCHIVE
         ? jsonResponse(manifest(ARCHIVE, [textRecord("archived.md")]))
@@ -1099,13 +1115,13 @@ describe("Workspace code highlighting, structured preview, drop upload, and shor
     ]);
     expect(useWorkspacePage.getState().panel).toBe("files");
 
-    // Switch sidebar to Outline placeholder tab and back to Files.
+    // Switch sidebar to Outline tab when no file is selected and back to Files.
     await act(async () => {
       buttonByText(t("workspace.outlineTab")).click();
     });
     expect(useWorkspacePage.getState().panel).toBe("outline");
     expect(container.textContent).toContain(t("workspace.outlineTitle"));
-    expect(container.textContent).toContain(t("workspace.outlinePlaceholder"));
+    expect(container.textContent).toContain(t("workspace.outlineNoFile"));
 
     await act(async () => {
       buttonByText(t("workspace.filesTab")).click();
@@ -1156,5 +1172,242 @@ describe("Workspace code highlighting, structured preview, drop upload, and shor
     await flush();
     expect(useWorkspacePage.getState().day).toBeNull();
     expect(dayTrigger?.getAttribute("data-archived")).toBe("false");
+  });
+
+  it("renders live Markdown headings in WorkspaceOutlinePanel, navigates on click, and locates #heading-slug fragments", async () => {
+    const docBody = [
+      "# Overview",
+      "Intro prose.",
+      "## Design Goals",
+      "Details here.",
+      "### 原则",
+      "Core rule.",
+    ].join("\n");
+    endpoint.get("/v2/workspace/manifest", () =>
+      jsonResponse(manifest(ACTIVE, [textRecord("plan.md")])),
+    );
+    endpoint.get("/v2/workspace/resource", () =>
+      jsonResponse(textPage("workspace:plan.md", ACTIVE, docBody)),
+    );
+
+    await renderPage();
+    await act(async () => {
+      useWorkspacePage.getState().openFile({
+        ref: "workspace:plan.md",
+        day: null,
+        fragment: "design-goals",
+      });
+    });
+    await flush();
+
+    // `#design-goals` fragment attaches `data-heading-slug` and scrolls the target heading into view.
+    const goalHeading = container.querySelector<HTMLElement>(
+      '[data-heading-slug="design-goals"]',
+    );
+    expect(goalHeading).not.toBeNull();
+    expect(goalHeading?.textContent).toBe("Design Goals");
+    expect(scrollSpy).toHaveBeenCalled();
+
+    // Switch sidebar to Outline and verify all 3 headings render without duplicate HTTP reads.
+    const readsBefore = endpoint.calls("/v2/workspace/resource").length;
+    await act(async () => {
+      buttonByText(t("workspace.outlineTab")).click();
+    });
+    expect(endpoint.calls("/v2/workspace/resource").length).toBe(readsBefore);
+    const outlinePanel = container.querySelector(
+      '[data-testid="workspace-outline-panel"]',
+    );
+    expect(outlinePanel?.textContent).toContain("Overview");
+    expect(outlinePanel?.textContent).toContain("Design Goals");
+    expect(outlinePanel?.textContent).toContain("原则");
+
+    scrollSpy.mockClear();
+    const ruleBtn = Array.from(outlinePanel!.querySelectorAll("button")).find(
+      (btn) => btn.textContent?.includes("原则"),
+    );
+    expect(ruleBtn).toBeDefined();
+    await act(async () => {
+      ruleBtn!.click();
+    });
+    expect(scrollSpy).toHaveBeenCalled();
+  });
+
+  it("supports collapsible sidebar wrapper and multi-step WorkspaceCompanionDock (orb/capsule switch, idle zero-toast send, and handoff to main chat)", async () => {
+    endpoint.get("/v2/workspace/manifest", () =>
+      jsonResponse(manifest(ACTIVE, [textRecord("notes.md")])),
+    );
+    endpoint.get("/v2/workspace/resource", () =>
+      jsonResponse(
+        textPage("workspace:notes.md", ACTIVE, "# 标题\n你好 TinySoul 伴读测试"),
+      ),
+    );
+    endpoint.post("/v2/requests", () =>
+      jsonResponse({
+        accepted: true,
+        request_id: "turn_quick_1",
+        turn_id: "2026-09-29/1",
+        kind: "user",
+        queued: false,
+      }),
+    );
+    endpoint.get("/v2/requests/turn_quick_1", () =>
+      jsonResponse({
+        request_id: "turn_quick_1",
+        turn_id: "2026-09-29/1",
+        kind: "user",
+        state: "running",
+        active_day: ACTIVE,
+        cancel_requested: false,
+        wait_reason: null,
+        question: null,
+        budget_request: null,
+        jobs: [],
+      }),
+    );
+    endpoint.get("/v2/requests/turn_quick_1/interactions", () =>
+      jsonResponse({
+        ref: "turn:2026-09-29/1",
+        turn_id: "2026-09-29/1",
+        day: ACTIVE,
+        items: [],
+        pending_items: [],
+        next_continuation: null,
+      }),
+    );
+
+    useUiPrefsStore.setState((s) => ({
+      ...s,
+      saved: { ...s.saved, reducedMotion: true },
+    }));
+    useAppStore.getState().activateOrToggleTab("workspace");
+    await renderPage();
+
+    // Sidebar starts expanded, collapses on second active NavRail click, and re-expands.
+    const sidebarShell = container.querySelector(
+      '[data-studio-sidebar="workspace"]',
+    );
+    expect(sidebarShell?.getAttribute("data-collapsed")).toBe("false");
+    await act(async () => {
+      useAppStore.getState().activateOrToggleTab("workspace");
+    });
+    expect(sidebarShell?.getAttribute("data-collapsed")).toBe("true");
+
+    // Open file to populate live word telemetry.
+    await act(async () => {
+      useAppStore.getState().activateOrToggleTab("workspace");
+      fileRow("notes.md").click();
+    });
+    await flush();
+
+    // Step 1 defaults to Star-Ring Orb (`orb`).
+    const orbTrigger = container.querySelector<HTMLButtonElement>(
+      '[data-testid="ws-dock-trigger-orb"]',
+    );
+    expect(orbTrigger).not.toBeNull();
+
+    // Click Orb -> Step 2 action icon toolbar unfurls; switch style to quiet capsule & reopen.
+    await act(async () => {
+      orbTrigger!.click();
+    });
+    expect(
+      container.querySelector('[data-testid="ws-dock-toolbar"]'),
+    ).not.toBeNull();
+
+    const styleToggle = container.querySelector<HTMLButtonElement>(
+      '[data-testid="ws-dock-toggle-style"]',
+    );
+    await act(async () => {
+      styleToggle!.click();
+    });
+    expect(useAppStore.getState().workspaceDockStyle).toBe("capsule");
+
+    // Open Step 3 floating aurora composer and send while idle -> zero toast & auto-collapses!
+    const quickChatBtn = container.querySelector<HTMLButtonElement>(
+      '[data-testid="ws-dock-quick-chat"]',
+    );
+    await act(async () => {
+      quickChatBtn!.click();
+    });
+    const textarea = container.querySelector<HTMLTextAreaElement>(
+      '[data-testid="ws-dock-textarea"]',
+    );
+    expect(textarea).not.toBeNull();
+
+    await act(async () => {
+      useWorkspacePage.getState().setQuickDraft("总结这篇笔记的核心要点");
+    });
+    const sendBtn = container.querySelector<HTMLButtonElement>(
+      '[data-testid="ws-dock-send"]',
+    );
+    expect(sendBtn?.disabled).toBe(false);
+
+    await act(async () => {
+      sendBtn!.click();
+    });
+    await flush();
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 25));
+    });
+
+    const posts = endpoint.calls("/v2/requests", "POST");
+    expect(posts).toHaveLength(1);
+    expect(bodyJson(posts[0])).toMatchObject({
+      text: "总结这篇笔记的核心要点",
+    });
+    expect(useWorkspacePage.getState().quickDraft).toBe("");
+    // Stays on Workspace without popping any toast, and collapses back to quiet capsule!
+    expect(useAppStore.getState().activeTab).toBe("workspace");
+    expect(useAppStore.getState().toasts).toHaveLength(0);
+    expect(
+      container.querySelector('[data-testid="ws-dock-trigger-capsule"]'),
+    ).not.toBeNull();
+
+    // Now simulate an active running turn -> direct send is disabled, while handoff appends to main Composer & jumps to chat!
+    await act(async () => {
+      wireConnectedStores(
+        endpoint,
+        makeStatus({
+          activeDay: ACTIVE,
+          activity: "user_turn",
+          activeTurnId: "turn_quick_1",
+        }),
+      );
+      useComposerDraft.getState().setDraft("已有主对话草稿");
+    });
+
+    const capsuleTrigger = container.querySelector<HTMLButtonElement>(
+      '[data-testid="ws-dock-trigger-capsule"]',
+    );
+    expect(capsuleTrigger?.textContent).toContain("9");
+    await act(async () => {
+      capsuleTrigger!.click();
+    });
+    await act(async () => {
+      container
+        .querySelector<HTMLButtonElement>('[data-testid="ws-dock-quick-chat"]')!
+        .click();
+    });
+    await act(async () => {
+      useWorkspacePage.getState().setQuickDraft("补充工作区灵感");
+    });
+
+    const busySendBtn = container.querySelector<HTMLButtonElement>(
+      '[data-testid="ws-dock-send"]',
+    );
+    expect(busySendBtn?.disabled).toBe(true);
+
+    const transferBtn = container.querySelector<HTMLButtonElement>(
+      '[data-testid="ws-dock-transfer-chat"]',
+    );
+    await act(async () => {
+      transferBtn!.click();
+    });
+
+    expect(useWorkspacePage.getState().quickDraft).toBe("");
+    expect(useComposerDraft.getState().draft).toBe(
+      "已有主对话草稿\n\n补充工作区灵感",
+    );
+    expect(useAppStore.getState().activeTab).toBe("chat");
+    expect(useComposerDraft.getState().focusSeq).toBeGreaterThan(0);
   });
 });

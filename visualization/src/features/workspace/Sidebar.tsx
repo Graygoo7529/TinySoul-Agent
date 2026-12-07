@@ -53,6 +53,7 @@ import { formatDateTime, formatSize } from "../../utils/format";
 import { usePagedSequence } from "../history/usePagedSequence";
 import type { WorkspaceMutations } from "./mutations";
 import { useWorkspacePage, type WorkspacePanel } from "./store";
+import { WorkspaceOutlinePanel } from "./WorkspaceOutlinePanel";
 import {
   buildWorkspaceTree,
   fileKindIcon,
@@ -454,13 +455,11 @@ export function Sidebar({
           )}
         </>
       ) : panel === "outline" ? (
-        <div className="flex min-h-0 flex-1 items-center justify-center p-4">
-          <EmptyState
-            icon={<ListTree size={22} />}
-            title={t("workspace.outlineTitle")}
-            description={t("workspace.outlinePlaceholder")}
-          />
-        </div>
+        <WorkspaceOutlinePanel
+          searchOpen={searchOpen}
+          searchTooltip={searchTooltip}
+          onToggleSearch={onToggleSearch}
+        />
       ) : (
         <TrashPanel
           epoch={epoch}

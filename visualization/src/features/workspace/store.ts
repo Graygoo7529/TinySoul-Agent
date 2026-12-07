@@ -3,11 +3,15 @@
  *
  * The page binds one day (null = the active day) and one selected resource.
  * Unsaved editor drafts survive tab switches and survive external manifest
- * changes — a refresh never silently overwrites typed text. Drafts are
- * in-memory only; they are not localStorage-persisted secrets of the page.
+ * changes — a refresh never silently overwrites typed text. Drafts, the active
+ * text-view projection bridge (consumed by the Outline panel and the
+ * bottom-right companion dock without duplicate HTTP reads), and the quick
+ * floating chat draft are in-memory only.
  */
 
 import { create } from "zustand";
+
+import type { WorkspaceOutlineItem } from "./outlineModel";
 
 export interface WorkspaceOpenFile {
   ref: string;
@@ -18,6 +22,41 @@ export interface WorkspaceOpenFile {
 }
 
 export type WorkspacePanel = "files" | "outline" | "trash";
+
+/** In-memory snapshot of the currently mounted text resource in `TextFileView`. */
+export interface WorkspaceActiveDocument {
+  ref: string;
+  day: string | null;
+  relativePath: string;
+  mediaType: string;
+  suffix: string;
+  isMarkdown: boolean;
+  text: string;
+  loading: boolean;
+  complete: boolean;
+  hasMore: boolean;
+  loadingMore: boolean;
+}
+
+/** High-frequency scroll & Scroll-Spy state, isolated from `activeDocument`. */
+export interface WorkspaceScrollState {
+  scrollable: boolean;
+  progress: number;
+  activeOutlineId: string | null;
+}
+
+/** Imperative view actions registered by the active `TextFileView` / stage. */
+export interface WorkspaceViewControllers {
+  navigateToOutlineItem: (item: WorkspaceOutlineItem) => void;
+  scrollToTop: () => void;
+  loadMore: () => void;
+}
+
+const INITIAL_SCROLL_STATE: WorkspaceScrollState = {
+  scrollable: false,
+  progress: 0,
+  activeOutlineId: null,
+};
 
 interface WorkspacePageState {
   /** Selected day; null = active day. */
@@ -30,6 +69,14 @@ interface WorkspacePageState {
   searchOpen: boolean;
   /** Unsaved editor text by `${day ?? ""}|${ref}`. */
   drafts: Record<string, string>;
+  /** Unsent note inside the bottom-right floating quick-send composer. */
+  quickDraft: string;
+  /** Currently mounted text resource projection (null for directory/blob/empty). */
+  activeDocument: WorkspaceActiveDocument | null;
+  /** Scroll progress (`0..100`) and active Scroll-Spy outline item id. */
+  scrollState: WorkspaceScrollState;
+  /** Imperative scroll/navigation callbacks bound by the mounted text view. */
+  activeControllers: WorkspaceViewControllers | null;
 
   setDay: (day: string | null) => void;
   select: (ref: string | null, fragment?: string | null) => void;
@@ -38,6 +85,10 @@ interface WorkspacePageState {
   setPanel: (panel: WorkspacePanel) => void;
   setSearchOpen: (open: boolean) => void;
   setDraft: (key: string, text: string | null) => void;
+  setQuickDraft: (text: string) => void;
+  setActiveDocument: (doc: WorkspaceActiveDocument | null) => void;
+  setScrollState: (next: WorkspaceScrollState) => void;
+  setActiveControllers: (controllers: WorkspaceViewControllers | null) => void;
 }
 
 export function workspaceDraftKey(day: string | null, ref: string): string {
@@ -51,6 +102,10 @@ export const useWorkspacePage = create<WorkspacePageState>()((set) => ({
   panel: "files",
   searchOpen: false,
   drafts: {},
+  quickDraft: "",
+  activeDocument: null,
+  scrollState: INITIAL_SCROLL_STATE,
+  activeControllers: null,
 
   setDay: (day) =>
     set((state) => ({
@@ -83,4 +138,34 @@ export const useWorkspacePage = create<WorkspacePageState>()((set) => ({
       else drafts[key] = text;
       return { drafts };
     }),
+  setQuickDraft: (quickDraft) => set({ quickDraft }),
+  setActiveDocument: (activeDocument) =>
+    set((state) =>
+      activeDocument === null
+        ? {
+            activeDocument: null,
+            scrollState: INITIAL_SCROLL_STATE,
+          }
+        : {
+            activeDocument,
+            scrollState:
+              state.activeDocument?.ref === activeDocument.ref &&
+              state.activeDocument?.day === activeDocument.day
+                ? state.scrollState
+                : INITIAL_SCROLL_STATE,
+          },
+    ),
+  setScrollState: (next) =>
+    set((state) => {
+      const cur = state.scrollState;
+      if (
+        cur.scrollable === next.scrollable &&
+        cur.progress === next.progress &&
+        cur.activeOutlineId === next.activeOutlineId
+      ) {
+        return state;
+      }
+      return { scrollState: next };
+    }),
+  setActiveControllers: (activeControllers) => set({ activeControllers }),
 }));

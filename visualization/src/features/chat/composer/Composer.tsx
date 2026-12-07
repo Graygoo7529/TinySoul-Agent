@@ -3,7 +3,7 @@ import { t, useI18n } from "../../../i18n";
  * Direct input to the current User Turn. The target is fixed at submission;
  * missing runtime state never silently changes an append into a new Turn.
  */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Send, Square } from "lucide-react";
 import { useConnectionStore } from "../../../store/connectionStore";
 import { useTurnStore } from "../../../store/turnStore";
@@ -25,10 +25,29 @@ export function Composer() {
   const historyView = useTurnStore((s) => s.historyView);
   const text = useComposerDraft((s) => s.draft);
   const setText = useComposerDraft((s) => s.setDraft);
+  const focusSeq = useComposerDraft((s) => s.focusSeq);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [sending, setSending] = useState(false);
   const [stopping, setStopping] = useState(false);
   const [openPopover, setOpenPopover] = useState<"preset" | "effort" | null>(null);
   const connected = phase === "connected";
+
+  useEffect(() => {
+    if (focusSeq === 0) return;
+    const frame = window.requestAnimationFrame(() => {
+      const el = textareaRef.current;
+      if (el !== null && !el.disabled) {
+        el.focus();
+        const end = el.value.length;
+        try {
+          el.setSelectionRange(end, end);
+        } catch {
+          // Non-standard input environments ignore selection ranges.
+        }
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [focusSeq]);
   const intent = resolveComposerIntent(status, snapshot, connected, submittedTurnId);
   const readOnly = historyView;
   const canSend = !readOnly && intent.kind !== "unavailable" && text.trim().length > 0 && !sending;
@@ -76,7 +95,7 @@ export function Composer() {
         }`}>
           <div className="flex items-start px-3.5 pt-3 pb-1">
             <span className="composer-prompt mr-2 leading-6 select-none" aria-hidden="true">›</span>
-            <textarea value={text} onChange={(e) => setText(e.target.value)}
+            <textarea ref={textareaRef} value={text} onChange={(e) => setText(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                   e.preventDefault();

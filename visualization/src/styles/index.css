@@ -2937,6 +2937,22 @@ html[data-prose-font="noto_serif"] :is(.md-body:not(.md-compact):not(.md-calm):n
   z-index: 1;
   padding: 28px clamp(36px, 5vw, 60px);
 }
+@keyframes outline-target-pulse {
+  0% {
+    background-color: color-mix(in srgb, var(--accent) 22%, transparent);
+    box-shadow: -3px 0 0 var(--accent);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: -3px 0 0 transparent;
+  }
+}
+:is(.md-body, .md-editor, .ws-reading-veil) [data-outline-flash="true"] {
+  border-radius: 4px;
+  padding-left: 6px;
+  margin-left: -6px;
+  animation: outline-target-pulse 1.1s ease-out forwards;
+}
 .md-editor-host {
   position: relative;
   z-index: 1;

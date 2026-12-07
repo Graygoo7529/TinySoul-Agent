@@ -18,6 +18,20 @@ import type { UiText } from "../i18n/core";
 
 type RestorableAppTab = Exclude<AppTab, "settings">;
 
+export type StudioSidebarTab = "workspace" | "home" | "memory";
+
+export type WorkspaceDockStyle = "orb" | "capsule";
+
+export function isStudioSidebarTab(tab: AppTab): tab is StudioSidebarTab {
+  return tab === "workspace" || tab === "home" || tab === "memory";
+}
+
+const INITIAL_SIDEBAR_COLLAPSED: Record<StudioSidebarTab, boolean> = {
+  workspace: false,
+  home: false,
+  memory: false,
+};
+
 export function normalizePersistedActiveTab(value: unknown): RestorableAppTab {
   switch (value) {
     case "workspace":
@@ -56,9 +70,15 @@ export interface AppState {
   activeTab: AppTab;
   autoHideTopBar: boolean;
   closeToTray: boolean;
+  sidebarCollapsed: Record<StudioSidebarTab, boolean>;
+  workspaceDockStyle: WorkspaceDockStyle;
   toasts: ToastItem[];
 
   setActiveTab: (tab: AppTab) => void;
+  activateOrToggleTab: (tab: AppTab) => void;
+  setSidebarCollapsed: (tab: StudioSidebarTab, collapsed: boolean) => void;
+  toggleSidebarCollapsed: (tab: StudioSidebarTab) => void;
+  setWorkspaceDockStyle: (style: WorkspaceDockStyle) => void;
   setAutoHideTopBar: (enabled: boolean) => void;
   setCloseToTray: (enabled: boolean) => void;
   pushToast: (
@@ -75,9 +95,48 @@ export const useAppStore = create<AppState>()(
       activeTab: "chat",
       autoHideTopBar: false,
       closeToTray: true,
+      sidebarCollapsed: { ...INITIAL_SIDEBAR_COLLAPSED },
+      workspaceDockStyle: "orb",
       toasts: [],
 
-      setActiveTab: (activeTab) => set({ activeTab }),
+      setActiveTab: (activeTab) =>
+        set((state) => ({
+          activeTab,
+          sidebarCollapsed:
+            state.activeTab !== activeTab && isStudioSidebarTab(activeTab)
+              ? { ...state.sidebarCollapsed, [activeTab]: false }
+              : state.sidebarCollapsed,
+        })),
+      activateOrToggleTab: (tab) =>
+        set((state) => {
+          if (state.activeTab === tab) {
+            if (!isStudioSidebarTab(tab)) return state;
+            return {
+              sidebarCollapsed: {
+                ...state.sidebarCollapsed,
+                [tab]: !state.sidebarCollapsed[tab],
+              },
+            };
+          }
+          return {
+            activeTab: tab,
+            sidebarCollapsed: isStudioSidebarTab(tab)
+              ? { ...state.sidebarCollapsed, [tab]: false }
+              : state.sidebarCollapsed,
+          };
+        }),
+      setSidebarCollapsed: (tab, collapsed) =>
+        set((state) => ({
+          sidebarCollapsed: { ...state.sidebarCollapsed, [tab]: collapsed },
+        })),
+      toggleSidebarCollapsed: (tab) =>
+        set((state) => ({
+          sidebarCollapsed: {
+            ...state.sidebarCollapsed,
+            [tab]: !state.sidebarCollapsed[tab],
+          },
+        })),
+      setWorkspaceDockStyle: (workspaceDockStyle) => set({ workspaceDockStyle }),
       setAutoHideTopBar: (autoHideTopBar) => set({ autoHideTopBar }),
       setCloseToTray: (closeToTray) => {
         syncCloseToTrayWithHost(closeToTray);
@@ -109,6 +168,7 @@ export const useAppStore = create<AppState>()(
         activeTab: normalizePersistedActiveTab(state.activeTab),
         autoHideTopBar: state.autoHideTopBar,
         closeToTray: state.closeToTray,
+        workspaceDockStyle: state.workspaceDockStyle,
       }),
       merge: (persistedState, currentState) => {
         const persisted =
@@ -119,12 +179,15 @@ export const useAppStore = create<AppState>()(
           typeof persisted.closeToTray === "boolean"
             ? persisted.closeToTray
             : true;
+        const workspaceDockStyle: WorkspaceDockStyle =
+          persisted.workspaceDockStyle === "capsule" ? "capsule" : "orb";
         syncCloseToTrayWithHost(closeToTray);
         return {
           ...currentState,
           activeTab: normalizePersistedActiveTab(persisted.activeTab),
           autoHideTopBar: persisted.autoHideTopBar === true,
           closeToTray,
+          workspaceDockStyle,
         };
       },
     },

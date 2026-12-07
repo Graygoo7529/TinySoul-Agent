@@ -17,6 +17,7 @@ import type { JsonValue } from "../../api/v2/json";
 import type { DayEntry, PageEnvelope, SearchPage } from "../../api/v2/types";
 import type { SearchRequestBody } from "../../api/v2/clients";
 import { nextContinuation } from "../../api/v2/pagination";
+import { CollapsibleStudioSidebar } from "../../components/shell/CollapsibleStudioSidebar";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { StageBackdropFx } from "../../components/ui/StageBackdropFx";
 import { useAppStore } from "../../store/appStore";
@@ -226,27 +227,29 @@ export function MemoryPage(): ReactElement {
   return (
     <div className="relative flex h-full min-h-0 flex-col bg-bg">
       <div className="flex min-h-0 flex-1">
-        <MemoryNav
-          days={days}
-          currentActiveDay={currentActiveDay}
-          graphCatalogItems={graphCatalogItems}
-          libraryCatalog={{
-            items: decodedSliceItems,
-            loading: catalog.loading,
-            loadingMore: catalog.loadingMore,
-            error: catalog.error !== null ? String(catalog.error) : null,
-            next: catalog.next,
-            reload: catalog.reload,
-            loadMore: catalog.loadMore,
-          }}
-          searchOpen={rightPanel === "search"}
-          onToggleSearch={() =>
-            useMemoryPage
-              .getState()
-              .setRightPanel(rightPanel === "search" ? "none" : "search")
-          }
-          onOrganize={() => setOrganizeOpen(true)}
-        />
+        <CollapsibleStudioSidebar tab="memory">
+          <MemoryNav
+            days={days}
+            currentActiveDay={currentActiveDay}
+            graphCatalogItems={graphCatalogItems}
+            libraryCatalog={{
+              items: decodedSliceItems,
+              loading: catalog.loading,
+              loadingMore: catalog.loadingMore,
+              error: catalog.error !== null ? String(catalog.error) : null,
+              next: catalog.next,
+              reload: catalog.reload,
+              loadMore: catalog.loadMore,
+            }}
+            searchOpen={rightPanel === "search"}
+            onToggleSearch={() =>
+              useMemoryPage
+                .getState()
+                .setRightPanel(rightPanel === "search" ? "none" : "search")
+            }
+            onOrganize={() => setOrganizeOpen(true)}
+          />
+        </CollapsibleStudioSidebar>
 
         <div className="studio-stage relative min-w-0 flex-1 overflow-hidden">
           <StageBackdropFx />

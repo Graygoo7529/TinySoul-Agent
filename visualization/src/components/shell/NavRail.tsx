@@ -15,7 +15,7 @@ import {
   Sun,
 } from "lucide-react";
 import { logout, restartBackend } from "../../app/connection";
-import { useAppStore } from "../../store/appStore";
+import { isStudioSidebarTab, useAppStore } from "../../store/appStore";
 import { selectActiveTurnId, useConnectionStore } from "../../store/connectionStore";
 import { useTurnStore } from "../../store/turnStore";
 import { useUiPrefs, useUiPrefsStore } from "../../store/uiPrefsStore";
@@ -322,7 +322,9 @@ const navItems: { tab: AppTab; label: MessageId; icon: typeof MessageSquareText 
 export function NavRail() {
   const { t } = useI18n();
   const activeTab = useAppStore((s) => s.activeTab);
+  const sidebarCollapsed = useAppStore((s) => s.sidebarCollapsed);
   const setActiveTab = useAppStore((s) => s.setActiveTab);
+  const activateOrToggleTab = useAppStore((s) => s.activateOrToggleTab);
   const { theme } = useUiPrefs();
   const prefsReady = useUiPrefsStore((s) => s.phase === "ready");
   const unreachable = useConnectionStore((s) => s.unreachable);
@@ -334,15 +336,20 @@ export function NavRail() {
       <div className="flex flex-col gap-1.5">
         {navItems.map(({ tab, label, icon: Icon }) => {
           const active = activeTab === tab;
+          const studioTab = isStudioSidebarTab(tab) ? tab : null;
+          const collapsed = studioTab !== null && sidebarCollapsed[studioTab];
           return (
             <button
               key={tab}
-              onClick={() => setActiveTab(tab)}
+              onClick={() => activateOrToggleTab(tab)}
               disabled={!connected}
               title={t(label)}
+              aria-expanded={active && studioTab !== null ? !collapsed : undefined}
               className={`relative flex h-9 w-9 items-center justify-center rounded-lg border transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
                 active
-                  ? "aurora-sheath-calm bg-bg-elev text-accent dark:bg-white/[0.055]"
+                  ? collapsed
+                    ? "aurora-sheath-calm bg-bg-elev/65 text-accent/85 dark:bg-white/[0.032]"
+                    : "aurora-sheath-calm bg-bg-elev text-accent dark:bg-white/[0.055]"
                   : "border-transparent text-fg-muted hover:border-line/80 hover:bg-hover/70 hover:text-fg"
               }`}
             >

@@ -19,6 +19,7 @@ import type { SearchPage } from "../../api/v2/types";
 import type { SearchRequestBody } from "../../api/v2/clients";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Badge } from "../../components/ui/Badge";
+import { CollapsibleStudioSidebar } from "../../components/shell/CollapsibleStudioSidebar";
 import { IconButton } from "../../components/ui/Button";
 import { StageBackdropFx } from "../../components/ui/StageBackdropFx";
 import { Tabs } from "../../components/ui/Tabs";
@@ -116,7 +117,8 @@ export function HomePage(): ReactElement {
   return (
     <div className="relative flex h-full min-h-0 flex-col bg-bg">
       <div className="flex min-h-0 flex-1">
-        <aside className="chrome-sidebar flex h-full w-68 shrink-0 flex-col border-r border-line bg-bg-sidebar">
+        <CollapsibleStudioSidebar tab="home">
+          <aside className="chrome-sidebar flex h-full w-68 shrink-0 flex-col border-r border-line bg-bg-sidebar">
           <div className="flex h-10 shrink-0 items-center justify-between gap-1.5 border-b border-line px-2.5">
             <Tabs<"effective" | "actual" | "changes">
               compact
@@ -173,7 +175,8 @@ export function HomePage(): ReactElement {
             </div>
           </div>
           {panel === "changes" ? <HomeChanges epoch={epoch} /> : <HomeDirectory epoch={epoch} />}
-        </aside>
+          </aside>
+        </CollapsibleStudioSidebar>
 
         <div className="studio-stage relative min-w-0 flex-1 overflow-hidden">
           <StageBackdropFx />

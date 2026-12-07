@@ -795,7 +795,6 @@ test("representative page visual review", async ({ page }) => {
 
   await page.reload();
   await page.getByTitle(t("shell.switchToDark"), { exact: true }).click();
-  await page.getByTitle(t("shell.memory"), { exact: true }).click();
   await expect(page.locator('[data-memory-starmap="pod"]')).toBeVisible({ timeout: BACKEND_WAIT });
   // Focus the rich Daily log so both right-hand Markdown and bottom 3D Star-Map illuminate!
   await page.locator(`main button[title="memory:daily/${d1}"]`).first().click();
@@ -892,9 +891,13 @@ test("representative page visual review", async ({ page }) => {
         "}",
         "```",
         "",
+        "## Structured Formula & Calm Fences",
+        "",
         "$$",
         "\\mathcal{L}(\\theta) = \\sum_{t=1}^{T} \\log p_\\theta(y_t \\mid y_{<t}, x)",
         "$$",
+        "",
+        "### Plain Unlabeled Source",
         "",
         "```",
         "plain unlabeled fence — calm silver-mist ink & unified whisper header",
@@ -932,9 +935,35 @@ test("representative page visual review", async ({ page }) => {
     return sideTop && docTop ? Math.abs(Math.round(sideTop.bottom - docTop.bottom)) : 99;
   });
   expect(wsAlignmentDelta).toBeLessThanOrEqual(1);
-  // Capture Outline placeholder panel & compact calendar popover in Dark mode, then return to Files
+  // Capture live Workspace Outline panel, then verify NavRail sidebar collapse + bottom-right multi-step Companion Dock
   await page.getByRole("button", { name: t("workspace.outlineTab"), exact: true }).click();
-  await shot(page, "17d2-workspace-outline-dark", page.getByText(t("workspace.outlineTitle"), { exact: true }));
+  await expect(page.getByTestId("workspace-outline-panel")).toContainText("Structured Formula & Calm Fences");
+  await shot(page, "17d2-workspace-outline-dark", page.getByTestId("workspace-outline-panel"));
+
+  // Click active Workspace NavRail icon to smoothly collapse the sidebar, and unfold the bottom-right Quick-Send Dock
+  await page.getByTitle(t("shell.workspace"), { exact: true }).click();
+  await expect(page.locator('[data-studio-sidebar="workspace"]')).toHaveAttribute("data-collapsed", "true");
+  await page.getByTestId("ws-dock-trigger-orb").click();
+  await expect(page.getByTestId("ws-dock-toolbar")).toBeVisible();
+  await page.getByTestId("ws-dock-quick-chat").click();
+  await expect(page.getByTestId("ws-dock-composer")).toBeVisible();
+  await page.getByTestId("ws-dock-textarea").fill("请结合当前工作区文档，梳理结构公式与代码块的设计一致性。");
+  await shot(page, "17d3-workspace-collapsed-dock-dark", page.getByTestId("ws-dock-composer"), false);
+
+  // Switch dock morphology to quiet bottom-hugging capsule, collapse via Escape, capture, and restore default orb + expanded sidebar
+  await page.getByTestId("ws-dock-textarea").fill("");
+  await page.getByTestId("ws-dock-toggle-style").click();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("ws-dock-trigger-capsule")).toBeVisible();
+  await shot(page, "17d4-workspace-quiet-capsule-dark", page.getByTestId("ws-dock-trigger-capsule"), false);
+  await page.getByTestId("ws-dock-trigger-capsule").click();
+  await page.getByTestId("ws-dock-toggle-style").click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("ws-dock-trigger-orb")).toBeVisible();
+  await page.getByTitle(t("shell.workspace"), { exact: true }).click();
+  await expect(page.locator('[data-studio-sidebar="workspace"]')).toHaveAttribute("data-collapsed", "false");
+
   await page.getByRole("button", { name: t("workspace.filesTab"), exact: true }).click();
   await page.getByRole("button", { name: t("resources.collapseAll"), exact: true }).click();
   await shot(page, "17e-workspace-json-collapsed-dark", page.locator(".md-json-view").first());
@@ -983,7 +1012,6 @@ test("representative page visual review", async ({ page }) => {
   });
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-chrome-style", "blueprint");
-  await page.getByTitle(t("shell.workspace"), { exact: true }).click();
   const blueprintCodeEntry = page.getByText("code-preview.md", { exact: true }).first();
   await expect(blueprintCodeEntry).toBeVisible({ timeout: BACKEND_WAIT });
   await blueprintCodeEntry.click();

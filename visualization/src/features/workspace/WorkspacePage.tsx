@@ -27,6 +27,7 @@ import {
 import type { DayEntry } from "../../api/v2/session";
 import type { WorkspaceManifest, SearchPage } from "../../api/v2/types";
 import type { SearchRequestBody } from "../../api/v2/clients";
+import { CollapsibleStudioSidebar } from "../../components/shell/CollapsibleStudioSidebar";
 import { Button } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { StageBackdropFx } from "../../components/ui/StageBackdropFx";
@@ -52,6 +53,7 @@ import { FilePanel } from "./FilePanel";
 import { PathInputModal } from "./modals";
 import { Sidebar } from "./Sidebar";
 import { useWorkspaceMutations } from "./mutations";
+import { WorkspaceCompanionDock } from "./WorkspaceCompanionDock";
 import { useWorkspacePage } from "./store";
 import { directoryStats, topLevelDirectories } from "./tree";
 
@@ -338,22 +340,24 @@ export function WorkspacePage(): ReactElement {
       />
 
       <div className="relative flex min-h-0 flex-1">
-        <Sidebar
-          epoch={epoch}
-          viewDay={viewDay}
-          activeDay={activeDay}
-          days={days}
-          onSelectDay={setDay}
-          manifest={manifest}
-          manifestLoading={manifestStatus === "loading" && manifest === null}
-          mutations={mutations}
-          externalDropDir={externalDropDir}
-          searchOpen={searchOpen}
-          onToggleSearch={toggleSearch}
-          onCreateFile={() => setCreateModal("file")}
-          onCreateFolder={() => setCreateModal("folder")}
-          onUploadClick={() => uploadInputRef.current?.click()}
-        />
+        <CollapsibleStudioSidebar tab="workspace">
+          <Sidebar
+            epoch={epoch}
+            viewDay={viewDay}
+            activeDay={activeDay}
+            days={days}
+            onSelectDay={setDay}
+            manifest={manifest}
+            manifestLoading={manifestStatus === "loading" && manifest === null}
+            mutations={mutations}
+            externalDropDir={externalDropDir}
+            searchOpen={searchOpen}
+            onToggleSearch={toggleSearch}
+            onCreateFile={() => setCreateModal("file")}
+            onCreateFolder={() => setCreateModal("folder")}
+            onUploadClick={() => uploadInputRef.current?.click()}
+          />
+        </CollapsibleStudioSidebar>
 
         <div className="studio-stage relative flex min-w-0 flex-1 flex-col overflow-hidden">
           <StageBackdropFx />
@@ -422,6 +426,8 @@ export function WorkspacePage(): ReactElement {
               </div>
             )}
           </div>
+
+          <WorkspaceCompanionDock hidden={searchOpen && isActive} />
         </div>
 
         {externalDropDir !== null && (

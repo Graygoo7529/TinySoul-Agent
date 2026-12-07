@@ -25,6 +25,7 @@ import {
   MarkdownInlineCode,
 } from "../../features/resources/links";
 import { classifyReference } from "../../features/resources/reference";
+import { headingSlugByLine } from "../../features/workspace/outlineModel";
 import "./blocks/builtinBlocks";
 
 /**
@@ -91,6 +92,18 @@ export function Markdown({
     }),
     [view, resourceRef, day, turnId, homeView, children],
   );
+  const slugByLine = useMemo(() => headingSlugByLine(children), [children]);
+  const headingComponents = useMemo(
+    () => ({
+      h1: createMarkdownHeading("h1", slugByLine),
+      h2: createMarkdownHeading("h2", slugByLine),
+      h3: createMarkdownHeading("h3", slugByLine),
+      h4: createMarkdownHeading("h4", slugByLine),
+      h5: createMarkdownHeading("h5", slugByLine),
+      h6: createMarkdownHeading("h6", slugByLine),
+    }),
+    [slugByLine],
+  );
   return (
     <div
       ref={ref}
@@ -108,6 +121,7 @@ export function Markdown({
           rehypePlugins={[rehypeKatex]}
           urlTransform={markdownUrlTransform}
           components={{
+            ...headingComponents,
             pre: MarkdownPreBlock,
             a: MarkdownAnchor,
             img: MarkdownImgRenderer,
@@ -119,6 +133,32 @@ export function Markdown({
       </MarkdownRenderContext.Provider>
     </div>
   );
+}
+
+type HeadingTag = "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
+
+function createMarkdownHeading(
+  Tag: HeadingTag,
+  slugByLine: ReadonlyMap<number, string>,
+) {
+  return function MarkdownHeading({
+    children,
+    node,
+  }: {
+    children?: ReactNode;
+    node?: ExtraProps["node"];
+  }): ReactElement {
+    const startLine = node?.position?.start.line;
+    const slug = startLine !== undefined ? slugByLine.get(startLine) : undefined;
+    return (
+      <Tag
+        data-heading-slug={slug}
+        data-heading-line={startLine}
+      >
+        {children}
+      </Tag>
+    );
+  };
 }
 
 /**
