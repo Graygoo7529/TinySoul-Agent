@@ -21,13 +21,19 @@ import {
   ChevronDown,
   ChevronRight,
   File as FileIcon,
+  FilePlus2,
   Folder as FolderIcon,
+  FolderPlus,
+  FolderTree,
+  ListTree,
   Loader2,
   RotateCcw,
+  Search,
   Trash2,
   Upload,
 } from "lucide-react";
 
+import type { DayEntry } from "../../api/v2/session";
 import type {
   WorkspaceManifest,
   WorkspaceTrashItem,
@@ -37,17 +43,19 @@ import { nextContinuation } from "../../api/v2/pagination";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { SkeletonRows } from "../../components/ui/Skeleton";
 import { Badge } from "../../components/ui/Badge";
-import { Button } from "../../components/ui/Button";
+import { Button, IconButton } from "../../components/ui/Button";
+import { DayPickerPopoverButton } from "../../components/ui/DayPickerPopoverButton";
+import { Tabs } from "../../components/ui/Tabs";
 import { useAppStore } from "../../store/appStore";
 import { useConnectionStore } from "../../store/connectionStore";
+import { formatShortcutInline, useShortcuts } from "../../store/shortcutsStore";
 import { formatDateTime, formatSize } from "../../utils/format";
 import { usePagedSequence } from "../history/usePagedSequence";
 import type { WorkspaceMutations } from "./mutations";
-import { useWorkspacePage } from "./store";
+import { useWorkspacePage, type WorkspacePanel } from "./store";
 import {
   buildWorkspaceTree,
   fileKindIcon,
-  filterWorkspaceTree,
   type WorkspaceTreeNode,
 } from "./tree";
 
@@ -111,25 +119,40 @@ export function Sidebar({
   epoch,
   viewDay,
   activeDay,
+  days,
+  onSelectDay,
   manifest,
   manifestLoading,
   mutations,
   externalDropDir,
+  searchOpen,
+  onToggleSearch,
+  onCreateFile,
+  onCreateFolder,
+  onUploadClick,
 }: {
   epoch: number;
   viewDay: string | null;
   activeDay: string | null;
+  days: readonly DayEntry[] | null;
+  onSelectDay: (day: string | null) => void;
   manifest: { day: string; records: WorkspaceManifest["resources"] } | null;
   manifestLoading: boolean;
   mutations: WorkspaceMutations;
   externalDropDir: string | null;
+  searchOpen: boolean;
+  onToggleSearch: () => void;
+  onCreateFile: () => void;
+  onCreateFolder: () => void;
+  onUploadClick: () => void;
 }): ReactElement {
   useI18n();
   const isActive = viewDay === null || viewDay === activeDay;
   const apiDay = isActive ? null : viewDay;
   const panel = useWorkspacePage((s) => s.panel);
+  const setPanel = useWorkspacePage((s) => s.setPanel);
   const drafts = useWorkspacePage((s) => s.drafts);
-  const [filter, setFilter] = useState("");
+  const shortcuts = useShortcuts();
   const [drag, setDrag] = useState<ActivePointerDrag | null>(null);
   const dragRef = useRef<ActivePointerDrag | null>(null);
   const suppressNextClickRef = useRef(false);
@@ -144,8 +167,8 @@ export function Sidebar({
   }, [drafts, apiDay]);
 
   const tree = useMemo(
-    () => filterWorkspaceTree(buildWorkspaceTree(manifest?.records ?? []), filter),
-    [manifest, filter],
+    () => buildWorkspaceTree(manifest?.records ?? []),
+    [manifest],
   );
 
   // Pointer drag lifecycle for internal file/folder move.
@@ -307,6 +330,10 @@ export function Sidebar({
       </div>
     ) : null;
 
+  const searchTooltip = shortcuts.workspace_search
+    ? `${t("workspace.search")} (${formatShortcutInline(shortcuts.workspace_search)})`
+    : t("workspace.search");
+
   return (
     <aside
       data-ws-drop-dir=""
@@ -314,17 +341,85 @@ export function Sidebar({
         activeDropDir === "" ? "ring-2 ring-inset ring-accent/55" : ""
       }`}
     >
+      {/* Row 1: 40px datum-aligned view switcher + compact calendar icon */}
+      <div className="flex h-10 shrink-0 items-center justify-between gap-1.5 border-b border-line px-2.5">
+        <Tabs<WorkspacePanel>
+          items={[
+            {
+              value: "files",
+              label: (
+                <span className="inline-flex items-center gap-1">
+                  <FolderTree size={11.5} strokeWidth={1.7} />
+                  <span>{t("workspace.filesTab")}</span>
+                </span>
+              ),
+            },
+            {
+              value: "outline",
+              label: (
+                <span className="inline-flex items-center gap-1">
+                  <ListTree size={11.5} strokeWidth={1.7} />
+                  <span>{t("workspace.outlineTab")}</span>
+                </span>
+              ),
+            },
+            {
+              value: "trash",
+              label: (
+                <span className="inline-flex items-center gap-1">
+                  <Trash2 size={11.5} strokeWidth={1.7} />
+                  <span>{t("workspace.trashTab")}</span>
+                </span>
+              ),
+            },
+          ]}
+          value={panel}
+          onChange={setPanel}
+        />
+        <DayPickerPopoverButton
+          ariaLabel={t("workspace.workspaceDay")}
+          days={days}
+          selectedDay={viewDay}
+          activeDay={activeDay}
+          activeLabel={(day) => t("workspace.activeDay", { day })}
+          archivedLabel={(day) => t("workspace.archivedDay", { day })}
+          fallbackActiveLabel={t("workspace.activeWorkspace")}
+          archivedSuffix={t("memory.archived")}
+          onChange={onSelectDay}
+        />
+      </div>
+
       {panel === "files" ? (
         <>
-          <div className="border-b border-line px-3 py-2">
-            <input
-              value={filter}
-              onChange={(event) => setFilter(event.target.value)}
-              placeholder={t("workspace.filter")}
-              aria-label={t("workspace.filterFiles")}
-              className="h-7 w-full rounded-lg border border-line bg-bg px-2.5 text-[12px] outline-none focus:border-accent"
-            />
+          {/* Row 2: Compact icon action bar for file operations & workspace search */}
+          <div className="flex h-8.5 shrink-0 items-center justify-between gap-1 border-b border-line/70 px-2">
+            {isActive ? (
+              <div className="flex items-center gap-0.5">
+                <IconButton label={t("workspace.newFile")} onClick={onCreateFile}>
+                  <FilePlus2 size={14} strokeWidth={1.65} />
+                </IconButton>
+                <IconButton label={t("workspace.newFolder")} onClick={onCreateFolder}>
+                  <FolderPlus size={14} strokeWidth={1.65} />
+                </IconButton>
+                <IconButton label={t("workspace.upload")} onClick={onUploadClick}>
+                  <Upload size={14} strokeWidth={1.65} />
+                </IconButton>
+              </div>
+            ) : (
+              <span className="truncate px-1.5 text-[11px] text-warning">
+                {t("workspace.archivedReadOnly")}
+              </span>
+            )}
+            <IconButton
+              label={t("workspace.search")}
+              title={searchTooltip}
+              active={searchOpen}
+              onClick={onToggleSearch}
+            >
+              <Search size={14} strokeWidth={1.65} />
+            </IconButton>
           </div>
+
           <div
             data-ws-drop-dir=""
             className="min-h-0 flex-1 overflow-y-auto px-1.5 py-1.5 select-none"
@@ -336,14 +431,8 @@ export function Sidebar({
               </div>
             ) : tree.length === 0 ? (
               <EmptyState
-                title={
-                  filter === "" ? t("workspace.noFiles") : t("memory.matches")
-                }
-                description={
-                  filter === "" && isActive
-                    ? t("workspace.createHint")
-                    : undefined
-                }
+                title={t("workspace.noFiles")}
+                description={isActive ? t("workspace.createHint") : undefined}
               />
             ) : (
               <TreeLevel
@@ -364,6 +453,14 @@ export function Sidebar({
             </div>
           )}
         </>
+      ) : panel === "outline" ? (
+        <div className="flex min-h-0 flex-1 items-center justify-center p-4">
+          <EmptyState
+            icon={<ListTree size={22} />}
+            title={t("workspace.outlineTitle")}
+            description={t("workspace.outlinePlaceholder")}
+          />
+        </div>
       ) : (
         <TrashPanel
           epoch={epoch}

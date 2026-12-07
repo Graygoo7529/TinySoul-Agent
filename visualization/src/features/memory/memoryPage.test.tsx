@@ -38,7 +38,6 @@ beforeEach(() => {
     activeDay: null,
     activeFragment: null,
     kind: null,
-    query: "",
     ref: null,
     fragment: null,
     currentDirectRefs: [],
@@ -59,6 +58,9 @@ beforeEach(() => {
       ],
       next_before: null,
     }),
+  );
+  endpoint.get("/v2/memory/catalog", () =>
+    jsonResponse({ items: [], next_continuation: null }),
   );
   scrollSpy = vi.fn();
   originalScrollIntoView = Element.prototype.scrollIntoView;
@@ -215,16 +217,24 @@ describe("MemoryPage active memory", () => {
     expect(reads).toHaveLength(1);
     expect(queryOf(reads[0], "day")).toBeNull();
 
-    // Binding an archive day re-reads with the day parameter.
-    const selector = container.querySelector(`select[aria-label="${t("memory.memoryDay")}"]`) as HTMLSelectElement;
-    const setter = Object.getOwnPropertyDescriptor(
-      window.HTMLSelectElement.prototype,
-      "value",
-    )?.set;
+    // Binding an archive day via the compact calendar popover re-reads with the day parameter.
+    const dayTrigger = container.querySelector<HTMLButtonElement>(
+      `button[aria-label="${t("memory.memoryDay")}"]`,
+    );
+    expect(dayTrigger).not.toBeNull();
+    expect(dayTrigger?.getAttribute("data-archived")).toBe("false");
     await act(async () => {
-      setter?.call(selector, ARCHIVE);
-      selector.dispatchEvent(new Event("change", { bubbles: true }));
+      dayTrigger!.click();
     });
+    const archiveOption = document.body.querySelector<HTMLButtonElement>(
+      `[data-day-option="${ARCHIVE}"]`,
+    );
+    expect(archiveOption).not.toBeNull();
+    await act(async () => {
+      archiveOption!.click();
+    });
+    expect(dayTrigger?.getAttribute("data-archived")).toBe("true");
+    expect(dayTrigger?.textContent).toContain("09-28");
     const after = endpoint.calls("/v2/memory/active");
     expect(after).toHaveLength(2);
     expect(queryOf(after[1], "day")).toBe(ARCHIVE);
@@ -256,7 +266,7 @@ describe("MemoryPage active memory", () => {
 // ---------------------------------------------------------------------------
 
 describe("MemoryPage knowledge catalog", () => {
-  it("filters the catalog by kind and by the debounced name filter", async () => {
+  it("renders dual-zone runtime Memory.md and persistent library together and filters by kind", async () => {
     endpoint.get("/v2/memory/active", () => jsonResponse(activePage(ACTIVE, [])));
     endpoint.get("/v2/memory/catalog", () =>
       jsonResponse({
@@ -268,44 +278,25 @@ describe("MemoryPage knowledge catalog", () => {
       }),
     );
     await renderPage();
-    await act(async () => {
-      buttonByText(t("memory.persistent")).click();
-    });
+    expect(container.querySelector("[data-memory-active-card]")).not.toBeNull();
     expect(container.textContent).toContain("project");
     expect(container.textContent).toContain("tinysoul");
     expect(container.textContent).toContain(t("memory.scopeEntity"));
     expect(container.textContent).toContain(t("memory.scopeConcept"));
     expect(container.querySelector("svg.lucide-user")).not.toBeNull();
     expect(container.querySelector("svg.lucide-lightbulb")).not.toBeNull();
+    expect(container.querySelector('input[type="text"]')).toBeNull();
     expect(endpoint.calls("/v2/memory/catalog")).toHaveLength(1);
 
     await act(async () => {
       buttonByText(t("memory.scopeEntity")).click();
     });
-    let reads = endpoint.calls("/v2/memory/catalog");
+    const reads = endpoint.calls("/v2/memory/catalog");
     expect(reads).toHaveLength(2);
     expect(queryOf(reads[1], "kind")).toBe("entity");
-
-    const filter = container.querySelector(`input[aria-label="${t("memory.filterKnowledge2")}"]`) as HTMLInputElement;
-    const setter = Object.getOwnPropertyDescriptor(
-      window.HTMLInputElement.prototype,
-      "value",
-    )?.set;
-    await act(async () => {
-      setter?.call(filter, "proj");
-      filter.dispatchEvent(new Event("input", { bubbles: true }));
-    });
-    // The server-side query fires after the debounce window.
-    await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 320));
-    });
-    reads = endpoint.calls("/v2/memory/catalog");
-    expect(reads).toHaveLength(3);
-    expect(queryOf(reads[2], "kind")).toBe("entity");
-    expect(queryOf(reads[2], "query")).toBe("proj");
   });
 
-  it("uses the same kind icon and Chinese label in the document header", async () => {
+  it("uses the same kind icon and Chinese label in the document header and switches back to Memory.md in one click", async () => {
     endpoint.get("/v2/memory/active", () => jsonResponse(activePage(ACTIVE, [])));
     endpoint.get("/v2/memory/catalog", () =>
       jsonResponse({ items: [catalogItem("memory:concept/tinysoul", "concept")], next_continuation: null }),
@@ -315,12 +306,10 @@ describe("MemoryPage knowledge catalog", () => {
     );
     await renderPage();
     await act(async () => {
-      buttonByText(t("memory.persistent")).click();
-    });
-    await act(async () => {
       buttonByText("tinysoul").click();
     });
     await flush();
+    expect(useMemoryPage.getState().section).toBe("persistent");
     // The selected catalog row is confirmed by the calm aurora sheath rim.
     expect(container.querySelector('button[title="memory:concept/tinysoul"]')?.className).toContain("aurora-sheath-calm");
     const title = container.querySelector('div[title="memory:concept/tinysoul"]');
@@ -333,6 +322,12 @@ describe("MemoryPage knowledge catalog", () => {
         `button[aria-label="${t("workspace.copyRef", { ref: "memory:concept/tinysoul" })}"]`,
       ),
     ).not.toBeNull();
+
+    // Clicking the pinned active Memory.md card switches back immediately.
+    await act(async () => {
+      (container.querySelector("[data-memory-active-card]") as HTMLButtonElement).click();
+    });
+    expect(useMemoryPage.getState().section).toBe("active");
   });
 
   it("presents non-active statuses and redirects in Chinese without adding active badges", async () => {
@@ -348,9 +343,6 @@ describe("MemoryPage knowledge catalog", () => {
       next_continuation: null,
     }));
     await renderPage();
-    await act(async () => {
-      buttonByText(t("memory.persistent")).click();
-    });
     const row = (ref: string) => container.querySelector(`button[title="${ref}"]`);
     expect(row("memory:entity/project")?.textContent).not.toContain("active");
     expect(row("memory:entity/old-project")?.textContent).toContain("已合并");
@@ -383,9 +375,6 @@ describe("MemoryPage knowledge catalog", () => {
       }),
     );
     await renderPage();
-    await act(async () => {
-      buttonByText(t("memory.persistent")).click();
-    });
     expect(container.textContent).toContain(t("memory.persistentKnowledgeYet"));
     buttonByText(t("memory.startConversation"));
     buttonByText(t("memory.organize"));
@@ -638,8 +627,12 @@ describe("MemoryPage documents", () => {
       }),
     );
     await renderPage();
+    const searchBtn = container.querySelector<HTMLButtonElement>(
+      `button[aria-label="${t("memory.search")}"]`,
+    );
+    expect(searchBtn).not.toBeNull();
     await act(async () => {
-      buttonByText(t("memory.search")).click();
+      searchBtn!.click();
     });
     await flush();
     const input = container.querySelector(`input[aria-label="${t("home.searchContent")}"]`) as HTMLInputElement;

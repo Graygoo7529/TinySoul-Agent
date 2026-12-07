@@ -145,43 +145,43 @@ export function ActiveMemoryView({ epoch }: { epoch: number }): ReactElement {
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="header-glint flex items-start gap-2 border-b border-line bg-bg-sidebar/45 px-5 py-2.5">
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5 text-[13px] font-medium">
-            <CalendarDays size={13} className="shrink-0 text-fg-faint" />
-            {t("memory.active")}<Badge tone={activeDay === null ? "accent" : "yellow"}>
-              {activeDay === null
-                ? boundDay !== null
-                  ? t("memory.activeDate", { day: boundDay })
-                  : t("memory.activeDay")
-                : t("memory.archivedDate", { day: activeDay })}
-            </Badge>
-            {locatorRef !== null && (
-              <>
-                <span
-                  className="max-w-full truncate rounded border border-line/60 bg-bg-sunken px-1.5 py-px font-mono text-[11px] font-normal text-fg-muted"
-                  title={locatorRef}
-                >
-                  {locatorRef}
-                </span>
-                <button
-                  type="button"
-                  onClick={handleCopyRef}
-                  aria-label={t("workspace.copyRef", { ref: locatorRef })}
-                  title={t("workspace.copyRef", { ref: locatorRef })}
-                  className="inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded text-fg-faint transition-colors hover:bg-hover hover:text-fg focus-ring"
-                >
-                  {copiedRef ? (
-                    <Check size={11} className="shrink-0 text-success" />
-                  ) : (
-                    <Copy size={11} className="shrink-0" />
-                  )}
-                </button>
-              </>
-            )}
-          </div>
-          <div className="mt-0.5 text-[11px] text-fg-faint">
-            {t("memory.activeHint")}</div>
+      <div className="header-glint flex min-h-10 shrink-0 items-center justify-between gap-2 border-b border-line bg-bg-sidebar/45 px-4 py-0.5">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-[13px] font-medium">
+          <CalendarDays size={13} className="shrink-0 text-fg-faint" />
+          <span>{t("memory.active")}</span>
+          <Badge tone={activeDay === null ? "accent" : "yellow"}>
+            {activeDay === null
+              ? boundDay !== null
+                ? t("memory.activeDate", { day: boundDay })
+                : t("memory.activeDay")
+              : t("memory.archivedDate", { day: activeDay })}
+          </Badge>
+          {locatorRef !== null && (
+            <>
+              <span
+                className="max-w-full truncate rounded border border-line/60 bg-bg-sunken px-1.5 py-px font-mono text-[11px] font-normal text-fg-muted"
+                title={locatorRef}
+              >
+                {locatorRef}
+              </span>
+              <button
+                type="button"
+                onClick={handleCopyRef}
+                aria-label={t("workspace.copyRef", { ref: locatorRef })}
+                title={t("workspace.copyRef", { ref: locatorRef })}
+                className="inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded text-fg-faint transition-colors hover:bg-hover hover:text-fg focus-ring"
+              >
+                {copiedRef ? (
+                  <Check size={11} className="shrink-0 text-success" />
+                ) : (
+                  <Copy size={11} className="shrink-0" />
+                )}
+              </button>
+            </>
+          )}
+        </div>
+        <div className="hidden shrink-0 text-[11px] text-fg-faint lg:block">
+          {t("memory.activeHint")}
         </div>
       </div>
 

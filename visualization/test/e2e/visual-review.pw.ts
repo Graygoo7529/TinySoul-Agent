@@ -555,32 +555,50 @@ test("representative page visual review", async ({ page }) => {
   await expect(page.locator(".answer-card")).toHaveCount(3, { timeout: BACKEND_WAIT });
 
   await page.getByTitle(t("shell.home"), { exact: true }).click();
-  await expect(page.getByText(t("home.effectiveHint"))).toBeVisible();
+  await expect(page.locator("[data-app-crest]")).toBeVisible();
+  await expect(page.getByRole("button", { name: t("home.effective"), exact: true })).toBeVisible();
   await page.getByRole("button", { name: t("home.actual"), exact: true }).click();
   const homeEntry = page.locator('main button[title^="home:"]').first();
   await expect(homeEntry).toBeVisible({ timeout: BACKEND_WAIT });
   await homeEntry.click();
   await shot(page, "14-home-actual-light", page.locator("main .md-body:visible").first());
+  // Verify 40px horizontal datum alignment between Home sidebar top bar and content header
+  const homeAlignmentDelta = await page.evaluate(() => {
+    const sideTop = document.querySelector("main aside.chrome-sidebar > div")?.getBoundingClientRect();
+    const docTop = document.querySelector("main .studio-stage .border-b")?.getBoundingClientRect();
+    return sideTop && docTop ? Math.abs(Math.round(sideTop.bottom - docTop.bottom)) : 99;
+  });
+  expect(homeAlignmentDelta).toBeLessThanOrEqual(1);
   await page.getByTitle(t("shell.switchToDark"), { exact: true }).click();
   await shot(page, "14b-home-actual-dark", page.locator("main .md-body:visible").first());
+  await page.getByRole("button", { name: t("home.changes"), exact: true }).click();
+  await shot(page, "14c-home-changes-dark", page.getByRole("button", { name: t("home.changes"), exact: true }));
+  await page.getByRole("button", { name: t("home.effective"), exact: true }).click();
   await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();
 
   await page.getByTitle(t("shell.memory"), { exact: true }).click();
-  await shot(page, "15-memory-active-light", page.getByText(t("memory.activeHint"), { exact: true }).first());
+  const activeMemoryCard = page.locator("[data-memory-active-card]");
+  await expect(activeMemoryCard).toBeVisible({ timeout: BACKEND_WAIT });
+  await shot(page, "15-memory-active-light", activeMemoryCard);
+  const memoryAlignmentDelta = await page.evaluate(() => {
+    const sideTop = document.querySelector("main aside.chrome-sidebar > div")?.getBoundingClientRect();
+    const docTop = document.querySelector("main .studio-stage .border-b")?.getBoundingClientRect();
+    return sideTop && docTop ? Math.abs(Math.round(sideTop.bottom - docTop.bottom)) : 99;
+  });
+  expect(memoryAlignmentDelta).toBeLessThanOrEqual(1);
   await page.getByTitle(t("shell.switchToDark"), { exact: true }).click();
-  await shot(page, "15b-memory-active-dark", page.getByText(t("memory.activeHint"), { exact: true }).first());
+  await shot(page, "15b-memory-active-dark", activeMemoryCard);
   await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();
-  await page.getByRole("button", { name: t("memory.persistent"), exact: true }).click();
-  const filter = page.getByPlaceholder(t("memory.filterKnowledge"));
-  await expect(filter).toBeVisible({ timeout: BACKEND_WAIT });
+  const allKindPill = page.getByRole("button", { name: t("settings.all"), exact: true });
+  await expect(allKindPill).toBeVisible({ timeout: BACKEND_WAIT });
   const memoryDoc = page.locator('main button[title^="memory:"]').first();
   if (await memoryDoc.count()) {
     await memoryDoc.click();
     await expect(page.locator("main .md-body:visible").first()).toBeVisible({ timeout: BACKEND_WAIT });
   }
-  await shot(page, "16-memory-knowledge-light", filter);
+  await shot(page, "16-memory-knowledge-light", allKindPill);
   await page.getByTitle(t("shell.switchToDark"), { exact: true }).click();
-  await shot(page, "16b-memory-library-dark", filter);
+  await shot(page, "16b-memory-library-dark", allKindPill);
   await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();
 
   // Seed code-preview.md and notes/pipeline.py before opening Workspace so initial manifest includes them cleanly.
@@ -670,6 +688,16 @@ test("representative page visual review", async ({ page }) => {
   await shot(page, "17c-workspace-codeblocks-light", page.locator(".md-code-wrap").first());
   await page.getByTitle(t("shell.switchToDark"), { exact: true }).click();
   await shot(page, "17d-workspace-codeblocks-dark", page.locator(".md-code-wrap").first());
+  const wsAlignmentDelta = await page.evaluate(() => {
+    const sideTop = document.querySelector("main aside.chrome-sidebar > div")?.getBoundingClientRect();
+    const docTop = document.querySelector("main .studio-stage .border-b")?.getBoundingClientRect();
+    return sideTop && docTop ? Math.abs(Math.round(sideTop.bottom - docTop.bottom)) : 99;
+  });
+  expect(wsAlignmentDelta).toBeLessThanOrEqual(1);
+  // Capture Outline placeholder panel & compact calendar popover in Dark mode, then return to Files
+  await page.getByRole("button", { name: t("workspace.outlineTab"), exact: true }).click();
+  await shot(page, "17d2-workspace-outline-dark", page.getByText(t("workspace.outlineTitle"), { exact: true }));
+  await page.getByRole("button", { name: t("workspace.filesTab"), exact: true }).click();
   await page.getByRole("button", { name: t("resources.collapseAll"), exact: true }).click();
   await shot(page, "17e-workspace-json-collapsed-dark", page.locator(".md-json-view").first());
 

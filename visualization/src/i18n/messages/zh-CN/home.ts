@@ -4,12 +4,14 @@ export const homeMessages = {
   "home.scopeAgent": "Agent 空间",
   "home.scopeSkills": "技能",
   "home.effective": "生效中",
+  "home.effectiveShort": "生效",
   "home.actual": "基线",
   "home.effectiveHint": "下一轮运行使用的内容",
   "home.actualHint": "已接受的基线",
   "home.changes": "变更",
   "home.searchContent": "检索内容",
   "home.organize": "整理 Home",
+  "home.organizeShort": "整理",
   "home.search": "检索 Home",
   "home.searchPlaceholder": "检索生效中的 Home…",
   "home.overlayChangesProposedRunsWaitingHomeReflection": "各轮运行提出的 overlay 变更，等待 Home 整理审核。 此处只读。",
@@ -32,8 +34,6 @@ export const homeMessages = {
   "home.diffRead": "差异读取失败",
   "home.difference": "无差异",
   "home.effectiveContentMatchesAcceptedBaselineEntry": "该条目的生效内容与已接受基线一致。",
-  "home.filterDirectory": "筛选目录…",
-  "home.filterHomeDirectory": "筛选 Home 目录",
   "home.topContent": "顶层内容",
   "home.generalSkills": "通用技能",
   "home.resources": "资源",
@@ -59,6 +59,5 @@ export const homeMessages = {
   "home.emptyView": "当前视图没有内容",
   "home.emptyBaseline": "已接受的基线中没有这些条目。",
   "home.emptyEffective": "生效中的 Home 没有这些条目。",
-  "home.topEntry": "顶层条目",
-  "home.noSearchMatch": "没有匹配“{query}”的 Home 条目。"
+  "home.topEntry": "顶层条目"
 } as const;

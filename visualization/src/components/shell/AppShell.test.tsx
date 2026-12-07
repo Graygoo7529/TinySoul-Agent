@@ -159,3 +159,59 @@ it("renders localized active reflection turn status in StatusBar instead of stal
   expect(footerText).not.toContain("user turn · finished");
   expect(footerText).toContain("记忆整理");
 });
+
+it("drives the global top aurora crest across all tabs for active user and reflection turns while pausing on awaiting_input", async () => {
+  endpoint.get("/v2/home/catalog", () => jsonResponse({ items: [], next_continuation: null }));
+  endpoint.get("/v2/memory/active", () =>
+    jsonResponse({
+      ref: "memory:current",
+      view: "content",
+      items: [],
+      metadata: { day: makeStatus().active_day, locator: { ref: "memory:current", day: makeStatus().active_day } },
+    }),
+  );
+  endpoint.get("/v2/memory/catalog", () => jsonResponse({ items: [], next_continuation: null }));
+
+  await act(async () => { root.render(<AppShell />); });
+  const crest = () => container.querySelector("[data-app-crest]");
+  expect(crest()).not.toBeNull();
+  expect(crest()?.getAttribute("data-active")).toBe("false");
+
+  // Active user turn activates the global crest across tabs.
+  act(() => {
+    useTurnStore.setState({ turnId: "turn-1", snapshot: runningSnapshot("turn-1") });
+    useConnectionStore.getState().applyStatus(
+      epoch,
+      makeStatus({ activity: "user_turn", activeTurnId: "turn-1" }),
+    );
+  });
+  expect(crest()?.getAttribute("data-active")).toBe("true");
+
+  for (const tab of ["workspace", "home", "memory"] as const) {
+    await act(async () => {
+      useAppStore.getState().setActiveTab(tab);
+    });
+    expect(crest()?.getAttribute("data-active")).toBe("true");
+  }
+
+  // Waiting for user reply pauses the running crest drift.
+  act(() => {
+    useTurnStore.setState({
+      turnId: "turn-1",
+      snapshot: { ...runningSnapshot("turn-1"), state: "awaiting_input" },
+    });
+  });
+  expect(crest()?.getAttribute("data-active")).toBe("false");
+
+  // Reflection turn activates the crest even when user snapshot is finished.
+  act(() => {
+    useTurnStore.setState({
+      turnId: "turn-1",
+      snapshot: { ...runningSnapshot("turn-1"), state: "finished" },
+    });
+    const refl = makeStatus({ activity: "home_reflection", activeTurnId: "refl-1" });
+    refl.turn_active = true;
+    useConnectionStore.getState().applyStatus(epoch, refl);
+  });
+  expect(crest()?.getAttribute("data-active")).toBe("true");
+});

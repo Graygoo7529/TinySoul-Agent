@@ -47,6 +47,7 @@
 @container settings (max-width: 1199px) {
   .settings-object-layout, .settings-collection-layout { grid-template-columns: minmax(0, 1fr); }
   .settings-object-aside { border-right: 0; background: transparent; }
+  .settings-object-aside::before, .settings-object-aside::after { display: none !important; }
   .settings-object-layout > .settings-picker[data-kind="objects"] > .settings-picker-trigger {
     display: flex; align-items: center; gap: 10px; width: calc(100% - 40px); max-width: 48rem;
     margin: 14px auto 0; padding: 9px 14px; border: 1px solid var(--line); border-radius: 10px;

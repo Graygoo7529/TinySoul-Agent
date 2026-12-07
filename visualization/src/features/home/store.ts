@@ -26,8 +26,6 @@ interface HomePageState {
   /** Fragment waiting to be located in the selected resource. */
   fragment: string | null;
   panel: HomePanel;
-  /** Catalog name filter (server-side query). */
-  query: string;
   /** Overlay change whose diff covers the center; null reads content. */
   diffLink: string | null;
   /** Change kind (created/modified/deleted) of the shown diff, if known. */
@@ -41,7 +39,6 @@ interface HomePageState {
   setView: (view: HomeView) => void;
   select: (ref: string | null, fragment?: string | null) => void;
   setPanel: (panel: HomePanel) => void;
-  setQuery: (query: string) => void;
   openDiff: (ref: string, kind?: string | null) => void;
   closeDiff: () => void;
   setRightPanel: (panel: HomeRightPanel) => void;
@@ -57,7 +54,6 @@ export const useHomePage = create<HomePageState>()((set) => ({
   ref: null,
   fragment: null,
   panel: "directory",
-  query: "",
   diffLink: null,
   diffKind: null,
   currentDirectRefs: [],
@@ -79,7 +75,6 @@ export const useHomePage = create<HomePageState>()((set) => ({
       currentDirectRefs: state.ref === ref ? state.currentDirectRefs : [],
     })),
   setPanel: (panel) => set({ panel }),
-  setQuery: (query) => set({ query }),
   openDiff: (diffLink, kind = null) =>
     set({ diffLink, diffKind: kind, panel: "changes" }),
   closeDiff: () => set({ diffLink: null, diffKind: null }),

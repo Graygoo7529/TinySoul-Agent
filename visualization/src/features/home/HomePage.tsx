@@ -13,13 +13,13 @@ import { t, useI18n, message } from "../../i18n";
  */
 
 import { useCallback, useEffect, useState, type ReactElement } from "react";
-import { House, ListChecks, Search, Sparkles } from "lucide-react";
+import { House, Search, Sparkles } from "lucide-react";
 
 import type { SearchPage } from "../../api/v2/types";
 import type { SearchRequestBody } from "../../api/v2/clients";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { Badge } from "../../components/ui/Badge";
-import { Button } from "../../components/ui/Button";
+import { IconButton } from "../../components/ui/Button";
 import { StageBackdropFx } from "../../components/ui/StageBackdropFx";
 import { Tabs } from "../../components/ui/Tabs";
 import { useAppStore } from "../../store/appStore";
@@ -48,11 +48,14 @@ export function HomePage(): ReactElement {
   const ref = useHomePage((s) => s.ref);
   const fragment = useHomePage((s) => s.fragment);
   const panel = useHomePage((s) => s.panel);
-  const changes = useHomePage((s) => s.changes);
   const diffLink = useHomePage((s) => s.diffLink);
   const currentDirectRefs = useHomePage((s) => s.currentDirectRefs);
   const rightPanel = useHomePage((s) => s.rightPanel);
   const [organizeOpen, setOrganizeOpen] = useState(false);
+
+  useEffect(() => {
+    useHomePage.getState().setChanges(null);
+  }, [epoch]);
 
   // Consume the pending navigation target recorded by the ResourceRouter.
   const pendingTarget = useResourceTargets((s) => s.home);
@@ -114,49 +117,50 @@ export function HomePage(): ReactElement {
 
   return (
     <div className="relative flex h-full min-h-0 flex-col bg-bg">
-      <header className="chrome-header header-glint flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-line bg-bg-sidebar px-3.5 py-1.5">
-        <Tabs
-          items={[
-            { value: "effective", label: t("home.effective") },
-            { value: "actual", label: t("home.actual") },
-          ]}
-          value={view}
-          onChange={(value) => useHomePage.getState().setView(value)}
-        />
-        <span className="text-[11px] text-fg-faint">
-          {view === "effective" ? t("home.effectiveHint") : t("home.actualHint")}
-        </span>
-        <div className="flex-1" />
-        <Button
-          variant={panel === "changes" ? "secondary" : "ghost"}
-          size="xs"
-          onClick={() =>
-            useHomePage.getState().setPanel(panel === "changes" ? "directory" : "changes")
-          }
-        >
-          <ListChecks size={12} />
-          {t("home.changes")}{changes !== null && <span className="font-mono text-[10px]">{changes.length}</span>}
-        </Button>
-        <Button
-          variant={rightPanel === "search" ? "secondary" : "ghost"}
-          size="xs"
-          onClick={openSearch}
-        >
-          <Search size={12} />
-          {t("home.searchContent")}</Button>
-        <Button
-          variant="outline"
-          size="xs"
-          className="aurora-sheath btn-aurora-action px-2.5"
-          onClick={() => setOrganizeOpen(true)}
-        >
-          <Sparkles size={12} />
-          {t("home.organize")}
-        </Button>
-      </header>
-
       <div className="flex min-h-0 flex-1">
-        {panel === "changes" ? <HomeChanges epoch={epoch} /> : <HomeDirectory epoch={epoch} />}
+        <aside className="chrome-sidebar flex h-full w-68 shrink-0 flex-col border-r border-line bg-bg-sidebar">
+          <div className="flex h-10 shrink-0 items-center justify-between gap-1.5 border-b border-line px-2.5">
+            <Tabs<"effective" | "actual" | "changes">
+              items={[
+                { value: "effective", label: t("home.effective") },
+                { value: "actual", label: t("home.actual") },
+                { value: "changes", label: t("home.changes") },
+              ]}
+              value={panel === "changes" ? "changes" : view}
+              onChange={(next) => {
+                if (next === "changes") {
+                  useHomePage.getState().setPanel("changes");
+                  return;
+                }
+                useHomePage.getState().setView(next);
+                useHomePage.getState().setPanel("directory");
+                if (useHomePage.getState().diffLink !== null) {
+                  useHomePage.getState().closeDiff();
+                }
+              }}
+            />
+            <div className="flex shrink-0 items-center gap-1">
+              <IconButton
+                label={t("home.searchContent")}
+                active={rightPanel === "search"}
+                onClick={openSearch}
+              >
+                <Search size={14} strokeWidth={1.65} />
+              </IconButton>
+              <button
+                type="button"
+                aria-label={t("home.organize")}
+                title={t("home.organize")}
+                onClick={() => setOrganizeOpen(true)}
+                className="aurora-sheath btn-aurora-action inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md border transition-colors focus-ring"
+              >
+                <Sparkles size={13} />
+                <span className="sr-only">{t("home.organize")}</span>
+              </button>
+            </div>
+          </div>
+          {panel === "changes" ? <HomeChanges epoch={epoch} /> : <HomeDirectory epoch={epoch} />}
+        </aside>
 
         <div className="studio-stage relative min-w-0 flex-1 overflow-hidden">
           <StageBackdropFx />

@@ -14,22 +14,20 @@ import { t, useI18n } from "../../i18n";
  */
 
 import { useCallback, useEffect, useState, type ReactElement } from "react";
-import { Brain, Search, Sparkles } from "lucide-react";
+import { Brain } from "lucide-react";
 
 import type { DayEntry, SearchPage } from "../../api/v2/types";
 import type { SearchRequestBody } from "../../api/v2/clients";
 import { EmptyState } from "../../components/ui/EmptyState";
-import { Button } from "../../components/ui/Button";
 import { StageBackdropFx } from "../../components/ui/StageBackdropFx";
-import { Tabs } from "../../components/ui/Tabs";
 import { useAppStore } from "../../store/appStore";
-import { useConnectionStore } from "../../store/connectionStore";
+import { selectActiveDay, useConnectionStore } from "../../store/connectionStore";
 import { SearchPanel, type SearchScopeChoice } from "../resources/SearchPanel";
 import { ReferencesPanel } from "../resources/ReferencesPanel";
 import { ReflectionDialog } from "../resources/ReflectionDialog";
 import { resolveReference, routeTarget } from "../resources/router";
 import { useResourceTargets } from "../resources/targetsStore";
-import { useMemoryPage, type MemorySection } from "./store";
+import { useMemoryPage } from "./store";
 import { MemoryNav } from "./MemoryNav";
 import { ActiveMemoryView } from "./ActiveMemoryView";
 import { MemoryDocumentView } from "./MemoryDocumentView";
@@ -46,6 +44,7 @@ const SEARCH_SCOPES: SearchScopeChoice[] = [
 export function MemoryPage(): ReactElement {
   useI18n();
   const epoch = useConnectionStore((s) => s.epoch);
+  const currentActiveDay = useConnectionStore(selectActiveDay);
   const section = useMemoryPage((s) => s.section);
   const ref = useMemoryPage((s) => s.ref);
   const fragment = useMemoryPage((s) => s.fragment);
@@ -128,47 +127,17 @@ export function MemoryPage(): ReactElement {
 
   return (
     <div className="relative flex h-full min-h-0 flex-col bg-bg">
-      <header className="chrome-header header-glint flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-line bg-bg-sidebar px-3.5 py-1.5">
-        <Tabs<MemorySection>
-          items={[
-            { value: "active", label: t("memory.active") },
-            { value: "persistent", label: t("memory.persistent") },
-          ]}
-          value={section}
-          onChange={(value) => useMemoryPage.getState().setSection(value)}
-        />
-        <span className="text-[11px] text-fg-faint">
-          {section === "active"
-            ? t("memory.activeHint")
-            : t("memory.knowledgeHint")}
-        </span>
-        <div className="flex-1" />
-        <Button
-          variant={rightPanel === "search" ? "secondary" : "ghost"}
-          size="xs"
-          onClick={() =>
-            useMemoryPage
-              .getState()
-              .setRightPanel(rightPanel === "search" ? "none" : "search")
-          }
-        >
-          <Search size={12} />
-          {t("memory.search")}</Button>
-        <Button
-          variant="outline"
-          size="xs"
-          className="aurora-sheath btn-aurora-action px-2.5"
-          onClick={() => setOrganizeOpen(true)}
-        >
-          <Sparkles size={12} />
-          {t("memory.organize")}
-        </Button>
-      </header>
-
       <div className="flex min-h-0 flex-1">
         <MemoryNav
           epoch={epoch}
           days={days}
+          currentActiveDay={currentActiveDay}
+          searchOpen={rightPanel === "search"}
+          onToggleSearch={() =>
+            useMemoryPage
+              .getState()
+              .setRightPanel(rightPanel === "search" ? "none" : "search")
+          }
           onOrganize={() => setOrganizeOpen(true)}
         />
 

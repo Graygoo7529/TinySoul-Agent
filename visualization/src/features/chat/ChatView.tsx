@@ -530,12 +530,6 @@ function ConversationView() {
       <ReadErrorNotice />
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div
-          aria-hidden="true"
-          data-chat-crest
-          data-active={running ? "true" : "false"}
-          className="chat-stage-crest"
-        />
-        <div
           ref={scrollRef}
           onScroll={scroll.onScroll}
           onWheel={scroll.onWheel}

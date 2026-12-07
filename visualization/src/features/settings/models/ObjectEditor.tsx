@@ -96,8 +96,8 @@ export function ObjectEditorLayout({
   const visibleItems = items.filter((item) => `${item.id} ${item.group ?? ""}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()));
   return (
     <div className="settings-object-layout min-h-full min-w-0" data-unselected={selected === null}>
-      <SettingsPicker kind="objects" label={selected ?? t("settings.selectObjectTitle", { title })}>{(close) => <aside className="settings-object-aside chrome-sidebar min-h-0 overflow-y-auto border-r border-line bg-bg-sidebar/80">
-        <div className="settings-object-aside-head flex items-center justify-between gap-2 border-b border-line px-3.5 py-2.5">
+      <SettingsPicker kind="objects" label={selected ?? t("settings.selectObjectTitle", { title })}>{(close) => <aside className="settings-object-aside chrome-sidebar flex min-h-0 flex-col overflow-hidden border-r border-line bg-bg-sidebar/80">
+        <div className="settings-object-aside-head flex shrink-0 items-center justify-between gap-2 border-b border-line px-3.5 py-2.5">
           <div className="min-w-0">
             <div className="text-[12.5px] font-semibold text-fg">{title}</div>
             <div className="text-[10.5px] text-fg-faint">
@@ -113,6 +113,7 @@ export function ObjectEditorLayout({
             </IconButton>
           )}
         </div>
+        <div className="min-h-0 flex-1 overflow-y-auto">
         {renderList ? renderList((id) => { onSelect(id); close(); }) : <>
         {listHeader}
         {searchable && <label className="mx-2.5 mt-2.5 flex items-center gap-2 rounded-lg border border-line bg-bg px-2.5 py-1.5 text-fg-faint transition-colors focus-within:border-accent">
@@ -187,6 +188,7 @@ export function ObjectEditorLayout({
           )}
         </div>
         </>}
+        </div>
       </aside>}</SettingsPicker>
       <main ref={editor} className="settings-form min-w-0">
         {selected === null ? (

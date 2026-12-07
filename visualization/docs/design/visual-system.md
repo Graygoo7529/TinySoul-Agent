@@ -84,12 +84,12 @@ Context 窗口条、已用构成细条与段预算行由前端 `segmentPresentat
   - **`etched` · 科技蚀刻**：微晶描边气泡；流式阶段为暗色石墨终端机窗 + 青色准星角标 + 荧光绿块状光标 + 扫描刷新带，结算时蚀刻头自上而下擦除，凝结为 `6px` 圆角的微内凹铭牌（四角荧光绿 L 准星 + 柔和内框线）。
   - **`minimal` · 极简阅读**：低饱和素雅气泡，移除多层阴影与光晕；回答区域采用无外框正文流，仅以左侧 `2px` 渐隐导引细线承托，流式阶段以 `1.5px` 主题色细竖线光标直接落墨，代码块与表格保留清爽 `1px` 线框（纸面落墨）。
 - **插槽 ② · 全站舞台画布（`backdrop`）与画布动感（`backdrop_motion`）**：
-  - 统一驱动全高对话舞台 `.chat-stage-shell`（消除底部横断分割条，让居中毛玻璃 `.composer-box` 悬浮于连续完整的星辰/极光/网格画布之上，滚动区底缘经 `.chat-scroll-fade` 柔和消融）以及 Workspace、Home、Memory、Runtime、Settings 的主内容舞台 `.studio-stage`（文档与代码滚动区施加边缘羽化的曜石护眼阅读柔幕，保证两侧留白透景且字下零噪点干扰）；对话视口顶端常驻 `1px` 晶面边线 `.chat-stage-crest`，运行态下以 `7.5s` 超慢速流光漫流呼应运行卡片。
+  - 统一驱动全高对话舞台 `.chat-stage-shell`（消除底部横断分割条，让居中毛玻璃 `.composer-box` 悬浮于连续完整的星辰/极光/网格画布之上，滚动区底缘经 `.chat-scroll-fade` 柔和消融）以及 Workspace、Home、Memory、Runtime、Settings 的主内容舞台 `.studio-stage`（文档滚动区施加边缘羽化的曜石护眼阅读柔幕，源码行号侧采用左锚定遮罩确保行号与正文零噪点、右侧留白自然透景）；`AppShell` `<main>` 顶缘（紧贴 `TopBar` 下沿）跨全站六大视图常驻 `1px` 晶面分割线 `.chat-stage-crest`（`[data-app-crest]`），当活跃 User Turn 或 Home/Memory Reflection Turn 正在执行（未处于等待用户回复或预算暂停）时呈现 `7.5s` 超慢速极光漫流。
   - 四档画布：`starfield`（默认，深空星云暗带 + 互质非周期多星等矢量微星与四角星芒，浅色自动切换暖纸晴昼星图）、`aurora`（天顶双色极光帷幕 + 细微星尘）、`blueprint`（24px/120px 双级工程坐标网格 + 校准准星 + 冷青顶晕）、`plain`（纯净真黑/暖纸）。
-  - 三档纯 GPU 合成层动感 `backdrop_motion`（`off` / `subtle` 默认 / `vivid`，经 `.stage-fx-host` 双层 `translate3d` 整数周期循环与 `opacity` 呼吸驱动，`reduced_motion` 或 `plain` 时自动静止）：`starfield` 呈现错相星烁与斜向天球视差漫漂，`blueprint` 呈现校准准星缓移与冷青光子扫描波，`aurora` 呈现极光帷幕轻柔舒展。
+  - 三档纯 GPU 合成层动感 `backdrop_motion`（`off` / `subtle` 默认 / `vivid`，经 `.stage-fx-host` 的 `.stage-fx-a / b / c` 纯 `translate3d` 与 `opacity` 合成动画驱动，`reduced_motion` 或 `plain` 时自动静止）：`starfield` 将中亮星拆入三组互质平铺星层（`1093×829`、`887×643`、`733×577`），以非对称「星辰明灭」呼吸曲线（谷值下探至 `0.04–0.06` 隐入夜空、峰值柔亮至 `0.94–1.0`）配互质周期与斜向天球微视差漂移营造群星此起彼伏的夜空呼吸感（静态兜底定格于阶梯星等亮度）；`blueprint` 呈现校准准星缓移与冷青光子扫描波；`aurora` 呈现极光帷幕轻柔舒展。
 - **插槽 ③ · 侧栏与顶栏外框（`chrome_style`）**：
-  - 统一驱动全站左端 `NavRail`（`.chrome-rail`）、顶部 `TopBar`（`.chrome-header` / `.chrome-header-float`）、底部状态栏与设置操作栏（`.chrome-bar`），以及各工作台的左侧栏（`.chrome-sidebar`，采用上下双端渐隐遮罩透景，确保中部密集文件树与导航项清晰易读）和页头栏（`.chrome-header`）。
-  - 四档外框：`starfield`（默认，星雾磨砂）、`aurora`（极光琉璃，平滑双色柔晕无星粒）、`blueprint`（精密蚀刻，16px 微缩仪器格与青色校准顶晕）、`plain`（纯净暗曜）。
+  - 统一驱动全站左端 `NavRail`（`.chrome-rail`）、顶部 `TopBar`（`.chrome-header` / `.chrome-header-float`）、底部状态栏与设置操作栏（`.chrome-bar`），以及各工作台的左侧栏（`.chrome-sidebar`）和页头栏（`.chrome-header`）。
+  - 四档外框：`starfield`（默认，星雾磨砂——在 `:is(.chrome-sidebar, .chrome-rail)` 独立层叠上下文内以负 `z-index` 双层冷银/月白/淡靛微星与上下星雾漫射透过半透黑晶磨砂底 `#0e1014`，随 `backdrop_motion` 轻柔漂移明灭且不干扰目录文本可读性）、`aurora`（极光琉璃，平滑双色柔晕无星粒）、`blueprint`（精密蚀刻，16px 微缩仪器格与青色校准顶晕）、`plain`（纯净暗曜）。
 
 ### 通用组件细节
 
@@ -98,7 +98,10 @@ Context 窗口条、已用构成细条与段预算行由前端 `segmentPresentat
 - **三级状态签（`StatusPill` / `PresetMatchBadge` / `Badge`）**：常态就绪、可写、已配置、已启用与连通状态使用圆角细线微点胶囊 `StatusPill`（干净通透底配 `5px` 语义微点或语义图标）；运行方案主匹配使用纯极光四芒星胶囊 `PresetMatchBadge`（`✦ 当前生效`）；领域与计数铭牌使用极淡透明色底配 `1px` 同色系内描边的 `Badge`；模型族与提供方标识使用明暗独立调校的极光宝石光谱（`prismForId`）。
 - **Composer**：e1 抬升输入卡（shadow-card），focus-within 时 accent 边框 + 统一焦点环；提示符 `>` 随组件风格呈现终端绿光、靛蓝微光或克制单色；左下留作输入提示与附件扩展区，右下按 `2 + 2` 竖线分组排列运行方案轻胶囊、恒宽推理强度按钮（覆盖态 `.aurora-sheath` 流光细边）、会话语境 SVG 占用环（共用 `.aurora-sheath-calm` / `.aurora-sheath-hover` 细边）与发送/停止按钮。
 - **会话大纲（`ChatOutlineRail`）**：对话容器右缘有界刻度轨（最多 10 条横线刻度 + 顶槽历史入口 + 底槽回最新 + 左浮问答双段预览卡），随 `data-ui-style` 自适应切换直角仪器微刻线（`etched`）、圆润柔光胶囊与镜面高光卡（`luminous`）或素墨细横线与无影纸卡（`minimal`）。
-- **开关原语（`Switch`）与工作台统一几何**：全站布尔开关（ACP、MCP、键值对、草稿字段、模型参数与界面偏好）统一消费 `components/ui/Switch.tsx`（像素级固定 `40×22px` 轨道 + `left-[2px] top-[2px] 18×18px` 滑块，不受密度系数挤压偏移）；Workspace、Home 与 Memory 共享统一的 `min-h-11` 顶栏高度、`272px`（`w-68`）侧栏宽度、文档头一键复制 `ref` 引用及宽适书页阅读留白 `.doc-reading-scroll`（`padding: 28px clamp(36px, 5vw, 60px)`、`max-w-[78ch]`）；Workspace 只读态突出流光 `编辑` 主入口并精简冗余源码按钮（编辑态保留 `[编辑 | 预览 | 源码]` 三态切换），Markdown 即时编辑器（`.md-editor`）在聚焦顶层空段显示 `/` 轻提示，输入 `/` 可唤出四项毛玻璃快捷菜单（代码块、数学公式块、引用块、表格）并支持单层磨砂边框语法着色代码块与实时 KaTeX `$$` 公式卡片。
+- **开关原语（`Switch`）与纯净二分知识工作台几何**：全站布尔开关（ACP、MCP、键值对、草稿字段、模型参数与界面偏好）统一消费 `components/ui/Switch.tsx`（像素级固定 `40×22px` 轨道 + `left-[2px] top-[2px] 18×18px` 滑块，不受密度系数挤压偏移）；Workspace、Home 与 Memory 均去除跨全宽次级顶栏与侧栏常驻筛选框，统一采用紧贴全站顶缘流光分割线的「左 `272px`（`w-68`）侧栏 + 右主舞台」纯净二分架构，且左侧栏顶栏（`h-10`）与右侧文档单行抬头（`min-h-10`）严格保持 `40px` 单像素水平分割基准线对齐、共享一键复制 `ref` 引用与宽适书页阅读留白 `.doc-reading-scroll`（`padding: 28px clamp(36px, 5vw, 60px)`、`max-w-[78ch]`）：
+  - **Workspace**：侧栏顶行集成 `[文件 | 大纲 | 回收站]` 与紧凑日历浮层按钮 `DayPickerPopoverButton`（活动日仅示图标，历史归档只读日显示琥珀色 `MM-DD` 短签并支持一键回活动日），`文件` 视图次行排布 `[新建文件 | 新建文件夹 | 上传 | 检索]` 微型图标栏；右侧只读态突出流光 `编辑` 主入口并精简冗余源码按钮（编辑态保留 `[编辑 | 预览 | 源码]` 三态切换），Markdown 即时编辑器（`.md-editor`）在聚焦顶层空段显示 `/` 轻提示，输入 `/` 可唤出四项毛玻璃快捷菜单（代码块、数学公式块、引用块、表格）并支持单层磨砂边框语法着色代码块与实时 KaTeX `$$` 公式卡片。
+  - **Home**：常驻侧栏顶行左侧以 `[生效中 | 基线 | 变更]`（无计数后缀、无大纲项）直映运行时生效层、长期接受基线与待审 overlay 差异，右侧并列 `检索` 与流光 `整理` 图标按钮。
+  - **Memory**：侧栏顶行右侧并列 `检索` 与流光 `整理` 图标按钮，主体采用「上方运行时 `活动记忆 · Memory.md` 常驻卡（配专属日历图标按钮）+ 下方跨日 `长期记忆库` 类型胶囊与结构化文档列表」上下双层同屏布局。
 - **JSON 树（`JsonTree` / `JsonBlock`）**：配色直接对齐沉稳化的 Muted Mist 语法色板（`--jt-key` / `--jt-string` / `--jt-number` / `--jt-boolean` / `--jt-punct`），每行预留等宽折叠槽位 `.jt-gutter` 使同级可展开节点与普通键值节点严格垂直对齐，嵌套层级在父节点箭头正下方绘制 hairline 导轨线（`.jt-children`）；独立诊断面板默认采用无顶光沉稳底板（`framed={true}`），Markdown `json` 块内无外框无缝嵌入（`framed={false}`）并共享 `--code-font-size`、`1.65` 行高及嵌套结构一键「全部折叠 / 全部展开」与源码切换。
 - **引述块**（intent/reasoning/thinking 呈现）：accent 左边线 + 浅底色（`border-l-2 border-accent/40 bg-bg-sunken/60`），避免大面积 accent 色块并置；`md-calm` 将 Markdown 加粗降为 500，思考文本可读不喧闹。
 - **终端块**（stdout/stderr/命令）：无顶光沉稳黑曜磨砂底（`rgba(10, 12, 16, 0.88)` + 低调细描边 + 雾铅灰字 `#b6bfcc`），stderr 红、命令行蓝——双主题下保持一致的可读性；exit 0 用 success token。

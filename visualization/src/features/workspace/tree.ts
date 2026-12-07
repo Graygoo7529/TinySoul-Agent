@@ -5,7 +5,6 @@ import { message, resolveText, effectiveLocale, type UiText } from "../../i18n";
  * The manifest is the committed index: the tree is a pure projection of its
  * records — explicit directory records plus the parent segments implied by
  * every resource path. Directories sort before files, then alphabetically.
- * Filtering keeps the ancestors of every hit so a match stays in context.
  * Path validation mirrors the owner ref rules; the backend stays
  * authoritative.
  *
@@ -203,28 +202,6 @@ export function buildWorkspaceTree(
 function parentOf(path: string): string {
   const slash = path.lastIndexOf("/");
   return slash < 0 ? "" : path.slice(0, slash);
-}
-
-/** Keep nodes whose name/path matches, plus every ancestor of a match. */
-export function filterWorkspaceTree(
-  nodes: WorkspaceTreeNode[],
-  query: string,
-): WorkspaceTreeNode[] {
-  const needle = query.trim().toLowerCase();
-  if (needle === "") return nodes;
-  const visit = (node: WorkspaceTreeNode): WorkspaceTreeNode | null => {
-    const children = node.children
-      .map(visit)
-      .filter((child): child is WorkspaceTreeNode => child !== null);
-    const hit =
-      node.name.toLowerCase().includes(needle) ||
-      node.path.toLowerCase().includes(needle);
-    if (hit || children.length > 0) return { ...node, children };
-    return null;
-  };
-  return nodes
-    .map(visit)
-    .filter((node): node is WorkspaceTreeNode => node !== null);
 }
 
 /** Top-level directory paths, for the search scope choices. */

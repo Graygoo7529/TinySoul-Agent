@@ -37,7 +37,6 @@ beforeEach(() => {
     ref: null,
     fragment: null,
     panel: "directory",
-    query: "",
     diffLink: null,
     diffKind: null,
     changes: null,
@@ -356,9 +355,11 @@ describe("HomePage changes", () => {
       buttonByText(t("home.changes")).click();
     });
     await flush();
-    expect(buttonByText("变更4")).not.toBeNull();
+    // Changes tab label stays free of numeric count suffixes; switching back to
+    // Effective keeps loaded change indicators visible in the directory.
+    expect(buttonByText(t("home.changes")).textContent?.trim()).toBe(t("home.changes"));
     await act(async () => {
-      buttonByText("变更4").click();
+      buttonByText(t("home.effective")).click();
     });
     await flush();
     const modified = container.querySelector(`button[aria-label="${t("home.openDiff", { status: "modified", ref: "home:top/agent/background" })}"]`);
@@ -498,8 +499,12 @@ describe("HomePage search and organize", () => {
     });
     expect(useHomePage.getState().view).toBe("actual");
 
+    const searchBtn = container.querySelector<HTMLButtonElement>(
+      `button[aria-label="${t("home.searchContent")}"]`,
+    );
+    expect(searchBtn).not.toBeNull();
     await act(async () => {
-      buttonByText(t("home.searchContent")).click();
+      searchBtn!.click();
     });
     const page = useHomePage.getState();
     expect(page.view).toBe("effective");

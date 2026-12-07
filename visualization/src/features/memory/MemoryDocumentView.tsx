@@ -131,42 +131,41 @@ export function MemoryDocumentView({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      <div className="header-glint flex items-start gap-2 border-b border-line bg-bg-sidebar/45 px-5 py-2.5">
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-[13px] font-medium" title={ref}>
+      <div className="header-glint flex min-h-10 shrink-0 items-center justify-between gap-2 border-b border-line bg-bg-sidebar/45 px-4 py-0.5">
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-[11px] text-fg-faint">
+          <div className="truncate text-[13px] font-medium text-fg" title={ref}>
             {metadata?.display ?? ref}
           </div>
-          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-fg-faint">
-            {kind !== null && KindIcon !== undefined && metadata?.kind !== "" && (
-              <Badge tone={kind.tone}><KindIcon size={11} />{kind.label}</Badge>
+          {kind !== null && KindIcon !== undefined && metadata?.kind !== "" && (
+            <Badge tone={kind.tone}><KindIcon size={11} />{kind.label}</Badge>
+          )}
+          {status !== null && metadata?.status !== "" && (
+            <Badge tone={status.tone}>{status.label}</Badge>
+          )}
+          <span
+            className="max-w-full truncate rounded border border-line/60 bg-bg-sunken px-1.5 py-px font-mono text-fg-muted"
+            title={ref}
+          >
+            {ref}
+          </span>
+          <button
+            type="button"
+            onClick={handleCopyRef}
+            aria-label={t("workspace.copyRef", { ref })}
+            title={t("workspace.copyRef", { ref })}
+            className="inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded text-fg-faint transition-colors hover:bg-hover hover:text-fg focus-ring"
+          >
+            {copiedRef ? (
+              <Check size={11} className="shrink-0 text-success" />
+            ) : (
+              <Copy size={11} className="shrink-0" />
             )}
-            {status !== null && metadata?.status !== "" && (
-              <Badge tone={status.tone}>{status.label}</Badge>
-            )}
-            <span
-              className="max-w-full truncate rounded border border-line/60 bg-bg-sunken px-1.5 py-px font-mono text-fg-muted"
-              title={ref}
-            >
-              {ref}
-            </span>
-            <button
-              type="button"
-              onClick={handleCopyRef}
-              aria-label={t("workspace.copyRef", { ref })}
-              title={t("workspace.copyRef", { ref })}
-              className="inline-flex h-5 w-5 shrink-0 cursor-pointer items-center justify-center rounded text-fg-faint transition-colors hover:bg-hover hover:text-fg focus-ring"
-            >
-              {copiedRef ? (
-                <Check size={11} className="shrink-0 text-success" />
-              ) : (
-                <Copy size={11} className="shrink-0" />
-              )}
-            </button>
-          </div>
+          </button>
         </div>
         <div className="flex shrink-0 items-center gap-0.5">
           <IconButton
             label={t("home.referencesBacklinks")}
+            className="h-7 w-7"
             active={rightPanel === "references"}
             onClick={() =>
               useMemoryPage
@@ -174,7 +173,7 @@ export function MemoryDocumentView({
                 .setRightPanel(rightPanel === "references" ? "none" : "references")
             }
           >
-            <Link2 size={15} />
+            <Link2 size={14} />
           </IconButton>
         </div>
       </div>

@@ -56,7 +56,7 @@ export function WorkspaceResourceHeader({
   right: ReactNode;
 }): ReactElement {
   return (
-    <div className="header-glint flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-bg-sidebar/45 px-3.5 py-1.5">
+    <div className="header-glint flex min-h-10 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-bg-sidebar/45 px-3.5 py-0.5">
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
         {left}
       </div>
@@ -296,25 +296,28 @@ export function FilePanel({
       {isActive && (
         <IconButton
           label={t("workspace.moveRename")}
+          className="h-7 w-7"
           onClick={() => setModal("move")}
         >
-          <FolderInput size={14.5} />
+          <FolderInput size={14} />
         </IconButton>
       )}
       {record.kind !== "directory" && (
         <IconButton
           label={t("settings.download")}
+          className="h-7 w-7"
           onClick={() => void downloadWorkspaceBlob(record.ref, apiDay, fileName)}
         >
-          <Download size={14.5} />
+          <Download size={14} />
         </IconButton>
       )}
       {isActive && (
         <IconButton
           label={t("workspace.moveTrash")}
+          className="h-7 w-7"
           onClick={() => setModal("trash")}
         >
-          <Trash2 size={14.5} />
+          <Trash2 size={14} />
         </IconButton>
       )}
     </>

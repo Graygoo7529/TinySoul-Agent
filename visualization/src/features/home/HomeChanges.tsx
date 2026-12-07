@@ -77,9 +77,10 @@ export function HomeChanges({ epoch }: { epoch: number }): ReactElement {
   }, [epoch]);
 
   return (
-    <aside className="chrome-sidebar flex h-full w-68 shrink-0 flex-col border-r border-line bg-bg-sidebar">
-      <div className="border-b border-line px-3 py-2 text-[11px] leading-4.5 text-fg-faint">
-        {t("home.overlayChangesProposedRunsWaitingHomeReflection")}</div>
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="border-b border-line/70 px-3 py-2 text-[11px] leading-4.5 text-fg-faint">
+        {t("home.overlayChangesProposedRunsWaitingHomeReflection")}
+      </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-1.5 py-1.5">
         {changes.loading ? (
           <div className="flex items-center gap-2 px-2 py-3 text-[12px] text-fg-faint">
@@ -140,6 +141,6 @@ export function HomeChanges({ epoch }: { epoch: number }): ReactElement {
           </div>
         )}
       </div>
-    </aside>
+    </div>
   );
 }

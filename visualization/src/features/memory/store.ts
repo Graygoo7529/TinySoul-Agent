@@ -32,8 +32,6 @@ interface MemoryPageState {
   activeFragment: string | null;
   /** Persistent catalog kind filter; null = all kinds. */
   kind: string | null;
-  /** Persistent catalog name filter (server-side query). */
-  query: string;
   /** Selected persistent document ref (fragment-free). */
   ref: string | null;
   /** Fragment waiting to be located in the selected document. */
@@ -47,7 +45,6 @@ interface MemoryPageState {
   setSection: (section: MemorySection) => void;
   setActiveDay: (day: string | null) => void;
   setKind: (kind: string | null) => void;
-  setQuery: (query: string) => void;
   select: (ref: string | null, fragment?: string | null) => void;
   setRightPanel: (panel: MemoryRightPanel) => void;
   /** Document reader installs the current document's facts. */
@@ -61,7 +58,6 @@ export const useMemoryPage = create<MemoryPageState>()((set) => ({
   activeDay: null,
   activeFragment: null,
   kind: null,
-  query: "",
   ref: null,
   fragment: null,
   currentDirectRefs: [],
@@ -71,9 +67,9 @@ export const useMemoryPage = create<MemoryPageState>()((set) => ({
   setSection: (section) => set({ section }),
   setActiveDay: (activeDay) => set({ activeDay, activeFragment: null }),
   setKind: (kind) => set({ kind }),
-  setQuery: (query) => set({ query }),
   select: (ref, fragment = null) =>
     set((state) => ({
+      section: ref !== null ? "persistent" : state.section,
       ref,
       fragment,
       currentDirectRefs: state.ref === ref ? state.currentDirectRefs : [],

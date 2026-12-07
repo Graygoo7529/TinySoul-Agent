@@ -18,13 +18,9 @@ import {
   type ReactElement,
 } from "react";
 import {
-  CalendarDays,
-  FilePlus2,
   FolderOpen,
-  FolderPlus,
   Loader2,
   RotateCcw,
-  Search,
   Upload,
 } from "lucide-react";
 
@@ -34,7 +30,6 @@ import type { SearchRequestBody } from "../../api/v2/clients";
 import { Button } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { StageBackdropFx } from "../../components/ui/StageBackdropFx";
-import { Tabs } from "../../components/ui/Tabs";
 import { useAppStore } from "../../store/appStore";
 import {
   selectActiveDay,
@@ -90,8 +85,6 @@ export function WorkspacePage(): ReactElement {
   const viewDay = useWorkspacePage((s) => s.day);
   const ref = useWorkspacePage((s) => s.ref);
   const fragment = useWorkspacePage((s) => s.fragment);
-  const panel = useWorkspacePage((s) => s.panel);
-  const setPanel = useWorkspacePage((s) => s.setPanel);
   const setDay = useWorkspacePage((s) => s.setDay);
   const searchOpen = useWorkspacePage((s) => s.searchOpen);
   const setSearchOpen = useWorkspacePage((s) => s.setSearchOpen);
@@ -331,111 +324,35 @@ export function WorkspacePage(): ReactElement {
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
     >
-      <header className="chrome-header header-glint flex min-h-11 shrink-0 flex-wrap items-center gap-2 border-b border-line bg-bg-sidebar px-3.5 py-1.5">
-        <Tabs
-          items={[
-            { value: "files", label: t("workspace.filesTab") },
-            { value: "trash", label: t("workspace.trashTab") },
-          ]}
-          value={panel}
-          onChange={setPanel}
-        />
-        <label className="flex items-center gap-1.5 text-[11px] text-fg-faint">
-          <CalendarDays size={12} className="shrink-0" />
-          <select
-            value={viewDay ?? ""}
-            onChange={(event) =>
-              setDay(event.target.value === "" ? null : event.target.value)
-            }
-            aria-label={t("workspace.workspaceDay")}
-            className="h-7 rounded-lg border border-line bg-bg px-2 text-[12px] text-fg outline-none focus:border-accent"
-          >
-            {days === null && <option value="">{t("workspace.activeWorkspace")}</option>}
-            {days?.map((entry) => (
-              <option key={entry.day} value={entry.active ? "" : entry.day}>
-                {entry.active
-                  ? t("workspace.activeDay", { day: entry.day })
-                  : t("workspace.archivedDay", { day: entry.day })}
-              </option>
-            ))}
-            {days !== null &&
-              viewDay !== null &&
-              !days.some((entry) => entry.day === viewDay) && (
-                <option value={viewDay}>
-                  {viewDay} {t("memory.archived")}
-                </option>
-              )}
-          </select>
-        </label>
-        {!isActive && (
-          <span className="text-[11px] text-warning">
-            {t("workspace.archivedReadOnly")}
-          </span>
-        )}
-        <div className="flex-1" />
-        {isActive && (
-          <>
-            <Button
-              variant="ghost"
-              size="xs"
-              aria-label={t("workspace.newFile")}
-              onClick={() => setCreateModal("file")}
-            >
-              <FilePlus2 size={12} />
-              <span className="hidden sm:inline">{t("workspace.newFile")}</span>
-            </Button>
-            <Button
-              variant="ghost"
-              size="xs"
-              aria-label={t("workspace.newFolder")}
-              onClick={() => setCreateModal("folder")}
-            >
-              <FolderPlus size={12} />
-              <span className="hidden sm:inline">{t("workspace.newFolder")}</span>
-            </Button>
-            <Button
-              variant="ghost"
-              size="xs"
-              aria-label={t("workspace.upload")}
-              onClick={() => uploadInputRef.current?.click()}
-            >
-              <Upload size={12} />
-              <span className="hidden sm:inline">{t("workspace.upload")}</span>
-            </Button>
-            <input
-              ref={uploadInputRef}
-              type="file"
-              multiple
-              aria-hidden="true"
-              className="hidden"
-              onChange={(event) => {
-                const files = [...(event.target.files ?? [])];
-                event.target.value = "";
-                if (files.length > 0) void mutations.upload(files, defaultUploadDir);
-              }}
-            />
-          </>
-        )}
-        <Button
-          variant={searchOpen ? "secondary" : "ghost"}
-          size="xs"
-          aria-label={t("workspace.search")}
-          onClick={toggleSearch}
-        >
-          <Search size={12} />
-          <span className="hidden sm:inline">{t("workspace.search")}</span>
-        </Button>
-      </header>
+      <input
+        ref={uploadInputRef}
+        type="file"
+        multiple
+        aria-hidden="true"
+        className="hidden"
+        onChange={(event) => {
+          const files = [...(event.target.files ?? [])];
+          event.target.value = "";
+          if (files.length > 0) void mutations.upload(files, defaultUploadDir);
+        }}
+      />
 
       <div className="relative flex min-h-0 flex-1">
         <Sidebar
           epoch={epoch}
           viewDay={viewDay}
           activeDay={activeDay}
+          days={days}
+          onSelectDay={setDay}
           manifest={manifest}
           manifestLoading={manifestStatus === "loading" && manifest === null}
           mutations={mutations}
           externalDropDir={externalDropDir}
+          searchOpen={searchOpen}
+          onToggleSearch={toggleSearch}
+          onCreateFile={() => setCreateModal("file")}
+          onCreateFolder={() => setCreateModal("folder")}
+          onUploadClick={() => uploadInputRef.current?.click()}
         />
 
         <div className="studio-stage relative flex min-w-0 flex-1 flex-col overflow-hidden">

@@ -3,8 +3,8 @@ import { t, useI18n } from "../../i18n";
  * Home directory (left panel, plan §11): the paged catalog grouped by real
  * space/type — top content, general skills (expandable: SKILL.md and the
  * skill's other resources), plain resources, and domain/action guidance with
- * explicit type marks. The name filter is the server-side catalog query; the
- * view switch re-reads the same directory against effective or actual Home.
+ * explicit type marks. The view switch in HomePage re-reads the same directory
+ * against effective or actual Home.
  */
 
 import { useEffect, useMemo, useState, type ReactElement } from "react";
@@ -38,19 +38,7 @@ import { useHomePage } from "./store";
 export function HomeDirectory({ epoch }: { epoch: number }): ReactElement {
   useI18n();
   const view = useHomePage((s) => s.view);
-  const query = useHomePage((s) => s.query);
   const selectedLink = useHomePage((s) => s.ref);
-  const [filter, setFilter] = useState(query);
-
-  // Debounce the filter into the server-side catalog query.
-  useEffect(() => {
-    const handle = window.setTimeout(() => {
-      if (useHomePage.getState().query !== filter) {
-        useHomePage.getState().setQuery(filter);
-      }
-    }, 250);
-    return () => window.clearTimeout(handle);
-  }, [filter]);
 
   const catalog = usePagedSequence<JsonValue, PageEnvelope>(
     (token, signal) => {
@@ -61,7 +49,6 @@ export function HomeDirectory({ epoch }: { epoch: number }): ReactElement {
       return clients.home.catalog(
         {
           view,
-          query: query.trim() === "" ? undefined : query.trim(),
           continuation: token ?? undefined,
           limit: 100,
         },
@@ -69,7 +56,7 @@ export function HomeDirectory({ epoch }: { epoch: number }): ReactElement {
       );
     },
     nextContinuation,
-    [epoch, view, query],
+    [epoch, view],
   );
 
   const groups = useMemo(
@@ -89,18 +76,8 @@ export function HomeDirectory({ epoch }: { epoch: number }): ReactElement {
     groups.guidance.length === 0;
 
   return (
-    <aside className="chrome-sidebar flex h-full w-68 shrink-0 flex-col border-r border-line bg-bg-sidebar">
-      <div className="border-b border-line px-3 py-2">
-        <input
-          value={filter}
-          onChange={(event) => setFilter(event.target.value)}
-          placeholder={t("home.filterDirectory")}
-          aria-label={t("home.filterHomeDirectory")}
-          className="h-7 w-full rounded-lg border border-line bg-bg px-2.5 text-[12px] outline-none focus:border-accent"
-        />
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-1.5 py-1.5">
-        {catalog.loading ? (
+    <div className="min-h-0 flex-1 overflow-y-auto px-1.5 py-2">
+      {catalog.loading ? (
           <div role="status">
             <span className="sr-only">{t("home.loadingDirectory")}</span>
             <SkeletonRows />
@@ -119,13 +96,11 @@ export function HomeDirectory({ epoch }: { epoch: number }): ReactElement {
           />
         ) : empty ? (
           <EmptyState
-            title={query.trim() === "" ? t("home.emptyView") : t("memory.matches")}
+            title={t("home.emptyView")}
             description={
-              query.trim() === ""
-                ? view === "actual"
-                  ? t("home.emptyBaseline")
-                  : t("home.emptyEffective")
-                : t("home.noSearchMatch", { query: query.trim() })
+              view === "actual"
+                ? t("home.emptyBaseline")
+                : t("home.emptyEffective")
             }
           />
         ) : (
@@ -195,8 +170,7 @@ export function HomeDirectory({ epoch }: { epoch: number }): ReactElement {
             )}
           </div>
         )}
-      </div>
-    </aside>
+    </div>
   );
 }
 

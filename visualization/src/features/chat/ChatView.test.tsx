@@ -857,7 +857,6 @@ describe("ChatView: TurnFooter completion deduplication", () => {
       makeInteraction({ id: "a-1", role: "agent.output", text: "Done." }),
     ]);
     await renderChat();
-    expect(container.querySelector("[data-chat-crest]")?.getAttribute("data-active")).toBe("true");
     act(() => {
       presentationStore.getState().addEvent({
         sequence: 1,
@@ -875,7 +874,6 @@ describe("ChatView: TurnFooter completion deduplication", () => {
         result: { request_id: "contract-turn", turn_id: "contract-turn", active_day: "2026-09-29", status: "answered" },
       });
     });
-    expect(container.querySelector("[data-chat-crest]")?.getAttribute("data-active")).toBe("false");
     const footer = container.querySelector("[data-turn-footer]") as HTMLElement | null;
     expect(footer).not.toBeNull();
     expect(footer!.textContent).not.toContain(turnStatusText("answered"));

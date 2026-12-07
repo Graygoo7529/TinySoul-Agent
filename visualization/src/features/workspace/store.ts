@@ -17,6 +17,8 @@ export interface WorkspaceOpenFile {
   fragment: string | null;
 }
 
+export type WorkspacePanel = "files" | "outline" | "trash";
+
 interface WorkspacePageState {
   /** Selected day; null = active day. */
   day: string | null;
@@ -24,7 +26,7 @@ interface WorkspacePageState {
   ref: string | null;
   /** Fragment waiting to be located in the selected resource. */
   fragment: string | null;
-  panel: "files" | "trash";
+  panel: WorkspacePanel;
   searchOpen: boolean;
   /** Unsaved editor text by `${day ?? ""}|${ref}`. */
   drafts: Record<string, string>;
@@ -33,7 +35,7 @@ interface WorkspacePageState {
   select: (ref: string | null, fragment?: string | null) => void;
   /** Router entry: open one resource at its day and fragment. */
   openFile: (target: WorkspaceOpenFile) => void;
-  setPanel: (panel: "files" | "trash") => void;
+  setPanel: (panel: WorkspacePanel) => void;
   setSearchOpen: (open: boolean) => void;
   setDraft: (key: string, text: string | null) => void;
 }

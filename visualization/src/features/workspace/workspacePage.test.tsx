@@ -1073,4 +1073,74 @@ describe("Workspace code highlighting, structured preview, drop upload, and shor
     await flush();
     expect(container.querySelector('[role="textbox"]')).not.toBeNull();
   });
+
+  it("switches to the Outline placeholder tab and binds archived read-only days via the compact calendar popover", async () => {
+    endpoint.get("/v2/workspace/manifest", (request) =>
+      queryOf(request, "day") === ARCHIVE
+        ? jsonResponse(manifest(ARCHIVE, [textRecord("archived.md")]))
+        : jsonResponse(manifest(ACTIVE, [textRecord("today.md")])),
+    );
+
+    await renderPage();
+    expect(container.textContent).toContain("today.md");
+    expect(container.querySelector('input[type="text"]')).toBeNull();
+
+    // Switch sidebar to Outline placeholder tab and back to Files.
+    await act(async () => {
+      buttonByText(t("workspace.outlineTab")).click();
+    });
+    expect(useWorkspacePage.getState().panel).toBe("outline");
+    expect(container.textContent).toContain(t("workspace.outlineTitle"));
+    expect(container.textContent).toContain(t("workspace.outlinePlaceholder"));
+
+    await act(async () => {
+      buttonByText(t("workspace.filesTab")).click();
+    });
+    expect(useWorkspacePage.getState().panel).toBe("files");
+    expect(
+      container.querySelector(`button[aria-label="${t("workspace.newFile")}"]`),
+    ).not.toBeNull();
+
+    // Open compact DayPickerPopoverButton and switch to archived read-only day.
+    const dayTrigger = container.querySelector<HTMLButtonElement>(
+      `button[aria-label="${t("workspace.workspaceDay")}"]`,
+    );
+    expect(dayTrigger).not.toBeNull();
+    expect(dayTrigger?.getAttribute("data-archived")).toBe("false");
+    await act(async () => {
+      dayTrigger!.click();
+    });
+    const archiveOption = document.body.querySelector<HTMLButtonElement>(
+      `[data-day-option="${ARCHIVE}"]`,
+    );
+    expect(archiveOption).not.toBeNull();
+    await act(async () => {
+      archiveOption!.click();
+    });
+    await flush();
+
+    expect(useWorkspacePage.getState().day).toBe(ARCHIVE);
+    expect(dayTrigger?.getAttribute("data-archived")).toBe("true");
+    expect(dayTrigger?.textContent).toContain("09-28");
+    expect(container.textContent).toContain("archived.md");
+    // Write actions and active-day search are hidden in archived read-only mode.
+    expect(
+      container.querySelector(`button[aria-label="${t("workspace.newFile")}"]`),
+    ).toBeNull();
+
+    // 1-click return to current active day from the popover footer.
+    await act(async () => {
+      dayTrigger!.click();
+    });
+    const returnActiveBtn = Array.from(
+      document.body.querySelectorAll("button"),
+    ).find((btn) => btn.textContent?.includes(t("workspace.switchToActiveDay")));
+    expect(returnActiveBtn).toBeDefined();
+    await act(async () => {
+      returnActiveBtn!.click();
+    });
+    await flush();
+    expect(useWorkspacePage.getState().day).toBeNull();
+    expect(dayTrigger?.getAttribute("data-archived")).toBe("false");
+  });
 });

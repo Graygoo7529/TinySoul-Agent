@@ -4,12 +4,14 @@ export const homeMessages = {
   "home.scopeAgent": "Agent space",
   "home.scopeSkills": "Skills",
   "home.effective": "Effective",
+  "home.effectiveShort": "Effective",
   "home.actual": "Actual",
   "home.effectiveHint": "Content for the next turn",
   "home.actualHint": "Accepted baseline",
   "home.changes": "Changes",
   "home.searchContent": "Search content",
   "home.organize": "Organize Home",
+  "home.organizeShort": "Organize",
   "home.search": "Search Home",
   "home.searchPlaceholder": "Search effective Home…",
   "home.overlayChangesProposedRunsWaitingHomeReflection": "Overlay changes proposed by runs, waiting for a Home reflection's review. Read-only here.",
@@ -32,8 +34,6 @@ export const homeMessages = {
   "home.diffRead": "The diff could not be read",
   "home.difference": "No difference",
   "home.effectiveContentMatchesAcceptedBaselineEntry": "The effective content matches the accepted baseline for this entry.",
-  "home.filterDirectory": "Filter directory…",
-  "home.filterHomeDirectory": "Filter Home directory",
   "home.topContent": "Top content",
   "home.generalSkills": "General skills",
   "home.resources": "Resources",
@@ -59,6 +59,5 @@ export const homeMessages = {
   "home.emptyView": "Nothing in this view",
   "home.emptyBaseline": "The accepted baseline has no entries here.",
   "home.emptyEffective": "Effective Home has no entries here.",
-  "home.topEntry": "top entry",
-  "home.noSearchMatch": "No Home entries match “{query}”."
+  "home.topEntry": "top entry"
 } as const;

@@ -1,8 +1,9 @@
 import { useI18n } from "../../i18n";
 import { RefreshCw } from "lucide-react";
-import { useConnectionStore } from "../../store/connectionStore";
+import { selectActiveTurnId, useConnectionStore } from "../../store/connectionStore";
 import { useInspectorStore } from "../../store/inspectorStore";
 import { useAppStore } from "../../store/appStore";
+import { useTurnStore } from "../../store/turnStore";
 import { InspectorHost } from "../inspector";
 import { Toasts } from "../ui/Toasts";
 import { NavRail } from "./NavRail";
@@ -27,12 +28,35 @@ export function AppShell() {
   const { t } = useI18n();
   const phase = useConnectionStore((s) => s.phase);
   const unreachable = useConnectionStore((s) => s.unreachable);
+  const activeTurnId = useConnectionStore(selectActiveTurnId);
+  const activeSnapshot = useTurnStore((s) => {
+    if (activeTurnId === null) return null;
+    if (
+      s.snapshot !== null &&
+      (s.snapshot.turn_id === activeTurnId || s.snapshot.request_id === activeTurnId)
+    ) {
+      return s.snapshot;
+    }
+    return s.runtimeProjections[activeTurnId]?.snapshot ?? null;
+  });
   const activeTab = useAppStore((s) => s.activeTab);
+  const historyView = useTurnStore((s) => s.historyView);
   const inspectorEntries = useInspectorStore((s) => s.entries);
   const inspectorPop = useInspectorStore((s) => s.pop);
   const inspectorClose = useInspectorStore((s) => s.close);
 
   const connected = phase === "connected";
+  const pausedTurn =
+    activeSnapshot !== null &&
+    (activeSnapshot.state === "awaiting_input" ||
+      activeSnapshot.state === "suspended_budget" ||
+      activeSnapshot.state === "finished");
+  const crestActive =
+    connected &&
+    !unreachable &&
+    activeTurnId !== null &&
+    !pausedTurn &&
+    !(activeTab === "chat" && historyView);
 
   return (
     <div className="flex h-full min-h-0 overflow-hidden bg-bg text-fg">
@@ -40,7 +64,14 @@ export function AppShell() {
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <TopBar />
 
-        <main className="flex min-h-0 flex-1 flex-col">
+        <main className="relative flex min-h-0 flex-1 flex-col">
+          <div
+            aria-hidden="true"
+            data-app-crest
+            data-chat-crest
+            data-active={crestActive ? "true" : "false"}
+            className="chat-stage-crest"
+          />
           {connected && unreachable && (
             <div className="flex items-center gap-2 border-b border-warning/30 bg-warning-soft px-4 py-1.5 text-[12px] text-warning">
               <RefreshCw size={12} className="animate-spin-slow" />

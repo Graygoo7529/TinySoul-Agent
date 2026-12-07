@@ -8,6 +8,7 @@ export function StageBackdropFx() {
     <div aria-hidden="true" className="stage-fx-host">
       <div className="stage-fx-a" />
       <div className="stage-fx-b" />
+      <div className="stage-fx-c" />
     </div>
   );
 }
