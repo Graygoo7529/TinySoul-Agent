@@ -4,7 +4,13 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { t } from "../../i18n";
-import { FakeEndpoint, makeStatus, resetAppStores, wireConnectedStores } from "../../app/testing";
+import {
+  FakeEndpoint,
+  jsonResponse,
+  makeStatus,
+  resetAppStores,
+  wireConnectedStores,
+} from "../../app/testing";
 import { useAppStore } from "../../store/appStore";
 import { useConnectionStore } from "../../store/connectionStore";
 import { NavRail } from "./NavRail";
@@ -110,5 +116,47 @@ describe("TopBar and NavRail shell controls", () => {
     const logoutItem = [...container.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')][1]!;
     await act(async () => logoutItem.click());
     expect(useConnectionStore.getState().phase).toBe("idle");
+  });
+
+  it("opens the luminous ReflectionDialog from TopBar with context-aware default tab", async () => {
+    const endpoint = new FakeEndpoint();
+    wireConnectedStores(endpoint, makeStatus({ activeDay: "2026-09-29" }));
+    endpoint.get("/v2/reflection", () =>
+      jsonResponse({
+        availability: {
+          checked_day: "2026-09-29",
+          home_pending: true,
+          home_change_count: 3,
+          home_skill_memory_count: 0,
+          memory_pending: true,
+          memory_days: ["2026-09-28"],
+          missing_daily_days: ["2026-09-28"],
+          next_before: null,
+          scanned_days: 2,
+        },
+      }),
+    );
+
+    useAppStore.setState({ activeTab: "memory" });
+    await act(async () => root.render(<TopBar />));
+
+    const organizeBtn = container.querySelector<HTMLButtonElement>(
+      `button[aria-label="${t("shell.organize")}"]`,
+    )!;
+    expect(organizeBtn).not.toBeNull();
+    expect(organizeBtn.querySelector("svg.lucide-sparkles")).not.toBeNull();
+
+    await act(async () => organizeBtn.click());
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    // Opened while on Memory tab -> defaults to Memory reflection with aurora action button
+    const startBtn = [...document.body.querySelectorAll("button")].find((b) =>
+      b.textContent?.includes(t("resources.startMemoryReflection")),
+    )!;
+    expect(startBtn).toBeDefined();
+    expect(startBtn.className).toContain("aurora-sheath");
+    expect(startBtn.className).toContain("btn-aurora-action");
   });
 });

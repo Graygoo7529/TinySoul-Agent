@@ -34,9 +34,13 @@ let originalScrollIntoView: typeof Element.prototype.scrollIntoView;
 beforeEach(() => {
   resetAppStores();
   useMemoryPage.setState({
+    navTab: "recent",
     section: "active",
+    stageMode: "document",
+    starPodCollapsed: false,
     activeDay: null,
     activeFragment: null,
+    activeDirectRefs: [],
     kind: null,
     ref: null,
     fragment: null,
@@ -266,34 +270,80 @@ describe("MemoryPage active memory", () => {
 // ---------------------------------------------------------------------------
 
 describe("MemoryPage knowledge catalog", () => {
-  it("renders dual-zone runtime Memory.md and persistent library together and filters by kind", async () => {
+  it("renders Recent Memories (settled Daily + linked knowledge + 3D star-map pod) and filters Library via the single kind popover button", async () => {
     endpoint.get("/v2/memory/active", () => jsonResponse(activePage(ACTIVE, [])));
     endpoint.get("/v2/memory/catalog", () =>
       jsonResponse({
         items: [
-          catalogItem("memory:entity/project", "entity"),
-          catalogItem("memory:concept/tinysoul", "concept"),
+          catalogItem("memory:daily/2026-09-28", "daily", {
+            updated_on: "2026-09-28",
+            outgoing_refs: ["memory:concept/tinysoul"],
+          }),
+          catalogItem("memory:entity/project", "entity", {
+            updated_on: "2026-09-29",
+          }),
+          catalogItem("memory:concept/tinysoul", "concept", {
+            updated_on: "2026-09-28",
+          }),
         ],
         next_continuation: null,
       }),
     );
     await renderPage();
     expect(container.querySelector("[data-memory-active-card]")).not.toBeNull();
+    expect(container.querySelector('[data-memory-starmap="pod"]')).not.toBeNull();
+    // Duplicate sidebar organize button is removed (centralized in TopBar)
+    expect(
+      container.querySelector(`button[aria-label="${t("memory.organize")}"]`),
+    ).toBeNull();
+    expect(container.textContent).toContain("2026-09-28");
     expect(container.textContent).toContain("project");
     expect(container.textContent).toContain("tinysoul");
-    expect(container.textContent).toContain(t("memory.scopeEntity"));
-    expect(container.textContent).toContain(t("memory.scopeConcept"));
-    expect(container.querySelector("svg.lucide-user")).not.toBeNull();
-    expect(container.querySelector("svg.lucide-lightbulb")).not.toBeNull();
+    expect(container.querySelector("svg.lucide-box")).not.toBeNull();
+    expect(container.querySelector("svg.lucide-compass")).not.toBeNull();
     expect(container.querySelector('input[type="text"]')).toBeNull();
     expect(endpoint.calls("/v2/memory/catalog")).toHaveLength(1);
 
+    // Switch to Library tab and filter by Entity via the single KindFilterPopoverButton
     await act(async () => {
-      buttonByText(t("memory.scopeEntity")).click();
+      buttonByText(t("memory.persistent")).click();
+    });
+    const filterTrigger = container.querySelector<HTMLButtonElement>(
+      "[data-kind-filter-trigger]",
+    );
+    expect(filterTrigger).not.toBeNull();
+    await act(async () => {
+      filterTrigger!.click();
+    });
+    const entityOption = document.body.querySelector<HTMLButtonElement>(
+      '[data-kind-option="entity"]',
+    );
+    expect(entityOption).not.toBeNull();
+    await act(async () => {
+      entityOption!.click();
     });
     const reads = endpoint.calls("/v2/memory/catalog");
     expect(reads).toHaveLength(2);
     expect(queryOf(reads[1], "kind")).toBe("entity");
+
+    // Expand full-stage 3D Star-Map and select a star node
+    const expandStarBtn = container.querySelector<HTMLButtonElement>(
+      `button[aria-label="${t("memory.starmap.expand")}"]`,
+    );
+    expect(expandStarBtn).not.toBeNull();
+    await act(async () => {
+      expandStarBtn!.click();
+    });
+    expect(useMemoryPage.getState().stageMode).toBe("starmap");
+    expect(container.querySelector('[data-memory-starmap="stage"]')).not.toBeNull();
+    const starNode = container.querySelector<SVGGElement>(
+      '[data-star-node="memory:concept/tinysoul"]',
+    );
+    expect(starNode).not.toBeNull();
+    await act(async () => {
+      starNode!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    expect(useMemoryPage.getState().ref).toBe("memory:concept/tinysoul");
   });
 
   it("uses the same kind icon and Chinese label in the document header and switches back to Memory.md in one click", async () => {
@@ -315,7 +365,7 @@ describe("MemoryPage knowledge catalog", () => {
     const title = container.querySelector('div[title="memory:concept/tinysoul"]');
     expect(title?.textContent).toBe("上下文容量治理");
     expect(title?.parentElement?.textContent).toContain(t("memory.scopeConcept"));
-    expect(title?.parentElement?.querySelector("svg.lucide-lightbulb")).not.toBeNull();
+    expect(title?.parentElement?.querySelector("svg.lucide-compass")).not.toBeNull();
     expect(title?.parentElement?.querySelector("span.rounded.border")?.textContent).toBe("memory:concept/tinysoul");
     expect(
       title?.parentElement?.querySelector(
@@ -330,7 +380,7 @@ describe("MemoryPage knowledge catalog", () => {
     expect(useMemoryPage.getState().section).toBe("active");
   });
 
-  it("presents non-active statuses and redirects in Chinese without adding active badges", async () => {
+  it("presents non-active statuses and redirects in Chinese in the Library tab without adding active badges", async () => {
     endpoint.get("/v2/memory/active", () => jsonResponse(activePage(ACTIVE, [])));
     endpoint.get("/v2/memory/catalog", () => jsonResponse({
       items: [
@@ -343,6 +393,9 @@ describe("MemoryPage knowledge catalog", () => {
       next_continuation: null,
     }));
     await renderPage();
+    await act(async () => {
+      buttonByText(t("memory.persistent")).click();
+    });
     const row = (ref: string) => container.querySelector(`button[title="${ref}"]`);
     expect(row("memory:entity/project")?.textContent).not.toContain("active");
     expect(row("memory:entity/old-project")?.textContent).toContain("已合并");
@@ -649,7 +702,7 @@ describe("MemoryPage documents", () => {
     expect(container.textContent).toContain("Context owner 负责回收");
     expect(container.textContent).toContain("memory:fact/context-owner");
     expect(container.textContent).toContain(t("memory.scopeFact"));
-    expect(container.querySelector("svg.lucide-pin")).not.toBeNull();
+    expect(container.querySelector("svg.lucide-circle-check")).not.toBeNull();
   });
 });
 

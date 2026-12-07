@@ -85,7 +85,7 @@ background 页共用普通 Page envelope，附带 `turn_id/day/source/snapshot_a
 | /home/changes | 普通分页 | overlay 的创建/修改/删除；只读，不清理 review 状态 |
 | /home/diff | ref、continuation?、max_chars? | actual/effective 差异及 baseline_diverged |
 | /memory/active | day?、continuation?、max_chars? | 当日或归档活动 Memory.md |
-| /memory/catalog | kind?、query?、普通分页 | 五类持久文档、状态与真实 redirect |
+| /memory/catalog | kind?、query?、普通分页 | 五类持久文档、状态、真实 redirect、更新日 updated_on 与持久引用出边 outgoing_refs |
 | /memory/document | ref、continuation?、max_chars? | 持久文档正文、direct refs 与解析链 |
 | /resources/resolve | ref、origin_ref?、day?、turn_id?、view? | kind、locator、capabilities |
 

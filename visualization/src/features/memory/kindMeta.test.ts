@@ -1,13 +1,13 @@
-import { CalendarDays, Lightbulb, Pin, StickyNote, User } from "lucide-react";
+import { BookMarked, Box, CheckCircle2, Compass, Feather } from "lucide-react";
 import { describe, expect, it } from "vitest";
 import { memoryKindFromRef, memoryKindMeta, type MemoryKind } from "./kindMeta";
 
-const cases: Array<[MemoryKind, string, string, typeof CalendarDays]> = [
-  ["daily", "日记", "yellow", CalendarDays],
-  ["entity", "实体", "blue", User],
-  ["concept", "概念", "purple", Lightbulb],
-  ["fact", "事实", "green", Pin],
-  ["note", "便签", "pink", StickyNote],
+const cases: Array<[MemoryKind, string, string, typeof BookMarked]> = [
+  ["daily", "日记", "yellow", BookMarked],
+  ["entity", "实体", "blue", Box],
+  ["concept", "概念", "purple", Compass],
+  ["fact", "事实", "teal", CheckCircle2],
+  ["note", "便签", "slate", Feather],
 ];
 
 describe("memory kind metadata", () => {

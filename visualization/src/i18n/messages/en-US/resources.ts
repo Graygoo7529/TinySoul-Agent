@@ -101,5 +101,22 @@ export const resourcesMessages = {
   "resources.relativeImageOrigin": "A relative image needs the resource it was read from.",
   "resources.imageUnreadable": "This image reference is not readable.",
   "resources.imageReferenceEmpty": "The image reference is empty.",
-  "resources.imageLoadFailed": "The image could not be loaded."
+  "resources.imageLoadFailed": "The image could not be loaded.",
+  "resources.calendar.prevMonth": "Previous month",
+  "resources.calendar.nextMonth": "Next month",
+  "resources.calendar.monthLabel": "{year}-{month}",
+  "resources.calendar.weekdays": "Mo,Tu,We,Th,Fr,Sa,Su",
+  "resources.calendar.legendActive": "Active",
+  "resources.calendar.legendRecorded": "Archived",
+  "resources.calendar.legendPendingDaily": "Pending daily",
+  "resources.calendar.legendSettledDaily": "Settled",
+  "resources.calendar.pickOtherDay": "Pick another date",
+  "resources.homeReflectionTitle": "Home Reflection",
+  "resources.homeReflectionSubtitle": "Review runtime overlay changes into baseline",
+  "resources.memoryReflectionTitle": "Memory Reflection",
+  "resources.memoryReflectionSubtitle": "Distill a day's records into persistent memory",
+  "resources.pendingChangesBadge": "{count} pending",
+  "resources.homeUpToDateBadge": "Up to date",
+  "resources.pendingDaysBadge": "{count} pending",
+  "resources.settledDailyBadge": "Daily settled"
 } as const;

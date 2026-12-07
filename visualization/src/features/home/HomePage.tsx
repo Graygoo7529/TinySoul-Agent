@@ -12,8 +12,8 @@ import { t, useI18n, message } from "../../i18n";
  * never writes Home: no accept/reject, no merge editor, no per-day restore.
  */
 
-import { useCallback, useEffect, useState, type ReactElement } from "react";
-import { House, Search, Sparkles } from "lucide-react";
+import { useCallback, useEffect, type ReactElement } from "react";
+import { House, Search } from "lucide-react";
 
 import type { SearchPage } from "../../api/v2/types";
 import type { SearchRequestBody } from "../../api/v2/clients";
@@ -26,7 +26,6 @@ import { useAppStore } from "../../store/appStore";
 import { useConnectionStore } from "../../store/connectionStore";
 import { SearchPanel, type SearchScopeChoice } from "../resources/SearchPanel";
 import { ReferencesPanel } from "../resources/ReferencesPanel";
-import { ReflectionDialog } from "../resources/ReflectionDialog";
 import { resolveReference, routeTarget } from "../resources/router";
 import { useResourceTargets } from "../resources/targetsStore";
 import { useHomePage } from "./store";
@@ -51,7 +50,6 @@ export function HomePage(): ReactElement {
   const diffLink = useHomePage((s) => s.diffLink);
   const currentDirectRefs = useHomePage((s) => s.currentDirectRefs);
   const rightPanel = useHomePage((s) => s.rightPanel);
-  const [organizeOpen, setOrganizeOpen] = useState(false);
 
   useEffect(() => {
     useHomePage.getState().setChanges(null);
@@ -147,16 +145,6 @@ export function HomePage(): ReactElement {
               >
                 <Search size={14} strokeWidth={1.65} />
               </IconButton>
-              <button
-                type="button"
-                aria-label={t("home.organize")}
-                title={t("home.organize")}
-                onClick={() => setOrganizeOpen(true)}
-                className="aurora-sheath btn-aurora-action inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md border transition-colors focus-ring"
-              >
-                <Sparkles size={13} />
-                <span className="sr-only">{t("home.organize")}</span>
-              </button>
             </div>
           </div>
           {panel === "changes" ? <HomeChanges epoch={epoch} /> : <HomeDirectory epoch={epoch} />}
@@ -217,9 +205,6 @@ export function HomePage(): ReactElement {
           onOpenRef={(ref) => void openSearchRef(ref)}
           onClose={() => useHomePage.getState().setRightPanel("none")}
         />
-      )}
-      {organizeOpen && (
-        <ReflectionDialog kind="home" onClose={() => setOrganizeOpen(false)} />
       )}
     </div>
   );

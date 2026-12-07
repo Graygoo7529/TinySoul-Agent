@@ -14,7 +14,7 @@ export const homeMessages = {
   "home.organizeShort": "Organize",
   "home.search": "Search Home",
   "home.searchPlaceholder": "Search effective Home…",
-  "home.overlayChangesProposedRunsWaitingHomeReflection": "Overlay changes proposed by runs, waiting for a Home reflection's review. Read-only here.",
+  "home.overlayChangesProposedRunsWaitingHomeReflection": "Read-only runtime overlay changes awaiting Home reflection",
   "home.readingOverlayChanges": "Reading overlay changes…",
   "home.changesRead": "The changes could not be read",
   "home.overlayChanges": "No overlay changes",

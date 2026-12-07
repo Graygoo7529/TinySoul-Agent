@@ -7,12 +7,12 @@
 
 import {
   Activity,
-  Brain,
   FileText,
   FolderTree,
   Globe,
   House,
   MessageSquareText,
+  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 
@@ -25,9 +25,9 @@ export function refTypeIcon(reference: string): { Icon: LucideIcon; className: s
     const memoryKind = memoryKindFromRef(reference);
     if (memoryKind !== null) {
       const meta = memoryKindMeta(memoryKind);
-      return { Icon: meta.icon, className: `${meta.iconClass} opacity-75` };
+      return { Icon: meta.icon, className: meta.iconClass };
     }
-    return { Icon: Brain, className: "text-domain-memory opacity-75" };
+    return { Icon: Sparkles, className: "text-accent opacity-80" };
   }
   if (kind === "home") return { Icon: House, className: "text-domain-home opacity-75" };
   if (kind === "workspace" || kind === "workspace-archive") {

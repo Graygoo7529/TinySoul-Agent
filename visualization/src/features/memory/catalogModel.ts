@@ -3,9 +3,9 @@ import { t } from "../../i18n";
  * Memory catalog decoding (plan §12).
  *
  * The persistent-knowledge catalog is a flat paged list of
- * {ref, kind, display, status, redirect_to}; the page filters by kind and
- * name server-side. Decoding never invents entries: an item whose shape is
- * not a Memory catalog entry is dropped.
+ * `{ref, kind, display, status, redirect_to, updated_on, outgoing_refs}`;
+ * decoding never invents entries: an item whose shape is not a Memory catalog
+ * entry is dropped.
  */
 
 import type { JsonValue } from "../../api/v2/json";
@@ -18,6 +18,10 @@ export interface MemoryCatalogItem {
   status: string;
   /** Redirect target when the document was merged/renamed; null otherwise. */
   redirectTo: string | null;
+  /** ISO date `YYYY-MM-DD` when projected by the catalog owner; null otherwise. */
+  updatedOn: string | null;
+  /** Validated outgoing persistent `memory:*` references projected from MemoryCatalogEntry. */
+  outgoingRefs: string[];
 }
 
 /** Decode one catalog item; null when the shape is not a Memory entry. */
@@ -29,6 +33,11 @@ export function decodeMemoryCatalogItem(value: JsonValue): MemoryCatalogItem | n
   const ref = typeof record.ref === "string" ? record.ref : null;
   const kind = typeof record.kind === "string" ? record.kind : null;
   if (ref === null || kind === null) return null;
+  const outgoingRefs = Array.isArray(record.outgoing_refs)
+    ? record.outgoing_refs.filter(
+        (target): target is string => typeof target === "string" && target !== "",
+      )
+    : [];
   return {
     ref,
     kind,
@@ -38,6 +47,11 @@ export function decodeMemoryCatalogItem(value: JsonValue): MemoryCatalogItem | n
         : ref,
     status: typeof record.status === "string" ? record.status : "",
     redirectTo: typeof record.redirect_to === "string" ? record.redirect_to : null,
+    updatedOn:
+      typeof record.updated_on === "string" && record.updated_on !== ""
+        ? record.updated_on
+        : null,
+    outgoingRefs,
   };
 }
 

@@ -12,8 +12,8 @@ import {
   PanelTopClose,
   Pin,
   RefreshCw,
+  Sparkles,
   Square,
-  Wrench,
   X,
 } from "lucide-react";
 import { useAppStore } from "../../store/appStore";
@@ -49,6 +49,7 @@ export function TopBar() {
   const rootKey = useInspectorStore((s) => s.entries[0]?.key ?? "");
   const autoHide = useAppStore((s) => s.autoHideTopBar);
   const setAutoHide = useAppStore((s) => s.setAutoHideTopBar);
+  const activeTab = useAppStore((s) => s.activeTab);
   const shortcuts = useShortcuts();
 
   const [organizing, setOrganizing] = useState(false);
@@ -229,7 +230,7 @@ export function TopBar() {
         />
         <TopBarActionButton
           label={t("shell.organize")}
-          icon={<Wrench size={14} strokeWidth={1.65} />}
+          icon={<Sparkles size={14} strokeWidth={1.65} />}
           active={organizing}
           disabled={!connected}
           onClick={() => setOrganizing(true)}
@@ -290,7 +291,10 @@ export function TopBar() {
   );
 
   const modals = organizing ? (
-    <ReflectionDialog onClose={() => setOrganizing(false)} />
+    <ReflectionDialog
+      defaultKind={activeTab === "memory" ? "memory" : "home"}
+      onClose={() => setOrganizing(false)}
+    />
   ) : null;
 
   if (!autoHide) {

@@ -14,7 +14,7 @@ export const homeMessages = {
   "home.organizeShort": "整理",
   "home.search": "检索 Home",
   "home.searchPlaceholder": "检索生效中的 Home…",
-  "home.overlayChangesProposedRunsWaitingHomeReflection": "各轮运行提出的 overlay 变更，等待 Home 整理审核。 此处只读。",
+  "home.overlayChangesProposedRunsWaitingHomeReflection": "运行态待审差异 · 只读（经整理合入基线）",
   "home.readingOverlayChanges": "正在读取 overlay 变更…",
   "home.changesRead": "变更列表读取失败",
   "home.overlayChanges": "没有 overlay 变更",

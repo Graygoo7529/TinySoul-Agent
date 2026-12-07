@@ -16,6 +16,7 @@ import {
   ArrowRight,
   Check,
   Copy,
+  FileText,
   FileWarning,
   Link2,
   Loader2,
@@ -36,6 +37,7 @@ import { useConnectionStore } from "../../store/connectionStore";
 import { ChunkedMarkdown, directReferences, isReferenceItem } from "../resources/ChunkedMarkdown";
 import { useOwnerPage } from "../resources/useOwnerPage";
 import { memoryStatusMeta } from "./catalogModel";
+import { dailyDayFromRef } from "./constellationModel";
 import { memoryKindMeta } from "./kindMeta";
 import { useMemoryPage } from "./store";
 
@@ -43,10 +45,12 @@ export function MemoryDocumentView({
   epoch,
   ref,
   fragment,
+  currentActiveDay = null,
 }: {
   epoch: number;
   ref: string;
   fragment: string | null;
+  currentActiveDay?: string | null;
 }): ReactElement {
   useI18n();
   const rightPanel = useMemoryPage((s) => s.rightPanel);
@@ -139,9 +143,11 @@ export function MemoryDocumentView({
           {kind !== null && KindIcon !== undefined && metadata?.kind !== "" && (
             <Badge tone={kind.tone}><KindIcon size={11} />{kind.label}</Badge>
           )}
-          {status !== null && metadata?.status !== "" && (
-            <Badge tone={status.tone}>{status.label}</Badge>
-          )}
+          {status !== null &&
+            metadata?.status !== "" &&
+            metadata?.status !== "active" && (
+              <Badge tone={status.tone}>{status.label}</Badge>
+            )}
           <span
             className="max-w-full truncate rounded border border-line/60 bg-bg-sunken px-1.5 py-px font-mono text-fg-muted"
             title={ref}
@@ -162,7 +168,27 @@ export function MemoryDocumentView({
             )}
           </button>
         </div>
-        <div className="flex shrink-0 items-center gap-0.5">
+        <div className="flex shrink-0 items-center gap-1">
+          {(() => {
+            const dailyDay = dailyDayFromRef(ref);
+            if (dailyDay === null) return null;
+            return (
+              <Button
+                variant="ghost"
+                size="xs"
+                onClick={() =>
+                  useMemoryPage
+                    .getState()
+                    .openActiveMemory(
+                      dailyDay === currentActiveDay ? null : dailyDay,
+                    )
+                }
+              >
+                <FileText size={12} className="text-fg-faint" />
+                {t("memory.viewRawActiveMemory")}
+              </Button>
+            );
+          })()}
           <IconButton
             label={t("home.referencesBacklinks")}
             className="h-7 w-7"

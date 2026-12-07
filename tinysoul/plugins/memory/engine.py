@@ -220,6 +220,12 @@ class MemoryEngine:
                     "display": item.display,
                     "status": item.status,
                     "redirect_to": str(item.redirect_to) if item.redirect_to else None,
+                    "updated_on": (
+                        None
+                        if item.updated_on == date.min
+                        else item.updated_on.isoformat()
+                    ),
+                    "outgoing_refs": [str(target) for target in item.outgoing],
                     "locator": {"ref": str(item.ref)},
                 }
                 for item in sorted(

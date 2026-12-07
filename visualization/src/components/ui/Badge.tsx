@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 export type BadgeTone =
   | "gray"
+  | "slate"
   | "green"
   | "red"
   | "yellow"
@@ -14,6 +15,8 @@ export type BadgeTone =
 
 const toneClasses: Record<BadgeTone, string> = {
   gray: "bg-bg-sunken/80 text-fg-muted ring-1 ring-inset ring-line/90 dark:bg-white/[0.045] dark:ring-line-strong/75",
+  slate:
+    "bg-slate-500/[0.08] text-slate-600 ring-1 ring-inset ring-slate-500/22 dark:bg-slate-300/[0.08] dark:text-slate-300 dark:ring-slate-300/22",
   green:
     "bg-success/[0.07] text-success ring-1 ring-inset ring-success/25 dark:bg-success/[0.09] dark:ring-success/28",
   red: "bg-danger/[0.07] text-danger ring-1 ring-inset ring-danger/25 dark:bg-danger/[0.09] dark:ring-danger/28",

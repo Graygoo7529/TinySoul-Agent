@@ -17,6 +17,7 @@ import {
 import { useAppStore } from "../../store/appStore";
 import { t, resolveText } from "../../i18n";
 import { useResourceTargets } from "../resources/targetsStore";
+import { ReflectionDialog } from "../resources/ReflectionDialog";
 import { useHomePage } from "./store";
 import { HomePage } from "./HomePage";
 
@@ -516,7 +517,7 @@ describe("HomePage search and organize", () => {
     ).toBe(true);
   });
 
-  it("posts a home reflection without any target-day control", async () => {
+  it("omits duplicate sidebar organize button on HomePage and posts a home reflection without target-day control in ReflectionDialog", async () => {
     endpoint.get("/v2/reflection", () =>
       jsonResponse({
         availability: {
@@ -536,15 +537,27 @@ describe("HomePage search and organize", () => {
       jsonResponse({ accepted: true, command_id: "reflect-1", turn_id: "turn-1" }),
     );
     await renderPage();
+    expect(
+      container.querySelector(`button[aria-label="${t("home.organize")}"]`),
+    ).toBeNull();
+
+    let closed = false;
     await act(async () => {
-      buttonByText(t("home.organize")).click();
+      root.render(
+        <ReflectionDialog
+          defaultKind="home"
+          onClose={() => {
+            closed = true;
+          }}
+        />,
+      );
     });
     await flush();
-    expect(container.textContent).toContain(t("resources.pendingHomeReview", {"count":2}));
-    // The target-day control belongs to Memory only.
-    expect(container.querySelector('input[type="date"]')).toBeNull();
+    expect(document.body.textContent).toContain(t("resources.pendingHomeReview", {"count":2}));
+    // The target-day control belongs to Memory only, and native date input is retired.
+    expect(document.body.querySelector('input[type="date"]')).toBeNull();
 
-    const instructions = container.querySelector(
+    const instructions = document.body.querySelector(
       `textarea[aria-label="${t("resources.instructionInput")}"]`,
     ) as HTMLTextAreaElement;
     const setter = Object.getOwnPropertyDescriptor(
@@ -555,8 +568,12 @@ describe("HomePage search and organize", () => {
       setter?.call(instructions, "Tidy the identity section");
       instructions.dispatchEvent(new Event("input", { bubbles: true }));
     });
+    const startBtn = Array.from(document.body.querySelectorAll("button")).find(
+      (btn) => btn.textContent?.includes(t("resources.startHomeReflection")),
+    )!;
+    expect(startBtn.className).toContain("aurora-sheath");
     await act(async () => {
-      buttonByText("开始 Home 整理").click();
+      startBtn.click();
     });
     const posts = endpoint.calls("/v2/reflection", "POST");
     expect(posts).toHaveLength(1);
@@ -564,6 +581,6 @@ describe("HomePage search and organize", () => {
     expect(body).toMatchObject({ kind: "home", instructions: "Tidy the identity section" });
     expect(body).not.toHaveProperty("target_day");
     expect(useAppStore.getState().activeTab).toBe("chat");
-    expect(container.querySelector(`textarea[aria-label="${t("resources.instructionInput")}"]`)).toBeNull();
+    expect(closed).toBe(true);
   });
 });

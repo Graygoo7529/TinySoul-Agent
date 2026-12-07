@@ -322,6 +322,42 @@ async def test_memory_date_source_and_snapshot_filter_share_one_contract(
         )
 
 
+def test_memory_browse_catalog_projects_updated_on_and_outgoing_refs(
+    tmp_path: Path,
+):
+    memory = _memory(tmp_path)
+    entity = _entity("tinysoul")
+    concept = replace(
+        _concept("context", relations=(entity.ref,)),
+        updated_on=NEXT_DAY.value,
+    )
+    daily = replace(
+        _daily(DAY.value),
+        content=f"## Events\n\nDiscussed [Context]({concept.ref}) in [TinySoul]({entity.ref}).",
+    )
+    memory.write_document(entity)
+    memory.write_document(concept)
+    memory.write_document(daily)
+
+    page = memory.browse_catalog()
+    items = page["items"]
+    assert isinstance(items, list)
+    by_ref = {
+        str(item["ref"]): item
+        for item in items
+        if isinstance(item, dict)
+    }
+    assert by_ref[str(entity.ref)]["updated_on"] == DAY.value.isoformat()
+    assert by_ref[str(entity.ref)]["outgoing_refs"] == []
+    assert by_ref[str(concept.ref)]["updated_on"] == NEXT_DAY.value.isoformat()
+    assert by_ref[str(concept.ref)]["outgoing_refs"] == [str(entity.ref)]
+    assert by_ref[str(daily.ref)]["updated_on"] == DAY.value.isoformat()
+    assert by_ref[str(daily.ref)]["outgoing_refs"] == [
+        str(concept.ref),
+        str(entity.ref),
+    ]
+
+
 def _daily(day: date) -> DailyMemoryDocument:
     return DailyMemoryDocument(
         day=day,

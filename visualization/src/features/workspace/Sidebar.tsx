@@ -44,7 +44,7 @@ import { EmptyState } from "../../components/ui/EmptyState";
 import { SkeletonRows } from "../../components/ui/Skeleton";
 import { Badge } from "../../components/ui/Badge";
 import { Button, IconButton } from "../../components/ui/Button";
-import { DayPickerPopoverButton } from "../../components/ui/DayPickerPopoverButton";
+import { CalendarPopover } from "../../components/ui/CalendarPopover";
 import { Tabs } from "../../components/ui/Tabs";
 import { useAppStore } from "../../store/appStore";
 import { useConnectionStore } from "../../store/connectionStore";
@@ -341,25 +341,25 @@ export function Sidebar({
         activeDropDir === "" ? "ring-2 ring-inset ring-accent/55" : ""
       }`}
     >
-      {/* Row 1: 40px datum-aligned view switcher + compact calendar icon */}
+      {/* Row 1: 40px datum-aligned view switcher ([Outline | Files | Trash]) + calendar popover */}
       <div className="flex h-10 shrink-0 items-center justify-between gap-1.5 border-b border-line px-2.5">
         <Tabs<WorkspacePanel>
           items={[
-            {
-              value: "files",
-              label: (
-                <span className="inline-flex items-center gap-1">
-                  <FolderTree size={11.5} strokeWidth={1.7} />
-                  <span>{t("workspace.filesTab")}</span>
-                </span>
-              ),
-            },
             {
               value: "outline",
               label: (
                 <span className="inline-flex items-center gap-1">
                   <ListTree size={11.5} strokeWidth={1.7} />
                   <span>{t("workspace.outlineTab")}</span>
+                </span>
+              ),
+            },
+            {
+              value: "files",
+              label: (
+                <span className="inline-flex items-center gap-1">
+                  <FolderTree size={11.5} strokeWidth={1.7} />
+                  <span>{t("workspace.filesTab")}</span>
                 </span>
               ),
             },
@@ -376,7 +376,7 @@ export function Sidebar({
           value={panel}
           onChange={setPanel}
         />
-        <DayPickerPopoverButton
+        <CalendarPopover
           ariaLabel={t("workspace.workspaceDay")}
           days={days}
           selectedDay={viewDay}
@@ -384,7 +384,6 @@ export function Sidebar({
           activeLabel={(day) => t("workspace.activeDay", { day })}
           archivedLabel={(day) => t("workspace.archivedDay", { day })}
           fallbackActiveLabel={t("workspace.activeWorkspace")}
-          archivedSuffix={t("memory.archived")}
           onChange={onSelectDay}
         />
       </div>

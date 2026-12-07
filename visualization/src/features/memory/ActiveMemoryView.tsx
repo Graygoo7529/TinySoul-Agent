@@ -5,14 +5,15 @@ import { t, useI18n } from "../../i18n";
  * Pages the active day's Memory.md (or an archive day when the selector
  * binds one). Missing and empty stay distinct facts: an archive day without
  * a Memory.md is "not archived", a read failure is "unavailable", and a
- * present but empty Memory.md is "nothing recorded yet". Reading never
- * writes; changes to the active memory happen in the conversation.
+ * present but empty Memory.md is "nothing recorded yet". Direct references
+ * emitted by `/v2/memory/active` are installed into the page store so Recent
+ * Memories and the 3D Memory Star-Map reflect live outgoing edges.
  */
 
 import { useEffect, useRef, useState, type ReactElement } from "react";
 import {
   AlertTriangle,
-  CalendarDays,
+  BookMarked,
   Check,
   Copy,
   FileWarning,
@@ -20,6 +21,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 
+import type { DirectReference } from "../../api/v2/common";
 import type {
   ContentFragment,
   HomeContentItem,
@@ -32,23 +34,23 @@ import { Badge } from "../../components/ui/Badge";
 import { Button } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
 import { useConnectionStore } from "../../store/connectionStore";
-import { decodeContentChunk } from "../resources/ChunkedMarkdown";
-import { ChunkedMarkdown } from "../resources/ChunkedMarkdown";
+import {
+  ChunkedMarkdown,
+  decodeContentChunk,
+  directReferences,
+} from "../resources/ChunkedMarkdown";
 import { useOwnerPage } from "../resources/useOwnerPage";
 import { useMemoryPage } from "./store";
 
-/** Active Memory.md page metadata: the bound day and its locator. */
 interface ActiveMemoryMetadata {
   day: string | null;
   locator: ResourceLocator | null;
+  directRefs: DirectReference[];
 }
 
-/**
- * The /memory/active envelope with its items converted to content chunks at
- * the boundary (the wire type is a plain page.json envelope).
- */
 interface ActiveMemoryPageView {
   items: HomeContentItem[];
+  directRefs: DirectReference[];
   next_continuation?: string | null;
   content_fragment?: ContentFragment | null;
   metadata?: { [key: string]: unknown } | null;
@@ -57,17 +59,24 @@ interface ActiveMemoryPageView {
 function decodeActiveMetadata(page: ActiveMemoryPageView): ActiveMemoryMetadata {
   const metadata = page.metadata;
   if (metadata === null || metadata === undefined) {
-    return { day: null, locator: null };
+    return { day: null, locator: null, directRefs: page.directRefs };
   }
   const day = typeof metadata.day === "string" ? metadata.day : null;
   const locator =
     typeof metadata.locator === "object" && metadata.locator !== null
       ? (metadata.locator as ResourceLocator)
       : null;
-  return { day, locator };
+  return { day, locator, directRefs: page.directRefs };
 }
 
-export function ActiveMemoryView({ epoch }: { epoch: number }): ReactElement {
+export function ActiveMemoryView({
+  epoch,
+  settledDailyRef = null,
+}: {
+  epoch: number;
+  /** When a settled `memory:daily/<day>` also exists for this day, offers a 1-click switch. */
+  settledDailyRef?: string | null;
+}): ReactElement {
   useI18n();
   const activeDay = useMemoryPage((s) => s.activeDay);
   const fragment = useMemoryPage((s) => s.activeFragment);
@@ -88,12 +97,22 @@ export function ActiveMemoryView({ epoch }: { epoch: number }): ReactElement {
         },
         { signal },
       );
+      const rawRecords: { ref: string; [key: string]: unknown }[] = [];
+      for (const item of envelope.items) {
+        if (
+          typeof item === "object" &&
+          item !== null &&
+          !Array.isArray(item) &&
+          typeof (item as Record<string, unknown>).ref === "string"
+        ) {
+          rawRecords.push(item as { ref: string; [key: string]: unknown });
+        }
+      }
       return {
-        // Undecodable chunks are dropped, as in the owner catalogs; an
-        // oversized bodies arrive as readable slices with coverage.
         items: envelope.items
           .map((item: JsonValue) => decodeContentChunk(item))
           .filter((item): item is HomeContentItem => item !== null),
+        directRefs: directReferences(rawRecords),
         next_continuation: envelope.next_continuation ?? null,
         content_fragment: envelope.content_fragment ?? null,
         metadata: envelope.metadata ?? null,
@@ -103,6 +122,12 @@ export function ActiveMemoryView({ epoch }: { epoch: number }): ReactElement {
     decodeActiveMetadata,
     [epoch, activeDay],
   );
+
+  useEffect(() => {
+    if (page.metadata !== null) {
+      useMemoryPage.getState().setActiveDirectRefs(page.metadata.directRefs);
+    }
+  }, [page.metadata]);
 
   const boundDay = page.metadata?.day ?? activeDay;
   const locatorRef =
@@ -139,16 +164,15 @@ export function ActiveMemoryView({ epoch }: { epoch: number }): ReactElement {
   const errorCode = apiErrorCode(page.error);
   const errorMessage =
     page.error instanceof Error ? page.error.message : String(page.error ?? "");
-  // An empty Memory.md still delivers one empty chunk (the document exists);
-  // content presence is decided by text, not by the chunk count.
   const hasContent = page.items.some((item) => item.text.trim() !== "");
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="header-glint flex min-h-10 shrink-0 items-center justify-between gap-2 border-b border-line bg-bg-sidebar/45 px-4 py-0.5">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 text-[13px] font-medium">
-          <CalendarDays size={13} className="shrink-0 text-fg-faint" />
-          <span>{t("memory.active")}</span>
+          <span className="font-mono text-[13px] font-medium text-fg">
+            Memory.md
+          </span>
           <Badge tone={activeDay === null ? "accent" : "yellow"}>
             {activeDay === null
               ? boundDay !== null
@@ -180,15 +204,25 @@ export function ActiveMemoryView({ epoch }: { epoch: number }): ReactElement {
             </>
           )}
         </div>
-        <div className="hidden shrink-0 text-[11px] text-fg-faint lg:block">
-          {t("memory.activeHint")}
-        </div>
+        {settledDailyRef !== null && (
+          <div className="flex shrink-0 items-center gap-1">
+            <Button
+              variant="ghost"
+              size="xs"
+              onClick={() => useMemoryPage.getState().select(settledDailyRef)}
+            >
+              <BookMarked size={12} className="text-amber-500/85 dark:text-amber-300/85" />
+              {t("memory.viewSettledDaily")}
+            </Button>
+          </div>
+        )}
       </div>
 
       {page.loading ? (
         <div className="flex flex-1 items-center justify-center gap-2 text-[12px] text-fg-faint">
           <Loader2 size={15} className="animate-spin-slow" />
-          {t("memory.loadingActive")}</div>
+          {t("memory.loadingActive")}
+        </div>
       ) : errorCode === "resource.not_found" ? (
         <div className="flex flex-1 items-center justify-center p-6">
           <EmptyState
@@ -214,12 +248,12 @@ export function ActiveMemoryView({ epoch }: { epoch: number }): ReactElement {
             action={
               <Button variant="outline" size="sm" onClick={page.reload}>
                 <RotateCcw size={13} />
-                {t("common.retry")}</Button>
+                {t("common.retry")}
+              </Button>
             }
           />
         </div>
       ) : !hasContent ? (
-        // Empty is a fact of the document, distinct from missing above.
         <div className="flex flex-1 items-center justify-center p-6">
           <EmptyState
             title={t("memory.nothingRecordedYet")}
@@ -229,11 +263,11 @@ export function ActiveMemoryView({ epoch }: { epoch: number }): ReactElement {
       ) : (
         <div className="doc-reading-scroll min-h-0 flex-1 overflow-y-auto">
           <div className="reading-column mx-auto w-full max-w-[78ch]">
-          <ChunkedMarkdown
-            items={page.items}
-            fragment={fragment}
-            origin={{ ref: "memory:current", day: boundDay ?? undefined }}
-          />
+            <ChunkedMarkdown
+              items={page.items}
+              fragment={fragment}
+              origin={{ ref: "memory:current", day: boundDay ?? undefined }}
+            />
           </div>
         </div>
       )}
@@ -244,7 +278,8 @@ export function ActiveMemoryView({ epoch }: { epoch: number }): ReactElement {
           <span className="min-w-0 flex-1">{errorMessage}</span>
           <Button variant="ghost" size="xs" onClick={page.reload}>
             <RotateCcw size={12} />
-            {t("common.retry")}</Button>
+            {t("common.retry")}
+          </Button>
         </div>
       )}
 
@@ -256,7 +291,8 @@ export function ActiveMemoryView({ epoch }: { epoch: number }): ReactElement {
             loading={page.loadingMore}
             onClick={page.loadMore}
           >
-            {t("common.showMore")}</Button>
+            {t("common.showMore")}
+          </Button>
         </div>
       )}
     </div>

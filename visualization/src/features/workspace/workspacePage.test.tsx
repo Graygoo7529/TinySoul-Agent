@@ -1085,6 +1085,20 @@ describe("Workspace code highlighting, structured preview, drop upload, and shor
     expect(container.textContent).toContain("today.md");
     expect(container.querySelector('input[type="text"]')).toBeNull();
 
+    // Workspace top tab order places Outline to the left of Files ([大纲 | 文件 | 回收站]),
+    // while initial default panel opens Files directly.
+    const tabButtons = Array.from(
+      container.querySelectorAll(
+        "aside > div:first-child button:not([data-day-picker-trigger])",
+      ),
+    ).map((el) => el.textContent?.trim());
+    expect(tabButtons).toEqual([
+      t("workspace.outlineTab"),
+      t("workspace.filesTab"),
+      t("workspace.trashTab"),
+    ]);
+    expect(useWorkspacePage.getState().panel).toBe("files");
+
     // Switch sidebar to Outline placeholder tab and back to Files.
     await act(async () => {
       buttonByText(t("workspace.outlineTab")).click();

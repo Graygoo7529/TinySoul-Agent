@@ -573,6 +573,15 @@ test("representative page visual review", async ({ page }) => {
   await shot(page, "14b-home-actual-dark", page.locator("main .md-body:visible").first());
   await page.getByRole("button", { name: t("home.changes"), exact: true }).click();
   await shot(page, "14c-home-changes-dark", page.getByRole("button", { name: t("home.changes"), exact: true }));
+  // Verify upgraded luminous ReflectionDialog opened from TopBar
+  await page.getByRole("button", { name: t("shell.organize"), exact: true }).click();
+  await shot(
+    page,
+    "14d-reflection-dialog-dark",
+    page.getByRole("button", { name: t("resources.startHomeReflection"), exact: true }),
+    false,
+  );
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: t("home.effective"), exact: true }).click();
   await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();
 
@@ -586,19 +595,221 @@ test("representative page visual review", async ({ page }) => {
     return sideTop && docTop ? Math.abs(Math.round(sideTop.bottom - docTop.bottom)) : 99;
   });
   expect(memoryAlignmentDelta).toBeLessThanOrEqual(1);
+
+  // Seed rich multi-hop Memory constellation projection relative to the backend's
+  // actual active_day so the test stays deterministic on any calendar date.
+  const statusRes = await page.request.get(`http://${address}/v2/status`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const realActiveDay =
+    ((await statusRes.json()) as { active_day?: string }).active_day ??
+    "2026-12-07";
+  const shiftIso = (iso: string, deltaDays: number): string => {
+    const dt = new Date(`${iso}T00:00:00Z`);
+    dt.setUTCDate(dt.getUTCDate() + deltaDays);
+    return dt.toISOString().slice(0, 10);
+  };
+  const d1 = shiftIso(realActiveDay, -1);
+  const d2 = shiftIso(realActiveDay, -2);
+  const d4 = shiftIso(realActiveDay, -4);
+
+  await page.route("**/v2/days*", async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        items: [
+          { day: realActiveDay, active: true },
+          { day: d1, active: false },
+          { day: d2, active: false },
+          { day: d4, active: false },
+        ],
+        next_before: null,
+      }),
+    });
+  });
+  const demoCatalogItems = [
+    {
+      ref: `memory:daily/${d1}`,
+      kind: "daily",
+      display: `${d1} · 表面插槽与星辰画布定稿`,
+      status: "active",
+      redirect_to: null,
+      updated_on: d1,
+      outgoing_refs: [
+        "memory:concept/surface-slots",
+        "memory:entity/tinysoul-ui",
+        "memory:fact/zero-cas-workspace",
+      ],
+      locator: { ref: `memory:daily/${d1}` },
+    },
+    {
+      ref: `memory:daily/${d4}`,
+      kind: "daily",
+      display: `${d4} · 检索管道与反链边界`,
+      status: "active",
+      redirect_to: null,
+      updated_on: d4,
+      outgoing_refs: [
+        "memory:concept/context-compaction",
+        "memory:fact/real-backlink-edges",
+      ],
+      locator: { ref: `memory:daily/${d4}` },
+    },
+    {
+      ref: "memory:entity/tinysoul-ui",
+      kind: "entity",
+      display: "TinySoul 认知工作台",
+      status: "active",
+      redirect_to: null,
+      updated_on: d1,
+      outgoing_refs: [
+        "memory:concept/surface-slots",
+        "memory:concept/context-compaction",
+        "memory:note/eye-comfort-ink",
+      ],
+      locator: { ref: "memory:entity/tinysoul-ui" },
+    },
+    {
+      ref: "memory:concept/surface-slots",
+      kind: "concept",
+      display: "三大可组装表面插槽",
+      status: "active",
+      redirect_to: null,
+      updated_on: d1,
+      outgoing_refs: ["memory:note/eye-comfort-ink"],
+      locator: { ref: "memory:concept/surface-slots" },
+    },
+    {
+      ref: "memory:concept/context-compaction",
+      kind: "concept",
+      display: "语境高低水位协同回收",
+      status: "active",
+      redirect_to: null,
+      updated_on: d2,
+      outgoing_refs: ["memory:fact/real-backlink-edges"],
+      locator: { ref: "memory:concept/context-compaction" },
+    },
+    {
+      ref: "memory:fact/zero-cas-workspace",
+      kind: "fact",
+      display: "Workspace 单文件原子提交无 CAS",
+      status: "active",
+      redirect_to: null,
+      updated_on: d1,
+      outgoing_refs: ["memory:entity/tinysoul-ui"],
+      locator: { ref: "memory:fact/zero-cas-workspace" },
+    },
+    {
+      ref: "memory:fact/real-backlink-edges",
+      kind: "fact",
+      display: "反链严格源自真实持久引用边",
+      status: "active",
+      redirect_to: null,
+      updated_on: d4,
+      outgoing_refs: [],
+      locator: { ref: "memory:fact/real-backlink-edges" },
+    },
+    {
+      ref: "memory:note/eye-comfort-ink",
+      kind: "note",
+      display: "暗色长文护眼墨色与温润半粗重音",
+      status: "active",
+      redirect_to: null,
+      updated_on: d1,
+      outgoing_refs: [],
+      locator: { ref: "memory:note/eye-comfort-ink" },
+    },
+  ];
+  await page.route("**/v2/memory/catalog*", async (route) => {
+    const url = new URL(route.request().url());
+    const kindParam = url.searchParams.get("kind");
+    const items = kindParam
+      ? demoCatalogItems.filter((item) => item.kind === kindParam)
+      : demoCatalogItems;
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({ items, next_continuation: null }),
+    });
+  });
+  await page.route("**/v2/memory/document*", async (route) => {
+    const url = new URL(route.request().url());
+    const docRef = url.searchParams.get("ref") ?? "memory:concept/surface-slots";
+    const found = demoCatalogItems.find((item) => item.ref === docRef) ?? demoCatalogItems[0]!;
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        ref: found.ref,
+        view: "content",
+        items: [
+          {
+            ref: `${found.ref}#L1-L6`,
+            text: `# ${found.display}\n\n围绕 **深空星辰** 与 **星雾磨砂** 建立清晰持久的知识脉络，关联引用 \`memory:entity/tinysoul-ui\` 与 \`memory:concept/surface-slots\`。\n`,
+          },
+          ...found.outgoing_refs.map((target) => ({
+            kind: "child",
+            ref: target,
+            title: target,
+            text: "Line 3",
+          })),
+        ],
+        metadata: {
+          kind: found.kind,
+          status: "active",
+          display: found.display,
+          resolution_chain: [found.ref],
+          locator: { ref: found.ref },
+        },
+      }),
+    });
+  });
+
+  await page.reload();
   await page.getByTitle(t("shell.switchToDark"), { exact: true }).click();
-  await shot(page, "15b-memory-active-dark", activeMemoryCard);
+  await page.getByTitle(t("shell.memory"), { exact: true }).click();
+  await expect(page.locator('[data-memory-starmap="pod"]')).toBeVisible({ timeout: BACKEND_WAIT });
+  // Focus the rich Daily log so both right-hand Markdown and bottom 3D Star-Map illuminate!
+  await page.locator(`main button[title="memory:daily/${d1}"]`).first().click();
+  await expect(page.locator("main .md-body:visible").first()).toBeVisible({ timeout: BACKEND_WAIT });
+  await page.waitForTimeout(760);
+  await shot(page, "15b-memory-active-dark", page.locator("main .md-body:visible").first());
+
+  // Open CalendarPopover on Recent Memories to inspect frosted month grid & status micro-dots
+  await page.locator(`main button[aria-label="${t("memory.memoryDay")}"]`).click();
+  await shot(page, "15c-memory-calendar-popover-dark", page.locator("[data-calendar-popover]"), false);
+  await page.keyboard.press("Escape");
+
+  // Switch to Library tab and inspect KindFilterPopover & clean low-saturation icons
+  await page.getByRole("button", { name: t("memory.persistent"), exact: true }).click();
+  await page.locator("[data-kind-filter-trigger]").click();
+  await shot(page, "16b-memory-library-dark", page.locator("[data-kind-filter-popover]"), false);
+  await page.keyboard.press("Escape");
   await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();
-  const allKindPill = page.getByRole("button", { name: t("settings.all"), exact: true });
-  await expect(allKindPill).toBeVisible({ timeout: BACKEND_WAIT });
-  const memoryDoc = page.locator('main button[title^="memory:"]').first();
-  if (await memoryDoc.count()) {
-    await memoryDoc.click();
-    await expect(page.locator("main .md-body:visible").first()).toBeVisible({ timeout: BACKEND_WAIT });
-  }
-  await shot(page, "16-memory-knowledge-light", allKindPill);
+  await shot(page, "16-memory-knowledge-light", page.locator('main button[title="memory:entity/tinysoul-ui"]').first());
+
+  // Expand Full-Stage 3D Celestial Star-Map in Dark mode and rotate focus onto `memory:entity/tinysoul-ui`
   await page.getByTitle(t("shell.switchToDark"), { exact: true }).click();
-  await shot(page, "16b-memory-library-dark", allKindPill);
+  await page.locator(`button[aria-label="${t("memory.starmap.expand")}"]`).click();
+  await expect(page.locator('[data-memory-starmap="stage"]')).toBeVisible({ timeout: BACKEND_WAIT });
+  await page
+    .locator('[data-memory-starmap="stage"] [data-star-node="memory:entity/tinysoul-ui"] circle')
+    .first()
+    .click();
+  await expect(page.locator(".studio-stage .header-glint")).toContainText("TinySoul 认知工作台", {
+    timeout: BACKEND_WAIT,
+  });
+  await page.waitForTimeout(780);
+  await shot(page, "16c-memory-starmap-stage-dark", page.locator('[data-memory-starmap="stage"]'));
+  await page
+    .locator(".studio-stage")
+    .getByRole("button", { name: t("memory.starmap.backToDoc"), exact: true })
+    .click();
+
+  await page.unroute("**/v2/days*");
+  await page.unroute("**/v2/memory/catalog*");
+  await page.unroute("**/v2/memory/document*");
   await page.getByTitle(t("shell.switchToLight"), { exact: true }).click();
 
   // Seed code-preview.md and notes/pipeline.py before opening Workspace so initial manifest includes them cleanly.

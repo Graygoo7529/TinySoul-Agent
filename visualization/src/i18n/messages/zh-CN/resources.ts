@@ -101,5 +101,22 @@ export const resourcesMessages = {
   "resources.relativeImageOrigin": "打开相对图片引用需要其来源资源。",
   "resources.imageUnreadable": "无法读取此图片引用。",
   "resources.imageReferenceEmpty": "图片引用为空。",
-  "resources.imageLoadFailed": "无法加载图片。"
+  "resources.imageLoadFailed": "无法加载图片。",
+  "resources.calendar.prevMonth": "上个月",
+  "resources.calendar.nextMonth": "下个月",
+  "resources.calendar.monthLabel": "{year} 年 {month} 月",
+  "resources.calendar.weekdays": "一,二,三,四,五,六,日",
+  "resources.calendar.legendActive": "活动日",
+  "resources.calendar.legendRecorded": "有归档",
+  "resources.calendar.legendPendingDaily": "待沉淀",
+  "resources.calendar.legendSettledDaily": "已沉淀",
+  "resources.calendar.pickOtherDay": "选择其它日期",
+  "resources.homeReflectionTitle": "Home 整理",
+  "resources.homeReflectionSubtitle": "审阅运行时变更并决定是否纳入基线",
+  "resources.memoryReflectionTitle": "Memory 整理",
+  "resources.memoryReflectionSubtitle": "将选定日期的记录提炼为长期结构化记忆",
+  "resources.pendingChangesBadge": "{count} 项待审",
+  "resources.homeUpToDateBadge": "与基线一致",
+  "resources.pendingDaysBadge": "{count} 天待沉淀",
+  "resources.settledDailyBadge": "已有日记"
 } as const;
