@@ -347,7 +347,7 @@ def render_background(content: JsonObject) -> str:
                     request=str(item["request_excerpt"])
                     if "request_excerpt" in item
                     else _action_fields(
-                        item.get("request", {}), omit_continuation=_is_inspect(item)
+                        item.get("request", {}), omit_ephemeral=True
                     ),
                     result=str(item["result_excerpt"])
                     if "result_excerpt" in item
@@ -390,7 +390,7 @@ def _is_inspect(value: JsonObject) -> bool:
     return isinstance(result, dict) and result.get("inspected") is True
 
 
-def _action_fields(value: JsonValue, *, omit_continuation: bool = False) -> str:
+def _action_fields(value: JsonValue, *, omit_ephemeral: bool = False) -> str:
     """Expose natural-language values directly while retaining named result fields."""
     if not isinstance(value, dict):
         return dumps_json(value)
@@ -399,5 +399,5 @@ def _action_fields(value: JsonValue, *, omit_continuation: bool = False) -> str:
     return "\n".join(
         f"{key}:\n{body}" if isinstance(body, str) else f"{key}: {dumps_json(body)}"
         for key, body in value.items()
-        if not (omit_continuation and key == "continuation")
+        if not (omit_ephemeral and key in {"continuation", "cursor"})
     )

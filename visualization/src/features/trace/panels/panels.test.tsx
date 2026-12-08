@@ -944,6 +944,135 @@ describe("ActionDetailPanel", () => {
     expect(container.textContent).toContain("Extracted markdown content via Kimi REST.");
     expect(container.textContent).toContain("workspace:web/fetch-1.md");
   });
+
+  it("renders mcp: root, spilled expand.call resources, and deduplicated compose output links without generic fallback", async () => {
+    serveEvents([
+      event("action.call", 1, {
+        call_id: "m1",
+        action: "expand.inspect",
+        domain: "expand",
+        sequence: 1,
+        params: { ref: "mcp:" },
+      }, [TURN, CYCLE, PHASE2]),
+      event("action.result", 2, {
+        result_id: "rm1",
+        call_id: "m1",
+        action: "expand.inspect",
+        sequence: 1,
+        status: "success",
+        stage: "execute",
+        domain: "expand",
+        invoke_id: "inv_m1",
+        batch_id: "b1",
+        failure: null,
+        payload: {
+          ref: "mcp:",
+          title: "MCP",
+          view: "directory",
+          items: [
+            { ref: "mcp:notes", title: "notes", server_id: "notes" },
+            { ref: "mcp:docs", title: "docs", server_id: "docs" },
+          ],
+          next_continuation: null,
+        },
+      }, [TURN, CYCLE, PHASE3]),
+      event("action.call", 3, {
+        call_id: "m2",
+        action: "expand.call",
+        domain: "expand",
+        sequence: 2,
+        params: { ref: "mcp:notes/export", arguments: {} },
+      }, [TURN, CYCLE, PHASE2]),
+      event("action.result", 4, {
+        result_id: "rm2",
+        call_id: "m2",
+        action: "expand.call",
+        sequence: 2,
+        status: "success",
+        stage: "execute",
+        domain: "expand",
+        invoke_id: "inv_m2",
+        batch_id: "b1",
+        failure: null,
+        payload: {
+          server_id: "notes",
+          tool_name: "export",
+          is_error: false,
+          result_ref: "workspace:mcp/call_1/result.json",
+        },
+      }, [TURN, CYCLE, PHASE3]),
+      event("action.call", 5, {
+        call_id: "c1",
+        action: "workspace.compose",
+        domain: "workspace",
+        sequence: 3,
+        params: { target_ref: "workspace:report.md", instruction: "Write summary" },
+      }, [TURN, CYCLE, PHASE2]),
+      event("action.result", 6, {
+        result_id: "rc1",
+        call_id: "c1",
+        action: "workspace.compose",
+        sequence: 3,
+        status: "success",
+        stage: "execute",
+        domain: "workspace",
+        invoke_id: "inv_c1",
+        batch_id: "b1",
+        failure: null,
+        payload: {
+          ref: "workspace:report.md",
+          written_ref: "workspace:report.md",
+          written_range: { start_line: 1, end_line: 24 },
+          generated_chars: 640,
+          size: 640,
+          summary: "Text · 640 B",
+        },
+      }, [TURN, CYCLE, PHASE3]),
+    ]);
+
+    render(
+      <ActionDetailPanel
+        epoch={epoch}
+        turnId={TURN_ID}
+        day="2026-09-29"
+        selector={{ callId: "m1", action: "expand.inspect", ordinal: 0 }}
+      />,
+    );
+    await flush();
+    expect(container.textContent).toContain("notes");
+    expect(container.textContent).toContain("docs");
+    expect(container.textContent).not.toContain(t("trace.unknownAction"));
+
+    render(
+      <ActionDetailPanel
+        epoch={epoch}
+        turnId={TURN_ID}
+        day="2026-09-29"
+        selector={{ callId: "m2", action: "expand.call", ordinal: 0 }}
+      />,
+    );
+    await flush();
+    expect(container.textContent).toContain("notes");
+    expect(container.textContent).toContain("export");
+    expect(container.textContent).toContain("workspace:mcp/call_1/result.json");
+    expect(container.textContent).not.toContain(t("trace.unknownAction"));
+
+    render(
+      <ActionDetailPanel
+        epoch={epoch}
+        turnId={TURN_ID}
+        day="2026-09-29"
+        selector={{ callId: "c1", action: "workspace.compose", ordinal: 0 }}
+      />,
+    );
+    await flush();
+    expect(container.textContent).toContain(t("trace.lineRange", { start: 1, end: 24 }));
+    const reportButtons = Array.from(container.querySelectorAll("button")).filter(
+      (btn) => btn.textContent?.trim() === "workspace:report.md",
+    );
+    // Once in planning input (target_ref) and once in output resources (deduplicated ref + written_ref).
+    expect(reportButtons).toHaveLength(2);
+  });
 });
 
 // ---------------------------------------------------------------------------

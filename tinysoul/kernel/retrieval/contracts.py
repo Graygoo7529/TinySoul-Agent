@@ -689,34 +689,54 @@ class SearchPage:
         ]
         for rank, item in enumerate(self.items, self.offset + 1):
             candidate = item.candidate
-            name = (
-                item.ref
-                if not candidate.title or candidate.title == item.ref
-                else f"{candidate.title} ({item.ref})"
+            lines.append(
+                prompt_text.search_candidate_heading(
+                    rank=rank,
+                    title=candidate.title,
+                    ref=item.ref,
+                    coverage=item.coverage.value,
+                    source_coverage=(
+                        candidate.content_coverage.value
+                        if candidate.content_coverage is not item.coverage
+                        else ""
+                    ),
+                )
             )
-            lines.append(f"{rank}. {name} · {item.coverage.value}")
-            if candidate.content_coverage is not item.coverage:
-                lines.append(f"source: {candidate.content_coverage.value}")
             for part in item.fragments:
                 location = part.to_json()["location"]
                 line = location.get("line") if isinstance(location, dict) else None
+                line_number = line if type(line) is int else None
                 basis = ", ".join(kind.value for kind in part.basis)
                 lines.append(
-                    (part.unit.ref + " " if part.unit.ref != item.ref else "")
-                    + (f"L{line}: " if line is not None else "")
-                    + (f"[{basis}] " if basis else "")
-                    + part.text
+                    prompt_text.search_fragment_line(
+                        unit_ref=part.unit.ref if part.unit.ref != item.ref else "",
+                        line=line_number,
+                        basis=basis,
+                        text=part.text,
+                    )
                 )
             if candidate.score is not None:
-                lines.append(f"{candidate.score_kind}: {candidate.score}")
+                lines.append(
+                    prompt_text.search_metric_line(
+                        str(candidate.score_kind), str(candidate.score)
+                    )
+                )
             if candidate.evaluation:
-                lines.append(f"{candidate.evaluation.op.value}: {candidate.evaluation.input_coverage.value}")
+                lines.append(
+                    prompt_text.search_metric_line(
+                        candidate.evaluation.op.value,
+                        candidate.evaluation.input_coverage.value,
+                    )
+                )
             if candidate.evaluation and candidate.evaluation.score is not None:
                 lines.append(
-                    f"{candidate.evaluation.score_kind}: {candidate.evaluation.score}"
+                    prompt_text.search_metric_line(
+                        str(candidate.evaluation.score_kind),
+                        str(candidate.evaluation.score),
+                    )
                 )
         if self.result_handle:
-            lines.append(f"result_handle: {self.result_handle}")
+            lines.append(prompt_text.search_result_handle(self.result_handle))
         if self.next_continuation:
             lines.append(prompt_text.next_read(action, self.next_continuation))
         return "\n".join(lines)
@@ -773,10 +793,12 @@ def search_memory(value: JsonObject, *, limit: int = 400) -> str:
         parts.append(prompt_text.SEARCH_HAD_MORE)
     for row in rows:
         if isinstance(row, dict):
-            label = f"{row.get('title', '')} ({row.get('ref', '')})"
             excerpt = row.get("excerpt")
-            if isinstance(excerpt, str) and excerpt:
-                label += " — " + excerpt[:80]
+            label = prompt_text.search_memory_item(
+                title=str(row.get("title", "")),
+                ref=str(row.get("ref", "")),
+                excerpt=excerpt[:80] if isinstance(excerpt, str) and excerpt else "",
+            )
             if sum(map(len, parts)) + len(parts) + len(label) > limit:
                 break
             parts.append(label)

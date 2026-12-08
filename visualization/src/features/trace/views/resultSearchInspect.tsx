@@ -25,17 +25,113 @@ import {
 // search
 // ---------------------------------------------------------------------------
 
+export function isSearchRecollection(value: JsonObject | null): boolean {
+  return (
+    value !== null &&
+    (value.searched === true ||
+      (typeof value.source === "string" && Array.isArray(value.selected)))
+  );
+}
+
+export function SearchRecollectionView({
+  result,
+  onOpenReference,
+}: {
+  result: JsonObject;
+  onOpenReference?: (reference: string) => void;
+}) {
+  useI18n();
+  const source = asString(result.source);
+  const entries = Array.isArray(result.selected)
+    ? result.selected.map(asObject).filter((entry): entry is JsonObject => entry !== null)
+    : [];
+  const shown = asNumber(result.shown) ?? entries.length;
+  const hasMore = result.has_more === true;
+  const incomplete = result.incomplete_source === true;
+  const omittedCount = Math.max(0, shown - entries.length);
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+        {source !== null && <Badge tone="gray">{source}</Badge>}
+        <Badge tone="accent">{t("trace.resultCount", { count: shown })}</Badge>
+        {incomplete && <Badge tone="yellow">{t("trace.sourceTruncated")}</Badge>}
+        {hasMore && <Badge tone="yellow">{t("trace.inspectHasMore")}</Badge>}
+      </div>
+      {entries.length > 0 && (
+        <div className="space-y-1">
+          {entries.map((entry, index) => {
+            const entryRef = asString(entry.ref);
+            const entryTitle = asString(entry.title);
+            const excerpt = asString(entry.excerpt);
+            const iconMeta = entryRef !== null ? refTypeIcon(entryRef) : null;
+            const EntryIcon = iconMeta?.Icon;
+            return (
+              <div
+                key={`${entryRef ?? index}:${index}`}
+                className="flex items-start gap-2 rounded-md border border-line/60 bg-bg-elev px-2.5 py-1.5 text-[11.5px]"
+              >
+                {EntryIcon !== undefined && (
+                  <EntryIcon size={13} className={`mt-0.5 shrink-0 ${iconMeta?.className ?? ""}`} />
+                )}
+                <div className="min-w-0 flex-1">
+                  {entryRef !== null ? (
+                    <ReferenceButton
+                      reference={entryRef}
+                      label={
+                        entryTitle && entryTitle !== entryRef
+                          ? entryTitle
+                          : undefined
+                      }
+                      onOpen={onOpenReference}
+                    />
+                  ) : (
+                    entryTitle !== null && (
+                      <div className="truncate font-medium text-fg-muted">{entryTitle}</div>
+                    )
+                  )}
+                  {excerpt !== null && excerpt !== "" && (
+                    <div className="mt-0.5 line-clamp-2 text-[11px] text-fg-faint">
+                      {excerpt}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      {omittedCount > 0 && (
+        <div className="text-[11px] text-fg-faint">
+          {t("trace.recollectionOmitted", { count: omittedCount })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function SearchFamilyView({ result, params, nav }: ResultViewProps) {
-  if (result === null || !isSearchPage(result)) {
+  if (result === null) {
     return <GenericView result={result} params={params} nav={nav} />;
   }
-  return (
-    <SearchResultView
-      result={result}
-      params={params}
-      onOpenReference={nav.openReference}
-    />
-  );
+  if (isSearchPage(result)) {
+    return (
+      <SearchResultView
+        result={result}
+        params={params}
+        onOpenReference={nav.openReference}
+      />
+    );
+  }
+  if (isSearchRecollection(result)) {
+    return (
+      <SearchRecollectionView
+        result={result}
+        onOpenReference={nav.openReference}
+      />
+    );
+  }
+  return <GenericView result={result} params={params} nav={nav} />;
 }
 
 // ---------------------------------------------------------------------------
@@ -101,7 +197,7 @@ function NumberedDisclosureText({
   );
 }
 
-function RecollectionView({
+export function RecollectionView({
   result,
   onOpenReference,
 }: {

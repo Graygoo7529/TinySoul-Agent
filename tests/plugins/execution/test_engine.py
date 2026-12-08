@@ -622,3 +622,57 @@ async def test_execution_limits_are_failed_job_reasons(
         assert not jobs.has_unresolved("2026-10-06/1000")
     finally:
         await jobs.cleanup_turn("2026-10-06/1000")
+
+
+@pytest.mark.integration
+async def test_execution_run_canonical_payload_strips_cursor_and_excerpts_long_streams(
+    tmp_path: Path,
+) -> None:
+    from tests.support.actions import packaged_catalog
+
+    settings = ExecutionSettings(
+        enabled=True,
+        interpreters=(InterpreterSpec(Interpreter.PYTHON, sys.executable),),
+    )
+    engine, jobs, workspace, home = _owners(tmp_path, settings=settings)
+    workspace.write_text(
+        "workspace:verbose_out.py",
+        "print('alpha-' * 200)\n",
+    )
+    builder = ActionEngineBuilder(
+        packaged_catalog().with_actions(("execution.run",))
+    )
+    builder.register_executor(
+        "execution.run",
+        ExecutionActionExecutor(
+            engine,
+            ExecutionOperation.RUN,
+            home=home,
+            workspace=WorkspaceService(workspace),
+        ),
+    )
+    actions = builder.build()
+    turn_id = "2026-10-06/1001"
+    try:
+        prepared = actions.prepare_batch(
+            (
+                ActionCall(
+                    "run_verbose",
+                    "execution.run",
+                    {"interpreter": "python", "source_ref": "workspace:verbose_out.py"},
+                    1,
+                ),
+            ),
+            turn_id=turn_id,
+            scope=RunScope().push(RunLevel.TURN, turn_id),
+        )
+        (result,) = await actions.run_batch(prepared.batch)
+        assert result.status.value == "success" and result.trace_projection is not None
+        assert "next_cursor" in result.payload
+        canonical = result.trace_projection.canonical_payload
+        assert "next_cursor" not in canonical
+        assert canonical.get("stdout_excerpted") is True
+        assert len(str(canonical["stdout"])) == 600
+        assert len(dumps_json(canonical)) <= 1600
+    finally:
+        await jobs.cleanup_turn(turn_id)

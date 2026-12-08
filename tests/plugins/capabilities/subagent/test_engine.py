@@ -138,14 +138,14 @@ async def test_real_acp_permission_same_turn_reuse_and_new_turn_isolation(
         )
         from tinysoul.runtime import RunLevel, RunScope
 
-        async def invoke(operation, params):
+        async def invoke(operation, params, *, turn_id=TURN_ID):
             name = f"subagent.{operation.value}"
             batch = (
                 ActionExecutionBuilder()
                 .prepare_batch(
                     (ActionCall("call", name, params, 1),),
                     catalog=packaged_catalog(),
-                    turn_id=TURN_ID,
+                    turn_id=turn_id,
                     scope=RunScope().push(RunLevel.PHASE, "phase3"),
                 )
                 .batch
@@ -159,6 +159,7 @@ async def test_real_acp_permission_same_turn_reuse_and_new_turn_isolation(
 
         listing = await invoke(SubagentOperation.AGENTS, {})
         assert listing.trace_projection and "local" in str(listing.model_text)
+        assert "subagent:agents" not in str(listing.model_text)
         connected = await engine.connect(TURN_ID, "user", "local")
         connection = str(connected["connection_id"])
         assert events[-1].target_id == TURN_ID
@@ -189,6 +190,8 @@ async def test_real_acp_permission_same_turn_reuse_and_new_turn_isolation(
             collect.trace_projection
             and collect.payload["next_cursor"] == output["next_cursor"]
         )
+        assert "Next collect cursor" not in str(collect.model_text)
+        assert "next_cursor" not in collect.trace_projection.canonical_payload
         reread = await invoke(
             SubagentOperation.COLLECT,
             {"job_id": first, "cursor": collect.payload["next_cursor"]},
@@ -230,6 +233,10 @@ async def test_real_acp_permission_same_turn_reuse_and_new_turn_isolation(
         )
         fourth = await engine.delegate(DAY_TURN_ID, connection, "wait_forever")
         await _prompt_ready(engine, fourth, "wait_forever")
+        live_collect = await invoke(
+            SubagentOperation.COLLECT, {"job_id": fourth}, turn_id=DAY_TURN_ID
+        )
+        assert "Next collect cursor" in str(live_collect.model_text)
         stopped = await jobs.stop(DAY_TURN_ID, fourth, operations=JoinedOperations())
         assert stopped.state is JobState.CANCELLED
         fifth = await engine.delegate(DAY_TURN_ID, connection, "ignore_cancel")

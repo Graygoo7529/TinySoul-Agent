@@ -30,7 +30,7 @@ avoid_when = [
 ]
 effects = ["modifying"]
 examples = [
-    "Call 'notes.search' tool on 'notes' server with arguments={'query': 'meeting notes'}",
+    "Call ref='mcp:notes/search' with arguments={'query': 'meeting notes'}",
     "Invoke mcp:docs/read after verifying its parameters via expand.inspect",
     "Execute a filesystem tool discovered through expand.search with validated arguments",
     "Call an MCP tool that writes results to Workspace, then inspect the output reference"

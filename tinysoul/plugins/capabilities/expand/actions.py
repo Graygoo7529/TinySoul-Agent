@@ -120,24 +120,65 @@ class ExpandAction:
                     if isinstance(ref, str) and ref.startswith("workspace:")
                 )
             )
-            pieces = [
-                str(b.get("text") or b.get("ref") or b.get("uri") or "") for b in blocks
-            ]
+            pieces: list[str] = []
             if "structured" in result:
-                pieces.insert(0, dumps_json(result["structured"]))
-            if "result_ref" in result:
-                pieces.append(str(result["result_ref"]))
-            header = str(result["server_id"]) + " / " + str(result["tool_name"])
-            narrative = "\n".join((header, *pieces))
+                pieces.append(dumps_json(result["structured"]))
+            for block in blocks:
+                if isinstance(block.get("text"), str):
+                    pieces.append(str(block["text"]))
+                elif isinstance(block.get("ref"), str):
+                    ref = str(block["ref"])
+                    if "summary" in block:
+                        pieces.append(
+                            prompt_text.spilled_text_block(
+                                ref=ref, summary=str(block.get("summary") or "")
+                            )
+                        )
+                    else:
+                        pieces.append(
+                            prompt_text.spilled_resource_block(
+                                ref=ref,
+                                media_type=str(block.get("media_type") or ""),
+                            )
+                        )
+                elif isinstance(block.get("uri"), str):
+                    pieces.append(
+                        prompt_text.external_resource_block(
+                            name=str(block.get("name") or ""),
+                            uri=str(block["uri"]),
+                        )
+                    )
+            server_id = str(result["server_id"])
+            tool_name = str(result["tool_name"])
+            top_result_ref = (
+                str(result["result_ref"])
+                if isinstance(result.get("result_ref"), str)
+                else ""
+            )
+            narrative = prompt_text.call_narrative(
+                server_id=server_id,
+                tool_name=tool_name,
+                pieces=tuple(pieces),
+                result_ref=top_result_ref,
+            )
             memory = {
                 key: result[key]
                 for key in ("server_id", "tool_name", "is_error", "result_ref")
                 if key in result
             }
-            excerpt = "\n".join(pieces)[:600]
+            excerpt = "\n".join(piece for piece in pieces if piece)[:600]
             memory["content"] = [{"type": "text", "text": excerpt}] if excerpt else []
             memory["result_refs"] = list(refs)
-            projection = ActionTraceProjection(refs, memory, header + "\n" + excerpt + "\n" + ", ".join(refs))
+            projection = ActionTraceProjection(
+                refs,
+                memory,
+                prompt_text.call_memory(
+                    server_id=server_id,
+                    tool_name=tool_name,
+                    excerpt=excerpt,
+                    refs=refs,
+                ),
+            )
         return ActionResult.success(
             call_id=execution.call.call_id,
             invoke_id=execution.framework.invoke_id,

@@ -275,3 +275,68 @@ async def test_trace_navigation_query_and_stable_refs_across_folding() -> None:
     with pytest.raises(ContextInspectRequestError):
         (await context.inspect(root, query=" ")).to_json()
     await context.close_segments()
+
+
+def test_fact_unit_and_session_background_format_search_recollections_and_omit_ephemeral_tokens():
+    from tinysoul.infra.json import to_json_object
+    from tinysoul.kernel.context.disclosure import fact_unit
+    from tinysoul.plugins.session.views.background import render_background
+
+    search_fact = to_json_object(
+        {
+            "action": "workspace.search",
+            "outcome": "success",
+            "request": {"continuation": "p_K7d2mQA9"},
+            "result": {
+                "searched": True,
+                "source": "query",
+                "scope": "workspace:",
+                "shown": 1,
+                "offset": 1,
+                "has_more": False,
+                "incomplete_source": False,
+                "selected": [
+                    {
+                        "ref": "workspace:notes.md",
+                        "title": "notes.md",
+                        "excerpt": "deployment checklist",
+                    }
+                ],
+            },
+        }
+    )
+    unit = fact_unit(search_fact, "session:turn/2026-12-08/1#action/1")
+    assert "Search (query): 1 shown." in unit.text
+    assert "workspace:notes.md" in unit.text
+    assert "p_K7d2mQA9" not in unit.text
+    assert "request: {}" not in unit.text
+
+    rendered_bg = render_background(
+        to_json_object(
+            {
+                "ref": "session:turn/2026-12-08/1",
+                "day": "2026-12-08",
+                "status": "answered",
+                "interactions": [
+                    {
+                        "role": "agent.action",
+                        "ref": "session:turn/2026-12-08/1#action/1",
+                        **search_fact,
+                    },
+                    {
+                        "role": "agent.action",
+                        "ref": "session:turn/2026-12-08/1#action/2",
+                        "action": "execution.collect",
+                        "outcome": "success",
+                        "request": {
+                            "job_id": "job_1",
+                            "cursor": {"stdout": 10, "stderr": 0},
+                        },
+                        "result": {"job_id": "job_1", "state": "completed"},
+                    },
+                ],
+            }
+        )
+    )
+    assert "p_K7d2mQA9" not in rendered_bg
+    assert '"stdout": 10' not in rendered_bg

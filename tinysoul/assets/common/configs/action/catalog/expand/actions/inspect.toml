@@ -1,9 +1,28 @@
 name = "expand.inspect"
 domain = "expand"
+
 [tool]
 description = "Open mcp: for configured services, a service reference for tools, or a tool reference for its complete definition. For the next page pass only continuation."
-schema = { type = "object", oneOf = [{type="object", required=["ref"], properties={ref={type="string"}}, additionalProperties=false}, {type="object", required=["continuation"], properties={continuation={type="string"}}, additionalProperties=false}] }
+schema = { type = "object", oneOf = [{type="object", required=["ref"], properties={ref={type="string", minLength=1}}, additionalProperties=false}, {type="object", required=["continuation"], properties={continuation={type="string", minLength=1, maxLength=16}}, additionalProperties=false}] }
+
 [semantic]
+use_when = [
+    "Browse configured MCP services and known availability via ref='mcp:'",
+    "List callable tools and concise descriptions on a service via ref='mcp:<server>'",
+    "Read the complete input/output schema of one known tool via ref='mcp:<server>/<tool>' before expand.call",
+    "Continue a multi-page service or tool directory listing by passing continuation alone"
+]
+avoid_when = [
+    "Searching across tools by keyword or natural-language intent; use expand.search instead",
+    "Ready to execute a tool whose schema is already known; call expand.call directly"
+]
 effects = ["read_only"]
+examples = [
+    "Inspect ref='mcp:' to list configured MCP servers",
+    "Inspect ref='mcp:docs' to browse tools exposed by the docs server",
+    "Inspect ref='mcp:docs/read' to verify its full inputSchema before calling expand.call",
+    "Turn to the next MCP directory page with continuation alone"
+]
+
 [execution]
 executor = "expand.inspect"

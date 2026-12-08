@@ -204,7 +204,11 @@ class ExecutionActionExecutor:
         narrative = None
         if operation in {ExecutionOperation.RUN, ExecutionOperation.COLLECT}:
             cursor = payload["next_cursor"]
-            compact = dict(payload)
+            compact = {
+                key: value
+                for key, value in payload.items()
+                if key != "next_cursor"
+            }
             for stream in ("stdout", "stderr"):
                 value = str(payload[stream])
                 compact[stream] = value[:600]

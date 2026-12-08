@@ -10,6 +10,8 @@ required = []
 additionalProperties = false
 [tool.schema.properties.continuation]
 type = "string"
+minLength = 1
+maxLength = 16
 
 [semantic]
 use_when = [

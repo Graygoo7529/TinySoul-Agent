@@ -103,7 +103,14 @@ export function LinksBlock({
   const fields = referenceFields(payload);
   const links = asStringArray(payload.result_refs);
   const workspaceLinks = asStringArray(payload.workspace_refs);
-  if (fields.length === 0 && links.length === 0 && workspaceLinks.length === 0) {
+  const uniqueReferences = [
+    ...new Set([
+      ...fields.map(({ value }) => value),
+      ...links,
+      ...workspaceLinks,
+    ]),
+  ];
+  if (uniqueReferences.length === 0) {
     return null;
   }
   return (
@@ -111,10 +118,7 @@ export function LinksBlock({
       <div className="text-[11px] font-medium tracking-wide text-fg-faint uppercase">
         {title}
       </div>
-      {fields.map(({ key, value }) => (
-        <ReferenceButton key={key} reference={value} onOpen={onOpen} />
-      ))}
-      {[...links, ...workspaceLinks].map((link) => (
+      {uniqueReferences.map((link) => (
         <ReferenceButton key={link} reference={link} onOpen={onOpen} />
       ))}
     </div>

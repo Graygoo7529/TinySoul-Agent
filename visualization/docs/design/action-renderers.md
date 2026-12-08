@@ -1,6 +1,6 @@
 # Action 渲染器覆盖矩阵（F4-B，计划 §9/§21.3）
 
-本文档记录 `src/features/trace/` 的 ActionRenderer 注册与覆盖情况。Action ID 以当前 Action Catalog 的 canonical 名称为准（`tinysoul/assets/common/configs/action/catalog/*/actions/*.toml` 的 `name`，共 57 个），注册表是 `registry.ts` 的 `ACTION_FAMILY` 显式映射：精确 Action ID → 一个主结果族 → 通用结构视图兜底。无别名、无旧名兼容映射。
+本文档记录 `src/features/trace/` 的 ActionRenderer 注册与覆盖情况。Action ID 以当前 Action Catalog 的 canonical 名称为准（`tinysoul/assets/common/configs/action/catalog/*/actions/*.toml` 的 `name`，共 56 个），注册表是 `registry.ts` 的 `ACTION_FAMILY` 显式映射：精确 Action ID → 一个主结果族 → 通用结构视图兜底。无别名、无旧名兼容映射。
 
 `registry.test.ts` 把下表 ID 全集作为快照断言：后端增删 Action 时，注册表、本矩阵与测试一起更新，不存在静默漂移。
 
@@ -9,7 +9,7 @@
 - 一个 Action 只选一个主结果族；族之间复用共享组件（引用按钮、事实行、Search 卡片、有界文本），不为每个 Action 复制组件。
 - 渲染器只处理呈现与导航，不执行后端动作；摘要行与展开内容全部来自该次调用真实记录的 payload/params，缺字段就少显示，不猜。
 - 事件是过程详情的定向读取来源；正式状态以 owner 投影为准。失败、未执行、取消、结果未知按正式执行状态分别展示，不压平成"工具返回文本"。
-- 未知 Action（例如更新后端的新动作）落入通用结构视图：保留可读 JSON（结果与调用参数），不吞掉结果。当前 Catalog 中没有任何已知 Action 以通用视图验收——全部 57 个 ID 都有明确族归属，见下表。
+- 未知 Action（例如更新后端的新动作）落入通用结构视图：保留可读 JSON（结果与调用参数），不吞掉结果。当前 Catalog 中没有任何已知 Action 以通用视图验收——全部 56 个 ID 都有明确族归属，见下表。
 
 ### 不虚构原则（全部渲染器共享）
 
@@ -42,10 +42,9 @@
 | execution.run | execution | exit N | stdout/stderr 尾部、截断注记 | Job 面板；产物链接 |
 | execution.stdin | execution | job_id · state | 写入事实与 Job 状态 | Job 面板 |
 | execution.collect | execution | job_id · exit N | 终态、输出尾部 | Job 面板；产物链接 |
-| expand.call | mcp | 内容摘录 | 参数、返回内容、is_error | — |
-| expand.describe_servers | mcp | N servers | server 目录页 | — |
-| expand.describe_tools | mcp | N items | tool 目录与真实 schema | — |
-| expand.search | mcp | 结果数 · source | Search 卡片（MCP 目录管道复用） | search_id → 模型 Inspector |
+| expand.call | mcp | 内容摘录 / 落盘引用 | 服务与工具、structured/content 返回或溢出 `result_ref`、is_error | 溢出产物 → Workspace |
+| expand.inspect | mcp | N servers / N tools | `mcp:` 服务列表、`mcp:<server>` 工具摘要、`mcp:<server>/<tool>` 完整定义或已折叠读取回忆 | — |
+| expand.search | mcp | 结果数 · source | Search 卡片（MCP 目录管道复用）或已折叠检索回忆 | search_id → 模型 Inspector |
 | home.search | search | 结果数 · home | Search 卡片 | item ref → Home；search_id → 模型 Inspector |
 | home.inspect | inspect | 所读 ref | DisclosurePage/目录内容 | ref → Home |
 | home.diff | reflection-write | N items | overlay 变化条目（review json/缺失说明） | link → Home |

@@ -36,9 +36,9 @@ export function AnalysisView({ result, params, nav }: ResultViewProps) {
 
   const fragment = asString(result.fragment);
   const mode = asString(result.mode) ?? (params !== null ? asString(params.mode) : null);
-  const targetRange = asObject(result.target_range);
-  const startLine = targetRange !== null ? asNumber(targetRange.start_line) : null;
-  const endLine = targetRange !== null ? asNumber(targetRange.end_line) : null;
+  const range = asObject(result.written_range) ?? asObject(result.target_range);
+  const startLine = range !== null ? asNumber(range.start_line) : null;
+  const endLine = range !== null ? asNumber(range.end_line) : null;
   const generatedChars = asNumber(result.generated_chars);
   const byteSize = asNumber(result.size);
   const summary = asString(result.summary);

@@ -93,5 +93,33 @@ def next_cursor(offset: str) -> str:
     return f'Next collect cursor: {{"text":{offset}}}'
 
 
+def collect_narrative(*, summary: str, body: str, next_offset: int | None) -> str:
+    parts = [summary]
+    if body:
+        parts.append(body)
+    if next_offset is not None:
+        parts.append(next_cursor(str(next_offset)))
+    return "\n".join(parts)
+
+
+def agents_page(
+    *, items: tuple[tuple[str, str], ...], continuation: str | None
+) -> str:
+    lines = ["Configured external agents:"]
+    if items:
+        lines.extend(
+            f"- {agent_id}: {description}" if description else f"- {agent_id}"
+            for agent_id, description in items
+        )
+    else:
+        lines.append("No external agents configured.")
+    lines.append(
+        f'Continue: subagent.agents(continuation="{continuation}")'
+        if continuation
+        else "End of configured agents."
+    )
+    return "\n".join(lines)
+
+
 def listed_agents(count: int, names: tuple[str, ...]) -> str:
     return f"Listed {count} available agents: " + ", ".join(names)

@@ -229,6 +229,15 @@ async def test_catalog_inspect_search_call_share_definitions_and_bounded_selecti
             {"ref":"mcp:local/add", "arguments": {"a": 2, "b": 6}},
         )
         assert result.payload and result.payload["structured"] == {"value": 8}
+        assert result.trace_projection and not str(result.trace_projection.model_text).endswith("\n")
+        spilled = await invoke(
+            ExpandOperation.CALL,
+            {"ref": "mcp:local/long_text", "arguments": {}},
+        )
+        assert spilled.status is ActionResultStatus.SUCCESS and spilled.trace_projection
+        assert "workspace:mcp/" in str(spilled.model_text)
+        if spilled.payload and "content" in spilled.payload:
+            assert "useful output" in str(spilled.model_text)
         selector.answer = {
             "items": [{"id": "c0", "basis_ids": []}, {"id": "c1", "basis_ids": []}]
         }

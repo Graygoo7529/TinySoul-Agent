@@ -217,6 +217,10 @@ class ACPJobBackend:
             self._saved_chars = count
             operation.check_cancelled()
 
+    @property
+    def is_terminal(self) -> bool:
+        return self._state.terminal
+
     async def collect(self, cursor: int = 0) -> JsonObject:
         if type(cursor) is not int or cursor < 0 or cursor > self._chars:
             raise SubagentRequestError(

@@ -11,12 +11,18 @@ import { asNumber, asObject, asString, asStringArray } from "../model/facts";
 import type { ResultViewProps } from "../model/registry";
 import { isSearchPage, SearchResultView } from "./SearchResultView";
 import {
+  isSearchRecollection,
+  RecollectionView,
+  SearchRecollectionView,
+} from "./resultSearchInspect";
+import {
   FactRow,
   FactGrid,
   Excerpt,
   LinksBlock,
   EmptyResult,
   GenericView,
+  referenceFields,
 } from "./resultShared";
 
 // ---------------------------------------------------------------------------
@@ -273,14 +279,46 @@ export function McpView({ result, params, nav }: ResultViewProps) {
       />
     );
   }
+  if (isSearchRecollection(result)) {
+    return (
+      <SearchRecollectionView
+        result={result}
+        onOpenReference={nav.openReference}
+      />
+    );
+  }
+  if (result.inspected === true) {
+    return <RecollectionView result={result} onOpenReference={nav.openReference} />;
+  }
+  const serverId = asString(result.server_id);
+  const toolName = asString(result.tool_name);
   const content = result.content;
+  const structured = result.structured;
   const isError = result.is_error === true;
   const entries = Array.isArray(result.items) ? result.items : null;
   const servers = result.ref === "mcp:" ? entries : null;
   const items = servers === null ? entries : null;
+  const hasLinks =
+    referenceFields(result).length > 0 ||
+    asStringArray(result.result_refs).length > 0 ||
+    asStringArray(result.workspace_refs).length > 0;
+  const hasKnownMcpFacts =
+    servers !== null ||
+    items !== null ||
+    content !== undefined ||
+    structured !== undefined ||
+    serverId !== null ||
+    toolName !== null ||
+    hasLinks;
   return (
     <div className="space-y-2">
       {isError && <Badge tone="red">{t("trace.remoteToolError")}</Badge>}
+      {(serverId !== null || toolName !== null) && (
+        <FactGrid>
+          {serverId !== null && <FactRow label={t("trace.source")} value={serverId} />}
+          {toolName !== null && <FactRow label={t("trace.tools")} value={toolName} />}
+        </FactGrid>
+      )}
       {servers !== null && (
         <div className="flex flex-wrap gap-1">
           {servers.map((entry, index) => {
@@ -295,12 +333,18 @@ export function McpView({ result, params, nav }: ResultViewProps) {
           <JsonTree value={items} defaultExpanded={false} />
         </Collapsible>
       )}
+      {structured !== undefined && structured !== null && (
+        <Collapsible title={t("runtime.result")} defaultOpen>
+          <JsonTree value={structured as JsonValue} defaultExpanded={false} />
+        </Collapsible>
+      )}
       {content !== undefined && content !== null && (
         <Collapsible title={t("trace.toolResultContent")} defaultOpen>
           <JsonTree value={content as JsonValue} defaultExpanded={false} />
         </Collapsible>
       )}
-      {items === null && content === undefined && (
+      <LinksBlock payload={result} onOpen={nav.openReference} title={t("trace.resultResources")} />
+      {!hasKnownMcpFacts && (
         <GenericView result={result} params={null} nav={nav} />
       )}
     </div>

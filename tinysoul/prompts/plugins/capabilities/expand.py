@@ -116,3 +116,48 @@ def service_summary(
         else "not yet discovered"
     )
     return f"{description}\n{'Connected' if connected else 'Not connected'}; {state}."
+
+
+def spilled_text_block(*, ref: str, summary: str) -> str:
+    return f"Saved text ({ref}):\n{summary}" if summary else f"Saved text: {ref}"
+
+
+def spilled_resource_block(*, ref: str, media_type: str) -> str:
+    return (
+        f"Saved resource ({media_type}): {ref}"
+        if media_type
+        else f"Saved resource: {ref}"
+    )
+
+
+def external_resource_block(*, name: str, uri: str) -> str:
+    return f"External resource {name}: {uri}" if name else f"External resource: {uri}"
+
+
+def call_narrative(
+    *,
+    server_id: str,
+    tool_name: str,
+    pieces: tuple[str, ...],
+    result_ref: str = "",
+) -> str:
+    lines = [f"{server_id} / {tool_name}"]
+    lines.extend(piece for piece in pieces if piece)
+    if result_ref:
+        lines.append(f"Saved result: {result_ref}")
+    return "\n".join(lines)
+
+
+def call_memory(
+    *,
+    server_id: str,
+    tool_name: str,
+    excerpt: str,
+    refs: tuple[str, ...],
+) -> str:
+    lines = [f"{server_id} / {tool_name}"]
+    if excerpt:
+        lines.append(excerpt)
+    if refs:
+        lines.append("Saved outputs: " + ", ".join(refs))
+    return "\n".join(lines)

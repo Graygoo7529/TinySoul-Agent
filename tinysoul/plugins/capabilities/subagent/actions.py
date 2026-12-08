@@ -7,7 +7,7 @@ from tinysoul.infra.json import JsonObject, dumps_json
 from tinysoul.infra.continuation import ContinuationError, OpaqueContinuationCodec
 from tinysoul.kernel.jobs.output import channel_positions
 from tinysoul.kernel.retrieval.contracts import SearchFailure
-from tinysoul.kernel.retrieval.disclosure import DisclosureUnit, DisclosurePage
+from tinysoul.kernel.retrieval.disclosure import DisclosureUnit, DisclosurePage, InspectPage
 from tinysoul.infra.process import ManagedProcessCloseError
 from tinysoul.kernel.action import (
     ActionEngineBuilder,
@@ -47,30 +47,41 @@ class SubagentAction:
         self, execution: ActionExecution, context: ActionExecutionContext
     ) -> ActionResult:
         try:
+            read = (
+                context.bookmarks.open(
+                    execution.call.action_name, execution.call.params
+                )
+                if self._operation is SubagentOperation.AGENTS
+                else None
+            )
             payload: JsonObject = await self._execute(execution, context)
             projection = None
             narrative = None
             if self._operation is SubagentOperation.COLLECT:
+                job_id = str(payload["job_id"])
                 body, ref = str(payload["text"]), str(payload["result_ref"])
-                summary = prompt_text.collected(str(payload["job_id"]), len(body), ref)
+                summary = prompt_text.collected(job_id, len(body), ref)
                 cursor = payload["next_cursor"]
                 assert isinstance(cursor, dict)
-                narrative = (
-                    summary
-                    + "\n"
-                    + body
-                    + "\n"
-                    + prompt_text.next_cursor(str(cursor["text"]))
+                offset = cursor.get("text")
+                assert isinstance(offset, int)
+                backend = self._engine.backend(execution.framework.turn_id, job_id)
+                more_expected = bool(payload["truncated"]) or not backend.is_terminal
+                narrative = prompt_text.collect_narrative(
+                    summary=summary,
+                    body=body,
+                    next_offset=offset if more_expected else None,
                 )
-                projection = ActionTraceProjection(
-                    (ref,),
-                    {**payload, "text": body[:600], "excerpted": len(body) > 600},
-                    summary,
-                )
+                memory = {
+                    key: value
+                    for key, value in payload.items()
+                    if key != "next_cursor"
+                }
+                memory["text"] = body[:600]
+                memory["excerpted"] = len(body) > 600
+                projection = ActionTraceProjection((ref,), memory, summary)
             elif self._operation is SubagentOperation.AGENTS:
-                read = context.bookmarks.open(
-                    execution.call.action_name, execution.call.params
-                )
+                assert read is not None
                 rows = payload["agents"]
                 assert isinstance(rows, list)
                 units = tuple(
@@ -80,12 +91,23 @@ class SubagentAction:
                     for a in rows
                     if isinstance(a, dict)
                 )
+
+                def agents_text(p: InspectPage) -> str:
+                    return prompt_text.agents_page(
+                        items=tuple(
+                            (i.unit.ref, i.unit.text[i.start : i.end])
+                            for i in p.items
+                        ),
+                        continuation=p.next_continuation,
+                    )
+
                 page = DisclosurePage(
                     "subagent:agents", "directory", content=units
                 ).render(
                     codec=OpaqueContinuationCodec(owner="subagent", operation="agents"),
                     max_chars=8192,
                     continuation=read,
+                    fits_envelope=lambda p: len(agents_text(p)) <= 8192,
                 )
                 payload = {
                     "agents": [
@@ -97,7 +119,7 @@ class SubagentAction:
                     ],
                     "next_continuation": page.next_continuation,
                 }
-                narrative = page.model_text
+                narrative = agents_text(page)
                 selected = []
                 for item in page.items:
                     agent: JsonObject = {
@@ -107,14 +129,14 @@ class SubagentAction:
                     if len(dumps_json({"agents": [*selected, agent]})) > 1200:
                         break
                     selected.append(agent)
-                memory: JsonObject = {
+                agents_memory: JsonObject = {
                     "shown": len(page.items),
                     "has_more": page.next_continuation is not None,
                     "agents": [a for a in selected],
                 }
                 projection = ActionTraceProjection(
                     (),
-                    memory,
+                    agents_memory,
                     prompt_text.listed_agents(
                         len(page.items), tuple(str(a["agent_id"]) for a in selected)
                     ),

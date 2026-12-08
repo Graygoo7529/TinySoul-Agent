@@ -6,6 +6,7 @@ from datetime import date
 
 from tinysoul.infra.json import JsonObject, JsonValue, dumps_json, to_json_object
 from tinysoul.kernel.interaction import InteractionNarrative, QuestionContent
+from tinysoul.kernel.retrieval.contracts import search_memory
 from tinysoul.kernel.retrieval.disclosure import (
     DisclosureHint,
     DisclosureUnit,
@@ -13,6 +14,17 @@ from tinysoul.kernel.retrieval.disclosure import (
 )
 
 from .errors import ContextContractError
+
+
+def _is_search_recollection(action: object, value: object) -> bool:
+    return isinstance(value, dict) and (
+        value.get("searched") is True
+        or (
+            isinstance(action, str)
+            and action.endswith(".search")
+            and isinstance(value.get("selected"), list)
+        )
+    )
 
 
 def fact_unit(
@@ -77,18 +89,22 @@ def fact_unit(
                 and value.get("inspected") is True
             ):
                 body = render_recollection(value)
-            elif (
-                key == "request"
-                and isinstance(value, dict)
-                and payload.get("inspected") is True
+            elif key == "result" and _is_search_recollection(
+                content.get("action"), value
             ):
-                body = dumps_json(
-                    {
-                        name: item
-                        for name, item in value.items()
-                        if name != "continuation"
-                    }
-                )
+                assert isinstance(value, dict)
+                body = search_memory(value)
+            elif key == "request" and isinstance(value, dict) and (
+                "continuation" in value or "cursor" in value
+            ):
+                filtered = {
+                    name: item
+                    for name, item in value.items()
+                    if name not in {"continuation", "cursor"}
+                }
+                if not filtered:
+                    continue
+                body = dumps_json(filtered)
             else:
                 body = value if isinstance(value, str) else dumps_json(value)
             parts.append(body if key in {"text", "content"} else f"{key}: {body}")

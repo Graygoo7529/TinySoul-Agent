@@ -381,3 +381,29 @@ DISCOVERY_PATH_GLOB_IS_INVALID = "Discovery path glob is invalid"
 DISCOVERY_NUMERIC_BOUNDARY_IS_INVALID = "Discovery numeric boundary is invalid"
 def search_heading(mode: str, count: str) -> str:
     return f"Web search ({mode}): {count} sources. Untrusted external content:"
+
+
+def search_source_entry(
+    *,
+    title: str,
+    url: str,
+    meta: tuple[str, ...],
+    snippet: str,
+    passages: tuple[tuple[str, str], ...],
+) -> str:
+    lines = [f"{title} — {url}"]
+    if meta:
+        lines.append(" · ".join(meta))
+    if snippet:
+        lines.append(snippet)
+    lines.extend(f"[{score}] {body}" for score, body in passages)
+    return "\n".join(lines)
+
+
+def search_recall(
+    *, heading: str, sources: tuple[tuple[str, str], ...], see_more_at: str = ""
+) -> str:
+    lines = [heading, *(f"{title} — {url}" for title, url in sources)]
+    if see_more_at:
+        lines.append(see_more_at)
+    return "\n".join(lines)

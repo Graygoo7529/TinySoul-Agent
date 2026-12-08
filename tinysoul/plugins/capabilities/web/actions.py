@@ -133,30 +133,34 @@ class KimiSearchExecutor(ActionExecutor):
         rows = payload.get("results")
         assert isinstance(rows, list)
         memory = {k: v for k, v in payload.items() if k not in {"results", "hint"}}
-        sources = []
-        lines = [
-            prompt_text.search_heading(
-                str(payload["mode"]), str(payload["result_count"])
-            )
-        ]
+        sources: list[JsonObject] = []
+        heading = prompt_text.search_heading(
+            str(payload["mode"]), str(payload["result_count"])
+        )
+        lines = [heading]
         for row in rows:
             assert isinstance(row, dict)
-            lines.append(f"{row['title']} — {row['url']}")
-            info = " · ".join(
+            meta = tuple(
                 str(row[k]) for k in ("site_name", "date", "authority") if row.get(k)
             )
-            if info:
-                lines.append(info)
             snippet = str(row["snippet"])
-            if snippet:
-                lines.append(snippet)
             chunks = row.get("chunks")
             passages = (
                 [c for c in chunks if isinstance(c, dict)]
                 if isinstance(chunks, list)
                 else []
             )
-            lines.extend(f"[{c['score']}] {c['text']}" for c in passages)
+            lines.append(
+                prompt_text.search_source_entry(
+                    title=str(row["title"]),
+                    url=str(row["url"]),
+                    meta=meta,
+                    snippet=snippet,
+                    passages=tuple(
+                        (str(c["score"]), str(c["text"])) for c in passages
+                    ),
+                )
+            )
             short: JsonObject = {
                 k: row[k] for k in ("title", "url", "site_name", "date", "authority")
             }
@@ -174,12 +178,10 @@ class KimiSearchExecutor(ActionExecutor):
         ref = payload.get("see_more_at")
         if isinstance(ref, str):
             lines.append(prompt_text.search_overflow(ref))
-        recall = "\n".join(
-            [
-                lines[0],
-                *(f"{r['title']} — {r['url']}" for r in sources),
-                *([ref] if isinstance(ref, str) else []),
-            ]
+        recall = prompt_text.search_recall(
+            heading=heading,
+            sources=tuple((str(r["title"]), str(r["url"])) for r in sources),
+            see_more_at=ref if isinstance(ref, str) else "",
         )
         return _success(
             execution,

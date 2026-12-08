@@ -452,6 +452,43 @@ def search_heading(source: str, shown: int, incomplete: bool) -> str:
     )
 
 
+def search_candidate_heading(
+    *,
+    rank: int,
+    title: str,
+    ref: str,
+    coverage: str,
+    source_coverage: str = "",
+) -> str:
+    name = ref if not title or title == ref else f"{title} ({ref})"
+    line = f"{rank}. {name} · {coverage}"
+    return f"{line}\nsource: {source_coverage}" if source_coverage else line
+
+
+def search_fragment_line(
+    *, unit_ref: str, line: int | None, basis: str, text: str
+) -> str:
+    return (
+        (f"{unit_ref} " if unit_ref else "")
+        + (f"L{line}: " if line is not None else "")
+        + (f"[{basis}] " if basis else "")
+        + text
+    )
+
+
+def search_metric_line(label: str, value: str) -> str:
+    return f"{label}: {value}"
+
+
+def search_result_handle(handle: str) -> str:
+    return f"result_handle: {handle}"
+
+
+def search_memory_item(*, title: str, ref: str, excerpt: str = "") -> str:
+    label = ref if not title or title == ref else f"{title} ({ref})"
+    return f"{label} — {excerpt}" if excerpt else label
+
+
 def inspect_recollection(
     *,
     title: str,
