@@ -772,6 +772,14 @@ class SearchPage:
 
 
 def search_memory(value: JsonObject, *, limit: int = 400) -> str:
+    """Short reminder for folded Trace and Session Background."""
+    return render_search_recollection(value, summary_limit=limit)
+
+
+def render_search_recollection(
+    value: JsonObject, *, summary_limit: int | None = None
+) -> str:
+    """Render the saved evidence in order; explicit readers budget it by paging."""
     selected = value.get("selected")
     rows = selected if isinstance(selected, list) else []
     shown = value.get("shown")
@@ -787,19 +795,25 @@ def search_memory(value: JsonObject, *, limit: int = 400) -> str:
             str(value.get("source", "")), count, value.get("incomplete_source") is True
         )
     ]
-    if scope_text and len(scope_text) <= limit // 2:
+    if scope_text and (summary_limit is None or len(scope_text) <= summary_limit // 2):
         parts.append(scope_text)
     if value.get("has_more"):
         parts.append(prompt_text.SEARCH_HAD_MORE)
+    if summary_limit is None and count > len(rows):
+        parts.append(prompt_text.search_retained_count(len(rows), count))
     for row in rows:
         if isinstance(row, dict):
             excerpt = row.get("excerpt")
+            text = excerpt if isinstance(excerpt, str) else ""
             label = prompt_text.search_memory_item(
                 title=str(row.get("title", "")),
                 ref=str(row.get("ref", "")),
-                excerpt=excerpt[:80] if isinstance(excerpt, str) and excerpt else "",
+                excerpt=text if summary_limit is None else text[:80],
             )
-            if sum(map(len, parts)) + len(parts) + len(label) > limit:
+            if (
+                summary_limit is not None
+                and sum(map(len, parts)) + len(parts) + len(label) > summary_limit
+            ):
                 break
             parts.append(label)
     return "\n".join(parts)

@@ -6,7 +6,7 @@ from datetime import date
 
 from tinysoul.infra.json import JsonObject, JsonValue, dumps_json, to_json_object
 from tinysoul.kernel.interaction import InteractionNarrative, QuestionContent
-from tinysoul.kernel.retrieval.contracts import search_memory
+from tinysoul.kernel.retrieval.contracts import render_search_recollection
 from tinysoul.kernel.retrieval.disclosure import (
     DisclosureHint,
     DisclosureUnit,
@@ -93,7 +93,7 @@ def fact_unit(
                 content.get("action"), value
             ):
                 assert isinstance(value, dict)
-                body = search_memory(value)
+                body = render_search_recollection(value)
             elif key == "request" and isinstance(value, dict) and (
                 "continuation" in value or "cursor" in value
             ):

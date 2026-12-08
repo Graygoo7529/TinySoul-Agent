@@ -199,6 +199,77 @@ def test_background_is_clean_and_inspect_expands_turn_actions(tmp_path: Path) ->
     assert detail[0]["result"] == {"written": True}
 
 
+def test_saved_search_evidence_survives_inspect_paging_and_scoped_query(
+    tmp_path: Path,
+) -> None:
+    from tinysoul.kernel.retrieval.contracts import (
+        ContentUnit,
+        SearchCandidate,
+        SearchCoverage,
+        SearchPage,
+        SourceKind,
+    )
+    from tinysoul.kernel.retrieval.disclosure import project_candidate
+
+    needle = "手续费为零"
+    unsaved = "only in the original document"
+    previews = []
+    for name in ("transfer", "cash", "card", "wire"):
+        ref = f"workspace:{name}.md"
+        rate = needle if name == "wire" else "standard fee"
+        text = f"{name}: " + "fee schedule; " * 9 + rate + " (see terms)" * 8 + unsaved
+        unit = ContentUnit(name, ref, text)
+        candidate = SearchCandidate(ref, f"Fees for {name}", (unit,))
+        previews.append(project_candidate(candidate, len(text)))
+    original = SearchPage(
+        "workspace:", SourceKind.QUERY, tuple(previews), SearchCoverage(4, 4, 4, 0, 4, 4)
+    )
+    saved = original.recollection()
+    rows = _json_object_list(saved["selected"])
+    assert needle in str(rows[-1]["excerpt"])
+    session = _session(tmp_path)
+    turn_id = f"{DAY}/1"
+    action = SyntheticAction(
+        "workspace.search", result=saved, references=tuple(item.ref for item in previews)
+    )
+    session.record_turn(
+        completion(turn_id, actions=(action,)),
+        day=DAY,
+        output=None,
+        status=TurnOutcomeStatus.STOPPED,
+        exhausted=False,
+    )
+
+    # Open the persisted record afresh; the Workspace documents are not needed.
+    reader = _session(tmp_path, max_inspect_chars=1024)
+    leaf = f"session:turn/{turn_id}#action/0"
+    background = reader.background_snapshot(DAY).items[-1].render()
+    assert previews[0].ref in background and needle not in background
+    hit = reader.inspect(leaf, query=needle)
+    assert [item.unit.ref for item in hit.items] == [leaf]
+    assert needle in hit.model_text
+    assert not reader.inspect(leaf, query=unsaved).items
+
+    page = reader.inspect(leaf)
+    assert page.next_continuation is not None
+    parts = []
+    while True:
+        for item in _json_object_list(page.to_json()["items"]):
+            body = item.get("text", item.get("narrative"))
+            assert isinstance(body, str) and body in page.model_text
+            parts.append(body)
+        if page.next_continuation is None:
+            break
+        page = reader.inspect(leaf, continuation=page.next_continuation)
+    body = "".join(parts)
+    position = 0
+    for row in rows:
+        for key in ("title", "ref", "excerpt"):
+            value = str(row[key])
+            position = body.index(value, position) + len(value)
+    assert unsaved not in body
+
+
 def test_inspect_uses_opaque_continuation_for_oversized_content(
     tmp_path: Path,
 ) -> None:

@@ -484,6 +484,11 @@ def search_result_handle(handle: str) -> str:
     return f"result_handle: {handle}"
 
 
+# Saved page coverage for explicit reads in kernel/retrieval/contracts.py.
+def search_retained_count(retained: int, shown: int) -> str:
+    return f"Details retained for {retained} of {shown} results on that page."
+
+
 def search_memory_item(*, title: str, ref: str, excerpt: str = "") -> str:
     label = ref if not title or title == ref else f"{title} ({ref})"
     return f"{label} — {excerpt}" if excerpt else label
