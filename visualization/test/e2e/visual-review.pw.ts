@@ -950,21 +950,30 @@ test("representative page visual review", async ({ page }) => {
   await page.getByTestId("ws-dock-textarea").fill("请结合当前工作区文档，梳理结构公式与代码块的设计一致性。");
   await shot(page, "17d3-workspace-collapsed-dock-dark", page.getByTestId("ws-dock-composer"), false);
 
-  // Switch dock morphology to quiet bottom-hugging capsule, collapse via Escape, capture, and restore default orb + expanded sidebar
+  // Switch dock morphology to zero-gap corner-adsorbed quiet capsule (auto-collapses to rest!), capture, and restore default orb + expanded sidebar
   await page.getByTestId("ws-dock-textarea").fill("");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("ws-dock-toolbar")).toBeVisible();
   await page.getByTestId("ws-dock-toggle-style").click();
-  await page.keyboard.press("Escape");
-  await page.keyboard.press("Escape");
   await expect(page.getByTestId("ws-dock-trigger-capsule")).toBeVisible();
   await shot(page, "17d4-workspace-quiet-capsule-dark", page.getByTestId("ws-dock-trigger-capsule"), false);
   await page.getByTestId("ws-dock-trigger-capsule").click();
+  await expect(page.getByTestId("ws-dock-toolbar")).toBeVisible();
   await page.getByTestId("ws-dock-toggle-style").click();
-  await page.keyboard.press("Escape");
   await expect(page.getByTestId("ws-dock-trigger-orb")).toBeVisible();
   await page.getByTitle(t("shell.workspace"), { exact: true }).click();
   await expect(page.locator('[data-studio-sidebar="workspace"]')).toHaveAttribute("data-collapsed", "false");
 
   await page.getByRole("button", { name: t("workspace.filesTab"), exact: true }).click();
+  // Verify Workspace file-row hover floating `# H1` preview tag (both unmounted backend peek & mounted document)
+  await page.locator('[data-ws-node-path="baseline.md"]').hover();
+  await expect(page.getByTestId("ws-file-h1-preview")).toContainText("Baseline read", { timeout: BACKEND_WAIT });
+  await page.locator('[data-ws-node-path="code-preview.md"]').hover();
+  await expect(page.getByTestId("ws-file-h1-preview")).toContainText("Code & Rich Block Harmony", { timeout: BACKEND_WAIT });
+  await shot(page, "17d5-workspace-file-h1-hover-dark", page.getByTestId("ws-file-h1-preview"), false);
+  await page.mouse.move(720, 14);
+  await expect(page.getByTestId("ws-file-h1-preview")).toHaveCount(0);
+
   await page.getByRole("button", { name: t("resources.collapseAll"), exact: true }).click();
   await shot(page, "17e-workspace-json-collapsed-dark", page.locator(".md-json-view").first());
 

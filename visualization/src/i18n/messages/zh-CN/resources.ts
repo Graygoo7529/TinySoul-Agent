@@ -51,9 +51,9 @@ export const resourcesMessages = {
   "resources.noBacklinkSearch": "此资源不支持反链检索。",
   "resources.findBacklinks": "查找引用本文档的文档",
   "resources.noBacklinks": "还没有文档引用本文档。",
-  "resources.reflectionQueued": "当前有其它任务在运行或排队，本次整理将在它们之后执行。",
+  "resources.reflectionQueued": "当前有任务运行或排队，本次整理将按序排队执行。",
   "resources.loadingReflection": "正在读取可整理的内容…",
-  "resources.noHomeChanges": "没有待审核的 Home 差异；整理会跳过模型执行，并清理没有变更的运行副本。",
+  "resources.noHomeChanges": "当前无待审 Home 变更，执行整理将仅清理无差异的运行副本。",
   "resources.targetDay": "目标日",
   "resources.noSuggestedDay": "扫描到的日期里没有可推荐的来源日。",
   "resources.noDailyHint": "该日尚无持久日记，可作为选择日期的参考。",
@@ -66,8 +66,8 @@ export const resourcesMessages = {
   "resources.exactRegex": "· 精确/正则",
   "resources.resultsFrozen": "页面上下文已变化，这些结果已冻结。",
   "resources.stepsLabel": "步骤：",
-  "resources.pendingHomeReview": "当前有 {count} 项运行修改，Home 整理会审核并决定是否纳入基线。",
-  "resources.pendingSkills": "有 {count} 项 Skill memory 待整理。",
+  "resources.pendingHomeReview": "当前有 {count} 项运行变更，整理将审核并决定是否纳入基线。",
+  "resources.pendingSkills": "含 {count} 项技能记忆待整理。",
   "resources.findRelated": "查找与 {label} 相关的文档",
   "resources.notReference": "这段文字不是资源引用。",
   "resources.relativeOrigin": "打开相对引用需要其来源资源。",
@@ -109,6 +109,6 @@ export const resourcesMessages = {
   "resources.calendar.pickOtherDay": "更多日期",
   "resources.homeReflectionTitle": "Home 整理",
   "resources.memoryReflectionTitle": "Memory 整理",
-  "resources.pendingChangesBadge": "{count} 项待审",
-  "resources.pendingDaysBadge": "{count} 天待沉淀"
+  "resources.pendingChangesBadge": "{count} 项",
+  "resources.pendingDaysBadge": "{count} 天"
 } as const;

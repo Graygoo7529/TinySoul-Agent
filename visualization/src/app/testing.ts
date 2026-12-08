@@ -400,6 +400,7 @@ export function resetAppStores(): void {
   resetLocalStoreForTests();
   resetContextLayoutCache();
   resetSessionContextStore();
+  resetHeadingPreviewCacheForTests();
   useUiPrefsStore.setState(initialUiPrefsState());
   useConnectionStore.getState().reset();
   useTurnStore.getState().reset();
@@ -407,11 +408,14 @@ export function resetAppStores(): void {
   useAppStore.setState({
     toasts: [],
     sidebarCollapsed: { workspace: false, home: false, memory: false },
+    sidebarRevealOnEnter: false,
+    studioTransitionSeq: 0,
     workspaceDockStyle: "orb",
   });
 }
 import { useComposerDraft } from "../features/chat/composer/composerDraft";
 import { resetContextLayoutCache } from "../features/context/useContextLayout";
 import { resetSessionContextStore } from "../features/context/sessionContextStore";
+import { resetHeadingPreviewCacheForTests } from "../features/workspace/headingPreview";
 import { resetLocalStoreForTests } from "./localStore/localStore";
 import { initialUiPrefsState, useUiPrefsStore } from "../store/uiPrefsStore";

@@ -253,7 +253,7 @@ export function MemoryPage(): ReactElement {
 
         <div className="studio-stage relative min-w-0 flex-1 overflow-hidden">
           <StageBackdropFx />
-          <div className="relative z-[1] h-full">
+          <div className="animate-studio-enter relative z-[1] h-full">
             {stageMode === "starmap" ? (
               <MemoryStarMap
                 mode="stage"

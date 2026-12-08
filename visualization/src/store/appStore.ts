@@ -71,6 +71,10 @@ export interface AppState {
   autoHideTopBar: boolean;
   closeToTray: boolean;
   sidebarCollapsed: Record<StudioSidebarTab, boolean>;
+  /** True when entering a studio tab right after leaving another studio tab whose sidebar was collapsed. */
+  sidebarRevealOnEnter: boolean;
+  /** Monotonic counter incremented on cross-tab switches into studio pages. */
+  studioTransitionSeq: number;
   workspaceDockStyle: WorkspaceDockStyle;
   toasts: ToastItem[];
 
@@ -96,17 +100,29 @@ export const useAppStore = create<AppState>()(
       autoHideTopBar: false,
       closeToTray: true,
       sidebarCollapsed: { ...INITIAL_SIDEBAR_COLLAPSED },
+      sidebarRevealOnEnter: false,
+      studioTransitionSeq: 0,
       workspaceDockStyle: "orb",
       toasts: [],
 
       setActiveTab: (activeTab) =>
-        set((state) => ({
-          activeTab,
-          sidebarCollapsed:
-            state.activeTab !== activeTab && isStudioSidebarTab(activeTab)
+        set((state) => {
+          if (state.activeTab === activeTab) return state;
+          const fromCollapsedStudio =
+            isStudioSidebarTab(state.activeTab) &&
+            state.sidebarCollapsed[state.activeTab];
+          const enteringStudio = isStudioSidebarTab(activeTab);
+          return {
+            activeTab,
+            sidebarCollapsed: enteringStudio
               ? { ...state.sidebarCollapsed, [activeTab]: false }
               : state.sidebarCollapsed,
-        })),
+            sidebarRevealOnEnter: enteringStudio && fromCollapsedStudio,
+            studioTransitionSeq: enteringStudio
+              ? state.studioTransitionSeq + 1
+              : state.studioTransitionSeq,
+          };
+        }),
       activateOrToggleTab: (tab) =>
         set((state) => {
           if (state.activeTab === tab) {
@@ -116,13 +132,22 @@ export const useAppStore = create<AppState>()(
                 ...state.sidebarCollapsed,
                 [tab]: !state.sidebarCollapsed[tab],
               },
+              sidebarRevealOnEnter: false,
             };
           }
+          const fromCollapsedStudio =
+            isStudioSidebarTab(state.activeTab) &&
+            state.sidebarCollapsed[state.activeTab];
+          const enteringStudio = isStudioSidebarTab(tab);
           return {
             activeTab: tab,
-            sidebarCollapsed: isStudioSidebarTab(tab)
+            sidebarCollapsed: enteringStudio
               ? { ...state.sidebarCollapsed, [tab]: false }
               : state.sidebarCollapsed,
+            sidebarRevealOnEnter: enteringStudio && fromCollapsedStudio,
+            studioTransitionSeq: enteringStudio
+              ? state.studioTransitionSeq + 1
+              : state.studioTransitionSeq,
           };
         }),
       setSidebarCollapsed: (tab, collapsed) =>

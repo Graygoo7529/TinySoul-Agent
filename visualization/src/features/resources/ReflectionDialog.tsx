@@ -21,7 +21,6 @@ import {
   CalendarClock,
   Check,
   House,
-  Layers,
   Loader2,
   Sparkles,
 } from "lucide-react";
@@ -312,34 +311,27 @@ export function ReflectionDialog({
                 className="w-full"
               >
                 {kind === "home" ? (
-                  <div className="flex items-center gap-2 text-[12.5px] leading-5 text-fg-muted">
-                    <Layers
-                      size={13.5}
-                      strokeWidth={1.65}
-                      className="shrink-0 text-domain-home/85"
-                    />
-                    <div className="min-w-0 flex-1">
-                      {availability.home_change_count > 0 ? (
-                        <span>
-                          {t("resources.pendingHomeReview", {
-                            count: availability.home_change_count,
-                          })}
-                          {availability.home_skill_memory_count > 0
-                            ? ` ${t("resources.pendingSkills", {
-                                count: availability.home_skill_memory_count,
-                              })}`
-                            : ""}
-                        </span>
-                      ) : availability.home_skill_memory_count > 0 ? (
-                        <span>
-                          {t("resources.pendingSkills", {
-                            count: availability.home_skill_memory_count,
-                          })}
-                        </span>
-                      ) : (
-                        <span>{t("resources.noHomeChanges")}</span>
-                      )}
-                    </div>
+                  <div className="text-[12.5px] leading-5 text-fg-muted">
+                    {availability.home_change_count > 0 ? (
+                      <span>
+                        {t("resources.pendingHomeReview", {
+                          count: availability.home_change_count,
+                        })}
+                        {availability.home_skill_memory_count > 0
+                          ? ` ${t("resources.pendingSkills", {
+                              count: availability.home_skill_memory_count,
+                            })}`
+                          : ""}
+                      </span>
+                    ) : availability.home_skill_memory_count > 0 ? (
+                      <span>
+                        {t("resources.pendingSkills", {
+                          count: availability.home_skill_memory_count,
+                        })}
+                      </span>
+                    ) : (
+                      <span>{t("resources.noHomeChanges")}</span>
+                    )}
                   </div>
                 ) : (
                   <div

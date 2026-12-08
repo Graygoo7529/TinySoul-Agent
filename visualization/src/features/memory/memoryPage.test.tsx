@@ -238,7 +238,8 @@ describe("MemoryPage active memory", () => {
       archiveOption!.click();
     });
     expect(dayTrigger?.getAttribute("data-archived")).toBe("true");
-    expect(dayTrigger?.textContent).toContain("09-28");
+    expect(dayTrigger?.textContent).toBe("");
+    expect(dayTrigger?.title).toContain(ARCHIVE);
     const after = endpoint.calls("/v2/memory/active");
     expect(after).toHaveLength(2);
     expect(queryOf(after[1], "day")).toBe(ARCHIVE);

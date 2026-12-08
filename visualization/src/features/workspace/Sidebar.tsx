@@ -36,6 +36,7 @@ import {
 import type { DayEntry } from "../../api/v2/session";
 import type {
   WorkspaceManifest,
+  WorkspaceResourceRecord,
   WorkspaceTrashItem,
   WorkspaceTrashPage,
 } from "../../api/v2/types";
@@ -51,7 +52,9 @@ import { useConnectionStore } from "../../store/connectionStore";
 import { formatShortcutInline, useShortcuts } from "../../store/shortcutsStore";
 import { formatDateTime, formatSize } from "../../utils/format";
 import { usePagedSequence } from "../history/usePagedSequence";
+import { useMarkdownHeadingPreview } from "./headingPreview";
 import type { WorkspaceMutations } from "./mutations";
+import { isMarkdownResource } from "./outlineModel";
 import { useWorkspacePage, type WorkspacePanel } from "./store";
 import { WorkspaceOutlinePanel } from "./WorkspaceOutlinePanel";
 import {
@@ -59,6 +62,13 @@ import {
   fileKindIcon,
   type WorkspaceTreeNode,
 } from "./tree";
+
+interface HoveredFilePreviewAnchor {
+  ref: string;
+  record: WorkspaceResourceRecord;
+  centerY: number;
+  rowRight: number;
+}
 
 const DRAG_THRESHOLD_PX = 5;
 
@@ -153,10 +163,30 @@ export function Sidebar({
   const panel = useWorkspacePage((s) => s.panel);
   const setPanel = useWorkspacePage((s) => s.setPanel);
   const drafts = useWorkspacePage((s) => s.drafts);
+  const sidebarCollapsed = useAppStore((s) => s.sidebarCollapsed.workspace);
   const shortcuts = useShortcuts();
+  const asideRef = useRef<HTMLElement | null>(null);
   const [drag, setDrag] = useState<ActivePointerDrag | null>(null);
+  const [hoveredFile, setHoveredFile] =
+    useState<HoveredFilePreviewAnchor | null>(null);
   const dragRef = useRef<ActivePointerDrag | null>(null);
   const suppressNextClickRef = useRef(false);
+
+  useEffect(() => {
+    if (panel !== "files" || sidebarCollapsed || drag !== null) {
+      setHoveredFile(null);
+    }
+  }, [panel, sidebarCollapsed, drag !== null]);
+
+  // Reset hover anchor when switching active/archived day.
+  useEffect(() => {
+    setHoveredFile(null);
+  }, [apiDay]);
+
+  const hoveredH1 = useMarkdownHeadingPreview(
+    apiDay,
+    panel === "files" && !sidebarCollapsed && drag === null ? hoveredFile : null,
+  );
 
   const dirtyLinks = useMemo(() => {
     const prefix = `${apiDay ?? ""}|`;
@@ -278,6 +308,7 @@ export function Sidebar({
     node: WorkspaceTreeNode,
     event: ReactPointerEvent<HTMLElement>,
   ) => {
+    setHoveredFile(null);
     if (!isActive || mutations.busy || event.button !== 0) return;
     // Only explicit manifest resources (or real directories) can be moved;
     // implicit parent prefixes without a directory record still move via move API
@@ -297,11 +328,22 @@ export function Sidebar({
     setDrag(initial);
   };
 
+  const handleHoverFile = (anchor: HoveredFilePreviewAnchor) => {
+    if (dragRef.current !== null || sidebarCollapsed) return;
+    setHoveredFile(anchor);
+  };
+
+  const handleLeaveFile = (ref: string) => {
+    setHoveredFile((prev) => (prev?.ref === ref ? null : prev));
+  };
+
   const activeDropDir =
     externalDropDir ?? (drag?.started ? drag.hoverDir : null);
 
   const portalRoot =
-    typeof document !== "undefined" ? document.getElementById("root") : null;
+    typeof document !== "undefined"
+      ? (document.getElementById("root") ?? document.body)
+      : null;
 
   const dragGhost =
     drag?.started === true ? (
@@ -331,12 +373,60 @@ export function Sidebar({
       </div>
     ) : null;
 
+  const h1PreviewTag = (() => {
+    if (
+      hoveredFile === null ||
+      hoveredH1 === null ||
+      drag !== null ||
+      sidebarCollapsed ||
+      panel !== "files"
+    ) {
+      return null;
+    }
+    const sidebarRight = asideRef.current?.getBoundingClientRect().right;
+    const rawLeft = Math.round(
+      (sidebarRight !== undefined && sidebarRight > 0
+        ? sidebarRight
+        : hoveredFile.rowRight) + 8,
+    );
+    const viewportW = typeof window !== "undefined" ? window.innerWidth : 0;
+    const viewportH = typeof window !== "undefined" ? window.innerHeight : 0;
+    const left =
+      viewportW > 360
+        ? Math.min(Math.max(8, rawLeft), viewportW - 328)
+        : Math.max(8, rawLeft);
+    const rawTop = Math.round(hoveredFile.centerY);
+    const top =
+      viewportH > 48 ? Math.min(Math.max(18, rawTop), viewportH - 18) : rawTop;
+
+    return (
+      <div
+        data-testid="ws-file-h1-preview"
+        data-ws-preview-ref={hoveredFile.ref}
+        style={{
+          position: "fixed",
+          left,
+          top,
+        }}
+        className="glass-elev aurora-sheath-calm animate-fade-in shadow-pop pointer-events-none z-(--z-overlay) flex max-w-80 -translate-y-1/2 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[12px] text-fg"
+      >
+        <span className="shrink-0 rounded bg-accent/14 px-1 py-px font-mono text-[9.5px] font-semibold tracking-tight text-accent">
+          H1
+        </span>
+        <span className="min-w-0 truncate font-medium leading-snug text-fg">
+          {hoveredH1}
+        </span>
+      </div>
+    );
+  })();
+
   const searchTooltip = shortcuts.workspace_search
     ? `${t("workspace.search")} (${formatShortcutInline(shortcuts.workspace_search)})`
     : t("workspace.search");
 
   return (
     <aside
+      ref={asideRef}
       data-ws-drop-dir=""
       className={`chrome-sidebar flex h-full w-68 shrink-0 flex-col border-r border-line bg-bg-sidebar transition-shadow ${
         activeDropDir === "" ? "ring-2 ring-inset ring-accent/55" : ""
@@ -423,6 +513,8 @@ export function Sidebar({
 
           <div
             data-ws-drop-dir=""
+            onScroll={() => setHoveredFile(null)}
+            onMouseLeave={() => setHoveredFile(null)}
             className="min-h-0 flex-1 overflow-y-auto px-1.5 py-1.5 select-none"
           >
             {manifestLoading ? (
@@ -444,6 +536,8 @@ export function Sidebar({
                 highlightedDir={activeDropDir}
                 suppressClickRef={suppressNextClickRef}
                 onPointerDownNode={beginNodeDrag}
+                onHoverFile={handleHoverFile}
+                onLeaveFile={handleLeaveFile}
               />
             )}
           </div>
@@ -469,6 +563,12 @@ export function Sidebar({
         />
       )}
 
+      {h1PreviewTag !== null
+        ? portalRoot !== null
+          ? createPortal(h1PreviewTag, portalRoot)
+          : h1PreviewTag
+        : null}
+
       {dragGhost !== null
         ? portalRoot !== null
           ? createPortal(dragGhost, portalRoot)
@@ -490,6 +590,8 @@ function TreeLevel({
   highlightedDir,
   suppressClickRef,
   onPointerDownNode,
+  onHoverFile,
+  onLeaveFile,
 }: {
   nodes: WorkspaceTreeNode[];
   depth: number;
@@ -501,6 +603,8 @@ function TreeLevel({
     node: WorkspaceTreeNode,
     event: ReactPointerEvent<HTMLElement>,
   ) => void;
+  onHoverFile: (anchor: HoveredFilePreviewAnchor) => void;
+  onLeaveFile: (ref: string) => void;
 }): ReactElement {
   return (
     <div>
@@ -514,6 +618,8 @@ function TreeLevel({
           highlightedDir={highlightedDir}
           suppressClickRef={suppressClickRef}
           onPointerDownNode={onPointerDownNode}
+          onHoverFile={onHoverFile}
+          onLeaveFile={onLeaveFile}
         />
       ))}
     </div>
@@ -528,6 +634,8 @@ function TreeNodeRow({
   highlightedDir,
   suppressClickRef,
   onPointerDownNode,
+  onHoverFile,
+  onLeaveFile,
 }: {
   node: WorkspaceTreeNode;
   depth: number;
@@ -539,6 +647,8 @@ function TreeNodeRow({
     node: WorkspaceTreeNode,
     event: ReactPointerEvent<HTMLElement>,
   ) => void;
+  onHoverFile: (anchor: HoveredFilePreviewAnchor) => void;
+  onLeaveFile: (ref: string) => void;
 }): ReactElement {
   useI18n();
   const [collapsed, setCollapsed] = useState(false);
@@ -612,6 +722,8 @@ function TreeNodeRow({
             highlightedDir={highlightedDir}
             suppressClickRef={suppressClickRef}
             onPointerDownNode={onPointerDownNode}
+            onHoverFile={onHoverFile}
+            onLeaveFile={onLeaveFile}
           />
         )}
       </div>
@@ -626,6 +738,8 @@ function TreeNodeRow({
     node.record !== null
       ? fileKindIcon(node.record)
       : { Icon: FileIcon, className: "text-fg-faint" };
+  const canPreviewH1 =
+    node.record !== null && isMarkdownResource(node.record);
 
   return (
     <button
@@ -634,6 +748,33 @@ function TreeNodeRow({
       data-ws-node-kind="file"
       data-ws-drop-dir={parentDir}
       onPointerDown={(event) => onPointerDownNode(node, event)}
+      onMouseEnter={(event) => {
+        if (!canPreviewH1 || node.record === null) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        onHoverFile({
+          ref,
+          record: node.record,
+          centerY: rect.top + rect.height / 2,
+          rowRight: rect.right,
+        });
+      }}
+      onMouseLeave={() => {
+        if (canPreviewH1) onLeaveFile(ref);
+      }}
+      onFocus={(event) => {
+        if (!canPreviewH1 || node.record === null) return;
+        if (!event.currentTarget.matches(":focus-visible")) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        onHoverFile({
+          ref,
+          record: node.record,
+          centerY: rect.top + rect.height / 2,
+          rowRight: rect.right,
+        });
+      }}
+      onBlur={() => {
+        if (canPreviewH1) onLeaveFile(ref);
+      }}
       onClick={() => {
         if (suppressClickRef.current) return;
         select(ref);

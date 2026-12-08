@@ -207,6 +207,32 @@ export function headingSlugByLine(source: string): ReadonlyMap<number, string> {
   return map;
 }
 
+/** True when a Workspace manifest record represents a Markdown document. */
+export function isMarkdownResource(record: {
+  kind: string;
+  media_type: string;
+  suffix: string;
+}): boolean {
+  if (record.kind === "directory") return false;
+  const suffix = record.suffix.toLowerCase();
+  return (
+    record.media_type === "text/markdown" ||
+    suffix === ".md" ||
+    suffix === ".markdown"
+  );
+}
+
+/**
+ * Extract the cleaned title of the first level-1 (`#` or Setext `===`)
+ * Markdown heading, skipping fenced code blocks and `$$` display math blocks.
+ * Returns `null` when the document has no level-1 heading.
+ */
+export function extractFirstLevel1Heading(markdown: string): string | null {
+  if (markdown === "") return null;
+  const first = parseMarkdownHeadings(markdown).find((h) => h.level === 1);
+  return first?.title ?? null;
+}
+
 type CodeFamily = "python" | "ts" | "rust" | "go" | "toml" | "json" | null;
 
 function detectCodeFamily(suffix: string, mediaType: string): CodeFamily {

@@ -66,7 +66,8 @@ describe("CalendarPopover", () => {
 
     const trigger = container.querySelector<HTMLButtonElement>("[data-day-picker-trigger]")!;
     expect(trigger.dataset.archived).toBe("true");
-    expect(trigger.textContent).toContain("09-27");
+    expect(trigger.textContent).toBe("");
+    expect(trigger.title).toContain("2026-09-27");
 
     await act(async () => {
       trigger.click();

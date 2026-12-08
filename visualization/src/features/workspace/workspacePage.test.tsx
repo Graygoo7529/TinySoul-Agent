@@ -1151,7 +1151,8 @@ describe("Workspace code highlighting, structured preview, drop upload, and shor
 
     expect(useWorkspacePage.getState().day).toBe(ARCHIVE);
     expect(dayTrigger?.getAttribute("data-archived")).toBe("true");
-    expect(dayTrigger?.textContent).toContain("09-28");
+    expect(dayTrigger?.textContent).toBe("");
+    expect(dayTrigger?.title).toContain(ARCHIVE);
     expect(container.textContent).toContain("archived.md");
     // Write actions and active-day search are hidden in archived read-only mode.
     expect(
@@ -1305,13 +1306,15 @@ describe("Workspace code highlighting, structured preview, drop upload, and shor
     );
     expect(orbTrigger).not.toBeNull();
 
-    // Click Orb -> Step 2 action icon toolbar unfurls; switch style to quiet capsule & reopen.
+    // Click Orb -> Step 2 action icon toolbar unfurls (showing word count without `%`);
+    // clicking style toggle morphs immediately into resting corner-adsorbed quiet capsule!
     await act(async () => {
       orbTrigger!.click();
     });
-    expect(
-      container.querySelector('[data-testid="ws-dock-toolbar"]'),
-    ).not.toBeNull();
+    const toolbar = container.querySelector('[data-testid="ws-dock-toolbar"]');
+    expect(toolbar).not.toBeNull();
+    expect(toolbar?.textContent).toContain("9");
+    expect(toolbar?.textContent).not.toContain("%");
 
     const styleToggle = container.querySelector<HTMLButtonElement>(
       '[data-testid="ws-dock-toggle-style"]',
@@ -1320,8 +1323,18 @@ describe("Workspace code highlighting, structured preview, drop upload, and shor
       styleToggle!.click();
     });
     expect(useAppStore.getState().workspaceDockStyle).toBe("capsule");
+    expect(
+      container.querySelector('[data-testid="ws-dock-toolbar"]'),
+    ).toBeNull();
+    const restingCapsule = container.querySelector<HTMLButtonElement>(
+      '[data-testid="ws-dock-trigger-capsule"]',
+    );
+    expect(restingCapsule).not.toBeNull();
 
-    // Open Step 3 floating aurora composer and send while idle -> zero toast & auto-collapses!
+    // Click quiet corner capsule -> reopen toolbar -> open Step 3 floating aurora composer!
+    await act(async () => {
+      restingCapsule!.click();
+    });
     const quickChatBtn = container.querySelector<HTMLButtonElement>(
       '[data-testid="ws-dock-quick-chat"]',
     );
@@ -1332,6 +1345,12 @@ describe("Workspace code highlighting, structured preview, drop upload, and shor
       '[data-testid="ws-dock-textarea"]',
     );
     expect(textarea).not.toBeNull();
+    const idleSendBtn = container.querySelector<HTMLButtonElement>(
+      '[data-testid="ws-dock-send"]',
+    );
+    expect(idleSendBtn?.disabled).toBe(true);
+    expect(idleSendBtn?.className).toContain("btn-aurora-send");
+    expect(idleSendBtn?.className).not.toContain("aurora-sheath ");
 
     await act(async () => {
       useWorkspacePage.getState().setQuickDraft("总结这篇笔记的核心要点");
@@ -1340,6 +1359,7 @@ describe("Workspace code highlighting, structured preview, drop upload, and shor
       '[data-testid="ws-dock-send"]',
     );
     expect(sendBtn?.disabled).toBe(false);
+    expect(sendBtn?.className).toContain("aurora-sheath");
 
     await act(async () => {
       sendBtn!.click();
@@ -1409,5 +1429,129 @@ describe("Workspace code highlighting, structured preview, drop upload, and shor
     );
     expect(useAppStore.getState().activeTab).toBe("chat");
     expect(useComposerDraft.getState().focusSeq).toBeGreaterThan(0);
+  });
+
+  it("shows a floating first # H1 tag when hovering a Markdown file row, caches by mtime_ns, reflects live drafts, and omits when no H1 exists", async () => {
+    endpoint.get("/v2/workspace/manifest", () =>
+      jsonResponse(
+        manifest(ACTIVE, [
+          textRecord("guide.md", { mtime_ns: 2001 }),
+          textRecord("subheadings-only.md", { mtime_ns: 2002 }),
+          textRecord("script.py", {
+            media_type: "text/x-python",
+            suffix: ".py",
+            mtime_ns: 2003,
+          }),
+        ]),
+      ),
+    );
+    endpoint.get("/v2/workspace/resource", (request) => {
+      const ref = queryOf(request, "ref");
+      if (ref === "workspace:guide.md") {
+        return jsonResponse(
+          textPage(
+            "workspace:guide.md",
+            ACTIVE,
+            "# TinySoul 工作区架构\n\n## 详细设计\n正文",
+          ),
+        );
+      }
+      return jsonResponse(
+        textPage(
+          "workspace:subheadings-only.md",
+          ACTIVE,
+          "## 只有二级标题\n没有一级标题",
+        ),
+      );
+    });
+
+    await renderPage();
+    await flush();
+
+    const guideBtn = fileRow("guide.md");
+    const subOnlyBtn = fileRow("subheadings-only.md");
+    const pyBtn = fileRow("script.py");
+
+    // Hovering a non-Markdown `.py` file makes zero peek requests and renders no H1 tag.
+    await act(async () => {
+      pyBtn.dispatchEvent(
+        new MouseEvent("mouseover", { bubbles: true, relatedTarget: document.body }),
+      );
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 110));
+    });
+    expect(endpoint.calls("/v2/workspace/resource")).toHaveLength(0);
+    expect(document.body.querySelector('[data-testid="ws-file-h1-preview"]')).toBeNull();
+
+    // Hovering `guide.md` fetches bounded header (`max_chars=2048`) and displays its first `# H1`.
+    await act(async () => {
+      pyBtn.dispatchEvent(
+        new MouseEvent("mouseout", { bubbles: true, relatedTarget: guideBtn }),
+      );
+      guideBtn.dispatchEvent(
+        new MouseEvent("mouseover", { bubbles: true, relatedTarget: pyBtn }),
+      );
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 110));
+    });
+    await flush();
+
+    const resourceCalls = endpoint.calls("/v2/workspace/resource");
+    expect(resourceCalls).toHaveLength(1);
+    expect(queryOf(resourceCalls[0]!, "ref")).toBe("workspace:guide.md");
+    expect(queryOf(resourceCalls[0]!, "max_chars")).toBe("2048");
+
+    const preview = document.body.querySelector<HTMLElement>(
+      '[data-testid="ws-file-h1-preview"]',
+    );
+    expect(preview).not.toBeNull();
+    expect(preview?.textContent).toContain("H1");
+    expect(preview?.textContent).toContain("TinySoul 工作区架构");
+
+    // Leaving dismisses the tag; re-hovering serves from `mtime_ns` cache with 0 extra HTTP calls!
+    await act(async () => {
+      guideBtn.dispatchEvent(
+        new MouseEvent("mouseout", { bubbles: true, relatedTarget: document.body }),
+      );
+    });
+    expect(document.body.querySelector('[data-testid="ws-file-h1-preview"]')).toBeNull();
+
+    await act(async () => {
+      guideBtn.dispatchEvent(
+        new MouseEvent("mouseover", { bubbles: true, relatedTarget: document.body }),
+      );
+    });
+    expect(endpoint.calls("/v2/workspace/resource")).toHaveLength(1);
+    expect(
+      document.body.querySelector('[data-testid="ws-file-h1-preview"]')?.textContent,
+    ).toContain("TinySoul 工作区架构");
+
+    // Live unsaved draft overrides the cached `# H1` immediately!
+    await act(async () => {
+      useWorkspacePage
+        .getState()
+        .setDraft("|workspace:guide.md", "# 草稿中的新主标题\n\n内容");
+    });
+    expect(
+      document.body.querySelector('[data-testid="ws-file-h1-preview"]')?.textContent,
+    ).toContain("草稿中的新主标题");
+
+    // Hovering a Markdown file without any level-1 heading renders no floating tag (and caches `null`).
+    await act(async () => {
+      guideBtn.dispatchEvent(
+        new MouseEvent("mouseout", { bubbles: true, relatedTarget: subOnlyBtn }),
+      );
+      subOnlyBtn.dispatchEvent(
+        new MouseEvent("mouseover", { bubbles: true, relatedTarget: guideBtn }),
+      );
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 110));
+    });
+    await flush();
+    expect(endpoint.calls("/v2/workspace/resource")).toHaveLength(2);
+    expect(document.body.querySelector('[data-testid="ws-file-h1-preview"]')).toBeNull();
   });
 });

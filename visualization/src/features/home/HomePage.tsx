@@ -180,7 +180,7 @@ export function HomePage(): ReactElement {
 
         <div className="studio-stage relative min-w-0 flex-1 overflow-hidden">
           <StageBackdropFx />
-          <div className="relative z-[1] h-full">
+          <div className="animate-studio-enter relative z-[1] h-full">
             {ref === null && diffLink === null && (
               <div className="flex h-full items-center justify-center p-6">
                 <EmptyState

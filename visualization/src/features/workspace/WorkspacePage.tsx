@@ -361,7 +361,7 @@ export function WorkspacePage(): ReactElement {
 
         <div className="studio-stage relative flex min-w-0 flex-1 flex-col overflow-hidden">
           <StageBackdropFx />
-          <div className="relative z-[1] flex min-h-0 min-w-0 flex-1 flex-col">
+          <div className="animate-studio-enter relative z-[1] flex min-h-0 min-w-0 flex-1 flex-col">
             {manifestStatus === "error" && manifest === null ? (
               <div className="flex flex-1 items-center justify-center p-6">
                 <EmptyState

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  extractFirstLevel1Heading,
   extractWorkspaceOutline,
   headingSlugByLine,
+  isMarkdownResource,
   measureDocumentStats,
 } from "./outlineModel";
 
@@ -79,6 +81,41 @@ describe("outlineModel: Markdown headings & backend slug parity", () => {
     expect(lineMap.get(13)).toBe("workspaceinspect-原则");
     expect(lineMap.get(15)).toBe("design-goals-1");
     expect(lineMap.get(5)).toBeUndefined();
+    expect(extractFirstLevel1Heading(markdown)).toBeNull();
+  });
+
+  it("extracts the first level-1 ATX or Setext heading and classifies Markdown resources", () => {
+    expect(
+      extractFirstLevel1Heading(
+        "```bash\n# shell comment\n```\n## Subtitle first\n# `TinySoul` **工作台**\n# Second H1",
+      ),
+    ).toBe("TinySoul 工作台");
+
+    expect(
+      extractFirstLevel1Heading("Setext Primary Title\n====================\n\nBody"),
+    ).toBe("Setext Primary Title");
+
+    expect(
+      isMarkdownResource({
+        kind: "text",
+        media_type: "text/markdown",
+        suffix: ".md",
+      }),
+    ).toBe(true);
+    expect(
+      isMarkdownResource({
+        kind: "directory",
+        media_type: "inode/directory",
+        suffix: ".md",
+      }),
+    ).toBe(false);
+    expect(
+      isMarkdownResource({
+        kind: "text",
+        media_type: "text/x-python",
+        suffix: ".py",
+      }),
+    ).toBe(false);
   });
 });
 

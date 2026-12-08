@@ -299,13 +299,6 @@ export function CalendarPopover({
         ? archivedLabel(effectiveSelectedIso)
         : effectiveSelectedIso ?? ariaLabel;
 
-  const shortArchivedDate =
-    nullForActive && !isActiveSelection && selectedDay !== null
-      ? selectedDay.length >= 10
-        ? selectedDay.slice(5)
-        : selectedDay
-      : null;
-
   const portalRoot =
     typeof document !== "undefined"
       ? (document.getElementById("root") ?? document.body)
@@ -507,11 +500,10 @@ export function CalendarPopover({
                     ? "aurora-sheath-calm bg-bg-elev text-accent dark:bg-white/[0.06]"
                     : "border-transparent text-fg-muted hover:bg-hover hover:text-fg"
                 }`
-              : "inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-warning/35 bg-warning-soft/75 px-1.5 font-mono text-[11px] font-medium text-warning transition-colors hover:bg-warning-soft focus-ring"
+              : "inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-md border border-warning/40 bg-warning-soft/75 text-warning transition-colors hover:bg-warning-soft focus-ring"
           }
         >
-          <CalendarDays size={isActiveSelection ? 14 : 12.5} strokeWidth={1.65} />
-          {shortArchivedDate !== null && <span>{shortArchivedDate}</span>}
+          <CalendarDays size={14} strokeWidth={1.65} />
         </button>
       )}
       {popover !== null

@@ -8,6 +8,8 @@ describe("appStore", () => {
       activeTab: "chat",
       toasts: [],
       sidebarCollapsed: { workspace: false, home: false, memory: false },
+      sidebarRevealOnEnter: false,
+      studioTransitionSeq: 0,
       workspaceDockStyle: "orb",
     });
   });
@@ -35,14 +37,19 @@ describe("appStore", () => {
     useAppStore.getState().activateOrToggleTab("workspace");
     expect(useAppStore.getState().sidebarCollapsed.workspace).toBe(true);
 
-    // Switching to memory opens memory expanded, and switching back to workspace re-opens workspace expanded!
+    // Switching from collapsed workspace to memory triggers reveal-on-enter animation!
     useAppStore.getState().activateOrToggleTab("memory");
     expect(useAppStore.getState().activeTab).toBe("memory");
     expect(useAppStore.getState().sidebarCollapsed.memory).toBe(false);
+    expect(useAppStore.getState().sidebarRevealOnEnter).toBe(true);
 
+    // Switching from expanded memory to workspace keeps stationary sidebar bezel (sidebarRevealOnEnter = false) while bumping studioTransitionSeq!
+    const prevSeq = useAppStore.getState().studioTransitionSeq;
     useAppStore.getState().activateOrToggleTab("workspace");
     expect(useAppStore.getState().activeTab).toBe("workspace");
     expect(useAppStore.getState().sidebarCollapsed.workspace).toBe(false);
+    expect(useAppStore.getState().sidebarRevealOnEnter).toBe(false);
+    expect(useAppStore.getState().studioTransitionSeq).toBe(prevSeq + 1);
   });
 
   it("caps toasts at five and dismisses by id", () => {

@@ -51,9 +51,9 @@ export const resourcesMessages = {
   "resources.noBacklinkSearch": "This resource does not support backlink search.",
   "resources.findBacklinks": "Find documents that reference this document",
   "resources.noBacklinks": "No documents reference this document yet.",
-  "resources.reflectionQueued": "Other work is running or queued. This reflection will run after it.",
+  "resources.reflectionQueued": "Active work is running or queued; this reflection will run next.",
   "resources.loadingReflection": "Reading content for reflection…",
-  "resources.noHomeChanges": "No Home changes to review. Reflection will skip model execution and clean up unchanged runtime copies.",
+  "resources.noHomeChanges": "No pending Home changes; reflection only cleans unchanged runtime copies.",
   "resources.targetDay": "Target day",
   "resources.noSuggestedDay": "No suggested source day was found in the scanned dates.",
   "resources.noDailyHint": "No persistent daily document yet; this is a hint for choosing a day.",
@@ -109,6 +109,6 @@ export const resourcesMessages = {
   "resources.calendar.pickOtherDay": "More dates",
   "resources.homeReflectionTitle": "Home Reflection",
   "resources.memoryReflectionTitle": "Memory Reflection",
-  "resources.pendingChangesBadge": "{count} pending",
-  "resources.pendingDaysBadge": "{count} pending"
+  "resources.pendingChangesBadge": "{count}",
+  "resources.pendingDaysBadge": "{count}d"
 } as const;

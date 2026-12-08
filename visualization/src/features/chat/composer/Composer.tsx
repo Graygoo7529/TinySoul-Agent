@@ -131,13 +131,15 @@ export function Composer() {
               {intent.kind === "append" && !text.trim() && !readOnly ? (
                 <button onClick={() => void stop()} disabled={stopping}
                   title={stopping ? t("chat.composer.stopping") : t("chat.composer.stop")}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-danger text-white shadow-sm transition-colors hover:bg-danger/90 disabled:opacity-60">
-                  <Square size={13} />
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-danger/45 bg-danger-soft text-danger transition-colors hover:border-danger/70 hover:bg-danger/20 disabled:opacity-55">
+                  <Square size={12.5} fill="currentColor" strokeWidth={1.6} />
                 </button>
               ) : (
                 <button onClick={() => void send()} disabled={!canSend} title={t("chat.composer.send")}
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-accent-grad text-white shadow-brand transition-colors hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40">
-                  <Send size={14} className={sending ? "animate-pulse-dot" : ""} />
+                  className={`btn-aurora-send inline-flex h-8 w-8 items-center justify-center rounded-lg transition-[background,box-shadow,border-color,color] ${
+                    canSend ? "aurora-sheath" : ""
+                  }`}>
+                  <Send size={13.5} strokeWidth={1.85} className={sending ? "animate-pulse-dot" : ""} />
                 </button>
               )}
             </div>
