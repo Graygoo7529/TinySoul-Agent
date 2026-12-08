@@ -10,7 +10,7 @@ from tinysoul.agent.handles import TurnHandle, TurnSnapshot
 from tinysoul.agent.requests import UserTurnRequest
 from tinysoul.infra.config import ConfigEnvironment, ConfigOperation
 from tinysoul.infra.json import JsonObject
-from tinysoul.infra.paging import PageOptions
+from tinysoul.infra.paging import DEFAULT_PAGE_CHARS, PageOptions
 from tinysoul.infra.time import CalendarDay
 from tinysoul.kernel.interaction import QuestionAnswer
 from tinysoul.kernel.jobs import JobSnapshot
@@ -62,7 +62,7 @@ class EndpointServices(Protocol):
     async def job_detail(self, request_id: str, job_id: str) -> JsonObject: ...
 
     async def job_output(
-        self, request_id: str, job_id: str, page: PageOptions = PageOptions()
+        self, request_id: str, job_id: str, *, cursor: JsonObject | None = None, max_chars: int = DEFAULT_PAGE_CHARS
     ) -> JsonObject: ...
 
     async def subagent_status(self) -> JsonObject: ...

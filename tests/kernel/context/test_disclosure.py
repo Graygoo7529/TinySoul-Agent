@@ -215,7 +215,13 @@ async def test_trace_navigation_query_and_stable_refs_across_folding() -> None:
     unfinished = (await context.inspect(root)).to_json()
     token = unfinished.get("next_continuation")
     assert isinstance(token, str)
+    model = context.bookmarks.open("core.context.inspect", {"ref": root})
+    key = (await context.inspect(root, continuation=model)).next_continuation
+    assert key and len(key) <= 16
+    resume = context.bookmarks.open("core.context.inspect", {"continuation": key})
+    expected = (await context.inspect(root, continuation=resume)).to_json()
     context.compress(required_tokens=100000)
+    assert (await context.inspect(root, continuation=resume)).to_json() == expected
     with pytest.raises(ContextInspectRequestError):
         (await context.inspect(root, continuation=token)).to_json()
     assert (await context.inspect(fact_ref)).to_json() == before

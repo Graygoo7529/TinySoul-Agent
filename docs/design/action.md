@@ -23,7 +23,7 @@ Action 的核心职责是把“可选择的域”和“可执行的动作”组�
 
 - `memory` 域通过 `register_memory_actions` 接入 `memory.memorize`、`memory.search`、`memory.inspect`，分别对应活动记忆 patch、候选发现/反链查询和精确文档披露；持久写使用同域内的 `memory.write_daily`、`memory.write`，只向 Memory Reflection 授权——domain 决定规划分组，不赋予服务权限。
 - `core.session.organize` 是 Session-owned Action，只在 User 情景获得写服务，接收有界节点/关系 upsert 和撤回，在 owner 原子提交后发段刷新 Signal，不调用额外 LLM、不修改原始事实；`core.context.inspect` 继续负责统一只读导航。
-- `subagent.agents/connect/delegate/respond/collect/disconnect` 使用共享 JobControl 监督 ACP 外部 Agent，`expand.describe_servers/describe_tools/search/call` 使用单一 MCP 目录 owner；远端协议对象不会成为内核 Action，结果先归一化为有限 ActionResult，长内容通过 Workspace 引用继续读取。
+- `subagent.agents/connect/delegate/respond/collect/disconnect` 使用共享 JobControl 监督 ACP 外部 Agent，`expand.inspect/search/call` 使用单一 MCP 目录 owner；远端协议对象不会成为内核 Action，结果先归一化为有限 ActionResult，长内容通过实际 Workspace 引用继续读取。
 
 ## 分层模型
 

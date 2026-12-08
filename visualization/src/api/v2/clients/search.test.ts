@@ -43,7 +43,7 @@ describe("SearchClient", () => {
 
   it("continuation requests carry only the token", async () => {
     const { transport, requests } = createTestTransport(() =>
-      jsonResponse({ ...searchEvidence, continuation: "search-page-2" }),
+      jsonResponse({ ...searchEvidence, next_continuation: "search-page-2" }),
     );
     const page = await new SearchClient(transport).searchHome({
       continuation: "search-page-1",
@@ -51,7 +51,7 @@ describe("SearchClient", () => {
     expect(bodyJson(requests[0]!)).toEqual({ continuation: "search-page-1" });
     // The cursor is the top-level continuation, never page.continuation.
     expect(searchContinuation(page)).toBe("search-page-2");
-    expect(page.page.continuation).toBeNull();
+    expect(page.page.continuation).toBeUndefined();
   });
 
   it("search.view_expired surfaces as a typed error, not an empty result", async () => {

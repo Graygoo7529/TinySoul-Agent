@@ -27,7 +27,7 @@ use_when = [
 ]
 avoid_when = [
     "Already know the exact server_id and tool_name; use expand.call directly",
-    "Need to browse all tools from a server; use expand.describe_tools instead",
+    "Need to browse the tools of a known server; use expand.inspect instead",
     "Source scope is too broad causing budget issues; narrow to specific servers first"
 ]
 effects = ["read_only"]

@@ -332,7 +332,7 @@ class SearchResponse(ContractResponse):
     items: list[JsonValue]
     coverage: JsonObject
     page: JsonObject
-    continuation: str | None = None
+    next_continuation: str | None = None
 
 
 class JobListResponse(ContractResponse):
@@ -354,7 +354,7 @@ class JobDetailResponse(ContractResponse):
 class JobOutputResponse(ContractResponse):
     job_id: str
     items: list[JsonValue]
-    next_continuation: str
+    next_cursor: dict[str, int]
     truncated: bool
     result_locators: list[JsonValue]
 

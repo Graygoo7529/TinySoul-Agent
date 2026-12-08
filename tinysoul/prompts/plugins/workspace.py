@@ -165,9 +165,27 @@ def invalid_image_reference(*, ref: str) -> str:
 
 # Local model feedback. Used by plugins/workspace/prompts.py:_resolve.
 REFERENCE_UNAVAILABLE = "Workspace prompt reference is unavailable or invalid."
-INSPECT_CONTINUATION_INVALID = (
-    "This continuation no longer matches the resource; inspect its reference again."
+
+
+# workspace/actions/operations: write receipts, not inspection claims.
+def compose_receipt(ref: str, chars: int, size: int) -> str:
+    return f"Composed {ref}: {chars} generated characters, {size} file bytes."
+
+
+COMPOSE_PREVIEW_UNAVAILABLE = (
+    "The write is committed; no preview fits. Inspect the written reference."
 )
+
+
+def compose_metadata_excerpt(excerpt: str) -> str:
+    return "Generated text (later file inspection is metadata-only):\n" + excerpt
+
+
+def compose_memory(receipt: str, complete: bool, coverage: str) -> str:
+    status = "Full generated selection returned." if complete else "Full selection not returned."
+    return " ".join(part for part in (receipt, status, coverage) if part)
+
+
 INSPECT_METADATA_ONLY = "Metadata only; the body has not been read. Choose a compatible resource reading or conversion action from the available capabilities."
 
 

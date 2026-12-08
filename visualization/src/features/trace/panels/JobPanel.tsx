@@ -5,7 +5,7 @@ import { requestIdForTurn } from "../../../store/turnStore";
  *
  * The owner projection (state/kind/pending inputs/result links/details)
  * plus bounded output reads. Job output pages always carry a
- * `next_continuation` — it is a polling position, never an end marker — so
+ * `next_cursor` — it is a polling position, never an end marker — so
  * further output is read only when the user asks ("显示更多输出"), and a
  * running Job can be refreshed explicitly. Stopping a Job is the Agent's
  * business, not this read-only panel's.
@@ -14,7 +14,7 @@ import { requestIdForTurn } from "../../../store/turnStore";
 import { useState, type ReactElement } from "react";
 import { Loader2, RotateCw } from "lucide-react";
 
-import type { JobDetail, JobOutputItem } from "../../../api/v2/types";
+import type { JobDetail, JobOutputItem, JobOutputPage } from "../../../api/v2/types";
 import { Badge, type BadgeTone } from "../../../components/ui/Badge";
 import { Collapsible } from "../../../components/ui/Collapsible";
 import { JsonTree } from "../../../components/ui/JsonTree";
@@ -38,7 +38,7 @@ const STATE_TONES: Record<string, BadgeTone> = {
 interface JobRead {
   detail: JobDetail;
   items: JobOutputItem[];
-  nextContinuation: string;
+  nextCursor: JobOutputPage["next_cursor"];
   truncated: boolean;
 }
 
@@ -56,7 +56,7 @@ export function JobPanel({
   useI18n();
   const nav = makeTraceNavigation(epoch, turnId, day);
   const [extra, setExtra] = useState<JobOutputItem[]>([]);
-  const [continuation, setContinuation] = useState<string | null>(null);
+  const [cursor, setCursor] = useState<JobOutputPage["next_cursor"] | null>(null);
   const [truncated, setTruncated] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreError, setMoreError] = useState<string | null>(null);
@@ -72,7 +72,7 @@ export function JobPanel({
       return {
         detail,
         items: output.items,
-        nextContinuation: output.next_continuation,
+        nextCursor: output.next_cursor,
         truncated: output.truncated,
       } satisfies JobRead;
     },
@@ -83,8 +83,7 @@ export function JobPanel({
   if (status !== null) return status;
   if (read.kind !== "ready") return <></>;
   const { detail } = read.value;
-  const baseContinuation = read.value.nextContinuation;
-  const effectiveContinuation = continuation ?? baseContinuation;
+  const effectiveCursor = cursor ?? read.value.nextCursor;
   const allItems = [...read.value.items, ...extra];
   const running = detail.state === "running" || detail.state === "pending";
 
@@ -93,10 +92,10 @@ export function JobPanel({
     setMoreError(null);
     try {
       const page = await traceClients(epoch).jobs.output(requestIdForTurn(turnId), jobId, {
-        continuation: effectiveContinuation,
+        cursor: effectiveCursor,
       });
       setExtra((current) => [...current, ...page.items]);
-      setContinuation(page.next_continuation);
+      setCursor(page.next_cursor);
       setTruncated(page.truncated);
     } catch (error) {
       setMoreError(error instanceof Error ? error.message : String(error));
@@ -107,7 +106,7 @@ export function JobPanel({
 
   const refresh = () => {
     setExtra([]);
-    setContinuation(null);
+    setCursor(null);
     setTruncated(false);
     setMoreError(null);
     setRefreshTick((tick) => tick + 1);

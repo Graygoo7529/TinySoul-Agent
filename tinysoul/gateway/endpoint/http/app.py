@@ -26,6 +26,7 @@ from tinysoul.infra.time import CalendarDayError
 from tinysoul.kernel.context.errors import ContextInspectRequestError
 from tinysoul.kernel.interaction import QuestionError
 from tinysoul.kernel.jobs.failures import JobError, JobRequestError
+from tinysoul.kernel.jobs.output import JobCursorError
 from tinysoul.kernel.loop.interaction.inbox import InboxCapacityError, InboxError
 from tinysoul.kernel.retrieval.contracts import SearchFailure, SearchFailureKind
 from tinysoul.plugins.capabilities.expand.failures import ExpandRequestError
@@ -233,6 +234,8 @@ def create_endpoint_app(
 
     @app.exception_handler(JobError)
     async def job_error(request: Request, error: JobError) -> JSONResponse:
+        if isinstance(error, JobCursorError):
+            return error_response(422, "job.invalid_cursor", error.feedback)
         return error_response(
             404 if isinstance(error, JobRequestError) else 503,
             "job.unavailable",

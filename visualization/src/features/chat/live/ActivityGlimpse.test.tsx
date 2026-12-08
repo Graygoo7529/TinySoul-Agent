@@ -275,15 +275,15 @@ it("shows ACP briefs and real MCP names and call content", () => {
   expect(host.textContent).not.toContain("running");
 
   act(() => root.render(glimpseBody(result({
-    actionId: "expand.describe_servers",
-    payload: { servers: [{ server_id: "filesystem" }, { server_id: "docs" }] },
+    actionId: "expand.inspect",
+    payload: { ref: "mcp:", items: [{ server_id: "filesystem" }, { server_id: "docs" }] },
   }))));
   expect(host.textContent).toContain("filesystem");
   expect(host.textContent).toContain("docs");
 
   act(() => root.render(glimpseBody(result({
-    actionId: "expand.describe_tools",
-    payload: { tools: [{ tool_name: "read_file" }, { tool_name: "search" }, { tool_name: "get_weather" }] },
+    actionId: "expand.inspect",
+    payload: { ref:"mcp:docs", items: [{ tool_name: "read_file" }, { tool_name: "search" }, { tool_name: "get_weather" }] },
   }))));
   expect(host.textContent).toContain("read_file");
   expect(host.textContent).toContain("search");

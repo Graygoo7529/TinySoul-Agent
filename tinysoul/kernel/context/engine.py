@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tinysoul.kernel.retrieval.bookmarks import ModelRead, ReadBookmarks
+
 from .budget import SegmentBudgetSpec
 from .config import DEFAULT_TRACE_BUDGET, PLAN_BUDGET_CONFIG
 
@@ -296,6 +298,7 @@ class ContextEngine:
         )
         self._inputs_segment = InputsSegment()
         self._turn_id = ""
+        self.bookmarks = ReadBookmarks()
         self._retained: RetainedContextSnapshot | None = None
         for registration in registrations:
             self.register_segment(registration)
@@ -401,6 +404,7 @@ class ContextEngine:
         return to_json_object(value)
 
     async def close_segments(self) -> tuple[CleanupDiagnostic, ...]:
+        self.bookmarks.clear()
         segments = self._segments
         if segments is None:
             return ()
@@ -817,7 +821,7 @@ class ContextEngine:
         ref: str,
         *,
         query: str | None = None,
-        continuation: str | None = None,
+        continuation: str | ModelRead | None = None,
     ) -> InspectPage:
         self._require_turn()
         if self._segments is None:
@@ -1274,6 +1278,7 @@ class ContextEngine:
             },
         )
         self._retained = self._capture_retained_snapshot()
+        self.bookmarks.clear()
         self._turn_id = ""
         return completion
 
@@ -1284,6 +1289,7 @@ class ContextEngine:
             return
         if self._segments is not None:
             self._retained = None
+        self.bookmarks.clear()
         self._turn_id = ""
 
     def _require_turn(self) -> None:

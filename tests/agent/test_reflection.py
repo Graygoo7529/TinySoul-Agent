@@ -24,6 +24,7 @@ from tinysoul.plugins.home import AgentHomeEngineBuilder, AgentHomeSettings
 from tinysoul.plugins.memory import MemoryEngine, MemoryRef
 from tinysoul.plugins.workspace.services import WorkspaceService
 from tinysoul.llm.protocol.requests import TaskCall
+from tinysoul.llm.protocol.messages import ToolResultMessage, TextPart
 from tinysoul.plugins.reflection import (
     ReflectionOutcome,
     ReflectionRequest,
@@ -311,9 +312,12 @@ async def test_reflection_reads_archived_pages_and_searches_the_target_day(tmp_p
                 )
                 token = last.payload["next_continuation"]
                 if isinstance(token, str):
+                    pages = [part.text for m in call.messages.messages if isinstance(m, ToolResultMessage)
+                             and m.tool_name == "core.context.inspect" for part in m.parts if isinstance(part, TextPart)]
+                    assert pages and pages[-1].count(token) == 1 and len(token) <= 16
                     self.results.extend(
                         cycle(
-                            "core.context.inspect", {"ref": ref, "continuation": token}
+                            "core.context.inspect", {"continuation": token}
                         )
                     )
                 else:

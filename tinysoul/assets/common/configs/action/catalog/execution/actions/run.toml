@@ -58,3 +58,6 @@ parallel_policy = "serial"
 
 [execution]
 executor = "execution.run"
+
+[runtime.result]
+trace_mode = "foldable"

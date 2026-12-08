@@ -4,7 +4,7 @@ from datetime import date
 from pathlib import Path
 from tinysoul.kernel.context import ContextEngineBuilder
 from tinysoul.kernel.context.builtin.trace import TraceKind
-from tinysoul.llm.protocol.messages import JsonPart, TextPart
+from tinysoul.llm.protocol.messages import TextPart
 from tinysoul.llm.protocol.tools import ToolCallRecord, ToolKind
 from tinysoul.kernel.loop import Phase1Unit, Phase3Unit
 from tinysoul.plugins.memory import DailyMemoryDocument, MemoryEngine, MemorySettings
@@ -174,7 +174,9 @@ async def test_real_workspace_inspection_actions_preserve_trace_lifecycle(
         assert "alpha needle" in str(entry.visible_overlay.parts)
     assert isinstance(entries[0].message.parts[0], TextPart)
     assert "workspace:a.md" in entries[0].message.parts[0].text
-    assert isinstance(entries[1].message.parts[0], JsonPart)
+    assert isinstance(entries[1].message.parts[0], TextPart)
+    assert "workspace:a.md" in entries[1].message.parts[0].text
+    assert outcome.results[1].trace_projection and outcome.results[1].trace_projection.canonical_payload["shown"] == 1
     assert context.compress(required_tokens=0).folded_overlay_count == 0
     from tinysoul.llm.protocol.messages import MessageStack
 
@@ -186,6 +188,13 @@ async def test_real_workspace_inspection_actions_preserve_trace_lifecycle(
 
     summary = context.end_turn()
     assert all(entry.visible_overlay is None for entry in summary.trace.entries)
+    from tinysoul.plugins.session.completion import project_action_record
+    from tinysoul.plugins.session.views.background import background_action
+
+    record = project_action_record(summary.trace.actions[-1])
+    assert record.result["searched"] and record.references == ("workspace:a.md",)
+    l0 = background_action({"role":"agent.action", "action":record.action, "result":record.result})
+    assert "workspace:a.md" in str(l0["result_excerpt"]) and "result_handle" not in str(l0)
 
 
 async def test_phase1_applies_working_reconciliation_before_returning() -> None:

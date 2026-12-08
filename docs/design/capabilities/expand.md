@@ -1,21 +1,20 @@
 # MCP 工具发现与调用
 
-ExpandEngine 是 MCP 服务绑定、运行期目录、原始工具定义和结果归一的唯一 owner。四个本地 Action 接入现有 Action/LLM Task；远端工具不成为新的 Action Catalog、Context 段或 Job。连接可以跨 Turn 复用，一次调用始终在当前 Action 内收敛。
+ExpandEngine 是 MCP 服务绑定、运行期目录、原始工具定义和结果归一的唯一 owner。三个本地 Action 接入现有内核；远端工具不成为新的 Action Catalog、Context 段或 Job。连接可以跨 Turn 复用，一次调用始终在当前 Action 内收敛。
 
-## 四动作与同一目录
+## 同一目录的三个入口
 
 | Action | 职责 |
 |---|---|
-| `expand.describe_servers` | 按需取得允许服务及工具摘要，支持服务范围和有界分页 |
-| `expand.describe_tools` | 按结构化工具身份列表或完整服务范围取得原始定义，二选一，支持分页 |
+| `expand.inspect` | 打开 `mcp:` 列已启用服务与已知状态（不主动连网）；打开 `mcp:<server>` 列工具；打开工具 ref 读完整定义。续页只传 continuation |
 | `expand.search` | 以词法 query 或 directory/refs/result 形成候选，组合 filter 与已配置 LLM/decision model select/rerank |
-| `expand.call` | 对指定 server_id、tool_name 和 arguments 校验并调用一次 |
+| `expand.call` | 对精确工具 `ref` 与 `arguments` 校验并调用一次 |
 
-工具身份固定为配置 server_id 与远端原始 tool_name，不把不同服务的同名工具混同。服务目录不常驻挂载。已知身份可直接 describe_tools；search 已返回完整定义时可直接 call，不要求走完四个动作。单个服务不可用时返回其有限状态，其它服务结果继续可用。
+工具身份由配置 server_id 与远端原始 tool_name 组成；路径分量分别转义，不把不同服务的同名工具混同。服务目录不常驻挂载；已知身份可直接调用，摘要不是完整 schema。
 
 owner 完成一次上游目录分页遍历后才发布本地目录。超过容量、中途失败或分页不收敛时不发布半份列表。目录命中有效 TTL 时复用；列表变更通知使其失效，下一次访问刷新。现代订阅与旧通知由 SDK adapter 归一，监听失败停止监听并使目录失效，不自动后台重连。没有 TTL 的目录在后续访问时重新读取。完整遍历不承诺远端跨页事务一致性。
 
-describe_tools 面向模型的分页按完整定义分组，同时限制条目数和总大小，单个 schema 不拆页。page 只是 owner 内的有界临时引用，操作类型不匹配、目录已换或引用过期时要求重新描述。模型无需管理 revision/digest。各 projection 和调用约束始终派生自同一份目录。
+Inspect 同时限制条目数和总大小，单个 schema 不拆页。续页沿本轮书签读取同一目录选择，不刷新服务；目录失效则按原引用重开。`mcp:` 引用不写入 Session 资源反链，实际写出的 Workspace 文件才建立资源边。
 
 ## 有界语义搜索
 
@@ -23,9 +22,9 @@ MCP 页面 GET 只读取 ExpandEngine 已发现目录和连接状态，不 conne
 
 来源由 ExpandEngine 的真实 server/tool directory 提供，先应用服务启用、工具选择和显式属性/排除，再构造包含完整原始定义的内容快照。query 在名称、描述和参数定义上做 literal/regex 匹配；directory 直接形成候选，供自然语言 select/rerank 使用，不经过词法初筛。没有 MCP 向量索引或递归内部搜索。
 
-公共 SearchSession 使用 query、directory、refs、result 来源和 filter/select/rerank 管道；refs 保持显式顺序。ActionTaskFactory 提供局部 Skill 与可选 Context，MCP 默认 context=none。模型输入和页面使用共享真实内容投影并标明覆盖；摘录不足以确定参数时，通过 describe_tools 读取完整定义再 call。不能把 Search 的 schema 摘录当作完整工具定义。LLM 指认依据、decision model Score 与完整结果分页遵循 [公共检索契约](../action-model-retrieval.md)。
+公共 SearchSession 使用 query、directory、refs、result 来源和 filter/select/rerank 管道；refs 保持显式顺序。ActionTaskFactory 提供局部 Skill 与可选 Context，MCP 默认 context=none。模型输入和页面共享真实内容投影并标明覆盖；摘录不足时用工具 ref 精确 Inspect。模型依据与结果分页遵循[公共检索契约](../action-model-retrieval.md)。
 
-候选内容或模型总输入超预算返回 scope_required，由父 Agent 缩小服务范围；显式模型步骤失败不冒充空结果。指定来源中有服务器不可用时返回 source_unavailable，父 Agent 可选择可用服务重试，不把缺失服务的范围说成完整。describe_servers 仍可列出各服务的有限状态。Search 翻页只读冻结结果，目录缓存仍归 MCP owner。
+候选内容或模型总输入超预算返回 scope_required；显式模型步骤失败不冒充空结果。指定来源中有服务器不可用时返回 source_unavailable，父 Agent 可选择可用服务重试，不把缺失服务的范围说成完整。`expand.inspect(ref="mcp:")` 可列各服务的已知状态。Search 翻页只读冻结结果，目录缓存归 MCP owner。
 
 ## Schema、结果与失败
 

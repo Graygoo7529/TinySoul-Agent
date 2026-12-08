@@ -54,3 +54,6 @@ timeout_seconds = 600
 
 [execution]
 executor = "workspace.compose"
+
+[runtime.result]
+trace_mode = "foldable"

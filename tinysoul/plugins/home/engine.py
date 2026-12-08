@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tinysoul.kernel.retrieval.bookmarks import ModelRead
+
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path, PurePosixPath
@@ -523,7 +525,7 @@ class AgentHomeEngine:
         ref: str,
         *,
         view: str = "content",
-        continuation: str | None = None,
+        continuation: str | ModelRead | None = None,
         max_chars: int | None = None,
         actual: bool = False,
     ) -> InspectPage:

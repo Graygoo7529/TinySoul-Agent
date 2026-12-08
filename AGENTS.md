@@ -130,7 +130,8 @@ SDK 服务绑定运行世代，日级服务同时绑定 CalendarDay；切换后�
 - 当前证据快照纯读取，不调用 seal_trace 或 end_turn，不对已结算 Action 子集重新编号。Session 解释引用映射，Kernel 不解释语义图。
 - User/Home Reflection 默认加载受保护的 memory:current/latest；Memory Reflection 加载目标来源的 target/latest，latest 严格早于来源日，缺失时省略。
 - 普通对话不取得持久 Memory、actual Home 或 Reflection 专属写权限。SessionOrganizeService 只注入 User；SDK SessionService 与 Reflection 保持只读，无外部 Session 编辑 HTTP 接口。
-- MCP expand 的 describe_servers/describe_tools/search/call 共用目录。词法 query 在真实工具定义上匹配；自然语言检索是已登记 retrieval policy 约束下的真实工具 directory 与 select/rerank/filter 管道，Phase2 只能选择有限 scope、操作和业务参数，超容量由父 Agent 缩小服务范围；MCP 配置支持 stdio 与 Streamable HTTP。ACP 显式连接后委派，空闲连接可跨 Turn 复用；Job 不跨 Turn，结束先停止 Job 再释放协议 session。
+- 模型打开静态选择用所属 Inspect 的 `ref`，续页向具名读取动作仅传 `continuation`；Search 翻冻结结果也只传书签。增长流用 `job_id + cursor` 读新增输出，空读不是结束。SDK/Endpoint 的无状态资源分页不兑用 Turn 模型书签。
+- MCP expand 的 inspect/search/call 共用同一目录：`mcp:` 列服务，服务 ref 列工具，工具 ref 指向完整定义或显式调用目标。词法 query 在真实工具定义上匹配；自然语言检索沿已登记 directory 与 select/rerank/filter 管道，超容量由父 Agent 缩小服务范围。MCP 支持 stdio 与 Streamable HTTP；ACP 显式连接后委派，空闲连接可跨 Turn 复用；Job 不跨 Turn，结束先停止 Job 再释放协议 session。
 - 原生 watcher 只提供线索，Workspace owner 统一正式写入与外部变化，提交后发布事件；Context 在固定批次刷新。只监听活动 Workspace，来源故障停止并有限反馈，正式操作继续；不构建自动恢复状态机。日切/重载先停止并 join 来源，再切换绑定。
 
 ### 失败与控制流

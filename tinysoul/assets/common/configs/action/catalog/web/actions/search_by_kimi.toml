@@ -62,3 +62,6 @@ parallel_policy = "serial"
 
 [execution]
 executor = "web.search_by_kimi"
+
+[runtime.result]
+trace_mode = "foldable"

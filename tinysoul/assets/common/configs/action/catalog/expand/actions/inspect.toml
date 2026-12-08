@@ -1,0 +1,9 @@
+name = "expand.inspect"
+domain = "expand"
+[tool]
+description = "Open mcp: for configured services, a service reference for tools, or a tool reference for its complete definition. For the next page pass only continuation."
+schema = { type = "object", oneOf = [{type="object", required=["ref"], properties={ref={type="string"}}, additionalProperties=false}, {type="object", required=["continuation"], properties={continuation={type="string"}}, additionalProperties=false}] }
+[semantic]
+effects = ["read_only"]
+[execution]
+executor = "expand.inspect"

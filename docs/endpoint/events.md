@@ -61,3 +61,4 @@ Phase1 的 completed 事件如有局部控制拒绝，会携带 `control_results
 retrieval.step.completed 在 verbose 级提供 search_id、action、step_index、op、input/output 数量（模型步骤另有 evaluated）及 elapsed_seconds。即使同一次 Search 两次执行 rerank，step_index 也分别标识其位置。空集合上的步骤记录零数量，不伪造模型调用。
 
 LLM 的 retrieval.model.invoked 通过 search_id、step_index、op、consumer 与 task_id 连接现有 LLM 事件；它只表示任务已发起，成功失败仍读 LLM 终态。专用模型 model.call 事件带相同 search_id 和 step_index；query 通道的 phase 为 source、step_index 为 null，候选操作的 phase 为 step。沿现有 call_id 追踪专用调用，不复制模型或搜索历史。
+`action.result` 的 payload 是本次实际返回的有界机器结果，不是主模型叙事。`expand.inspect` 用同一 `items` 页表示 MCP 根、服务与工具（`ref` 标明层级）；Search 的后继在 `next_continuation`，增长输出在 `next_cursor`。已完成或活动 `/interactions` 中的 foldable 结果可为精简回忆，不能从旧书签恢复原页。

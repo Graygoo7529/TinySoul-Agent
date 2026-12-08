@@ -20,6 +20,7 @@ from tinysoul.kernel.action import (
 )
 from tinysoul.kernel.action.tasks import ActionTaskFactory
 from tinysoul.kernel.retrieval.contracts import (
+    search_memory,
     ModelStep,
     SearchContext,
     SearchFailure,
@@ -151,9 +152,11 @@ class MemorySearchExecutor(ActionExecutor):
         return _success(
             execution,
             result.to_json(),
+            model_text=result.narrative(execution.call.action_name),
             trace_projection=ActionTraceProjection(
                 origin_refs=tuple(item.ref for item in result.items),
                 canonical_payload=result.recollection(),
+                model_text=search_memory(result.recollection()),
             ),
         )
 
@@ -168,13 +171,18 @@ class MemoryInspectExecutor(ActionExecutor):
         self, execution: ActionExecution, context: ActionExecutionContext
     ) -> ActionResult:
         memory = self._memory.using(context.owner_operations)
-        params = execution.call.params
+        try:
+            read = context.bookmarks.open(
+                execution.call.action_name, execution.call.params
+            )
+        except SearchFailure as exc:
+            return _failed(execution, str(exc), exc.kind.value)
+        params = read.selection.params
         ref, view = params.get("ref"), params.get("view", "content")
-        continuation, max_chars = params.get("continuation"), params.get("max_chars")
+        max_chars = params.get("max_chars")
         if (
             not isinstance(ref, str)
             or not isinstance(view, str)
-            or (continuation is not None and not isinstance(continuation, str))
             or (
                 max_chars is not None and (type(max_chars) is not int or max_chars <= 0)
             )
@@ -186,9 +194,11 @@ class MemoryInspectExecutor(ActionExecutor):
             )
         try:
             result = await memory.inspect(
-                ref, view=view, continuation=continuation, max_chars=max_chars
+                ref, view=view, continuation=read, max_chars=max_chars
             )
-        except (MemoryContractError, SearchFailure, ContinuationError) as exc:
+        except ContinuationError as exc:
+            return _failed(execution, str(exc), exc.reason.value)
+        except (MemoryContractError, SearchFailure) as exc:
             return _failed(execution, str(exc), "invalid_inspect")
         except MemoryError as exc:
             raise self._runtime_bridge.from_memory_error(exc) from exc

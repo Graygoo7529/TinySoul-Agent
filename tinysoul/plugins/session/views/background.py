@@ -11,6 +11,7 @@ from collections import Counter
 
 from tinysoul.infra.json import JsonObject, JsonValue, dumps_json, to_json_object
 from tinysoul.kernel.interaction import QuestionContent
+from tinysoul.kernel.retrieval.contracts import search_memory
 from tinysoul.kernel.retrieval.disclosure import (
     compact_recollection,
     render_recollection,
@@ -156,6 +157,16 @@ def background_action(item: JsonObject) -> JsonObject:
     result = item.get("result")
     if isinstance(result, dict) and _is_inspect(item):
         value["result"] = compact_recollection(result, max_chars=400)
+    elif isinstance(result, dict) and (
+        result.get("searched") is True
+        or (
+            str(item.get("action", "")).endswith(".search")
+            and isinstance(result.get("selected"), list)
+        )
+    ):
+        value["result_excerpt"] = search_memory(result)
+        selected = result.get("selected")
+        value["result"] = {"shown": result.get("shown", len(selected) if isinstance(selected, list) else 0)}
     elif isinstance(result, dict) and item.get("role") != "agent.reason":
         value["result"] = {
             k: v[:240] if isinstance(v, str) else v

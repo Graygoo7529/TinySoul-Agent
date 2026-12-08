@@ -103,13 +103,13 @@ ResourceLocator 只含 单一 ref，附有意义的 day/turn_id/view。相对引
 {"source":{"kind":"query","scope":"all","query":"部署约定"},"steps":[{"op":"rerank","criterion":"优先可执行约定","context":"none"}],"page":{"limit":20,"max_chars":8000}}
 ```
 
-续页请求仅为 `{"continuation":"原 token"}`；result 派生沿现有 source=result。SDK context 只能 none，不从活动 Turn 偷取 Context；implementation/provider/model 由配置透明决定。返回原 SearchPage，真实 evidence/evaluation/coverage 语义见 configuration。冻结续页不重新调用模型；结果绑定缓存的 SDK generation/day 服务，不能混入 Turn 句柄。
+续页请求仅为 `{"continuation":"上一页的 next_continuation"}`；末页为 null。`page` 仅报告窗口计数；`result_handle` 用于 source=result 派生。SDK context 只能 none，不从活动 Turn 偷取 Context。冻结续页不重新调用模型；结果绑定 SDK generation/day 服务，不能混入 Turn 句柄。
 
 错误：422 search.invalid_request/scope_required/operation_failed；409 search.view_expired；503 search.source_unavailable。空 items 是有效结果，模型步骤失败不冒充空集。
 
 ## Job、ACP、MCP
 
-`GET /requests/{request_id}/jobs/{job_id}` 返回 Job owner describe；`GET …/output?continuation=&max_chars=` 返回 channel/text 页、next_continuation、truncated、result_locators。游标封装真实输出位置；轮询不消费父 Agent 通知，不把不同流假装成因果总序。Job 收尾回收后 404 job.unavailable，历史查看实际产物和事件；停止沿原路由，无通用 Job reply。
+`GET /requests/{request_id}/jobs/{job_id}` 返回 Job owner describe。`GET …/output` 首读省略 cursor；后续将响应的 `next_cursor` 对象 JSON 编码为 **`cursor` 查询参数**（例如 URL 编码前 `{"stdout":6,"stderr":7}`，ACP 为 `{"text":96}`），可选 `max_chars`。返回 `items[{channel,text}]`、`next_cursor`、`truncated`、`result_locators`。位置按规范化字符而非字节；空读不消费通知、不代表结束。即使 Job 已终态也可排空其可读输出。通道不符或越界返回 422 `job.invalid_cursor`，无效查询返回 422 `request.invalid`，Job 已回收返回 404 `job.unavailable`。没有旧 `continuation` 别名。
 
 `GET /subagent` 返回 generation_id/day、configured targets 和真实 connections（含空闲跨 Turn 连接）；UI 不创建连接或脱离 Turn 委派。
 

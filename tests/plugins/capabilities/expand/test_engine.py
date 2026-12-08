@@ -121,18 +121,17 @@ async def test_real_sdk_stdio_discovery_validation_and_resource_output(
         )
         assert "workspace:mcp/" in str(output)
         assert workspace.snapshot().resources
-        page = engine.page(
-            tuple(item.summary() for item in directory.tools),
-            servers=directory.servers,
-            kind="tools",
-        )
-        cursor = page["next_page"]
-        assert isinstance(cursor, str)
+        from tinysoul.kernel.retrieval.bookmarks import ReadBookmarks
+
+        book = ReadBookmarks()
+        page = await engine.inspect(book.open("expand.inspect", {"ref": "mcp:local"}))
+        cursor = page.next_continuation
+        assert cursor
         assert not processes[0].stdin.is_closing()
         await engine.release_day()
         assert processes[0].stdin.is_closing()
         with pytest.raises(ExpandRequestError) as stale:
-            engine.page(cursor=cursor, kind="tools")
+            await engine.inspect(book.open("expand.inspect", {"continuation": cursor}))
         assert stale.value.reason is ExpandFailure.INVALID_REQUEST
         rebuilt = await engine.discover()
         assert rebuilt.servers[0]["status"] == "available"

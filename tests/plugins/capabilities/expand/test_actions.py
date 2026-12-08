@@ -1,5 +1,4 @@
 import sys
-from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
@@ -8,19 +7,13 @@ import pytest
 pytestmark = pytest.mark.integration
 
 from tests.support.model_uses import action_tasks
+from tests.support.actions import packaged_catalog
+from tinysoul.kernel.action.execution.executor import ExecutorRegistry
+from tinysoul.kernel.action.execution.runner import ActionBatchRunner
 from tinysoul.infra.json import JsonObject, dumps_json
 from tinysoul.infra.model_services import ModelServices
 from tinysoul.infra.model_services.config import ModelServicesSettings
 from tinysoul.kernel.action.call import ActionCall
-from tinysoul.kernel.action.catalog.catalog import ActionCatalog
-from tinysoul.kernel.action.catalog.specs import (
-    ActionDomainSpec,
-    ActionExecutionSpec,
-    ActionRuntimeSpec,
-    ActionSemanticSpec,
-    ActionSpec,
-    ActionToolSpec,
-)
 from tinysoul.kernel.action.execution.executor import ActionExecutionContext
 from tinysoul.kernel.action.execution.preparation import ActionExecutionBuilder
 from tinysoul.kernel.action.models import (
@@ -83,7 +76,7 @@ class Selector:
 
 
 @pytest.mark.parametrize("inline_limit", [16000, 1400])
-async def test_four_actions_share_exact_definitions_scope_and_bounded_selection(
+async def test_catalog_inspect_search_call_share_definitions_and_bounded_selection(
     tmp_path: Path,
     inline_limit: int,
 ) -> None:
@@ -144,84 +137,66 @@ async def test_four_actions_share_exact_definitions_scope_and_bounded_selection(
         ),
     )
 
+    action_context = ActionExecutionContext()
     async def invoke(operation: ExpandOperation, params: JsonObject):
         name = "expand." + operation.value
-        spec = ActionSpec(
-            name=name,
-            domain="expand",
-            tool=ActionToolSpec(
-                name=name,
-                description=name,
-                schema={
-                    "type": "object",
-                    "properties": {},
-                    "additionalProperties": True,
-                },
-            ),
-            semantic=ActionSemanticSpec(),
-            runtime=ActionRuntimeSpec(),
-            execution=ActionExecutionSpec(executor=name),
-        )
-        execution = (
+        if operation is ExpandOperation.SEARCH and "continuation" not in params:
+            params = {
+                "source": (
+                    {
+                        "kind": "directory",
+                        "scope": "all",
+                    }
+                    if params.get("query") in {"both tools", "sum"}
+                    else {
+                        "kind": "query",
+                        "scope": "all",
+                        "query": params.get("query", ""),
+                    }
+                ),
+                "steps": [
+                    {
+                        "op": "select",
+                        "criterion": "add two integers",
+                    }
+                ],
+            }
+        batch = (
             ActionExecutionBuilder()
             .prepare_batch(
                 (ActionCall("call", name, params, 1),),
-                catalog=ActionCatalog(
-                    domains=(ActionDomainSpec("expand", "MCP"),), actions=(spec,)
-                ),
+                catalog=packaged_catalog(),
                 scope=RunScope().push(RunLevel.PHASE, "phase3"),
                 batch_id="batch",
             )
-            .batch.executions[0]
+            .batch
         )
-        if operation is ExpandOperation.SEARCH and "continuation" not in params:
-            execution = replace(
-                execution,
-                call=replace(
-                    execution.call,
-                    params={
-                        "source": (
-                            {
-                                "kind": "directory",
-                                "scope": "all",
-                            }
-                            if params.get("query") in {"both tools", "sum"}
-                            else {
-                                "kind": "query",
-                                "scope": "all",
-                                "query": params.get("query", ""),
-                            }
-                        ),
-                        "steps": [
-                            {
-                                "op": "select",
-                                "criterion": "add two integers",
-                            }
-                        ],
-                    },
-                ),
-            )
-        return await ExpandAction(engine, operation, runner, queries).execute(
-            execution, ActionExecutionContext()
+        registry = ExecutorRegistry()
+        registry.register(name, ExpandAction(engine, operation, runner, queries))
+        (result,) = await ActionBatchRunner(executors=registry).run(
+            batch, action_context
         )
+        return result
 
     try:
-        listed = await invoke(ExpandOperation.DESCRIBE_SERVERS, {})
+        root = await invoke(ExpandOperation.INSPECT, {"ref": "mcp:"})
+        assert root.status is ActionResultStatus.SUCCESS and root.trace_projection
+        listed = await invoke(ExpandOperation.INSPECT, {"ref": "mcp:local"})
         assert listed.status is ActionResultStatus.SUCCESS and not selector.calls
         assert "inputSchema" not in str(listed.payload)
         assert listed.payload is not None
-        assert isinstance(listed.payload["next_page"], str)
+        assert isinstance(listed.payload["next_continuation"], str)
         second = await invoke(
-            ExpandOperation.DESCRIBE_SERVERS, {"page": listed.payload["next_page"]}
+            ExpandOperation.INSPECT, {"continuation": listed.payload["next_continuation"]}
         )
-        assert second.payload and not second.payload["next_page"]
+        assert second.payload and not second.payload["next_continuation"]
         stale = await invoke(
-            ExpandOperation.DESCRIBE_TOOLS, {"page": listed.payload["next_page"]}
+            ExpandOperation.INSPECT, {"continuation": "unknown"}
         )
         assert stale.status is ActionResultStatus.FAILED
         described = await invoke(
-            ExpandOperation.DESCRIBE_TOOLS,
-            {"tools": [{"server_id": "local", "tool_name": "add"}]},
+            ExpandOperation.INSPECT,
+            {"ref": "mcp:local/add"},
         )
         assert "inputSchema" in str(described.payload)
         bounded = await engine.search_corpus(
@@ -251,7 +226,7 @@ async def test_four_actions_share_exact_definitions_scope_and_bounded_selection(
         )
         result = await invoke(
             ExpandOperation.CALL,
-            {"server_id": "local", "tool_name": "add", "arguments": {"a": 2, "b": 6}},
+            {"ref":"mcp:local/add", "arguments": {"a": 2, "b": 6}},
         )
         assert result.payload and result.payload["structured"] == {"value": 8}
         selector.answer = {
@@ -262,7 +237,7 @@ async def test_four_actions_share_exact_definitions_scope_and_bounded_selection(
         assert len(dumps_json(multiple.payload)) <= page_budget
         items = multiple.payload["items"]
         assert isinstance(items, list)
-        continuation = multiple.payload["continuation"]
+        continuation = multiple.payload["next_continuation"]
         if continuation:
             assert isinstance(continuation, str)
             before = len(selector.calls)
@@ -280,10 +255,9 @@ async def test_four_actions_share_exact_definitions_scope_and_bounded_selection(
         limited = await invoke(ExpandOperation.SEARCH, {"query": "sum"})
         assert limited.payload and limited.payload["scope_required"] is True
         filtered = await invoke(
-            ExpandOperation.DESCRIBE_TOOLS, {"server_ids": ["disabled"]}
+            ExpandOperation.INSPECT, {"ref": "mcp:disabled"}
         )
-        assert filtered.payload and filtered.payload["tools"] == []
-        assert "unavailable" in str(filtered.payload)
+        assert filtered.status is ActionResultStatus.FAILED
     finally:
         await engine.close()
         await services.close()

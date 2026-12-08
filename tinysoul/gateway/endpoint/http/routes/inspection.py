@@ -1,6 +1,9 @@
 """Read-only Turn, Context and committed Session projections."""
 
 from fastapi import FastAPI, Query
+from pydantic import BaseModel, ConfigDict, Field, Json, StrictInt
+from typing import Annotated
+from tinysoul.infra.json import to_json_object
 
 from tinysoul.infra.paging import DEFAULT_PAGE_CHARS, PageOptions
 from tinysoul.infra.time import CalendarDay
@@ -16,6 +19,12 @@ from ..schemas import (
     PageResponse,
     SessionContextOverviewResponse,
 )
+
+
+class JobOutputQuery(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    cursor: Json[dict[str, StrictInt]] | None = None
+    max_chars: int = Field(default=DEFAULT_PAGE_CHARS, ge=1024, le=65536)
 
 
 def register_inspection_routes(app: FastAPI, engine: EndpointEngine) -> None:
@@ -63,11 +72,10 @@ def register_inspection_routes(app: FastAPI, engine: EndpointEngine) -> None:
     async def output(
         request_id: str,
         job_id: str,
-        continuation: str | None = None,
-        max_chars: int = DEFAULT_PAGE_CHARS,
+        options: Annotated[JobOutputQuery, Query()],
     ):
         return await engine.inspection.job_output(
-            request_id, job_id, PageOptions(continuation, max_chars=max_chars)
+            request_id, job_id, cursor=None if options.cursor is None else to_json_object(options.cursor), max_chars=options.max_chars
         )
 
     @app.get("/v2/days")

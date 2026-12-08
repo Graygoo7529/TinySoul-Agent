@@ -88,7 +88,7 @@
     "page": {
       "$ref": "#/$defs/JsonObject"
     },
-    "continuation": {
+    "next_continuation": {
       "anyOf": [
         {
           "type": "string"
@@ -98,7 +98,7 @@
         }
       ],
       "default": null,
-      "title": "Continuation"
+      "title": "Next Continuation"
     }
   },
   "required": [

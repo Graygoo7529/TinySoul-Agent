@@ -161,7 +161,9 @@ async def test_running_job_output_is_readable_before_stdin_release(tmp_path):
         assert backend.write_stdin("x", close=True) == 1
         async with asyncio.timeout(5):
             await engine.wait("2026-10-06/1000", backend.job_id)
-        assert backend.collect(stdout_cursor=first["stdout_cursor"])["stdout"] == "完成"
+        cursor = first["next_cursor"]
+        assert isinstance(cursor, dict) and isinstance(cursor["stdout"], int)
+        assert backend.collect(stdout_cursor=cursor["stdout"])["stdout"] == "完成"
         ref = f"workspace:jobs/{backend.job_id}/logs/stdout.log"
         assert workspace.read_text(ref).text == "进行中完成"
     finally:

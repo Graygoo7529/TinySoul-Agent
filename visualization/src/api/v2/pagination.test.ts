@@ -8,7 +8,7 @@ import {
   CanonicalJsonFragmentDecoder,
   createPageAssembler,
   isFinalPage,
-  jobOutputContinuation,
+  jobOutputCursor,
   nextContinuation,
   searchContinuation,
 } from "./pagination";
@@ -146,19 +146,17 @@ describe("continuation primitives", () => {
 
   it("search cursor is the top-level continuation, not page.continuation", () => {
     const page = searchEvidence as SearchPage;
-    expect(page.page.continuation).toBeNull();
+    expect(page.page.continuation).toBeUndefined();
     expect(searchContinuation(page)).toBeNull();
     expect(
-      searchContinuation({ ...page, continuation: "search-token" }),
+      searchContinuation({ ...page, next_continuation: "search-token" }),
     ).toBe("search-token");
   });
 
   it("job output always carries a polling token, even on empty pages", () => {
     const page = jobOutput as JobOutputPage;
-    expect(jobOutputContinuation(page)).toBe("continuation_2");
-    expect(jobOutputContinuation({ ...page, items: [] })).toBe(
-      "continuation_2",
-    );
+    expect(jobOutputCursor(page)).toEqual({ stdout: 6, stderr: 7 });
+    expect(jobOutputCursor({ ...page, items: [] })).toEqual(page.next_cursor);
     expect(page.truncated).toBe(false);
   });
 });

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tinysoul.kernel.retrieval.bookmarks import ModelRead
+
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from urllib.parse import unquote
@@ -60,7 +62,7 @@ class WorkspaceReader:
         record: WorkspaceResourceRecord,
         *,
         day: str,
-        continuation: str | None,
+        continuation: str | ModelRead | None,
         max_chars: int,
     ) -> InspectPage:
         """Use the record for file access and the public ref for all disclosure."""
@@ -78,7 +80,7 @@ class WorkspaceReader:
         if archived:
             metadata["source_day"] = day
         if record.kind is WorkspaceResourceKind.TEXT:
-            page = self._inspect_text(record, ref, fragment, metadata)
+            page = self._inspect_text(record, ref, metadata)
             operation = "inspect"
         else:
             if marker:
@@ -88,7 +90,7 @@ class WorkspaceReader:
                     if archived
                     else "",
                 )
-            if continuation is not None:
+            if continuation is not None and not isinstance(continuation, ModelRead):
                 if archived:
                     raise ContinuationError(
                         ContinuationFailureReason.INVALID,
@@ -117,14 +119,13 @@ class WorkspaceReader:
             codec=OpaqueContinuationCodec(owner=owner, operation=operation),
             max_chars=max_chars,
             continuation=continuation,
-            binding={"day": day},
+            binding={} if isinstance(continuation, ModelRead) else {"day": day},
         )
 
     def _inspect_text(
         self,
         record: WorkspaceResourceRecord,
         ref: str,
-        fragment: str,
         metadata: JsonObject,
     ) -> DisclosurePage:
         path = self._path_for(record.ref)
@@ -137,8 +138,14 @@ class WorkspaceReader:
             ) from exc
         except OSError as exc:
             raise WorkspaceIOError("Workspace text cannot be read") from exc
+        return self.text_selection(record, ref, text, metadata=metadata)
+
+    @staticmethod
+    def text_selection(
+        record: WorkspaceResourceRecord, ref: str, text: str, *, metadata: JsonObject
+    ) -> DisclosurePage:
         try:
-            first, last = fragment_range(text, unquote(fragment))
+            first, last = fragment_range(text, unquote(ref.partition("#")[2]))
         except SearchFailure as exc:
             if (
                 not ref.startswith("workspace_archive:")

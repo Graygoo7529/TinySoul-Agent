@@ -6,13 +6,10 @@ description = "Call one explicitly named MCP tool. Results may refer to Workspac
 
 [tool.schema]
 type = "object"
-required = ["server_id", "tool_name", "arguments"]
+required = ["ref", "arguments"]
 additionalProperties = false
 
-[tool.schema.properties.server_id]
-type = "string"
-
-[tool.schema.properties.tool_name]
+[tool.schema.properties.ref]
 type = "string"
 
 [tool.schema.properties.arguments]
@@ -22,19 +19,19 @@ additionalProperties = true
 [semantic]
 use_when = [
     "Call a specific MCP tool when server_id and tool_name are already known",
-    "Execute a tool after obtaining its definition via expand.describe_tools or expand.search",
+    "Execute a tool found via expand.inspect or expand.search",
     "Invoke an MCP capability with validated arguments according to its inputSchema",
     "Access external services or data through configured MCP servers"
 ]
 avoid_when = [
-    "Tool identity is unknown; use expand.search or expand.describe_tools first",
+    "Tool identity is unknown; use expand.search or expand.inspect first",
     "Arguments don't match the tool's inputSchema; verify the schema before calling",
-    "Server is unavailable or disabled; check expand.describe_servers first"
+    "Server is unavailable or disabled; inspect mcp: first"
 ]
 effects = ["modifying"]
 examples = [
     "Call 'notes.search' tool on 'notes' server with arguments={'query': 'meeting notes'}",
-    "Invoke 'docs.read' tool after verifying its parameters via expand.describe_tools",
+    "Invoke mcp:docs/read after verifying its parameters via expand.inspect",
     "Execute a filesystem tool discovered through expand.search with validated arguments",
     "Call an MCP tool that writes results to Workspace, then inspect the output reference"
 ]

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tinysoul.kernel.retrieval.bookmarks import ModelRead
+
 import os
 import re
 from collections import Counter
@@ -136,7 +138,7 @@ def _children_page(
     *,
     day: str,
     limit: int,
-    continuation: str | None,
+    continuation: str | ModelRead | None,
 ) -> InspectPage:
     return DisclosurePage(ref, "children", title=ref, content=tuple(units)).render(
         codec=OpaqueContinuationCodec(
@@ -194,7 +196,7 @@ class WorkspaceArchiveView:
     def trash_items(self) -> tuple[WorkspaceTrashItem, ...]:
         return WorkspaceTrashStore(self.root.parent / "trash").list()
 
-    def inspect(self, ref: str, *, continuation: str | None = None) -> InspectPage:
+    def inspect(self, ref: str, *, continuation: str | ModelRead | None = None) -> InspectPage:
         resource, marker, _ = ref.partition("#")
         day, path = parse_archive_resource(resource, has_fragment=bool(marker))
         if str(day) != self.day:
@@ -386,7 +388,7 @@ class WorkspaceEngine:
             return self._reconciler.inspect_record(self.path_for(ref))
 
     def inspect(
-        self, ref: str, *, continuation: str | None = None, max_chars: int | None = None
+        self, ref: str, *, continuation: str | ModelRead | None = None, max_chars: int | None = None
     ) -> InspectPage:
         """Disclose the current resource through a bounded, model-free read."""
         limit = self._settings.max_inspect_chars if max_chars is None else max_chars
@@ -913,7 +915,7 @@ class WorkspaceEngine:
         )
 
     def _directory_page(
-        self, ref: str, directory: Path, day: str, continuation: str | None, limit: int
+        self, ref: str, directory: Path, day: str, continuation: str | ModelRead | None, limit: int
     ) -> InspectPage:
         def visible(path: Path) -> bool:
             return (

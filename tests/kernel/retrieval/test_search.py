@@ -213,7 +213,8 @@ async def test_refs_have_no_relevance_prefilter_and_explicit_failures_never_skip
         )
 
 
-async def test_views_keep_all_members_and_original_content_for_result_source():
+@pytest.mark.parametrize("action", ["home.search", "memory.search", "workspace.search", "core.context.search", "expand.search"])
+async def test_views_keep_all_members_and_original_content_for_result_source(action):
     calls = 0
     items = tuple(
         candidate(str(i), "long source " * 500, tags=["original"]) for i in range(5)
@@ -224,13 +225,17 @@ async def test_views_keep_all_members_and_original_content_for_result_source():
         calls += 1
         return SearchCorpus(items, "", len(items))
 
-    policy = RetrievalPolicy("home.search", tuple(SourceKind), tuple(OperationKind))
+    policy = RetrievalPolicy(action, tuple(SourceKind), tuple(OperationKind))
     queries = SearchSession(
-        action_id="home.search", retrieval_policies=(policy,), source=source
+        action_id=action, retrieval_policies=(policy,), source=source
     )
     page = await queries.search(RetrievalRequest(DirectorySource("all"), page_limit=1))
-    assert len(page.items) == 1 and page.coverage.final_count == 5 and page.continuation
-    result_handle, token = page.result_handle, page.continuation
+    assert (
+        len(page.items) == 1
+        and page.coverage.final_count == 5
+        and page.next_continuation
+    )
+    result_handle, token = page.result_handle, page.next_continuation
     assert result_handle is not None
     page.items[0].candidate.attributes["tags"] = ["mutated"]
     result = await queries.search(
@@ -244,8 +249,12 @@ async def test_views_keep_all_members_and_original_content_for_result_source():
     ) > len(page.items[0].fragments[0].text)
     assert await queries.search(token) == await queries.search(token)
     found = [*page.items]
-    while page.continuation:
-        page = await queries.search(page.continuation)
+    while page.next_continuation:
+        token_text = page.next_continuation
+        assert len(token_text) <= 16 and page.narrative(action).count(token_text) == 1
+        assert page.to_json()["next_continuation"] == token_text
+        assert action in page.narrative(action)
+        page = await queries.search(page.next_continuation)
         found.extend(page.items)
     assert len(found) == 5
     queries.close()

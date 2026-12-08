@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+from tinysoul.kernel.retrieval.bookmarks import ModelRead
+from tinysoul.prompts.kernel import context as prompt_text
+from tinysoul.infra.continuation import ContinuationFailureReason
+
 from collections.abc import Callable, Mapping
 from copy import deepcopy
 from dataclasses import dataclass, replace
@@ -359,8 +363,17 @@ class TraceSegment:
         ref: str,
         *,
         query: str | None = None,
-        continuation: str | None = None,
+        continuation: str | ModelRead | None = None,
     ) -> InspectPage:
+        if isinstance(continuation, ModelRead) and (
+            frozen := continuation.selection.navigation
+        ):
+            return frozen.render(
+                codec=self._trace_continuations,
+                continuation=continuation,
+                max_chars=self._max_trace_inspect_chars,
+                binding={"query": query},
+            )
         entries = self.state.entries_for_ref(ref)
         if query is not None:
             matches = []
@@ -413,12 +426,30 @@ class TraceSegment:
             )
             page = DisclosurePage(ref, "context_trace", children=tuple(children))
         try:
-            return page.render(
+            result = page.render(
                 codec=self._trace_continuations,
                 max_chars=self._max_trace_inspect_chars,
                 continuation=continuation,
                 binding={"query": query},
             )
+            if (
+                isinstance(continuation, ModelRead)
+                and result.next_continuation
+                and page.children
+            ):
+                if (
+                    sum(
+                        len(h.ref) + len(h.title) + len(h.clue) + 64
+                        for h in page.children
+                    )
+                    > 65536
+                ):
+                    raise ContinuationError(
+                        ContinuationFailureReason.BUDGET_TOO_SMALL,
+                        prompt_text.TRACE_SCOPE_TOO_LARGE,
+                    )
+                continuation.selection.navigation = page
+            return result
         except ContinuationError as exc:
             raise inspect_continuation_error(exc, ref=ref) from exc
 

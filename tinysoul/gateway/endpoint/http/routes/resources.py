@@ -130,7 +130,6 @@ def register_resource_routes(app: FastAPI, engine: EndpointEngine) -> None:
     @app.post(
         "/v2/home/search",
         response_model=SearchResponse,
-        response_model_exclude_none=True,
         response_model_exclude_unset=True,
     )
     async def home_search(body: JsonObject = Body()):
@@ -139,7 +138,6 @@ def register_resource_routes(app: FastAPI, engine: EndpointEngine) -> None:
     @app.post(
         "/v2/memory/search",
         response_model=SearchResponse,
-        response_model_exclude_none=True,
         response_model_exclude_unset=True,
     )
     async def memory_search(body: JsonObject = Body()):
@@ -148,7 +146,6 @@ def register_resource_routes(app: FastAPI, engine: EndpointEngine) -> None:
     @app.post(
         "/v2/workspace/search",
         response_model=SearchResponse,
-        response_model_exclude_none=True,
         response_model_exclude_unset=True,
     )
     async def workspace_search(body: JsonObject = Body()):

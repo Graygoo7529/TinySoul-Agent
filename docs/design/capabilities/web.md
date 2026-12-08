@@ -61,3 +61,4 @@ Playwright/browser rendering、跨域 discovery、sitemap loader、持久 Reques
 Web 默认网络继承 Infra；`capabilities.web.kimi` 可独立覆盖搜索与云抓取的网络配置。宿主只把解析后的代理值加入既有 worker 白名单环境，Kimi 凭据仍单独传递。worker 边界读取这些明确变量并装配同步 HTTP 客户端；本地页面、robots、重定向与发现共用 Web 网络配置，本地提取器只消费已下载内容。HTTP 身份默认来自 Infra，Web 显式 User-Agent 可覆盖。worker/client 关闭与局部失败沿原有边界处理。
 
 Service 协调有界 worker、输出投影与 Workspace 提交；operations 内聚 search/discover 的结果规范化，backends 提供网络、发现算法和受控 worker。worker 使用固定模块入口，隔离安装后同样运行，不访问 Agent 私有状态。Workspace bundle 在单文件原子边界提交，后续失败保留已产生的文件事实，没有提交前来源 CAS 或 mirror。
+Kimi Search 的首屏用可读来源和真实片段标示不可信外部证据；Session 保留有界来源摘要，没有摘要而有 passage 时保留片段线索。仅当 `see_more_at` 存在才承诺 Workspace 有溢出全文。

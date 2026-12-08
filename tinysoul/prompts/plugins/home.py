@@ -136,3 +136,16 @@ HOME_DISCOVERY_ACCEPTS_TEXT_QUERY_ONLY = "Home discovery accepts text query only
 NON_TEXT_HOME_RESOURCE_HAS_NO_TEXT_FRAGMENT = (
     "Non-text Home resource has no text fragment"
 )
+def diff_headers(actual_partial: bool, partial: bool, change: bool) -> tuple[str, str]:
+    label = "Candidate" if change else "Skill memory"
+    return (
+        f"Actual{' (excerpt)' if actual_partial else ''}:\n",
+        f"\n{label}{' (excerpt)' if partial else ''}:\n",
+    )
+
+
+def diff_memory(count: int, refs: tuple[str, ...]) -> str:
+    return f"Reviewed {count} pending Home entries: " + ", ".join(refs)
+
+
+DIFF_BASELINE_CHANGED = "The accepted Home has changed since this candidate was prepared."

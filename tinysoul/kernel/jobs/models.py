@@ -187,7 +187,7 @@ class JobBackend(Protocol):
     async def describe(self) -> JsonObject: ...
 
     async def read_output(
-        self, *, continuation: str | None = None, max_chars: int = DEFAULT_PAGE_CHARS
+        self, *, cursor: JsonObject | None = None, max_chars: int = DEFAULT_PAGE_CHARS
     ) -> JsonObject: ...
 
 
@@ -205,7 +205,7 @@ class JobControl(Protocol):
         turn_id: str,
         job_id: str,
         *,
-        continuation: str | None,
+        cursor: JsonObject | None,
         max_chars: int,
         operations: JoinedOperations,
     ) -> JsonObject: ...

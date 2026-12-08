@@ -47,3 +47,25 @@ THE_REQUESTED_PROCESS_COULD_NOT_START = "The requested process could not start."
 PROCESS_EXECUTION_FAILED = (
     "Process execution failed; existing Workspace effects remain available."
 )
+# plugins/execution/actions.py and backend.py: incremental output.
+INVALID_OUTPUT_CURSOR = (
+    "This cursor is beyond the readable output; use the last position from this Job."
+)
+
+
+def output_summary(job: str, state: str, code: str, stdout_bytes: str, stderr_bytes: str, refs: tuple[str, ...]) -> str:
+    exit_status = f"; exit={code}" if code else ""
+    return f"Job {job}: {state}{exit_status}. Logs: {stdout_bytes} stdout bytes, {stderr_bytes} stderr bytes. " + ", ".join(refs)
+
+
+def output_report(
+    summary: str, stdout: str, stderr: str, cursor: str, job: str, more: bool
+) -> str:
+    parts = [summary]
+    if stdout:
+        parts.append(f"stdout:\n{stdout}")
+    if stderr:
+        parts.append(f"stderr:\n{stderr}")
+    if more:
+        parts.append(f'For more: execution.collect(job_id="{job}", cursor={cursor}).')
+    return "\n".join(parts)

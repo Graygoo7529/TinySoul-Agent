@@ -4,7 +4,7 @@ from enum import StrEnum
 
 from tinysoul.prompts.plugins import execution as prompt_text
 from tinysoul.infra.concurrency import JoinedOperations
-from tinysoul.infra.json import JsonObject
+from tinysoul.infra.json import JsonObject, dumps_json
 from tinysoul.kernel.action import (
     ActionEngineBuilder,
     ActionExecution,
@@ -13,7 +13,9 @@ from tinysoul.kernel.action import (
     ActionLocalFailure,
     ActionResult,
     ActionResultStage,
+    ActionTraceProjection,
 )
+from tinysoul.kernel.jobs.output import channel_positions
 from tinysoul.kernel.jobs import JobError, JobRequestError, JobState
 from tinysoul.kernel.jobs.runtime_bridge import RuntimeJobsBridge
 from tinysoul.plugins.home import AgentHomeContractError, AgentHomeError
@@ -119,16 +121,11 @@ class ExecutionActionExecutor:
                     "stdin_closed": close and accepted == len(text.encode("utf-8")),
                 }
             else:
-                stdout, stderr, limit = (
-                    params.get("stdout_cursor", 0),
-                    params.get("stderr_cursor", 0),
-                    params.get("max_chars"),
+                stdout, stderr = channel_positions(
+                    params.get("cursor"), ("stdout", "stderr")
                 )
-                if (
-                    type(stdout) is not int
-                    or type(stderr) is not int
-                    or (limit is not None and type(limit) is not int)
-                ):
+                limit = params.get("max_chars")
+                if limit is not None and type(limit) is not int:
                     raise ExecutionRequestError(
                         "Provide integer output cursors and an integer max_chars value."
                     )
@@ -187,7 +184,7 @@ class ExecutionActionExecutor:
                 await self._engine.wait(turn_id, backend.job_id)
             payload = {
                 **jobs.snapshot(turn_id, backend.job_id).to_json(),
-                **await context.owner_operations.run(backend.collect),
+                **(await context.owner_operations.run(backend.collect) if operation is ExecutionOperation.RUN else await backend.describe()),
             }
 
         # Files already exist in the real Workspace. Reconciliation publishes
@@ -203,6 +200,43 @@ class ExecutionActionExecutor:
                 )
 
         await context.owner_operations.finish(sync)
+        projection = None
+        narrative = None
+        if operation in {ExecutionOperation.RUN, ExecutionOperation.COLLECT}:
+            cursor = payload["next_cursor"]
+            compact = dict(payload)
+            for stream in ("stdout", "stderr"):
+                value = str(payload[stream])
+                compact[stream] = value[:600]
+                if len(value) > 600:
+                    compact[stream + "_excerpted"] = True
+            refs = tuple(
+                dict.fromkeys(
+                    ref
+                    for key in ("result_refs", "workspace_refs")
+                    for values in (payload.get(key),)
+                    if isinstance(values, list)
+                    for ref in values
+                    if isinstance(ref, str) and ref.startswith("workspace:")
+                )
+            )
+            summary = prompt_text.output_summary(
+                str(payload["job_id"]),
+                str(payload.get("state")),
+                str(payload["exit_code"]) if payload.get("exit_code") is not None else "",
+                str(payload["stdout_bytes"]), str(payload["stderr_bytes"]),
+                refs,
+            )
+            narrative = prompt_text.output_report(
+                summary,
+                str(payload["stdout"]),
+                str(payload["stderr"]),
+                dumps_json(cursor),
+                str(payload["job_id"]),
+                str(payload["state"]) not in {s.value for s in JobState if s.terminal}
+                or bool(payload["stdout_truncated"] or payload["stderr_truncated"]),
+            )
+            projection = ActionTraceProjection(refs, compact, summary)
         if (
             operation is ExecutionOperation.RUN
             and payload.get("state") == JobState.FAILED.value
@@ -211,7 +245,7 @@ class ExecutionActionExecutor:
                 execution,
                 prompt_text.PROCESS_EXECUTION_FAILED,
                 "process_failed",
-                payload=payload,
+                payload=compact,
             )
         return ActionResult.success(
             call_id=execution.call.call_id,
@@ -221,6 +255,8 @@ class ExecutionActionExecutor:
             sequence=execution.call.sequence,
             domain=execution.framework.domain,
             payload=payload,
+            trace_projection=projection,
+            model_text=narrative,
         )
 
 

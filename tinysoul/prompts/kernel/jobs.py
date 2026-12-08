@@ -37,3 +37,4 @@ def retained_job_capacity_reached(*, capacity: int) -> str:
 WAIT_FOR_OR_STOP_THE_ACTIVE_JOB_BEFORE_ANSWERING = (
     "Wait for or stop the active Job before answering."
 )
+INVALID_CHANNEL_CURSOR = "Pass the complete next_cursor from this Job."

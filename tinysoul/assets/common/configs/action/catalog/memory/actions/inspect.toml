@@ -3,7 +3,12 @@ domain = "memory"
 
 [tool]
 description = "Read a known persistent Memory document in pages, or enumerate its direct references. Does not search backlinks or call a model."
-schema = { type = "object", properties = { ref = { type = "string", minLength = 1 }, view = { type = "string", enum = ["content", "direct_refs"] }, continuation = { type = "string" }, max_chars = { type = "integer", minimum = 1024 } }, required = ["ref"], additionalProperties = false }
+[tool.schema]
+type = "object"
+oneOf = [
+    { type = "object", properties = { ref = { type = "string", minLength = 1 }, view = { type = "string", enum = ["content", "direct_refs"] }, max_chars = { type = "integer", minimum = 1024 } }, required = ["ref"], additionalProperties = false },
+    { type = "object", required = ["continuation"], properties = { continuation = { type = "string", minLength = 1, maxLength = 16 } }, additionalProperties = false },
+]
 
 [semantic]
 use_when = [

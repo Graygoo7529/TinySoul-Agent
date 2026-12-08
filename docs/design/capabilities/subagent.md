@@ -42,3 +42,4 @@ auto_approve = false
 auto_approve 显式选择 adapter 的自动许可运行模式；默认保留原生权限回调。不广告 TinySoul 未实现的 ACP fs/terminal 回调，不转发 TinySoul 的 MCP 服务或密钥，不在 Turn 中自动安装 CLI、打开浏览器或建立认证工作流。协议 stdio 使用公共 SDK 传输入口和 infra/process 的统一进程所有权；Codex 后台任务扩展留在 adapter 内，不进入 kernel 协议。
 
 真实 Codex 的握手、session close 和新 session 隔离已验证；连续委派、权限、后台任务停止与取消由真实 ACP SDK 的本地协议 fixture 验证。本轮未运行真实模型委派，不据此宣称真实 Codex 的全部执行能力已经端到端验证。
+`subagent.agents` 的目录是静态页，模型只传 continuation 翻页；`subagent.collect` 则用 `cursor={"text":N}` 读 Job 新增文本，返回 next_cursor。收回的摘录与实际保存文件区分，不凭输出推断 Job 状态。

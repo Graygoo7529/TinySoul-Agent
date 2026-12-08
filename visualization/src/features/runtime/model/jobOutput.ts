@@ -1,7 +1,7 @@
 /**
  * Bounded Job output reading (plan §14 Jobs).
  *
- * A JobOutputPage always carries a `next_continuation`: it is a polling
+ * A JobOutputPage always carries a `next_cursor`: it is a polling
  * position, never an end marker. The reader appends pages in read order and
  * keeps the latest token — a running Job that answers an empty page simply
  * means "nothing new yet", so the same token is polled again later. A
@@ -59,12 +59,12 @@ export const INITIAL_JOB_OUTPUT: JobOutputState = {
 
 export class JobOutputReader {
   private state: JobOutputState = { ...INITIAL_JOB_OUTPUT };
-  private continuation: string | undefined;
+  private cursor: JobOutputPage["next_cursor"] | undefined;
   private inFlight = false;
 
   constructor(
     private readonly readPage: (
-      continuation: string | undefined,
+      cursor: JobOutputPage["next_cursor"] | undefined,
     ) => Promise<JobOutputPage>,
     private readonly publish: (state: JobOutputState) => void,
   ) {}
@@ -91,19 +91,19 @@ export class JobOutputReader {
     try {
       let outcome: OutputPollOutcome = "idle";
       for (let page = 0; page < MAX_PAGES_PER_TICK; page += 1) {
-        const previousToken = this.continuation;
-        const response = await this.readPage(this.continuation);
-        this.continuation = response.next_continuation;
+        const previous = this.cursor;
+        const response = await this.readPage(previous);
+        this.cursor = response.next_cursor;
+        const items = response.items.filter((item) => item.text.length !== 0);
         const advanced =
-          response.items.length > 0 ||
-          (previousToken !== undefined &&
-            response.next_continuation !== previousToken);
+          items.length > 0 || (previous !== undefined &&
+            Object.entries(response.next_cursor).some(([name, offset]) => offset !== previous[name]));
         this.update({
-          items: [...this.state.items, ...response.items],
+          items: [...this.state.items, ...items],
           locators: response.result_locators,
           truncated: response.truncated,
         });
-        if (response.items.length > 0) {
+        if (items.length > 0) {
           outcome = "progress";
           if (!response.truncated) break;
           continue; // more is available right now — keep draining this tick

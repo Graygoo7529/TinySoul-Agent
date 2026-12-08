@@ -211,7 +211,7 @@ def test_endpoint_auth_input_and_status(tmp_path: Path) -> None:
         ("/v2/requests/{request_id}/jobs/{job_id}/output", "get"): {
             "job_id",
             "items",
-            "next_continuation",
+            "next_cursor",
             "result_locators",
         },
     }
@@ -1307,7 +1307,7 @@ class _EndpointServices:
         raise AgentSDKError("Test service has no Jobs")
 
     async def job_output(
-        self, request_id: str, job_id: str, page: PageOptions = PageOptions()
+        self, request_id: str, job_id: str, *, cursor: JsonObject | None = None, max_chars: int = 16384
     ) -> JsonObject:
         raise AgentSDKError("Test service has no Jobs")
 

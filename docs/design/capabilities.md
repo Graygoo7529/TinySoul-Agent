@@ -94,7 +94,7 @@ ActionResult 是否包含正文由 action 的交互语义和明确上限决定�
 
 - [Resource conversion](capabilities/resource.md)：Workspace 本地文档转换与嵌入资源提取。
 - [Web search/fetch](capabilities/web.md)：外部搜索、同源页面发现与网页正文提取。
-- [MCP expand](capabilities/expand.md)：四个有界 Action 共用一个目录 owner，长结果进入 Workspace。
+- [MCP expand](capabilities/expand.md)：Inspect、Search 与 Call 共用一个目录 owner，长结果进入 Workspace。
 - [ACP subagent](capabilities/subagent.md)：连接/session 与共享 JobRegistry 分工，权限请求经父 Agent 回应，Turn 收尾释放执行与 session。
 
 ## 失败语义

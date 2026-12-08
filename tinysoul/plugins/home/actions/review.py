@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 from tinysoul.prompts.plugins import home as prompt_text
 from tinysoul.infra.concurrency import JoinedOperations
@@ -15,16 +15,36 @@ from tinysoul.kernel.action import (
     ActionLocalFailure,
     ActionFailureDisposition,
     ActionExecutor,
+    ActionTraceProjection,
 )
+from tinysoul.kernel.retrieval.disclosure import DisclosurePage, DisclosureUnit
+from tinysoul.kernel.retrieval.contracts import SearchFailure
+from tinysoul.infra.continuation import ContinuationError, OpaqueContinuationCodec
 from ..review import HomeReviewChange, HomeReviewResolution
 from tinysoul.plugins.home.services import HomeReviewService
 from tinysoul.plugins.home.errors import AgentHomeContractError, AgentHomeError
 from tinysoul.plugins.home.runtime_bridge import RuntimeAgentHomeBridge
 from tinysoul.plugins.home.background import HOME_CONTEXT_UPDATE
-from tinysoul.infra.json import JsonObject, to_json_object
+from tinysoul.infra.json import JsonObject, dumps_json, to_json_object
 from tinysoul.runtime import Signal
 
 HOME_REVIEW_ACTIONS = ("home.diff", "home.review")
+
+
+@dataclass(frozen=True)
+class ReviewComparison(DisclosureUnit):
+    """Keep source-side text ranges for the diff card, even on a partial page."""
+
+    sides: tuple[tuple[str, int, str, bool], ...] = ()
+
+    def slice_data(self, start: int, end: int) -> JsonObject:
+        return {
+            key: {
+                "text": side[max(0, start - offset) : max(0, end - offset)],
+                "truncated": partial or start > offset or end < offset + len(side),
+            }
+            for key, offset, side, partial in self.sides
+        }
 
 
 class HomeReviewExecutor(ActionExecutor):
@@ -56,6 +76,15 @@ class HomeReviewExecutor(ActionExecutor):
     ) -> ActionResult:
         home = self._home.using(context.owner_operations)
         params = execution.call.params
+        read = None
+        projection = None
+        narrative = None
+        if execution.call.action_name == "home.diff":
+            try:
+                read = context.bookmarks.open("home.diff", params)
+            except SearchFailure as exc:
+                return _failed(execution, str(exc))
+            params = read.selection.params
         raw_paths = params.get("paths", [])
         if not isinstance(raw_paths, list) or any(
             not isinstance(path, str) or not path for path in raw_paths
@@ -64,29 +93,102 @@ class HomeReviewExecutor(ActionExecutor):
         paths = tuple(dict.fromkeys(str(path) for path in raw_paths))
         try:
             snapshot = await home.review_snapshot()
-            if execution.call.action_name == "home.diff":
+            if read is not None:
                 selected = tuple(
                     review
                     for review in snapshot.reviews
                     if not paths or review.ref in paths
                 )
-                payload: JsonObject = {
-                    "items": [
-                        (
-                            review.to_review_json()
-                            if paths
-                            else {
-                                "ref": review.ref,
-                                "kind": (
-                                    "change"
-                                    if isinstance(review, HomeReviewChange)
-                                    else "skill_review"
-                                ),
-                            }
+                units = []
+                for review in selected:
+                    change = isinstance(review, HomeReviewChange)
+                    label = (
+                        review.state.value
+                        if isinstance(review, HomeReviewChange)
+                        else "skill_review"
+                    )
+                    body = label
+                    data: JsonObject = {"kind": "change" if change else "skill_review"}
+                    if paths:
+                        candidate, partial = (
+                            (review.runtime_text, review.runtime_truncated)
+                            if isinstance(review, HomeReviewChange)
+                            else (
+                                review.skill_memory.text,
+                                review.skill_memory.truncated,
+                            )
                         )
-                        for review in selected
-                    ],
+                        before_header, after_header = prompt_text.diff_headers(
+                            review.actual_truncated, partial, change
+                        )
+                        before = before_header + review.actual_text
+                        body = before + after_header + candidate
+                        data["actual"] = {
+                            "text": review.actual_text,
+                            "truncated": review.actual_truncated,
+                        }
+                        if isinstance(review, HomeReviewChange):
+                            data["state"] = review.state.value
+                            data["changed_from_baseline"] = review.actual_changed_from_baseline
+                            if review.actual_changed_from_baseline:
+                                body += "\n" + prompt_text.DIFF_BASELINE_CHANGED
+                        data["runtime" if change else "skill_memory"] = {
+                            "text": candidate,
+                            "truncated": partial,
+                        }
+                        units.append(
+                            ReviewComparison(
+                                review.ref,
+                                label,
+                                body,
+                                data,
+                                sides=(
+                                    (
+                                        "actual",
+                                        len(before_header),
+                                        review.actual_text,
+                                        review.actual_truncated,
+                                    ),
+                                    (
+                                        "runtime" if change else "skill_memory",
+                                        len(before) + len(after_header),
+                                        candidate,
+                                        partial,
+                                    ),
+                                ),
+                            )
+                        )
+                    else:
+                        units.append(DisclosureUnit(review.ref, label, body, data))
+                page = DisclosurePage(
+                    "home:review", "diff", content=tuple(units)
+                ).render(
+                    codec=OpaqueContinuationCodec(owner="home", operation="diff"),
+                    max_chars=8192,
+                    continuation=read,
+                )
+                payload = page.to_json()
+                narrative = page.model_text
+                refs = tuple(dict.fromkeys(i.unit.ref for i in page.items))
+                memory: JsonObject = {
+                    "item_count": len(page.items),
+                    "has_more": page.next_continuation is not None,
+                    "items": [],
                 }
+                rows = memory["items"]
+                assert isinstance(rows, list)
+                for part in page.items:
+                    row: JsonObject = {
+                        "ref": part.unit.ref,
+                        "kind": part.unit.data["kind"],
+                    }
+                    for key, side in part.unit.slice_data(part.start, part.end).items():
+                        assert isinstance(side, dict)
+                        row[key] = {"text": str(side["text"])[:200], "excerpted": True}
+                    if len(dumps_json({"items": [*rows, row]})) > 1600:
+                        break
+                    rows.append(row)
+                projection = ActionTraceProjection(refs, memory, prompt_text.diff_memory(len(page.items), refs[:4]))
             else:
                 bus = context.require_signal_bus()
                 decision = params.get("decision")
@@ -154,6 +256,8 @@ class HomeReviewExecutor(ActionExecutor):
                         payload={"refresh": True},
                     )
                 )
+        except (ContinuationError, SearchFailure) as exc:
+            return _failed(execution, str(exc))
         except AgentHomeContractError:
             return _failed(
                 execution,
@@ -169,6 +273,7 @@ class HomeReviewExecutor(ActionExecutor):
             sequence=execution.call.sequence,
             domain=execution.framework.domain,
             payload=payload,
+            model_text=narrative, trace_projection=projection,
         )
 
 

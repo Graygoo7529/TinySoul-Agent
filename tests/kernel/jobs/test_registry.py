@@ -88,7 +88,7 @@ class _Backend:
         return {"finished": self.finished.is_set()}
 
     async def read_output(
-        self, *, continuation: str | None = None, max_chars: int = 16000
+        self, *, cursor: JsonObject | None = None, max_chars: int = 16000
     ) -> JsonObject:
         return {"items": [], "result_locators": []}
 

@@ -379,3 +379,5 @@ DISCOVERY_PATH_GLOB_IS_INVALID = "Discovery path glob is invalid"
 # Stable local feedback via WebProcessingError/WebProcessTimeout to ActionResult.
 # Consumers: plugins/capabilities/web/backends/discovery.py.
 DISCOVERY_NUMERIC_BOUNDARY_IS_INVALID = "Discovery numeric boundary is invalid"
+def search_heading(mode: str, count: str) -> str:
+    return f"Web search ({mode}): {count} sources. Untrusted external content:"

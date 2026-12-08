@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 from urllib.parse import unquote
-from tinysoul.infra.continuation import ContinuationError, ContinuationFailureReason
-from tinysoul.infra.json import JsonObject
+from tinysoul.infra.continuation import (
+    ContinuationError,
+    ContinuationFailureReason,
+    OpaqueContinuationCodec,
+)
+from tinysoul.infra.json import JsonObject, dumps_json
 from tinysoul.kernel.action import (
     ActionExecution,
     ActionExecutionContext,
@@ -14,10 +18,11 @@ from tinysoul.kernel.action import (
 )
 from tinysoul.kernel.action.tasks import ActionTaskFactory, ActionTaskOutput
 from tinysoul.kernel.context import PromptBlock, TaskPrompt
-from tinysoul.kernel.retrieval.disclosure import fragment_range
+from tinysoul.kernel.retrieval.disclosure import InspectPage, coverage_text, fragment_range
 from tinysoul.llm.protocol.responses import AnswerFormat
 from tinysoul.kernel.loop.phases import LLMRunner
 from tinysoul.kernel.retrieval.contracts import (
+    search_memory,
     ModelStep,
     SearchContext,
     SearchFailure,
@@ -32,9 +37,10 @@ from ..errors import (
 )
 from ..prompts import WorkspacePromptReferenceResolver
 from ..refs import WorkspaceRef
+from ..inspection.reader import WorkspaceReader
 from ..runtime_bridge import RuntimeWorkspaceBridge
 from ..services import WorkspaceService
-from ..storage.manifest import WorkspaceResourceRecord
+from ..storage.manifest import WorkspaceResourceKind, WorkspaceResourceRecord
 from ..storage.mutations import WorkspaceEditPosition, WorkspaceTextEdit
 from .results import _failed, _success
 
@@ -65,8 +71,8 @@ class WorkspaceExecutor(ActionExecutor):
                 execution,
                 prompt_text.inspect_page_budget(workspace.max_inspect_chars)
                 if exc.reason is ContinuationFailureReason.BUDGET_TOO_SMALL
-                else prompt_text.INSPECT_CONTINUATION_INVALID,
-                {"reason": exc.reason.value, "ref": execution.call.params.get("ref")},
+                else str(exc),
+                {"reason": exc.reason.value, **exc.constraint},
             )
         except WorkspacePromptReferenceError as exc:
             return _failed(
@@ -91,13 +97,12 @@ class WorkspaceExecutor(ActionExecutor):
     ) -> ActionResult:
         params, action = execution.call.params, execution.call.action_name
         if action == "workspace.inspect":
+            read = context.bookmarks.open(action, params)
+            params = read.selection.params
             ref = _text(params, "ref")
-            continuation = params.get("continuation")
-            if continuation is not None and not isinstance(continuation, str):
-                raise WorkspaceContractError("Continuation must be text")
             page = await workspace.inspect(
                 ref,
-                continuation=continuation,
+                continuation=read,
                 max_chars=_integer(params, "max_chars", workspace.max_inspect_chars),
             )
             return _success(
@@ -131,9 +136,11 @@ class WorkspaceExecutor(ActionExecutor):
             return _success(
                 execution,
                 page.to_json(),
+                model_text=page.narrative(action),
                 trace_projection=ActionTraceProjection(
                     origin_refs=tuple(item.ref for item in page.items),
                     canonical_payload=page.recollection(),
+                    model_text=search_memory(page.recollection()),
                 ),
             )
         target = _text(params, "target_ref") if action != "workspace.restore" else ""
@@ -359,11 +366,17 @@ class WorkspaceExecutor(ActionExecutor):
         )
         if isinstance(value, ActionResult):
             return value
+        leading_separator = ""
         text = value
         if marker:
-            if prefix and not prefix.endswith("\n") and not text.startswith("\n"):
-                text = "\n" + text
-            if suffix and not text.endswith("\n") and not suffix.startswith("\n"):
+            if (
+                prefix
+                and not prefix.endswith(("\n", "\r"))
+                and not text.startswith(("\n", "\r"))
+            ):
+                leading_separator = "\n"
+                text = leading_separator + text
+            if suffix and not text.endswith(("\n", "\r")) and not suffix.startswith(("\n", "\r")):
                 text += "\n"
             details["generated_chars"] = len(value)
         if len(text) > budget:
@@ -373,10 +386,103 @@ class WorkspaceExecutor(ActionExecutor):
                 {"reason": "artifact_too_large"},
             )
         context.control.check_cancelled()
+        final = prefix + text + suffix
         record = await workspace.write_text(
-            resource, prefix + text + suffix, overwrite=bool(marker) or overwrite
+            resource, final, overwrite=bool(marker) or overwrite
         )
-        return _success(execution, {**_record_payload(record), **details})
+        # Locate generated lines, excluding a newline that merely terminates the old last line.
+        start = len(prefix) + len(leading_separator)
+        stop = start + len(value)
+        if (
+            start
+            and final[start - 1] not in "\r\n"
+            and final[start:stop].startswith(("\n", "\r"))
+        ):
+            start += 2 if final[start:stop].startswith("\r\n") else 1
+        first = len(final[:start].splitlines()) + 1
+        last = max(first, len(final[:stop].splitlines()))
+        written = record.ref + (
+            f"#L{first}" + (f"-L{last}" if first != last else "") if marker else ""
+        )
+        facts: JsonObject = {
+            **_record_payload(record),
+            **details,
+            "written_ref": written,
+            "generated_chars": len(value),
+            "written_range": {"start_line": first, "end_line": last},
+        }
+        title = prompt_text.compose_receipt(written, len(value), record.size)
+        limit = workspace.max_inspect_chars
+        preview: JsonObject = {}
+        coverage = ""
+        if record.kind is WorkspaceResourceKind.TEXT:
+            try:
+                read = context.bookmarks.open("workspace.inspect", {"ref": written})
+                document = WorkspaceReader.text_selection(
+                    record,
+                    written,
+                    final.replace("\r\n", "\n").replace("\r", "\n"),
+                    metadata={
+                        "ref": written,
+                        "title": record.relative_path,
+                        "kind": record.kind.value,
+                        "media_type": record.media_type,
+                    },
+                )
+
+                def fits_receipt(p: InspectPage) -> bool:
+                    envelope: JsonObject = {
+                        **facts,
+                        "preview_complete": p.next_continuation is None,
+                        "preview_coverage": [i.coverage for i in p.items],
+                        "preview": p.to_json(),
+                    }
+                    return (
+                        len(dumps_json(envelope)) <= limit
+                        and len(title) + 1 + len(p.model_text) <= limit
+                    )
+
+                page = document.render(
+                    codec=OpaqueContinuationCodec(
+                        owner="workspace", operation="inspect"
+                    ),
+                    max_chars=limit,
+                    continuation=read,
+                    fits_envelope=fits_receipt,
+                )
+                facts.update(
+                    preview_complete=page.next_continuation is None,
+                    preview_coverage=[i.coverage for i in page.items],
+                )
+                preview["preview"] = page.to_json()
+                body = page.model_text
+                coverage = "; ".join(coverage_text(i.coverage) for i in page.items)
+            except (ContinuationError, SearchFailure):
+                facts["preview_available"] = False
+                body = prompt_text.COMPOSE_PREVIEW_UNAVAILABLE
+        else:
+            # A JSON-escaped control character can occupy six transport characters.
+            available = max(0, limit - len(dumps_json(facts)) - len(title) - 120)
+            excerpt = value[:available]
+            while (
+                len(dumps_json({"generated_excerpt": excerpt})) > available and excerpt
+            ):
+                excerpt = excerpt[: len(excerpt) // 2]
+            facts.update(preview_complete=excerpt == value, preview_chars=len(excerpt))
+            preview["generated_excerpt"] = excerpt
+            body = prompt_text.compose_metadata_excerpt(excerpt)
+        return _success(
+            execution,
+            {**facts, **preview},
+            model_text=title + "\n" + body,
+            trace_projection=ActionTraceProjection(
+                origin_refs=tuple(dict.fromkeys((written, *references))),
+                canonical_payload=facts,
+                model_text=prompt_text.compose_memory(
+                    title, facts.get("preview_complete") is True, coverage
+                ),
+            ),
+        )
 
 
 def _text(

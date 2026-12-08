@@ -262,8 +262,8 @@ async def test_session_organize_updates_next_cycle_and_survives_restart_until_da
             RetrievalRequest(QuerySource("session", TextQuery("prior question 0")))
         )
         search_items = [*search_page.items]
-        while search_page.continuation:
-            search_page = await service.search(search_page.continuation)
+        while search_page.next_continuation:
+            search_page = await service.search(search_page.next_continuation)
             search_items.extend(search_page.items)
         assert search_items and any(
             "prior question 0" in fragment.text

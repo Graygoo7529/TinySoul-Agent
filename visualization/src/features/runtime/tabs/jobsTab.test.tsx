@@ -39,13 +39,13 @@ function jobSummary(state: string): JobDetail {
 
 function outputPage(
   items: { channel: string; text: string }[],
-  next: string,
+  next: number,
   truncated = false,
 ): JobOutputPage {
   return {
     job_id: JOB,
     items,
-    next_continuation: next,
+    next_cursor: { stdout: next, stderr: 0 },
     truncated,
     result_locators: [],
   };
@@ -111,10 +111,10 @@ describe("JobsTab", () => {
     endpoint.get(`/v2/requests/${TURN}/jobs/${JOB}/output`, (request) => {
       outputCalls += 1;
       const url = new URL(request.url);
-      const continuation = url.searchParams.get("continuation");
+      const continuation = url.searchParams.get("cursor");
       return continuation === null
-        ? jsonResponse(outputPage([{ channel: "stdout", text: "ready\n" }], "c2"))
-        : jsonResponse(outputPage([], "c2"));
+        ? jsonResponse(outputPage([{ channel: "stdout", text: "ready\n" }], 6))
+        : jsonResponse(outputPage([], 6));
     });
 
     await renderTab();
@@ -148,10 +148,10 @@ describe("JobsTab", () => {
     let outputCalls = 0;
     endpoint.get(`/v2/requests/${TURN}/jobs/${JOB}/output`, (request) => {
       outputCalls += 1;
-      const continuation = new URL(request.url).searchParams.get("continuation");
+      const continuation = new URL(request.url).searchParams.get("cursor");
       return continuation === null
-        ? jsonResponse(outputPage([{ channel: "stdout", text: "line\n" }], "c2"))
-        : jsonResponse(outputPage([], "c2"));
+        ? jsonResponse(outputPage([{ channel: "stdout", text: "line\n" }], 5))
+        : jsonResponse(outputPage([], 5));
     });
 
     await renderTab();
@@ -184,7 +184,7 @@ describe("JobsTab", () => {
       jsonResponse(jobSummary("running")),
     );
     endpoint.get(`/v2/requests/${TURN}/jobs/${JOB}/output`, () =>
-      jsonResponse(outputPage([], "c2")),
+      jsonResponse(outputPage([], 6)),
     );
 
     await renderTab();

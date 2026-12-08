@@ -10,9 +10,8 @@
  *   one JSON value it is delivered once and the buffer cleared — without
  *   waiting for `next_continuation` to disappear, because more items may
  *   follow the long one. The final chunk may come on a page with no token.
- * - Search pages: the cursor is the top-level `continuation`;
- *   `page.continuation` is window metadata, not a general cursor.
- * - Job output: `next_continuation` is always present; an empty page while
+ * - Search pages: the bookmark is the top-level `next_continuation`.
+ * - Job output: `next_cursor` is always present; an empty page while
  *   the Job runs is a polling position. Job terminal state does not discard
  *   remaining readable output, and `truncated` never marks data loss.
  */
@@ -38,12 +37,12 @@ export function isFinalPage(page: ContinuationPage): boolean {
 
 /** Search cursor: top-level continuation only. */
 export function searchContinuation(page: SearchPage): string | null {
-  return page.continuation ?? null;
+  return page.next_continuation ?? null;
 }
 
 /** Job output always carries a polling token. */
-export function jobOutputContinuation(page: JobOutputPage): string {
-  return page.next_continuation;
+export function jobOutputCursor(page: JobOutputPage): JobOutputPage["next_cursor"] {
+  return page.next_cursor;
 }
 
 /**

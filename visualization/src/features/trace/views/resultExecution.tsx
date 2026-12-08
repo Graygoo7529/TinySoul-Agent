@@ -138,7 +138,8 @@ export function ExecutionView({ result, params, nav }: ResultViewProps) {
           </Collapsible>
         )}
       </div>
-      {(result.stdout_truncated === true || result.stderr_truncated === true) && (
+      {(result.stdout_truncated === true || result.stderr_truncated === true ||
+        result.stdout_excerpted === true || result.stderr_excerpted === true) && (
         <div className="text-[11px] text-fg-faint">
           {t("trace.fullOutputHint")}</div>
       )}
@@ -274,8 +275,9 @@ export function McpView({ result, params, nav }: ResultViewProps) {
   }
   const content = result.content;
   const isError = result.is_error === true;
-  const items = Array.isArray(result.items) ? result.items : null;
-  const servers = Array.isArray(result.servers) ? result.servers : null;
+  const entries = Array.isArray(result.items) ? result.items : null;
+  const servers = result.ref === "mcp:" ? entries : null;
+  const items = servers === null ? entries : null;
   return (
     <div className="space-y-2">
       {isError && <Badge tone="red">{t("trace.remoteToolError")}</Badge>}

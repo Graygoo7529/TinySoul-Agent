@@ -243,3 +243,4 @@ def trace_directory(ref: str, entries: tuple[tuple[str, str], ...]) -> str:
 
 
 PLAN_LIMIT = "The active plan exceeds its display budget. Shorten milestones or consolidate pending work."
+TRACE_SCOPE_TOO_LARGE = "Narrow the trace selection; its navigation exceeds the snapshot budget."

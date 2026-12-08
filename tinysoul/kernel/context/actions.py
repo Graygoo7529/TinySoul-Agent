@@ -17,6 +17,7 @@ from tinysoul.kernel.action import (
 from tinysoul.kernel.action.tasks import ActionTaskFactory
 from tinysoul.kernel.context.runtime_bridge import RuntimeContextBridge
 from tinysoul.kernel.retrieval.contracts import (
+    search_memory,
     ModelStep,
     SearchContext,
     SearchFailure,
@@ -28,7 +29,6 @@ from tinysoul.prompts.kernel import context as prompt_text
 from .engine import ContextEngine
 from .errors import (
     ContextError,
-    ContextInspectFailureReason,
     ContextInspectRequestError,
 )
 
@@ -96,9 +96,11 @@ class ContextSearchExecutor(ActionExecutor):
         return _success(
             execution,
             page.to_json(),
+            model_text=page.narrative(execution.call.action_name),
             trace_projection=ActionTraceProjection(
                 origin_refs=tuple(item.ref for item in page.items),
                 canonical_payload=page.recollection(),
+                model_text=search_memory(page.recollection()),
             ),
         )
 
@@ -118,24 +120,21 @@ class ContextInspectExecutor(ActionExecutor):
         execution: ActionExecution,
         context: ActionExecutionContext,
     ) -> ActionResult:
-        ref = _required_ref(execution)
-        if ref is None:
+        try:
+            read = context.bookmarks.open(
+                execution.call.action_name, execution.call.params
+            )
+        except SearchFailure as exc:
+            return _failed(execution, str(exc), reason=exc.kind.value)
+        ref = read.selection.params.get("ref")
+        if not isinstance(ref, str) or not ref:
             return _failed(
                 execution,
                 prompt_text.CORE_CONTEXT_INSPECT_REQUIRES_A_NON_EMPTY_REF,
                 reason="invalid_ref",
             )
-        continuation = execution.call.params.get("continuation")
-        if continuation is not None and (
-            not isinstance(continuation, str) or not continuation
-        ):
-            return _failed(
-                execution,
-                prompt_text.INVALID_INSPECT_CONTINUATION,
-                reason=ContextInspectFailureReason.INVALID_CONTINUATION.value,
-            )
         try:
-            query = execution.call.params.get("query")
+            query = read.selection.params.get("query")
             if query is not None and (not isinstance(query, str) or not query.strip()):
                 return _failed(
                     execution,
@@ -143,8 +142,10 @@ class ContextInspectExecutor(ActionExecutor):
                     reason="invalid_query",
                 )
             payload = await self._context.inspect(
-                ref, query=query, continuation=continuation
+                ref, query=query, continuation=read
             )
+        except SearchFailure as exc:
+            return _failed(execution, str(exc), reason=exc.kind.value)
         except ContextInspectRequestError as exc:
             return _failed_request(execution, exc)
         except ContextError as exc:
@@ -160,11 +161,6 @@ class ContextInspectExecutor(ActionExecutor):
                 model_text=payload.recollection_text,
             ),
         )
-
-
-def _required_ref(execution: ActionExecution) -> str | None:
-    value = execution.call.params.get("ref")
-    return value if isinstance(value, str) and value else None
 
 
 def _success(

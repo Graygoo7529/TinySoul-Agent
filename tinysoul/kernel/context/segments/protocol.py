@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tinysoul.kernel.retrieval.bookmarks import ModelRead
+
 import re
 from dataclasses import dataclass
 from datetime import date
@@ -160,7 +162,7 @@ class SegmentProvider[S: ContextSegment](Protocol):
 @runtime_checkable
 class InspectableSegment(Protocol):
     async def inspect(
-        self, ref: str, *, query: str | None = None, continuation: str | None = None
+        self, ref: str, *, query: str | None = None, continuation: str | ModelRead | None = None
     ) -> InspectPage: ...
 
 

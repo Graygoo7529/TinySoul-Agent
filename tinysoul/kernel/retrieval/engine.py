@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from secrets import token_urlsafe
+
 import json
 import re
 from collections import OrderedDict
@@ -60,6 +62,8 @@ class _SearchView:
     page_max_chars: int
     page_max_items: int | None
     size_chars: int
+    expose_result: bool
+    action: str
 
 
 class SearchViews:
@@ -82,6 +86,8 @@ class SearchViews:
         *,
         page_max_chars: int,
         page_max_items: int | None = None,
+        expose_result: bool = True,
+        action: str = "search",
     ) -> SearchPage:
         size = snapshot_size(candidates)
         if size > self._max_chars:
@@ -99,6 +105,8 @@ class SearchViews:
             page_max_chars,
             page_max_items,
             size,
+            expose_result,
+            action,
         )
         while (
             len(self._views) > self._max_views
@@ -147,6 +155,7 @@ class SearchViews:
     def _page(self, identity: str, offset: int) -> SearchPage:
         view = self._views[identity]
         items: list[CandidatePreview] = []
+        handle = f"search-result:{identity}" if view.expose_result else None
         for original in view.candidates[offset:]:
             candidate = project_candidate(
                 original, min(2048, view.page_max_chars // 3)
@@ -159,11 +168,11 @@ class SearchViews:
                 (*items, candidate),
                 view.coverage,
                 offset,
-                "x" * 32,
-                f"search-result:{identity}",
+                "x" * 12,
+                handle,
             )
             if (
-                len(json.dumps(proposed.to_json(), ensure_ascii=False))
+                max(len(json.dumps(proposed.to_json(), ensure_ascii=False)), len(proposed.narrative(view.action)))
                 > view.page_max_chars
             ):
                 if not items:
@@ -186,7 +195,9 @@ class SearchViews:
                 None,
             )
             if continuation is None:
-                continuation = uuid4().hex
+                continuation = token_urlsafe(9)
+                while continuation in self._positions:
+                    continuation = token_urlsafe(9)
                 self._positions[continuation] = (identity, next_offset)
         return SearchPage(
             view.scope,
@@ -195,7 +206,7 @@ class SearchViews:
             view.coverage,
             offset,
             continuation,
-            f"search-result:{identity}",
+            handle,
         )
 
 
@@ -214,6 +225,8 @@ class SearchEngine:
         corpus: CandidateSet,
         page_max_chars: int,
         max_snapshot_chars: int = 4194304,
+        expose_result: bool = True,
+        action: str = "search",
         apply_operation: Callable[
             [int, ModelStep, tuple[SearchCandidate, ...]],
             Awaitable[tuple[SearchCandidate, ...]],
@@ -326,6 +339,7 @@ class SearchEngine:
             coverage,
             page_max_chars=page_max_chars,
             page_max_items=request.page_limit,
+            expose_result=expose_result, action=action,
         )
 
 

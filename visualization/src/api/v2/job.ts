@@ -29,14 +29,14 @@ export interface JobOutputItem {
 
 /**
  * Schema: job-output.json (GET /v2/requests/{request_id}/jobs/{job_id}/output).
- * `next_continuation` is always present: an empty page while the Job runs is
+ * `next_cursor` is always present: an empty page while the Job runs is
  * a polling position, not the end. `truncated` marks a bounded read, never
  * data loss. Job terminal state and output read progress are independent.
  */
 export interface JobOutputPage {
   job_id: string;
   items: JobOutputItem[];
-  next_continuation: string;
+  next_cursor: Record<string, number>;
   truncated: boolean;
   result_locators: (ResourceLocator | JsonValue)[];
   [key: string]: unknown;

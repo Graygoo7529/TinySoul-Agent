@@ -108,7 +108,7 @@ SearchPage 是 Action/SDK 结果；页面 POST search 直接返回同一契约�
 
 | 内容 | 客户端解释 |
 | --- | --- |
-| result_handle、continuation | 前者指向完整最终集合，后者只定位成员页面；均绑定所属运行生命周期 |
+| result_handle、next_continuation | 前者供已启用的 result 来源再加工最终集合，后者仅用于下一次 continuation 请求；均绑定所属运行生命周期 |
 | items[].content_coverage | 来源内容快照为 full、excerpt 或 metadata |
 | items[].preview_coverage | 此页实际预览的覆盖，不能代替来源或模型输入事实 |
 | items[].evaluation | 当前请求最后一次模型步骤的 op、step_index、input_coverage 及可用分数；无模型步骤可以省略 |
@@ -186,3 +186,8 @@ Provider 在 `llm.providers.<id>.endpoints.<api-mode>` 配置 base_url、headers
 disabled Provider 可以在没有凭据时长期保存。把 Provider 改为 enabled 时，候选配置必须能从其 `api_key_envs` 中解析到至少一个非空值；否则 PATCH 返回 `422 config.invalid`，`details.key` 指向 `llm.providers.<id>.api_key_envs`，配置文件和当前 Generation 均保持不变。该校验只表示本地装配就绪，不探测远端服务。
 
 `.env` 作为 `dotenv` source 读取和写入；dotenv mutation 值必须是字符串。进程环境和进程外壳配置可读但不可由该 endpoint 改写。
+### 已有项目的模型读页与 Job 接口迁移
+
+1. 从本版本正式资源更新 `configs/action/catalog/` 中 core、workspace、home、memory、expand、execution、subagent、web 的受影响动作及域策略；保留自行编辑的描述和运行限额。删除 `expand.describe_servers/describe_tools` 两项声明，加入 `expand.inspect`，替换旧 `expand.call` 参数声明。Catalog 的 `trace_mode` 必须与相应 executor 配套。
+2. 手动核对 effective Home 的 Workspace domain skill：静态页只传书签；不覆盖已有 actual Home、overlay 或待审正文。更新项目自己的脚本/SDK 客户端：Search 从顶层 `next_continuation` 翻页，Job 输出将 `next_cursor` 原样 JSON 编码成 `cursor` 查询参数。不把老实例的活动句柄跨重载使用。
+3. 在空闲时按正常 apply/reload 流程激活 Catalog，并部署匹配版本的后端和客户端。已完成的 Session 记录不迁移；旧历史中的 token 不能在新一轮恢复原页。

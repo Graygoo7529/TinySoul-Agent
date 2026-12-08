@@ -275,7 +275,7 @@ describe("contract fixtures: job family", () => {
       "stdout",
       "stderr",
     ]);
-    expect(typeof page.next_continuation).toBe("string");
+    expect(page.next_cursor).toEqual({ stdout: 6, stderr: 7 });
     expect(typeof page.truncated).toBe("boolean");
     expect(page.result_locators.length).toBe(3);
   });

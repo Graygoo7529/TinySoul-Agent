@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tinysoul.kernel.retrieval.bookmarks import ModelRead
+
 from .background import background_action
 
 from dataclasses import dataclass, field
@@ -338,7 +340,7 @@ class SessionView:
         *,
         action: str | None = None,
         query: str | None = None,
-        continuation: str | None = None,
+        continuation: str | ModelRead | None = None,
         expected_revision: int | None = None,
     ) -> InspectPage:
         if (

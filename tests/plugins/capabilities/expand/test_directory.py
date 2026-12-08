@@ -63,3 +63,9 @@ async def test_directory_pagination_ttl_notification_and_failed_refresh(
     assert connection.directory_identity is None
     sdk.fail_second = False
     assert len((await connection.directory()).tools) == 2
+def test_directory_refs_round_trip_protocol_identity_without_cross_server_collisions():
+    from tinysoul.plugins.capabilities.expand.engine import directory_identity, directory_ref
+    values = (("docs", "read/by%name"), ("other", "read/by%name"), ("docs/read", "by%name"))
+    assert len({directory_ref(*pair) for pair in values}) == len(values)
+    for pair in values:
+        assert directory_identity(directory_ref(*pair)) == pair

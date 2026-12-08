@@ -114,6 +114,7 @@ class Phase3Unit:
             execution_results = await self._action.run_batch(
                 preparation.batch,
                 context=ActionExecutionContext(
+                    bookmarks=self._context.bookmarks,
                     record_execution=self._context.record_execution,
                     signal_bus=self._bus,
                     module_runner=self._module_runner,

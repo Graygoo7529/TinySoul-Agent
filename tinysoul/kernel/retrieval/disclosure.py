@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from hashlib import sha256
 
@@ -28,6 +29,7 @@ from .contracts import (
     SearchFailure,
     SearchFailureKind,
 )
+from .bookmarks import ModelRead
 
 
 @dataclass(frozen=True)
@@ -67,6 +69,10 @@ class DisclosureUnit:
 
     def select(self, start: int, end: int) -> DisclosureSlice:
         return DisclosureSlice(self, start, end)
+
+    def slice_data(self, start: int, end: int) -> JsonObject:
+        """Owner facts applicable to a partial body (not the unsliced original)."""
+        return {}
 
 
 @dataclass(frozen=True)
@@ -122,6 +128,7 @@ class DisclosureSlice:
             value = {
                 "kind": "content_slice",
                 "text": self.unit.text[self.start : self.end],
+                **self.unit.slice_data(self.start, self.end),
             }
             if "kind" in self.unit.data:
                 value["source_kind"] = self.unit.data["kind"]
@@ -154,6 +161,7 @@ class InspectPage:
     next_continuation: str | None = None
     metadata: JsonObject = field(default_factory=dict)
     query: str | None = None
+    action: str = ""
 
     def to_json(self) -> JsonObject:
         return {
@@ -182,6 +190,7 @@ class InspectPage:
             ),
             continuation=self.next_continuation,
             has_query=self.query is not None,
+            action=self.action,
         )
 
     @property
@@ -291,8 +300,11 @@ class DisclosurePage:
         *,
         codec: OpaqueContinuationCodec,
         max_chars: int,
-        continuation: str | None = None,
+        continuation: str | ModelRead | None = None,
         binding: JsonObject | None = None,
+        max_items: int | None = None,
+        whole_items: bool = False,
+        fits_envelope: Callable[[InspectPage], bool] | None = None,
     ) -> InspectPage:
         units = (
             *self.content,
@@ -328,6 +340,14 @@ class DisclosurePage:
                 for ref in self.sources
             ),
         )
+        model = continuation if isinstance(continuation, ModelRead) else None
+        metadata = self.metadata
+        if (
+            model
+            and self.kind == "content"
+            and self.ref.startswith(("workspace:", "workspace_archive:"))
+        ):
+            metadata = {k: v for k, v in metadata.items() if k not in {"size", "summary"}}
         fingerprint = dumps_json(
             to_json_object(
                 {
@@ -344,19 +364,31 @@ class DisclosurePage:
                         }
                         for u in units
                     ],
-                    "metadata": self.metadata,
+                    "metadata": metadata,
                 }
             )
         )
         bound = {**(binding or {}), "view": sha256(fingerprint.encode()).hexdigest()}
-        position = codec.decode(continuation, ref=self.ref, binding=bound)
+        if isinstance(continuation, ModelRead):
+            selection = continuation.selection
+            digest = sha256(dumps_json(bound).encode()).hexdigest()
+            if selection.binding and selection.binding != digest:
+                raise ContinuationError(
+                    ContinuationFailureReason.CONTENT_CHANGED,
+                    prompt_text.changed_selection(self.ref),
+                    constraint={"ref": self.ref},
+                )
+            selection.binding = digest
+            position = continuation.position
+        else:
+            position = codec.decode(continuation, ref=self.ref, binding=bound)
         if type(max_chars) is not int or max_chars <= 0:
             raise ContinuationError(
                 ContinuationFailureReason.INVALID_LIMIT,
                 prompt_text.INSPECT_POSITIVE_LIMIT,
             )
         if position.item_index > len(units) or (
-            continuation and position.item_index == len(units)
+            (position.item_index or position.char_offset) and position.item_index == len(units)
         ):
             raise ContinuationError(
                 ContinuationFailureReason.OUT_OF_RANGE,
@@ -365,40 +397,48 @@ class DisclosurePage:
         title = self.title or (units[0].title if units else self.kind)
 
         def page(
-            parts: tuple[DisclosureSlice, ...], index: int, offset: int = 0
+            parts: tuple[DisclosureSlice, ...], index: int, offset: int = 0, *, commit: bool = False
         ) -> InspectPage:
             token = None
             if index < len(units):
-                token = codec.encode(
-                    ContinuationPosition(
+                if model is not None and not commit:
+                    token = "x" * 12
+                else:
+                    successor = ContinuationPosition(
                         index,
                         offset,
                         "sha256:" + sha256(units[index].text.encode()).hexdigest()
                         if offset
                         else "",
-                    ),
-                    ref=self.ref,
-                    binding=bound,
-                )
+                    )
+                    token = (
+                        codec.encode(successor, ref=self.ref, binding=bound)
+                        if model is None
+                        else model.book.save(model.selection, successor)
+                    )
             return InspectPage(
                 self.ref,
                 title,
                 self.kind,
                 parts,
                 token,
-                {"kind": self.kind, **self.metadata},
+                {"kind": self.kind, **metadata},
                 str(bound["query"]) if bound.get("query") is not None else None,
+                model.selection.action if model else "",
             )
 
         def fits(value: InspectPage) -> bool:
             return (
                 len(dumps_json(value.to_json())) <= max_chars
                 and len(value.model_text) <= max_chars
+                and (fits_envelope is None or fits_envelope(value))
             )
 
         selected: tuple[DisclosureSlice, ...] = ()
         index, offset = position.item_index, position.char_offset
         while index < len(units):
+            if max_items is not None and len(selected) >= max_items:
+                return page(selected, index, commit=True)
             unit = units[index]
             if offset > len(unit.text):
                 raise ContinuationError(
@@ -411,17 +451,19 @@ class DisclosurePage:
                 selected, index, offset = whole, index + 1, 0
                 continue
             if selected:
-                return page(selected, index, offset)
+                return page(selected, index, offset, commit=True)
+            if whole_items:
+                raise SearchFailure(SearchFailureKind.SCOPE_REQUIRED, prompt_text.BOOKMARK_LIMIT)
             low, high, best = offset + 1, len(unit.text) - 1, None
             while low <= high:
                 end = (low + high) // 2
                 candidate = page((unit.select(offset, end),), index, end)
                 if fits(candidate):
-                    best, low = candidate, end + 1
+                    best, low = end, end + 1
                 else:
                     high = end - 1
             if best is not None:
-                return best
+                return page((unit.select(offset, best),), index, best, commit=True)
             raise ContinuationError(
                 ContinuationFailureReason.BUDGET_TOO_SMALL,
                 prompt_text.INSPECT_BUDGET_TOO_SMALL,
@@ -442,7 +484,7 @@ def inspect_document(
     text: str,
     direct_refs: tuple[DisclosureHint, ...],
     view: str = "content",
-    continuation: str | None = None,
+    continuation: str | ModelRead | None = None,
     max_chars: int = 8192,
     metadata: JsonObject | None = None,
 ) -> InspectPage:

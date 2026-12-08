@@ -8,6 +8,8 @@ description = "List configured external Agent targets."
 type = "object"
 required = []
 additionalProperties = false
+[tool.schema.properties.continuation]
+type = "string"
 
 [semantic]
 use_when = [
@@ -27,3 +29,6 @@ examples = [
 
 [execution]
 executor = "subagent.agents"
+
+[runtime.result]
+trace_mode = "foldable"

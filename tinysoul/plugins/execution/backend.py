@@ -16,7 +16,8 @@ from tinysoul.infra.process import (
     ProcessOutputError,
 )
 from tinysoul.kernel.jobs import JobError, JobFailureKind, JobSnapshot, JobState
-from tinysoul.kernel.jobs.output import JobOutputPosition
+from tinysoul.kernel.jobs.output import JobCursorError, channel_positions
+from tinysoul.prompts.plugins import execution as prompt_text
 
 from .config import ExecutionSettings
 from .failures import ExecutionRequestError
@@ -180,31 +181,25 @@ class ProcessJobBackend:
         return result
 
     async def read_output(
-        self, *, continuation: str | None = None, max_chars: int = DEFAULT_PAGE_CHARS
+        self, *, cursor: JsonObject | None = None, max_chars: int = DEFAULT_PAGE_CHARS
     ) -> JsonObject:
         channels = ("stdout", "stderr")
-        position = JobOutputPosition.decode(
-            continuation, job_id=self.job_id, channels=channels
-        )
+        stdout_cursor, stderr_cursor = channel_positions(cursor, channels)
         operations = JoinedOperations()
         value = await operations.run(
             lambda: self.collect(
-                stdout_cursor=position.offsets[0],
-                stderr_cursor=position.offsets[1],
+                stdout_cursor=stdout_cursor,
+                stderr_cursor=stderr_cursor,
                 max_chars=min(max(1, max_chars // 2), self._settings.max_collect_chars),
             )
         )
         operations.check_cancelled()
-        stdout, stderr = value["stdout_cursor"], value["stderr_cursor"]
-        assert isinstance(stdout, int) and isinstance(stderr, int)
         return {
             "job_id": self.job_id,
             "items": [
                 {"channel": channel, "text": value[channel]} for channel in channels
             ],
-            "next_continuation": JobOutputPosition((stdout, stderr)).encode(
-                job_id=self.job_id, channels=channels
-            ),
+            "next_cursor": value["next_cursor"],
             "truncated": bool(value["stdout_truncated"] or value["stderr_truncated"]),
             "result_locators": [{"ref": ref} for ref in self._result_refs],
         }
@@ -279,12 +274,13 @@ class ProcessJobBackend:
                     "Process output could not be read",
                     kind=JobFailureKind.SUPERVISION_FAILED,
                 ) from exc
+            if stdout.cursor != stdout_cursor or stderr.cursor != stderr_cursor:
+                raise JobCursorError("Output cursor exceeds readable output", feedback=prompt_text.INVALID_OUTPUT_CURSOR)
             return {
                 **self._describe(),
                 "stdout": stdout.text,
                 "stderr": stderr.text,
-                "stdout_cursor": stdout.next_cursor,
-                "stderr_cursor": stderr.next_cursor,
+                "next_cursor": {"stdout":stdout.next_cursor, "stderr":stderr.next_cursor},
                 "stdout_truncated": stdout.truncated,
                 "stderr_truncated": stderr.truncated,
             }

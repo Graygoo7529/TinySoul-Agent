@@ -124,6 +124,41 @@ async def test_real_acp_permission_same_turn_reuse_and_new_turn_isolation(
     await engine.start(publish)
     segment = ConnectionsSegment(engine, TURN_ID)
     try:
+        from tests.support.actions import packaged_catalog
+        from tinysoul.kernel.action.call import ActionCall
+        from tinysoul.kernel.action.execution.executor import (
+            ActionExecutionContext,
+            ExecutorRegistry,
+        )
+        from tinysoul.kernel.action.execution.preparation import ActionExecutionBuilder
+        from tinysoul.kernel.action.execution.runner import ActionBatchRunner
+        from tinysoul.plugins.capabilities.subagent.actions import (
+            SubagentAction,
+            SubagentOperation,
+        )
+        from tinysoul.runtime import RunLevel, RunScope
+
+        async def invoke(operation, params):
+            name = f"subagent.{operation.value}"
+            batch = (
+                ActionExecutionBuilder()
+                .prepare_batch(
+                    (ActionCall("call", name, params, 1),),
+                    catalog=packaged_catalog(),
+                    turn_id=TURN_ID,
+                    scope=RunScope().push(RunLevel.PHASE, "phase3"),
+                )
+                .batch
+            )
+            executors = ExecutorRegistry()
+            executors.register(name, SubagentAction(engine, operation, "user"))
+            (result,) = await ActionBatchRunner(executors=executors).run(
+                batch, ActionExecutionContext()
+            )
+            return result
+
+        listing = await invoke(SubagentOperation.AGENTS, {})
+        assert listing.trace_projection and "local" in str(listing.model_text)
         connected = await engine.connect(TURN_ID, "user", "local")
         connection = str(connected["connection_id"])
         assert events[-1].target_id == TURN_ID
@@ -149,6 +184,20 @@ async def test_real_acp_permission_same_turn_reuse_and_new_turn_isolation(
         )
         await _settled(jobs, TURN_ID, first)
         output = await engine.backend(TURN_ID, first).collect()
+        collect = await invoke(SubagentOperation.COLLECT, {"job_id": first})
+        assert (
+            collect.trace_projection
+            and collect.payload["next_cursor"] == output["next_cursor"]
+        )
+        reread = await invoke(
+            SubagentOperation.COLLECT,
+            {"job_id": first, "cursor": collect.payload["next_cursor"]},
+        )
+        assert reread.trace_projection and reread.payload["text"] == ""
+        invalid = await invoke(
+            SubagentOperation.COLLECT, {"job_id": first, "cursor": {"stdout": 0}}
+        )
+        assert invalid.failure and invalid.trace_projection is None
         assert "yes_once" in str(output) and "invocation 1; active 1" in str(output)
         second = await engine.delegate(TURN_ID, connection, "next")
         await _settled(jobs, TURN_ID, second)

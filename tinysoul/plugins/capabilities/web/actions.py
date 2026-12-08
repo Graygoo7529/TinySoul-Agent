@@ -7,6 +7,7 @@ from typing import cast
 
 from tinysoul.infra import (
     JsonObject,
+    dumps_json,
     StagingError,
 )
 from tinysoul.kernel.action import (
@@ -18,6 +19,7 @@ from tinysoul.kernel.action import (
     ActionLocalFailure,
     ActionResult,
     ActionResultStage,
+    ActionTraceProjection,
 )
 from tinysoul.plugins.workspace import (
     WorkspaceContractError,
@@ -127,7 +129,66 @@ class KimiSearchExecutor(ActionExecutor):
             )
         except WorkspaceError as exc:
             raise RuntimeWorkspaceBridge().from_workspace_error(exc) from exc
-        return _success(execution, result.payload)
+        payload = result.payload
+        rows = payload.get("results")
+        assert isinstance(rows, list)
+        memory = {k: v for k, v in payload.items() if k not in {"results", "hint"}}
+        sources = []
+        lines = [
+            prompt_text.search_heading(
+                str(payload["mode"]), str(payload["result_count"])
+            )
+        ]
+        for row in rows:
+            assert isinstance(row, dict)
+            lines.append(f"{row['title']} — {row['url']}")
+            info = " · ".join(
+                str(row[k]) for k in ("site_name", "date", "authority") if row.get(k)
+            )
+            if info:
+                lines.append(info)
+            snippet = str(row["snippet"])
+            if snippet:
+                lines.append(snippet)
+            chunks = row.get("chunks")
+            passages = (
+                [c for c in chunks if isinstance(c, dict)]
+                if isinstance(chunks, list)
+                else []
+            )
+            lines.extend(f"[{c['score']}] {c['text']}" for c in passages)
+            short: JsonObject = {
+                k: row[k] for k in ("title", "url", "site_name", "date", "authority")
+            }
+            short["snippet"] = snippet[:200]
+            if not snippet and passages:
+                short["chunks"] = [
+                    {**passages[0], "text": str(passages[0]["text"])[:200]}
+                ]
+            if (
+                len(sources) < 8
+                and len(dumps_json({"sources": [*sources, short]})) <= 2400
+            ):
+                sources.append(short)
+        memory["results"] = [row for row in sources]
+        ref = payload.get("see_more_at")
+        if isinstance(ref, str):
+            lines.append(prompt_text.search_overflow(ref))
+        recall = "\n".join(
+            [
+                lines[0],
+                *(f"{r['title']} — {r['url']}" for r in sources),
+                *([ref] if isinstance(ref, str) else []),
+            ]
+        )
+        return _success(
+            execution,
+            payload,
+            model_text="\n".join(lines),
+            projection=ActionTraceProjection(
+                (ref,) if isinstance(ref, str) else (), memory, recall
+            ),
+        )
 
 
 class WebFetchExecutor(ActionExecutor):
@@ -414,7 +475,7 @@ def _fetch_payload(result: WebFetchResult) -> JsonObject:
     }
 
 
-def _success(execution: ActionExecution, payload: JsonObject) -> ActionResult:
+def _success(execution: ActionExecution, payload: JsonObject, *, model_text: str | None = None, projection: ActionTraceProjection | None = None) -> ActionResult:
     return ActionResult.success(
         call_id=execution.call.call_id,
         invoke_id=execution.framework.invoke_id,
@@ -423,6 +484,7 @@ def _success(execution: ActionExecution, payload: JsonObject) -> ActionResult:
         sequence=execution.call.sequence,
         domain=execution.framework.domain,
         payload=payload,
+        model_text=model_text, trace_projection=projection,
     )
 
 

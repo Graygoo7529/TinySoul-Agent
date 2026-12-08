@@ -359,6 +359,10 @@ async def test_kimi_search_returns_passages_with_mode(
 
     assert result.status is ActionResultStatus.SUCCESS
     assert "answer" not in result.payload
+    assert result.trace_projection and result.trace_projection.origin_refs == ()
+    assert result.model_text and "untrusted" in result.model_text.lower()
+    assert result.trace_projection.canonical_payload["result_count"] == 2
+    assert "Evidence 0" in str(result.trace_projection.canonical_payload["results"])
     assert len(cast(list[JsonValue], result.payload["results"])) == 2
     assert result.payload["truncated"] is False
     assert result.payload["mode"] == "pro"

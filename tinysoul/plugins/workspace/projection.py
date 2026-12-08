@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tinysoul.kernel.retrieval.bookmarks import ModelRead
+
 from tinysoul.kernel.context.budget import SegmentBudgetConfig, SegmentBudgetSpec
 from .config import DEFAULT_MAX_CONTEXT_TOKENS
 
@@ -230,7 +232,7 @@ class ArchivedWorkspaceSegment:
         return (f"workspace_archive:{self._view.day}",)
 
     async def inspect(
-        self, ref: str, *, query: str | None = None, continuation: str | None = None
+        self, ref: str, *, query: str | None = None, continuation: str | ModelRead | None = None
     ) -> InspectPage:
         if query is not None:
             raise ContextInspectRequestError(

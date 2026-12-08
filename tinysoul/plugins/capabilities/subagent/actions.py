@@ -3,7 +3,11 @@
 from enum import StrEnum
 
 from tinysoul.prompts.plugins.capabilities import subagent as prompt_text
-from tinysoul.infra.json import JsonObject
+from tinysoul.infra.json import JsonObject, dumps_json
+from tinysoul.infra.continuation import ContinuationError, OpaqueContinuationCodec
+from tinysoul.kernel.jobs.output import channel_positions
+from tinysoul.kernel.retrieval.contracts import SearchFailure
+from tinysoul.kernel.retrieval.disclosure import DisclosureUnit, DisclosurePage
 from tinysoul.infra.process import ManagedProcessCloseError
 from tinysoul.kernel.action import (
     ActionEngineBuilder,
@@ -13,6 +17,7 @@ from tinysoul.kernel.action import (
     ActionLocalFailure,
     ActionFailureDisposition,
     ActionResultStage,
+    ActionTraceProjection,
 )
 from tinysoul.kernel.jobs import JobError, JobRequestError
 from tinysoul.kernel.jobs.runtime_bridge import RuntimeJobsBridge
@@ -42,7 +47,96 @@ class SubagentAction:
         self, execution: ActionExecution, context: ActionExecutionContext
     ) -> ActionResult:
         try:
-            payload = await self._execute(execution, context)
+            payload: JsonObject = await self._execute(execution, context)
+            projection = None
+            narrative = None
+            if self._operation is SubagentOperation.COLLECT:
+                body, ref = str(payload["text"]), str(payload["result_ref"])
+                summary = prompt_text.collected(str(payload["job_id"]), len(body), ref)
+                cursor = payload["next_cursor"]
+                assert isinstance(cursor, dict)
+                narrative = (
+                    summary
+                    + "\n"
+                    + body
+                    + "\n"
+                    + prompt_text.next_cursor(str(cursor["text"]))
+                )
+                projection = ActionTraceProjection(
+                    (ref,),
+                    {**payload, "text": body[:600], "excerpted": len(body) > 600},
+                    summary,
+                )
+            elif self._operation is SubagentOperation.AGENTS:
+                read = context.bookmarks.open(
+                    execution.call.action_name, execution.call.params
+                )
+                rows = payload["agents"]
+                assert isinstance(rows, list)
+                units = tuple(
+                    DisclosureUnit(
+                        str(a["agent_id"]), str(a["agent_id"]), str(a["description"]), a
+                    )
+                    for a in rows
+                    if isinstance(a, dict)
+                )
+                page = DisclosurePage(
+                    "subagent:agents", "directory", content=units
+                ).render(
+                    codec=OpaqueContinuationCodec(owner="subagent", operation="agents"),
+                    max_chars=8192,
+                    continuation=read,
+                )
+                payload = {
+                    "agents": [
+                        {
+                            "agent_id": i.unit.ref,
+                            "description": i.unit.text[i.start : i.end],
+                        }
+                        for i in page.items
+                    ],
+                    "next_continuation": page.next_continuation,
+                }
+                narrative = page.model_text
+                selected = []
+                for item in page.items:
+                    agent: JsonObject = {
+                        "agent_id": item.unit.ref,
+                        "description": item.unit.text[item.start : item.end][:160],
+                    }
+                    if len(dumps_json({"agents": [*selected, agent]})) > 1200:
+                        break
+                    selected.append(agent)
+                memory: JsonObject = {
+                    "shown": len(page.items),
+                    "has_more": page.next_continuation is not None,
+                    "agents": [a for a in selected],
+                }
+                projection = ActionTraceProjection(
+                    (),
+                    memory,
+                    prompt_text.listed_agents(
+                        len(page.items), tuple(str(a["agent_id"]) for a in selected)
+                    ),
+                )
+        except (SearchFailure, ContinuationError) as exc:
+            return ActionResult.failed(
+                call_id=execution.call.call_id,
+                invoke_id=execution.framework.invoke_id,
+                batch_id=execution.framework.batch_id,
+                action_name=execution.call.action_name,
+                sequence=execution.call.sequence,
+                domain=execution.framework.domain,
+                stage=ActionResultStage.EXECUTE,
+                failure=ActionLocalFailure(
+                    reason=exc.kind.value
+                    if isinstance(exc, SearchFailure)
+                    else exc.reason.value,
+                    scope="subagent.action",
+                    disposition=ActionFailureDisposition.CHANGE_REQUEST,
+                    feedback=str(exc),
+                ),
+            )
         except (SubagentRequestError, JobRequestError, WorkspaceContractError) as exc:
             return ActionResult.failed(
                 call_id=execution.call.call_id,
@@ -60,7 +154,7 @@ class SubagentAction:
                     disposition=ActionFailureDisposition.CHANGE_REQUEST,
                     feedback=str(exc)
                     if isinstance(exc, SubagentRequestError)
-                    else prompt_text.RESOURCE_UNAVAILABLE,
+                    else exc.feedback or prompt_text.RESOURCE_UNAVAILABLE,
                 ),
             )
         except JobError as exc:
@@ -77,6 +171,7 @@ class SubagentAction:
             sequence=execution.call.sequence,
             domain=execution.framework.domain,
             payload=payload,
+            model_text=narrative, trace_projection=projection,
         )
 
     async def _execute(
@@ -132,13 +227,8 @@ class SubagentAction:
                     "accepted": True,
                 }
             case SubagentOperation.COLLECT:
-                cursor = params.get("cursor", 0)
-                if type(cursor) is not int:
-                    raise SubagentRequestError(
-                        SubagentFailure.INVALID_REQUEST,
-                        prompt_text.COLLECTION_CURSOR_MUST_BE_AN_INTEGER,
-                    )
-                return await engine.backend(turn_id, text("job_id")).collect(cursor)
+                (start,) = channel_positions(params.get("cursor"), ("text",))
+                return await engine.backend(turn_id, text("job_id")).collect(start)
             case SubagentOperation.DISCONNECT:
                 await engine.disconnect(turn_id, text("connection_id"))
                 return {"connection_id": text("connection_id"), "disconnected": True}

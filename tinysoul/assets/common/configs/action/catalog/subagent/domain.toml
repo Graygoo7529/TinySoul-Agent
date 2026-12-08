@@ -10,4 +10,4 @@ timeout_seconds = 90
 parallel_policy = "serial"
 
 [runtime.result]
-trace_mode = "foldable"
+trace_mode = "standard"

@@ -167,13 +167,13 @@ class JobRegistry:
         turn_id: str,
         job_id: str,
         *,
-        continuation: str | None,
+        cursor: JsonObject | None,
         max_chars: int,
         operations: JoinedOperations,
     ) -> JsonObject:
         backend = self.get(turn_id, job_id)
         return await self._call(
-            lambda: backend.read_output(continuation=continuation, max_chars=max_chars),
+            lambda: backend.read_output(cursor=cursor, max_chars=max_chars),
             operations=operations,
         )
 

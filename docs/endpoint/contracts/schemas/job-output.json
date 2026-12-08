@@ -53,9 +53,12 @@
       "title": "Items",
       "type": "array"
     },
-    "next_continuation": {
-      "title": "Next Continuation",
-      "type": "string"
+    "next_cursor": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "title": "Next Cursor",
+      "type": "object"
     },
     "truncated": {
       "title": "Truncated",
@@ -72,7 +75,7 @@
   "required": [
     "job_id",
     "items",
-    "next_continuation",
+    "next_cursor",
     "truncated",
     "result_locators"
   ],

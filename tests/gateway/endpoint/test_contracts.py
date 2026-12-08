@@ -557,9 +557,9 @@ async def collect_contract_responses(root: Path) -> dict[str, JsonObject]:
                         break
                     await asyncio.sleep(0.01)
             samples["job-output"] = output
-            token = output["next_continuation"]
-            assert isinstance(token, str)
-            tail = await get(job_path + "/output", continuation=token)
+            cursor = output["next_cursor"]
+            assert cursor == {"stdout": 6, "stderr": 7}
+            tail = await get(job_path + "/output", cursor=json.dumps(cursor))
             assert tail["items"] == [
                 {"channel": "stdout", "text": ""},
                 {"channel": "stderr", "text": ""},

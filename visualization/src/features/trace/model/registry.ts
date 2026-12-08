@@ -53,8 +53,7 @@ export const ACTION_FAMILY: Readonly<Record<string, ActionFamily>> = {
   "execution.collect": "execution",
   // expand (MCP)
   "expand.call": "mcp",
-  "expand.describe_servers": "mcp",
-  "expand.describe_tools": "mcp",
+  "expand.inspect": "mcp",
   "expand.search": "mcp",
   // home
   "home.search": "search",

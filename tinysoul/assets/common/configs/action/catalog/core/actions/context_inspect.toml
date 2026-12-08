@@ -6,20 +6,10 @@ description = "Follow Context clues to bounded detail in the current Turn trace,
 
 [tool.schema]
 type = "object"
-required = ["ref"]
-additionalProperties = false
-
-[tool.schema.properties.ref]
-type = "string"
-description = "A visible turn:trace ref, Session Map, topic, history or fact ref, or a bound workspace_archive ref. Archived text accepts #L10-L20 or a Markdown heading fragment."
-
-[tool.schema.properties.continuation]
-type = "string"
-description = "Opaque continuation returned for unfinished content with this same ref and query."
-
-[tool.schema.properties.query]
-type = "string"
-description = "Optional text to find within this reference's facts. Omit to navigate clues and child references."
+oneOf = [
+    { type = "object", required = ["ref"], additionalProperties = false, properties = { ref = { type = "string", description = "A visible turn:trace ref, Session Map, topic, history or fact ref, or a bound workspace_archive ref. Archived text accepts #L10-L20 or a Markdown heading fragment." }, query = { type = "string", description = "Optional text to find within this reference's facts. Omit to navigate clues and child references." } } },
+    { type = "object", required = ["continuation"], properties = { continuation = { type = "string", minLength = 1, maxLength = 16 } }, additionalProperties = false },
+]
 
 [semantic]
 use_when = [

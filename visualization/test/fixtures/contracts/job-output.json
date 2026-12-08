@@ -10,7 +10,6 @@
       "text": "notice\n"
     }
   ],
-  "next_continuation": "continuation_2",
   "truncated": false,
   "result_locators": [
     {
@@ -25,5 +24,9 @@
       "ref": "workspace:jobs/job_1/logs/stderr.log",
       "day": "2026-09-29"
     }
-  ]
+  ],
+  "next_cursor": {
+    "stdout": 6,
+    "stderr": 7
+  }
 }

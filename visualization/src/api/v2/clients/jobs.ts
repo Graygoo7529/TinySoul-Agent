@@ -1,12 +1,11 @@
 /**
- * API-14: Turn-owned Jobs. Output pages always carry a next_continuation —
+ * API-14: Turn-owned Jobs. Output pages always carry a next_cursor —
  * an empty page while the Job runs is a polling position, and a terminal Job
  * may still have unread output. Stopping a Job never cancels its Turn.
  */
 
 import type { JobDetail, JobList, JobOutputPage } from "../types";
 import type { RequestOptions, V2Transport } from "../transport";
-import type { ContinuationParams } from "./paging";
 
 export class JobsClient {
   constructor(private readonly transport: V2Transport) {}
@@ -35,12 +34,12 @@ export class JobsClient {
   output(
     requestId: string,
     jobId: string,
-    params?: ContinuationParams,
+    params: { cursor?: JobOutputPage["next_cursor"]; max_chars?: number } = {},
     options?: RequestOptions,
   ): Promise<JobOutputPage> {
     return this.transport.get<JobOutputPage>(
       `/requests/${encodeURIComponent(requestId)}/jobs/${encodeURIComponent(jobId)}/output`,
-      { ...options, query: { ...params } },
+      { ...options, query: { cursor: params.cursor === undefined ? undefined : JSON.stringify(params.cursor), max_chars: params.max_chars } },
     );
   }
 

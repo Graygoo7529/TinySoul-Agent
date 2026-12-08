@@ -125,7 +125,7 @@ describe("SearchResultView (plan §9.2)", () => {
         },
       ],
       coverage: { source_complete: false, steps: [], missing_stages: ["rerank"] },
-      page: { offset: 0, count: 1, total: 5, continuation: "c_2" },
+      page: { offset: 0, count: 1, total: 5 }, next_continuation: "c_2",
     });
     await flush();
     expect(container.textContent).toContain("a real fragment with no recorded match");

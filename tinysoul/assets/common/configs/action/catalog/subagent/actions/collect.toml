@@ -13,8 +13,10 @@ additionalProperties = false
 type = "string"
 
 [tool.schema.properties.cursor]
-type = "integer"
-minimum = 0
+type = "object"
+properties = { text = { type = "integer", minimum = 0 } }
+required = ["text"]
+additionalProperties = false
 
 [semantic]
 use_when = [
@@ -30,9 +32,12 @@ avoid_when = [
 effects = ["read_only"]
 examples = [
     "Collect output from job_id after core.wait indicates completion",
-    "Read partial output from a long-running delegation using cursor=0",
+    "Read new delegation output with the previous next_cursor",
     "Retrieve final results from a finished subagent task"
 ]
 
 [execution]
 executor = "subagent.collect"
+
+[runtime.result]
+trace_mode = "foldable"

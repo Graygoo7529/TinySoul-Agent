@@ -7,7 +7,14 @@ from base64 import b64decode
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from time import monotonic
+from urllib.parse import quote, unquote
+from tinysoul.kernel.retrieval.bookmarks import ModelRead
+from tinysoul.kernel.retrieval.disclosure import (
+    DisclosurePage,
+    DisclosureUnit,
+    InspectPage,
+)
+from tinysoul.infra.continuation import OpaqueContinuationCodec
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
@@ -86,13 +93,22 @@ class Discovery:
     servers: tuple[JsonObject, ...]
 
 
-@dataclass(frozen=True)
-class _Page:
-    items: tuple[JsonObject, ...]
-    offset: int
-    expires: float
-    kind: str
-    sources: tuple[tuple[str, ToolDirectory | None], ...]
+def directory_ref(server: str, tool: str | None = None) -> str:
+    return (
+        "mcp:"
+        + quote(server, safe="")
+        + ("/" + quote(tool, safe="") if tool is not None else "")
+    )
+
+
+def directory_identity(ref: str) -> tuple[str, str | None]:
+    server, slash, name = ref.removeprefix("mcp:").partition("/")
+    identity = unquote(server), unquote(name) if slash else None
+    if directory_ref(*identity) != ref or (slash and not (server and name)):
+        raise ExpandRequestError(
+            ExpandFailure.INVALID_REQUEST, prompt_text.INVALID_DIRECTORY_REF
+        )
+    return identity
 
 
 class ExpandEngine:
@@ -109,7 +125,6 @@ class ExpandEngine:
         self.settings, self._workspace = settings, workspace
         self._observations = observations
         self._connections: dict[str, MCPConnection] = {}
-        self._pages: dict[str, _Page] = {}
         self._problems: dict[str, str] = {}
         self._definitions: dict[
             str, tuple[ToolDirectory, tuple[ToolDefinition, ...]]
@@ -309,7 +324,7 @@ class ExpandEngine:
         )
         total_input = len(query)
         for tool in discovered.tools:
-            ref = "mcp:" + tool.server_id + "/" + tool.name
+            ref = directory_ref(tool.server_id, tool.name)
             if ref in request.exclude_refs or (
                 selected_refs and ref not in selected_refs
             ):
@@ -357,80 +372,84 @@ class ExpandEngine:
             len(available) == len(discovered.servers),
         )
 
-    def page(
-        self,
-        items: tuple[JsonObject, ...] = (),
-        *,
-        servers: tuple[JsonObject, ...] = (),
-        cursor: str | None = None,
-        kind: str,
-        max_chars: int | None = None,
-    ) -> JsonObject:
-        limit = (
-            min(max_chars, self.settings.max_inline_chars)
-            if max_chars is not None
-            else self.settings.max_inline_chars
-        )
-        now = monotonic()
-        self._pages = {
-            key: page for key, page in self._pages.items() if page.expires > now
-        }
-        offset = 0
-        sources = tuple(
-            (
-                str(server["server_id"]),
-                self._connections[str(server["server_id"])].directory_identity,
+    async def inspect(self, read: ModelRead) -> InspectPage:
+        ref = read.selection.params.get("ref")
+        if not isinstance(ref, str):
+            raise ExpandRequestError(
+                ExpandFailure.INVALID_REQUEST, prompt_text.INVALID_DIRECTORY_REF
             )
-            for server in servers
-            if str(server["server_id"]) in self._connections
-        )
-        if cursor is not None:
-            page = self._pages.get(cursor)
-            if (
-                page is None
-                or page.kind != kind
-                or any(
-                    self._connections[identity].directory_identity is not directory
-                    for identity, directory in page.sources
+        server, name = directory_identity(ref)
+        units = []
+        if not server:
+            for identity, connection in self._connections.items():
+                status = connection.status_view()
+                data: JsonObject = {"server_id": identity, **status}
+                label = connection.server.description[:1000]
+                units.append(
+                    DisclosureUnit(
+                        directory_ref(identity),
+                        identity,
+                        prompt_text.service_summary(
+                            label,
+                            status.get("connected") is True,
+                            status.get("discovered") is True,
+                            status.get("stale") is True,
+                        ),
+                        data,
+                    )
                 )
-            ):
+        else:
+            connection = self._connections.get(server)
+            if connection is None:
+                raise ExpandRequestError(
+                    ExpandFailure.UNAVAILABLE, prompt_text.UNKNOWN_MCP_SERVER
+                )
+            if read.selection.binding:
+                cached = self._definitions.get(server)
+                if cached is None or cached[0] is not connection.directory_identity:
+                    raise ExpandRequestError(
+                        ExpandFailure.INVALID_REQUEST,
+                        prompt_text.DIRECTORY_PAGE_EXPIRED_DESCRIBE_THE_SCOPE_AGAIN,
+                    )
+                tools = cached[1]
+            else:
+                discovered = await self.discover((server,))
+                if discovered.servers[0].get("status") != "available":
+                    raise ExpandRequestError(
+                        ExpandFailure.UNAVAILABLE,
+                        prompt_text.SELECTED_SERVER_UNAVAILABLE,
+                    )
+                tools = discovered.tools
+            for tool in tools:
+                if name is not None and name != tool.name:
+                    continue
+                row = tool.describe() if name else tool.summary()
+                body = (
+                    dumps_json(tool.definition)
+                    if name and not tool.problem
+                    else str(row["description"])
+                )
+                if tool.problem:
+                    body += "\n" + tool.problem
+                units.append(
+                    DisclosureUnit(
+                        directory_ref(server, tool.name), tool.name, body, row
+                    )
+                )
+            if name and not units:
                 raise ExpandRequestError(
                     ExpandFailure.INVALID_REQUEST,
-                    prompt_text.DIRECTORY_PAGE_EXPIRED_DESCRIBE_THE_SCOPE_AGAIN,
+                    prompt_text.MCP_REF_IS_NOT_AVAILABLE_IN_THE_TOOL_DIRECTORY,
                 )
-            items, offset = page.items, page.offset
-            sources = page.sources
-        else:
-            items = (
-                *({"server": server} for server in servers),
-                *({"tool": item} for item in items),
-            )
-        selected: list[JsonValue] = []
-        server_page: list[JsonValue] = []
-        size = 128
-        while offset < len(items) and len(selected) < self.settings.page_size:
-            item = items[offset]
-            item_size = len(dumps_json(item))
-            if size + item_size > limit:
-                if not selected and not server_page:
-                    raise ExpandRequestError(
-                        ExpandFailure.CAPACITY,
-                        prompt_text.DIRECTORY_ITEM_EXCEEDS_RESPONSE_CAPACITY,
-                    )
-                break
-            if "server" in item:
-                server_page.append(item["server"])
-            else:
-                selected.append(item["tool"])
-            size += item_size
-            offset += 1
-        next_page: str | None = None
-        if offset < len(items):
-            if len(self._pages) >= 16:
-                del self._pages[next(iter(self._pages))]
-            next_page = uuid4().hex
-            self._pages[next_page] = _Page(items, offset, now + 300, kind, sources)
-        return {"servers": server_page, "tools": selected, "next_page": next_page}
+        return DisclosurePage(
+            ref, "directory", content=tuple(units), title=name or server or "MCP"
+        ).render(
+            codec=OpaqueContinuationCodec(owner="expand", operation="inspect"),
+            continuation=read,
+            max_chars=self.settings.max_inline_chars,
+            max_items=self.settings.page_size,
+            whole_items=True,
+        )
 
     async def call(
         self,
@@ -595,6 +614,5 @@ class ExpandEngine:
             connection.invalidate()
         # Keep the configured server identities.  MCP connections are lazy and
         # recreate their transport after the new day is active.
-        self._pages.clear()
         self._definitions.clear()
         return tuple(diagnostics)

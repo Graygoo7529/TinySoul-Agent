@@ -53,7 +53,7 @@ Memory 以五类持久 Markdown 为来源；文本 query 与 document_ref query 
 
 Context 从当前 Trace 和固定 Session 原始事实/解释中发现内容，保持其日期和来源，不 seal trace、不提前 completion、不永久展开背景。日期条件与后续 filter 使用同一属性契约。
 
-MCP 保留真实工具定义上的 literal/regex query；自然语言发现使用 directory → select/rerank，不经过词法预筛。完整工具定义进入候选快照，模型和页面可明确摘录，进一步读取使用 describe_tools；Search 的摘录不冒充完整调用 schema。没有 MCP 向量库或第二套工具目录。指定来源服务不可用时由父 Agent 缩小范围，不把不完整服务集合伪称成功。
+MCP 保留真实工具定义上的 literal/regex query；自然语言发现使用 directory → select/rerank，不经过词法预筛。完整工具定义进入候选快照；需要精确约束时用 `expand.inspect(ref=工具引用)`。Search 摘录不冒充完整调用 schema。没有 MCP 向量库或第二套工具目录；指定来源服务不可用时要求缩小范围。
 
 Workspace 的 Action 与 SDK 共用一个 search 入口。owner 以 manifest 解析文件/目录/Workspace 范围与属性，读取真实正文及 Markdown 边；原生逐行 literal/regex matcher 注入公共 query 通道，保留锚点、跨内容单元匹配、原文行列定位及全部匹配成员。没有旧 top_k/片段结果协议或隐式向量索引。非文本资源可用于 directory/refs 的 metadata，query 不把它当作正文。
 
@@ -68,3 +68,4 @@ SearchViews 冻结完整最终集合。page 的数量与字符预算仅控制展
 action.retrieval 是整体 object，内部含点 Action ID 是原子 map key。加载、生成、PATCH、保存重载共用该形状；修改某 Action 时提交完整 map，不提供点路径转义或多层 wildcard 补偿。
 
 Observation 通过 search_id 和 step_index 关联步骤，LLM 调用同时关联既有 task_id，decision model/Embedding 关联既有 call_id；query 通道标为来源阶段。沿现有 verbose/model 级别输出，不新增审计存储。SearchFailure 表达有限可修正失败，owner 契约/I/O 与不可恢复模型失败仍在所属模块边界处理，取消继续服从 Action 总期限和生命周期。
+模型按单一 `continuation` 翻既有选择：Search 不重跑候选或模型步骤，Inspect 不要求重填 ref/view/query。页面中的来源覆盖、候选实际依据与返回范围分别说明，折叠回忆不声称有限结果等于全库结论。

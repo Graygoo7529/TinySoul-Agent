@@ -1,6 +1,7 @@
 """Read-only Session projection, without record or day lifecycle operations."""
 
 from typing import Protocol, Self
+from tinysoul.kernel.retrieval.bookmarks import ModelRead
 
 from tinysoul.infra.services import ScopedService, ServiceScope
 from tinysoul.infra.time import CalendarDay
@@ -40,7 +41,7 @@ class SessionViewSource(Protocol):
         *,
         action: str | None = None,
         query: str | None = None,
-        continuation: str | None = None,
+        continuation: str | ModelRead | None = None,
         expected_revision: int | None = None,
     ) -> InspectPage: ...
 

@@ -516,8 +516,8 @@ async def test_workspace_search_scopes_and_preserves_all_members_for_paging(
     assert page.coverage.source_complete and page.coverage.final_count == 2
     assert page.items[0].ref == "workspace:src/a.py"
     assert "needle" in page.items[0].fragments[0].text
-    assert page.continuation
-    next_page = await service.search(page.continuation)
+    assert page.next_continuation
+    next_page = await service.search(page.next_continuation)
     assert [item.ref for item in next_page.items] == ["workspace:src/b.py"]
 
 
@@ -868,6 +868,13 @@ async def test_compose_commits_only_selected_lines(tmp_path, position, expected)
     )
     assert result.status.value == "success"
     assert result.payload["target_range"] == {"start_line": 2, "end_line": 2}
+    line = {"before": 2, "replace": 2, "after": 3}[position]
+    assert result.payload["written_ref"] == f"workspace:note.md#L{line}"
+    assert (
+        result.trace_projection
+        and "preview" not in result.trace_projection.canonical_payload
+    )
+    assert result.trace_projection.origin_refs == (result.payload["written_ref"], "workspace:note.md#L1")
     assert owner.read_text("workspace:note.md").text == expected
 
 
@@ -1019,16 +1026,23 @@ async def test_inspect_pages_selected_text_and_keeps_only_read_facts(
         "workspace:notes.md", "# Intro\nintro\n" + section + "# Other\nother\n"
     )
     params: JsonObject = {"ref": "workspace:notes.md#selected", "max_chars": 2048}
-    result = await _executor(engine).execute(
-        _execution("workspace.inspect", params), ActionExecutionContext()
-    )
+    context = ActionExecutionContext()
+    executor = _executor(engine)
+    result = await executor.execute(_execution("workspace.inspect", params), context)
     assert result.status.value == "success"
     assert result.trace_projection is not None
     canonical = result.trace_projection.canonical_payload
     assert canonical["ref"] == params["ref"] and canonical["coverage"]
     assert "text" not in canonical and section not in str(canonical)
     first = engine.inspect(str(params["ref"]), max_chars=2048)
-    assert first.model_text == result.model_text
+    token = result.payload["next_continuation"]
+    assert isinstance(token, str) and len(token) <= 16
+    assert result.model_text and result.model_text.count(token) == 1
+    next_result = await executor.execute(
+        _execution("workspace.inspect", {"continuation": token}), context
+    )
+    assert next_result.status.value == "success"
+    assert next_result.trace_projection and next_result.trace_projection.origin_refs == (params["ref"],)
     texts = [item.unit.text[item.start : item.end] for item in first.items]
     continuation = first.next_continuation
     assert continuation is not None
@@ -1048,6 +1062,125 @@ async def test_inspect_pages_selected_text_and_keeps_only_read_facts(
     )
     with pytest.raises(ContinuationError):
         engine.inspect(str(params["ref"]), continuation=first.next_continuation)
+
+
+@pytest.mark.parametrize("target", ["workspace:note.md#L1", "workspace:new.unknown"])
+async def test_committed_preview_uses_submitted_text_and_not_a_second_disk_read(
+    tmp_path, target, monkeypatch
+):
+    engine = WorkspaceEngineBuilder(
+        WorkspaceSettings(root=tmp_path, max_inspect_chars=2048)
+    ).build()
+    context = ContextEngineBuilder(system_text="system").build()
+    context.begin_turn("compose", turn_id="2026-12-08/1")
+    await context.open_segments(CalendarDate(2026, 12, 8))
+    value = "\r\n" + "new detail " * 1100
+    llm = FakeLLMRunner({"text": value})
+    actions = ActionExecutionContext()
+    engine.write_text("workspace:note.md", "old")
+    executor = WorkspaceExecutor(
+        WorkspaceService(engine), action_tasks(context), llm, RuntimeWorkspaceBridge()
+    )
+    params: JsonObject = {"target_ref": target, "instruction": "compose"}
+    if "#" in target:
+        params["mode"] = "after"
+    with monkeypatch.context() as changed:
+
+        def no_read(*args, **kwargs):
+            pytest.fail("A write receipt must not reopen the file after commit")
+
+        changed.setattr(engine, "inspect", no_read)
+        result = await executor.execute(
+            _execution("workspace.compose", params), actions
+        )
+    assert result.status.value == "success" and result.trace_projection
+    assert (
+        not result.payload["preview_complete"]
+        and len(dumps_json(result.payload)) <= 2048
+    )
+    assert len(llm.calls) == 1
+    if "#" not in target:
+        assert result.payload["generated_excerpt"] and "preview" not in result.payload
+        assert engine.inspect(target).view == "metadata"
+        return
+    assert result.payload["written_ref"] == "workspace:note.md#L2"
+    page = result.payload["preview"]
+    assert isinstance(page, dict)
+    body = ""
+    while True:
+        items = page["items"]
+        assert isinstance(items, list) and isinstance(items[0], dict)
+        body += str(items[0].get("text", items[0].get("narrative")))
+        if not (key := page["next_continuation"]):
+            break
+        result = await executor.execute(
+            _execution("workspace.inspect", {"continuation": key}), actions
+        )
+        assert result.status.value == "success"
+        page = result.payload
+    assert body == value.lstrip("\r\n") and len(llm.calls) == 1
+
+
+async def test_preview_failure_after_commit_does_not_retry_or_reclassify_the_write(tmp_path, monkeypatch):
+    from tinysoul.kernel.retrieval.disclosure import DisclosurePage
+    from tinysoul.infra.continuation import ContinuationError, ContinuationFailureReason
+
+    engine = WorkspaceEngineBuilder(WorkspaceSettings(root=tmp_path)).build()
+    context = ContextEngineBuilder(system_text="system").build()
+    context.begin_turn("compose", turn_id="2026-12-08/2")
+    await context.open_segments(CalendarDate(2026, 12, 8))
+    runtime = ActionExecutionContext()
+    llm = FakeLLMRunner({"text":"written once"})
+    owner = WorkspaceExecutor(WorkspaceService(engine), action_tasks(context), llm, RuntimeWorkspaceBridge())
+    def unavailable(*args, **kwargs):
+        assert engine.read_text("workspace:recent.md").text == "written once"
+        runtime.control.request_cancel("late")
+        raise ContinuationError(ContinuationFailureReason.BUDGET_TOO_SMALL, "No room")
+    monkeypatch.setattr(DisclosurePage, "render", unavailable)
+    result = await owner.execute(_execution("workspace.compose", {"target_ref":"workspace:recent.md","instruction":"write"}), runtime)
+    assert result.status.value == "success" and result.trace_projection
+    assert result.payload["written_ref"] == "workspace:recent.md"
+    assert result.payload["preview_available"] is False and "preview" not in result.payload
+    assert len(llm.calls) == 1 and runtime.control.is_cancelled()
+
+
+async def test_fragment_bookmark_ignores_unrelated_file_size_but_not_selection_changes(
+    tmp_path,
+):
+    engine = WorkspaceEngineBuilder(WorkspaceSettings(root=tmp_path)).build()
+    engine.initialize_day(CalendarDay.parse("2026-12-08"))
+    executor, actions = _executor(engine), ActionExecutionContext()
+    path = "workspace:notes.md"
+    ref = path + "#L2"
+
+    def write(letter: str, other: str):
+        engine.write_text(
+            path, "intro\n" + letter * 12000 + "\n" + other, overwrite=True
+        )
+
+    async def call(params):
+        return await executor.execute(_execution("workspace.inspect", params), actions)
+
+    write("x", "other")
+    first = await call({"ref": ref, "max_chars": 2048})
+    token = first.payload["next_continuation"]
+    assert isinstance(token, str) and len(token) <= 16
+    items = first.payload["items"]
+    assert (
+        isinstance(items, list)
+        and isinstance(items[0], dict)
+        and len(str(items[0]["text"])) >= 1174
+    )
+    before = await call({"continuation": token})
+    write("x", "different length elsewhere")
+    assert (await call({"continuation": token})).payload == before.payload
+    write("y", "changed here")
+    stale = await call({"continuation": token})
+    assert stale.failure and ref in stale.failure.feedback
+    assert (await call({"ref": ref, "continuation": token})).failure
+    actions.bookmarks.clear()
+    expired = await call({"continuation": token})
+    assert expired.failure and expired.failure.feedback != stale.failure.feedback
 
 
 async def test_inspect_directory_and_nontext_describe_current_resources(

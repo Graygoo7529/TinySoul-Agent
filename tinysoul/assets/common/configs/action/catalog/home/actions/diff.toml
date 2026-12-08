@@ -3,7 +3,12 @@ domain = "home"
 
 [tool]
 description = "Inspect pending effective Home changes. Omit paths to list Home Links; select paths to inspect bounded baseline and candidate details."
-schema = { type = "object", properties = { paths = { type = "array", items = { type = "string" } } }, required = [], additionalProperties = false }
+[tool.schema]
+type = "object"
+oneOf = [
+    { type = "object", properties = { paths = { type = "array", items = { type = "string" } } }, required = [], additionalProperties = false },
+    { type = "object", required = ["continuation"], properties = { continuation = { type = "string", minLength = 1, maxLength = 16 } }, additionalProperties = false },
+]
 
 [semantic]
 use_when = [
@@ -37,4 +42,7 @@ execute = []
 
 [execution]
 executor = "home.diff"
+
+[runtime.result]
+trace_mode = "foldable"
 

@@ -341,3 +341,4 @@ HomeService 将有效 Home 的读取、Skill 指导和 overlay 修改暴露为 a
 ## 内部组织
 
 content 负责 effective 内容布局与搜索，skills 负责元数据、指导与局部挂载。overlay 将模型、文件协议、存储和操作分开；review 将审核事实与提交服务分开。Engine 是装配门面，普通及审核 actions 调用各自受约束服务。overlay 与 actual Home 各只有一份事实，审核使用真实来源 token；这些校验没有随 Workspace 去 CAS 删除。
+模型按 ref 打开 Home 内容或 direct_refs 视图，后续页只传本轮书签。Home Reflection 的 `home.diff` 独立展示已选变更的两侧及其覆盖，审核凭据不作为模型下一步的参数。翻页不接受变更，不改变 actual/overlay 权限。

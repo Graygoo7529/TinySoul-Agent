@@ -156,7 +156,8 @@ continuation 是“在同一读取接口继续取得后续内容”的不透明�
 | Home / Memory Inspect | inspect_document 复用同一基础 codec，按正文或 direct refs 视图校验内容绑定 |
 | Workspace 文本浏览及 SDK/Endpoint 目录浏览 | Workspace reader 与 PageOptions 复用基础 codec，按相应内容及读取参数续页 |
 | Search | SearchViews 持有有界结果视图，以临时 token 定位下一页；续页不重新执行检索或模型评估，受 Turn/profile 或 SDK lease 生命周期及容量约束 |
-| Job 输出 | JobOutputPosition 复用基础 codec，绑定 Job 与输出通道位置；读取可继续增长的输出，不采用固定文档快照的含义 |
+| 模型 Inspect | 一个 Turn/profile 中按读取动作隔离的短书签；只传 continuation，原选择器和位置不由模型重建。文件校验选区，Trace 导航冻结有界条目 |
+| Job 输出 | 不是 continuation。`job_id` 确定工作，`cursor` 是各通道的字符位置；增长流即使空读也返回 `next_cursor` |
 
 因此统一的是续读的理解和用法，当前并非所有接口都采用同一种 token 编码或状态存储。Search 的 result_handle 定位整个保留集合，continuation 定位该集合的下一页，二者也不合并。新 Workspace Inspect 复用已有读取/分页设施，不建设全局令牌服务。
 

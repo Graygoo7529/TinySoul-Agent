@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 
 from tinysoul.infra.concurrency import JoinedOperations
 from tinysoul.infra.json import JsonObject, JsonValue, to_json_object
-from tinysoul.infra.paging import PageOptions
+from tinysoul.infra.paging import DEFAULT_PAGE_CHARS, PageOptions
 from tinysoul.infra.references import (
     ReferenceError,
     ResourceLocator,
@@ -765,7 +765,7 @@ class AgentRuntimeServices:
             return result
 
     async def job_output(
-        self, request_id: str, job_id: str, page: PageOptions = PageOptions()
+        self, request_id: str, job_id: str, *, cursor: JsonObject | None = None, max_chars: int = DEFAULT_PAGE_CHARS
     ) -> JsonObject:
         self._require_open()
         turn_id = self._request_turn_id(request_id)
@@ -774,8 +774,8 @@ class AgentRuntimeServices:
             result = await generation.jobs.output(
                 turn_id,
                 job_id,
-                continuation=page.continuation,
-                max_chars=page.max_chars,
+                cursor=cursor,
+                max_chars=PageOptions(max_chars=max_chars).max_chars,
                 operations=operations,
             )
             operations.check_cancelled()

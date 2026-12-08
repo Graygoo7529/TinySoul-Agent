@@ -27,6 +27,7 @@ from tinysoul.runtime import (
 )
 
 from .contracts import (
+    SourceKind,
     AttributeFilters,
     CandidateSet,
     FilterStep,
@@ -344,6 +345,8 @@ class SearchSession:
             corpus=corpus,
             page_max_chars=min(page_chars, policy.page_max_chars),
             max_snapshot_chars=policy.max_snapshot_chars,
+            expose_result=SourceKind.RESULT in policy.sources,
+            action=self.action_id,
             apply_operation=apply_operation,
             observe_step=observe_step,
             filters=filters,

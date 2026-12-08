@@ -408,18 +408,48 @@ def inspect_page(
     items: tuple[tuple[str, str, str, str], ...],
     continuation: str | None,
     has_query: bool,
+    action: str = "",
 ) -> str:
     parts = [f"{title} · {view}\nReference: {ref}"]
-    parts.extend(
-        f"{name}\nReference: {target}\nCoverage: {coverage}\n\n{text}"
-        for name, target, text, coverage in items
-    )
+    for name, target, text, coverage in items:
+        header = (
+            ""
+            if len(items) == 1 and (name, target) == (title, ref)
+            else f"{name}\nReference: {target}\n"
+        )
+        parts.append(f"{header}Coverage: {coverage}\n\n{text}")
     parts.append(
-        f"More content; pass the same {'ref and query' if has_query else 'ref'} with continuation: {continuation}"
+        (
+            next_read(action, continuation)
+            if action
+            else f"More content; pass the same {'ref and query' if has_query else 'ref'} with continuation: {continuation}"
+        )
         if continuation
         else "End of this selection."
     )
     return "\n\n".join(parts)
+
+
+# kernel/retrieval: model-only navigation and bounded reading facts.
+BOOKMARK_UNKNOWN = (
+    "This bookmark is unavailable here. Open the original selection again."
+)
+BOOKMARK_LIMIT = "Narrow the selection; this read exceeds the bookmark capacity."
+SEARCH_HAD_MORE = "More results followed this page."
+
+
+def changed_selection(ref: str) -> str:
+    return f"The selected content changed. Open {ref} again for its current contents."
+
+
+def next_read(action: str, key: str) -> str:
+    return f'Continue: {action}(continuation="{key}")'
+
+
+def search_heading(source: str, shown: int, incomplete: bool) -> str:
+    return f"Search ({source}): {shown} shown." + (
+        " Source coverage is incomplete." if incomplete else ""
+    )
 
 
 def inspect_recollection(

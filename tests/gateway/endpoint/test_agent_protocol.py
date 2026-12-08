@@ -547,7 +547,13 @@ async def test_v2_job_stop_uses_turn_owner_and_sdk_projection(tmp_path: Path) ->
                 f"/v2/requests/owner/jobs/{job_id}/output",
                 params={"continuation": "invalid"},
             )
-            assert invalid_output.status_code == 409
+            assert invalid_output.status_code == 422
+            for cursor in ('{"stdout":0}', '{"text":0}', '{"stdout":1,"stderr":0}'):
+                bad = await client.get(
+                    f"/v2/requests/owner/jobs/{job_id}/output",
+                    params={"cursor": cursor},
+                )
+                assert bad.status_code == 422 and bad.json()["error"]["code"] == "job.invalid_cursor"
             assert (
                 await client.post(f"/v2/requests/wrong/jobs/{job_id}/stop")
             ).status_code == 404

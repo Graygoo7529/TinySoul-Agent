@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tinysoul.kernel.retrieval.bookmarks import ModelRead
+
 import asyncio
 from dataclasses import dataclass
 
@@ -429,7 +431,7 @@ class TurnSegments:
         return tuple(result)
 
     async def inspect(
-        self, ref: str, *, query: str | None = None, continuation: str | None = None
+        self, ref: str, *, query: str | None = None, continuation: str | ModelRead | None = None
     ) -> InspectPage:
         self._require_ready()
         for item in self._opened:

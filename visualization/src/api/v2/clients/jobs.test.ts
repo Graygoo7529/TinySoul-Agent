@@ -8,7 +8,7 @@ import {
   queryOf,
 } from "./testing";
 import { JobsClient } from "./jobs";
-import { jobOutputContinuation } from "../pagination";
+import { jobOutputCursor } from "../pagination";
 
 describe("JobsClient", () => {
   it("lists the jobs of a turn", async () => {
@@ -41,7 +41,7 @@ describe("JobsClient", () => {
   it("output keeps the polling token even for empty pages", async () => {
     const { transport, requests } = createTestTransport((request) =>
       jsonResponse(
-        queryOf(request, "continuation") === null
+        queryOf(request, "cursor") === null
           ? jobOutput
           : { ...jobOutput, items: [] },
       ),
@@ -54,10 +54,10 @@ describe("JobsClient", () => {
     ]);
     expect(first.result_locators).toHaveLength(3);
     const second = await client.output("contract-turn", "job_1", {
-      continuation: jobOutputContinuation(first),
+      cursor: jobOutputCursor(first),
     });
     expect(second.items).toEqual([]);
-    expect(jobOutputContinuation(second)).toBe("continuation_2");
-    expect(queryOf(requests[1]!, "continuation")).toBe("continuation_2");
+    expect(jobOutputCursor(second)).toEqual({ stdout: 6, stderr: 7 });
+    expect(queryOf(requests[1]!, "cursor")).toBe(JSON.stringify(first.next_cursor));
   });
 });

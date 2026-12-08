@@ -8,6 +8,7 @@ from threading import Event, Lock
 from time import monotonic
 from typing import Protocol
 from tinysoul.infra.concurrency import JoinedOperations
+from tinysoul.kernel.retrieval.bookmarks import ReadBookmarks
 
 from tinysoul.runtime import RuntimeModuleRunner, SignalBus
 
@@ -97,6 +98,7 @@ class ActionExecutionContext:
     cancelled: Callable[[], bool] | None = None
     record_execution: Callable[[ExecutionFact], None] | None = None
     owner_operations: JoinedOperations = field(default_factory=JoinedOperations)
+    bookmarks: ReadBookmarks = field(default_factory=ReadBookmarks)
 
     def require_signal_bus(self) -> SignalBus:
         if self.signal_bus is None:

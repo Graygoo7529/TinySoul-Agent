@@ -57,7 +57,7 @@ Inspect 的实际正文页进入正式 ActionResult，并以可读文字进入�
 
 `workspace.search` 使用 `query`、`directory`、`refs`、`backlinks`、`result` 来源，并可组合 `filter`、LLM/decision model `select` 与 `rerank`。query 保留 literal/regex 与文件/目录范围；backlinks 扫描当前 Workspace Markdown 的真实链接，可接收跨 owner anchor，返回源文件和行证据。文件资格由类型/日期筛选，与 exclude_refs 一起在正文读取前处理；Workspace 不建立隐式 Embedding 索引。共享 SearchSession 保存完整结果快照，按 Turn 或 SDK 日 lease 隔离。
 
-compose 由 `workspace.compose.generate` 绑定普通 LLM task profile。无片段为整文件创建/显式覆盖；有片段则目标必须存在。按同一标题/行规则取得切片，把相邻上下文标为只读，按剩余写入容量验证输出，拼回未涉及部分。生成期间不持锁，最终不比较来源版本。截断目标、无效定位、超限结果均不写入；成功只返回元数据及真实定位范围。
+compose 由 `workspace.compose.generate` 绑定普通 LLM task profile。无片段为整文件创建/显式覆盖；有片段则目标必须存在。按同一标题/行规则取得切片，把相邻上下文标为只读，按剩余写入容量验证输出，拼回未涉及部分。生成期间不持锁，最终不比较来源版本。截断目标、无效定位、超限结果均不写入。提交后从已提交文本生成有界首屏，不再独立读盘确认。模型按写入范围或 `workspace.inspect(continuation=…)` 续读；选区改变则重新打开。折叠只保留写入、覆盖与来源。未知扩展名可返回本次生成摘录，不改变文件分类，也不签发无法兑现的文本书签。
 
 ## Turn、进程与日切
 

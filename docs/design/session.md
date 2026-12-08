@@ -90,3 +90,4 @@ SessionService 暴露读取；SessionOrganizeService 只注入 User profile 的 
 无历史、无效来源、未知 ref、冲突变更与不完整撤回返回有限 OrganizeResult，整批不提交；inspect 的未知 ref/token 失效映射为 Context 局部失败。损坏存储、I/O 与内部不变量属于 Session 模块边界，经 RuntimeSessionBridge 处理。
 
 提交成功而后续 prepare 失败时保留真实持久变更，不重放 Action；已开始的本地提交在取消前完整 join。附属清理诊断不覆盖已记录主结果，必要记录失败如实报告。没有围绕假设故障建立补偿事务或第二套恢复状态机。
+Search 的 L0 从已保存的来源、候选数、覆盖和真实命中引用投影为短摘要；旧 `source/selected` 记录只在读取侧解释。Compose 的回忆是写入事实，不标记为 Inspect 或保留生成全文；Job 的历史输出摘录不改写采集时的截断状态。

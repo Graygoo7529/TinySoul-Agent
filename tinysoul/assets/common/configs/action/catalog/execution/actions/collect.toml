@@ -8,10 +8,11 @@ required = ["job_id"]
 additionalProperties = false
 [tool.schema.properties.job_id]
 type = "string"
-[tool.schema.properties.stdout_cursor]
-type = "integer"
-[tool.schema.properties.stderr_cursor]
-type = "integer"
+[tool.schema.properties.cursor]
+type = "object"
+properties = { stdout = { type = "integer", minimum = 0 }, stderr = { type = "integer", minimum = 0 } }
+required = ["stdout", "stderr"]
+additionalProperties = false
 [tool.schema.properties.max_chars]
 type = "integer"
 [semantic]
@@ -35,3 +36,6 @@ examples = [
 parallel_policy = "serial"
 [execution]
 executor = "execution.collect"
+
+[runtime.result]
+trace_mode = "foldable"

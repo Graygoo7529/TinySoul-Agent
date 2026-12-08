@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tinysoul.kernel.retrieval.bookmarks import ModelRead
+
 from .config import DEFAULT_CONTEXT_BUDGET
 from tinysoul.kernel.context.budget import SegmentBudgetSpec
 from tinysoul.llm.protocol.tokens import estimate_messages_tokens
@@ -125,7 +127,7 @@ class SessionSegment:
         ref: str,
         *,
         query: str | None = None,
-        continuation: str | None = None,
+        continuation: str | ModelRead | None = None,
     ) -> InspectPage:
         try:
             value = await self._source.inspect(

@@ -51,7 +51,7 @@ checks the exact body and coverage. Inspect slices contain readable `text`
 with `ref/title/coverage`, not serialized framework JSON. Direct references
 are paged `child` items with labels and clues. Raw machine data endpoints
 still support canonical JSON fragments. Consume current content before
-checking `next_continuation`; Job output tokens instead support polling after
+checking `next_continuation`; Job output channel positions (`next_cursor`) instead support polling after
 an empty read.
 
 `config-views` and `preset` come from a minimal local ConfigController to keep

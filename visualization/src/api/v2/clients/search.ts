@@ -3,8 +3,8 @@
  * effective Home, persistent Memory and the active Workspace (no actual-Home
  * or archive search). A continuation request body carries only the original
  * `continuation` token — never the query/steps again. The result cursor is
- * the top-level SearchPage.continuation; page.continuation is window
- * metadata. Frozen pages never re-run model steps.
+ * the top-level next_continuation; page contains only window counts.
+ * Frozen pages never re-run model steps.
  */
 
 import type { SearchContinuationRequest, SearchPage, SearchRequest } from "../types";

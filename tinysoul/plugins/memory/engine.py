@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tinysoul.kernel.retrieval.bookmarks import ModelRead
+
 import secrets
 from datetime import date
 from pathlib import Path
@@ -299,7 +301,7 @@ class MemoryEngine:
         ref: str,
         *,
         view: str = "content",
-        continuation: str | None = None,
+        continuation: str | ModelRead | None = None,
         max_chars: int | None = None,
     ) -> InspectPage:
         resource, _, fragment = ref.partition("#")

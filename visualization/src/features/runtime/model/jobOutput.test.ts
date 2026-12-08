@@ -15,7 +15,7 @@ function page(
   return {
     job_id: "job_1",
     items: [],
-    next_continuation: "c1",
+    next_cursor: { text: 1 },
     truncated: false,
     result_locators: [],
     ...overrides,
@@ -23,7 +23,7 @@ function page(
 }
 
 function makeReader(pages: JobOutputPage[]) {
-  const calls: (string | undefined)[] = [];
+  const calls: (JobOutputPage["next_cursor"] | undefined)[] = [];
   const states: JobOutputState[] = [];
   const queue = [...pages];
   const reader = new JobOutputReader(
@@ -41,17 +41,17 @@ function makeReader(pages: JobOutputPage[]) {
 describe("JobOutputReader", () => {
   it("keeps the polling position of a running job's empty page", async () => {
     const { calls, reader } = makeReader([
-      page({ next_continuation: "c2" }),
-      page({ items: [{ channel: "stdout", text: "late\n" }], next_continuation: "c3" }),
+      page({ next_cursor: { text: 2 } }),
+      page({ items: [{ channel: "text", text: "late\n" }], next_cursor: { text: 7 } }),
     ]);
     expect(await reader.poll(false)).toBe("idle");
     expect(reader.snapshot.items).toEqual([]);
     expect(reader.snapshot.exhausted).toBe(false);
     // The token is kept: the next tick continues from it and still delivers.
     expect(await reader.poll(false)).toBe("progress");
-    expect(calls).toEqual([undefined, "c2"]);
+    expect(calls).toEqual([undefined, { text: 2 }]);
     expect(reader.snapshot.items).toEqual([
-      { channel: "stdout", text: "late\n" },
+      { channel: "text", text: "late\n" },
     ]);
     expect(reader.snapshot.exhausted).toBe(false);
   });
@@ -60,14 +60,14 @@ describe("JobOutputReader", () => {
     const { reader } = makeReader([
       page({
         items: [{ channel: "stdout", text: "tail\n" }],
-        next_continuation: "c2",
+        next_cursor: { stdout: 5, stderr: 0 },
         truncated: true,
       }),
       page({
         items: [{ channel: "stdout", text: "end\n" }],
-        next_continuation: "c3",
+        next_cursor: { stdout: 9, stderr: 0 },
       }),
-      page({ next_continuation: "c3" }),
+      page({ items: [{ channel: "stdout", text: "" }], next_cursor: { stdout: 9, stderr: 0 } }),
     ]);
     // First tick: truncated page chains within the tick, so progress is made
     // and exhaustion is not claimed yet.
@@ -84,7 +84,7 @@ describe("JobOutputReader", () => {
   it("stalls on a truncated page that makes no progress and surfaces locators", async () => {
     const locators = [{ ref: "workspace:jobs/job_1/logs/stdout.log" }];
     const { reader } = makeReader([
-      page({ next_continuation: "c1", truncated: true, result_locators: locators }),
+      page({ next_cursor: { text: 0 }, truncated: true, result_locators: locators }),
     ]);
     expect(await reader.poll(false)).toBe("stalled");
     expect(reader.snapshot.stalled).toBe(true);
@@ -97,7 +97,7 @@ describe("JobOutputReader", () => {
     const pages = Array.from({ length: 20 }, (_, index) =>
       page({
         items: [{ channel: "stdout", text: `p${index}\n` }],
-        next_continuation: `c${index + 1}`,
+        next_cursor: { stdout: index + 1, stderr: 0 },
         truncated: true,
       }),
     );

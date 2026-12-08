@@ -7,38 +7,7 @@ Consumers listed below decide visibility, role, data and failure semantics.
 REMOTE_TOOL_REPORTED_A_FAILURE = "Remote tool reported a failure."
 
 # Local model feedback. Used by plugins/capabilities/expand/actions.py:_execute.
-PROVIDE_A_SERVER_TOOL_NAME_AND_ARGUMENT_OBJECT = (
-    "Provide a server, tool name and argument object."
-)
-
-# Local model feedback. Used by plugins/capabilities/expand/actions.py:_execute.
 TOOL_SEARCH_IS_NOT_CONFIGURED = "Tool search is not configured"
-
-# Local model feedback. Used by plugins/capabilities/expand/actions.py:_execute.
-PAGE_IDENTITY_IS_INVALID = "Page identity is invalid."
-
-# Local model feedback. Used by plugins/capabilities/expand/actions.py:_execute.
-PROVIDE_TOOLS_OR_SERVER_IDS_EXACTLY_ONE_SELECTOR = (
-    "Provide tools or server_ids, exactly one selector."
-)
-
-# Local model feedback. Used by plugins/capabilities/expand/actions.py:_execute.
-UNSUPPORTED_DIRECTORY_OPERATION = "Unsupported directory operation"
-
-# Local model feedback. Used by plugins/capabilities/expand/actions.py:_server_ids.
-SERVER_IDS_MUST_BE_A_NON_EMPTY_BOUNDED_LIST = (
-    "server_ids must be a non-empty bounded list."
-)
-
-# Local model feedback. Used by plugins/capabilities/expand/actions.py:_tool_ids.
-TOOLS_MUST_CONTAIN_BOUNDED_STRUCTURED_IDENTITIES = (
-    "tools must contain bounded structured identities."
-)
-
-# Local model feedback. Used by plugins/capabilities/expand/actions.py:_tool_ids.
-EACH_TOOL_REQUIRES_SERVER_ID_AND_TOOL_NAME = (
-    "Each tool requires server_id and tool_name."
-)
 
 # Local model feedback. Used by plugins/capabilities/expand/engine.py:tools_view.
 UNKNOWN_MCP_SERVER = "Unknown MCP server"
@@ -67,16 +36,13 @@ MCP_REF_IS_NOT_AVAILABLE_IN_THE_TOOL_DIRECTORY = (
 # Local model feedback. Used by plugins/capabilities/expand/engine.py:search_corpus.
 DIRECTORY_CAPACITY_EXCEEDED = (
     "MCP candidate directory exceeds input capacity; narrow server scope or browse "
-    "describe_servers"
+    "mcp: with expand.inspect"
 )
 
-# Local model feedback. Used by plugins/capabilities/expand/engine.py:page.
+# Local model feedback. Used by plugins/capabilities/expand/engine.py:inspect.
 DIRECTORY_PAGE_EXPIRED_DESCRIBE_THE_SCOPE_AGAIN = (
-    "Directory page expired; describe the scope again."
+    "The directory changed; open the original reference again with expand.inspect."
 )
-
-# Local model feedback. Used by plugins/capabilities/expand/engine.py:page.
-DIRECTORY_ITEM_EXCEEDS_RESPONSE_CAPACITY = "Directory item exceeds response capacity."
 
 # Local model feedback. Used by plugins/capabilities/expand/engine.py:call.
 TOOL_IS_UNAVAILABLE_OR_EXCLUDED_BY_SERVER_POLICY = (
@@ -134,3 +100,19 @@ MCP_CALL_RESULT_UNAVAILABLE = (
     "MCP call did not return a usable result; external effects may already exist. "
     "Inspect before retrying."
 )
+INVALID_DIRECTORY_REF = (
+    "Use a directory reference from expand.inspect or expand.search; start at mcp:."
+)
+
+
+def service_summary(
+    description: str, connected: bool, discovered: bool, stale: bool
+) -> str:
+    state = (
+        "directory stale"
+        if stale
+        else "directory known"
+        if discovered
+        else "not yet discovered"
+    )
+    return f"{description}\n{'Connected' if connected else 'Not connected'}; {state}."

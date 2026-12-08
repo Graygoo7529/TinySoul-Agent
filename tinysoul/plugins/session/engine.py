@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tinysoul.kernel.retrieval.bookmarks import ModelRead
+
 from dataclasses import dataclass
 from pathlib import Path
 from threading import RLock
@@ -337,7 +339,7 @@ class SessionEngine:
         *,
         action: str | None = None,
         query: str | None = None,
-        continuation: str | None = None,
+        continuation: str | ModelRead | None = None,
         expected_revision: int | None = None,
     ) -> InspectPage:
         with self._lock:

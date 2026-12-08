@@ -160,13 +160,13 @@ export function SearchPanel(props: SearchPanelProps): ReactElement {
               ? {
                   ...current,
                   items: [...current.items, ...page.items],
-                  continuation: page.continuation ?? null,
+                  continuation: page.next_continuation ?? null,
                   resultRef: page.result_handle ?? current.resultRef,
                   coverageNote: coverageNoteOf(page),
                 }
               : {
                   items: page.items,
-                  continuation: page.continuation ?? null,
+                  continuation: page.next_continuation ?? null,
                   resultRef: page.result_handle ?? null,
                   coverageNote: coverageNoteOf(page),
                   boundEpoch: epoch,

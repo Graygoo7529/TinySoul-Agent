@@ -90,7 +90,7 @@ export function SearchResultView({
   const requestSource = requestSourceSummary(params);
   const total = page !== null ? asNumber(page.total) : null;
   const hasContinuation =
-    page !== null && asString(page.continuation) !== null;
+    asString(result.next_continuation) !== null;
 
   return (
     <div className="space-y-2.5">

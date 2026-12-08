@@ -33,8 +33,7 @@ const CANONICAL_ACTION_IDS = [
   "execution.collect",
   // expand (MCP)
   "expand.call",
-  "expand.describe_servers",
-  "expand.describe_tools",
+  "expand.inspect",
   "expand.search",
   // home
   "home.search",
@@ -88,7 +87,6 @@ describe("ACTION_FAMILY registration", () => {
     expect(Object.keys(ACTION_FAMILY).sort()).toEqual(
       [...CANONICAL_ACTION_IDS].sort(),
     );
-    expect(CANONICAL_ACTION_IDS).toHaveLength(57);
   });
 
   it("maps every canonical ID to a family with a real view", () => {

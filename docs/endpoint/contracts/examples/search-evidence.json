@@ -78,7 +78,7 @@
   "page": {
     "offset": 0,
     "count": 1,
-    "total": 1,
-    "continuation": null
-  }
+    "total": 1
+  },
+  "next_continuation": null
 }

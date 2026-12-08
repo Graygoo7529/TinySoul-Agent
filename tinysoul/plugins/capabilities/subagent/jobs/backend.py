@@ -18,7 +18,7 @@ from tinysoul.kernel.jobs import (
     JobSnapshot,
     JobState,
 )
-from tinysoul.kernel.jobs.output import JobOutputPosition
+from tinysoul.kernel.jobs.output import JobCursorError, channel_positions
 from tinysoul.plugins.workspace import WorkspaceError
 from tinysoul.plugins.workspace.inspection.models import WorkspaceBundleWrite
 from tinysoul.plugins.workspace.runtime_bridge import RuntimeWorkspaceBridge
@@ -232,34 +232,24 @@ class ACPJobBackend:
         return {
             "job_id": self.job_id,
             "text": text[cursor:end],
-            "next_cursor": end,
+            "next_cursor": {"text":end},
             "truncated": end < len(text),
             "result_ref": self._ref,
         }
 
     async def read_output(
-        self, *, continuation: str | None = None, max_chars: int = DEFAULT_PAGE_CHARS
+        self, *, cursor: JsonObject | None = None, max_chars: int = DEFAULT_PAGE_CHARS
     ) -> JsonObject:
-        channels = ("text",)
-        cursor = JobOutputPosition.decode(
-            continuation, job_id=self.job_id, channels=channels
-        ).offsets[0]
-        if cursor > self._chars:
-            raise SubagentRequestError(
-                SubagentFailure.INVALID_REQUEST,
-                prompt_text.BACKEND_OUTPUT_CURSOR_IS_UNAVAILABLE,
-            )
+        (start,) = channel_positions(cursor, ("text",))
+        if start > self._chars:
+            raise JobCursorError("Output position exceeds the Job text", feedback=prompt_text.BACKEND_OUTPUT_CURSOR_IS_UNAVAILABLE)
         value = self._read_output(
-            cursor, min(max_chars, self._settings.max_collect_chars)
+            start, min(max_chars, self._settings.max_collect_chars)
         )
-        offset = value["next_cursor"]
-        assert isinstance(offset, int)
         return {
             "job_id": self.job_id,
             "items": [{"channel": "text", "text": value["text"]}],
-            "next_continuation": JobOutputPosition((offset,)).encode(
-                job_id=self.job_id, channels=channels
-            ),
+            "next_cursor": value["next_cursor"],
             "truncated": value["truncated"],
             "result_locators": [{"ref": self._ref}] if self._saved_chars >= 0 else [],
         }

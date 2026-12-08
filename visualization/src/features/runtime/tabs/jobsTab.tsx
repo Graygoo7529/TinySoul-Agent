@@ -304,11 +304,11 @@ function JobDetailView({
   if (readerRef.current === null) {
     const clients = runtimeClients(epoch);
     readerRef.current = new JobOutputReader(
-      (continuation) =>
+      (cursor) =>
         clients.jobs.output(
           requestIdForTurn(turnId),
           jobId,
-          continuation !== undefined ? { continuation } : {},
+          cursor !== undefined ? { cursor } : {},
         ),
       setOutput,
     );

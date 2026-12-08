@@ -54,6 +54,11 @@ async def test_home_diff_and_review_do_not_require_stage_tokens(
         controller, "home.diff", {"paths": ["home:top/skills/review"]}
     )
     assert inspected.status is ActionResultStatus.SUCCESS
+    assert inspected.trace_projection and "SKILL_MEMORY" not in str(
+        inspected.trace_projection.origin_refs
+    )
+    assert inspected.model_text and "The method was useful" in inspected.model_text
+    assert "home_skill_review_v1_" not in str(inspected.payload)
     resolved = await _execute(
         controller,
         "home.review",
@@ -63,6 +68,7 @@ async def test_home_diff_and_review_do_not_require_stage_tokens(
         },
     )
     assert resolved.status is ActionResultStatus.SUCCESS
+    assert resolved.trace_projection is None
     assert not home.review_pending().pending
 
 

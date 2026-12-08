@@ -956,13 +956,13 @@ describe("JobPanel", () => {
       jsonResponse(structuredClone(jobDetailFixture)),
     );
     endpoint.get(`/v2/requests/${TURN_ID}/jobs/job_1/output`, (request) => {
-      if (queryOf(request, "continuation") === null) {
+      if (queryOf(request, "cursor") === null) {
         return jsonResponse(structuredClone(jobOutputFixture));
       }
       return jsonResponse({
         job_id: "job_1",
         items: [{ channel: "stdout", text: "more\n" }],
-        next_continuation: "continuation_3",
+        next_cursor: { stdout: 11, stderr: 7 },
         truncated: false,
         result_locators: [],
       });
@@ -990,7 +990,7 @@ describe("JobPanel", () => {
 
     clickButton(t("trace.showMoreOutput"));
     await flush();
-    expect(queryOf(endpoint.calls(`/v2/requests/${TURN_ID}/jobs/job_1/output`)[1]!, "continuation")).toBe("continuation_2");
+    expect(queryOf(endpoint.calls(`/v2/requests/${TURN_ID}/jobs/job_1/output`)[1]!, "cursor")).toBe(JSON.stringify(jobOutputFixture.next_cursor));
     expect(container.textContent).toContain("more");
   });
 });

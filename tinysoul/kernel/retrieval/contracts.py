@@ -8,7 +8,7 @@ from enum import StrEnum
 from typing import TypeAlias
 
 from tinysoul.prompts.kernel import retrieval as prompt_text
-from tinysoul.infra.json import JsonObject, JsonValue, to_json_object
+from tinysoul.infra.json import JsonObject, JsonValue, dumps_json, to_json_object
 
 
 class SourceKind(StrEnum):
@@ -645,22 +645,81 @@ class SearchPage:
     items: tuple[CandidatePreview, ...]
     coverage: SearchCoverage
     offset: int = 0
-    continuation: str | None = None
+    next_continuation: str | None = None
     result_handle: str | None = None
 
     def recollection(self) -> JsonObject:
         """Keep each selected reference with its real title and bounded excerpt."""
-        return {
+        selected: list[JsonValue] = []
+        result: JsonObject = {
+            "searched": True,
             "source": self.source.value,
-            "selected": [
-                {
-                    "ref": item.ref,
-                    "title": item.candidate.title,
-                    "excerpt": " ".join(part.text for part in item.fragments)[:240],
-                }
-                for item in self.items
-            ],
+            "scope": self.scope.to_json()
+            if isinstance(self.scope, ResourceScope)
+            else self.scope,
+            "shown": len(self.items),
+            "offset": self.offset,
+            "has_more": self.next_continuation is not None,
+            "incomplete_source": self.incomplete_source,
+            "selected": selected,
         }
+        for item in self.items[:8]:
+            row: JsonObject = {
+                "ref": item.ref,
+                "title": item.candidate.title[:120],
+                "excerpt": " ".join(p.text for p in item.fragments)[:200],
+            }
+            selected.append(row)
+            if len(dumps_json(result)) > 1600:
+                selected.pop()
+                break
+        return result
+
+    @property
+    def incomplete_source(self) -> bool:
+        return not self.coverage.source_complete or bool(
+            self.coverage.omitted_candidates or self.coverage.missing_stages
+        )
+
+    def narrative(self, action: str) -> str:
+        lines = [
+            prompt_text.search_heading(
+                self.source.value, len(self.items), self.incomplete_source
+            )
+        ]
+        for rank, item in enumerate(self.items, self.offset + 1):
+            candidate = item.candidate
+            name = (
+                item.ref
+                if not candidate.title or candidate.title == item.ref
+                else f"{candidate.title} ({item.ref})"
+            )
+            lines.append(f"{rank}. {name} · {item.coverage.value}")
+            if candidate.content_coverage is not item.coverage:
+                lines.append(f"source: {candidate.content_coverage.value}")
+            for part in item.fragments:
+                location = part.to_json()["location"]
+                line = location.get("line") if isinstance(location, dict) else None
+                basis = ", ".join(kind.value for kind in part.basis)
+                lines.append(
+                    (part.unit.ref + " " if part.unit.ref != item.ref else "")
+                    + (f"L{line}: " if line is not None else "")
+                    + (f"[{basis}] " if basis else "")
+                    + part.text
+                )
+            if candidate.score is not None:
+                lines.append(f"{candidate.score_kind}: {candidate.score}")
+            if candidate.evaluation:
+                lines.append(f"{candidate.evaluation.op.value}: {candidate.evaluation.input_coverage.value}")
+            if candidate.evaluation and candidate.evaluation.score is not None:
+                lines.append(
+                    f"{candidate.evaluation.score_kind}: {candidate.evaluation.score}"
+                )
+        if self.result_handle:
+            lines.append(f"result_handle: {self.result_handle}")
+        if self.next_continuation:
+            lines.append(prompt_text.next_read(action, self.next_continuation))
+        return "\n".join(lines)
 
     def to_json(self) -> JsonObject:
         total = (
@@ -687,7 +746,38 @@ class SearchPage:
                 "offset": self.offset,
                 "count": len(self.items),
                 "total": total,
-                "continuation": self.continuation,
             },
-            "continuation": self.continuation,
+            "next_continuation": self.next_continuation,
         }
+
+
+def search_memory(value: JsonObject, *, limit: int = 400) -> str:
+    selected = value.get("selected")
+    rows = selected if isinstance(selected, list) else []
+    shown = value.get("shown")
+    count = shown if type(shown) is int else len(rows)
+    scope = value.get("scope")
+    scope_text = (
+        str(scope.get("ref") or scope.get("kind", ""))
+        if isinstance(scope, dict)
+        else str(scope or "")
+    )
+    parts = [
+        prompt_text.search_heading(
+            str(value.get("source", "")), count, value.get("incomplete_source") is True
+        )
+    ]
+    if scope_text and len(scope_text) <= limit // 2:
+        parts.append(scope_text)
+    if value.get("has_more"):
+        parts.append(prompt_text.SEARCH_HAD_MORE)
+    for row in rows:
+        if isinstance(row, dict):
+            label = f"{row.get('title', '')} ({row.get('ref', '')})"
+            excerpt = row.get("excerpt")
+            if isinstance(excerpt, str) and excerpt:
+                label += " — " + excerpt[:80]
+            if sum(map(len, parts)) + len(parts) + len(label) > limit:
+                break
+            parts.append(label)
+    return "\n".join(parts)

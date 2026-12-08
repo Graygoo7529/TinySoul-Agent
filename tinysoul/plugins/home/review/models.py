@@ -7,8 +7,6 @@ from enum import StrEnum
 from hashlib import sha256
 import json
 
-from tinysoul.infra.json import JsonObject
-
 from ..errors import AgentHomeContractError
 from ..overlay import HomeOverlayState
 
@@ -38,16 +36,6 @@ class HomeSkillMemoryContext:
             )
         if not isinstance(self.text, str) or not isinstance(self.truncated, bool):
             raise AgentHomeContractError("Home skill memory preview is invalid")
-
-    def to_json(self) -> JsonObject:
-        return {
-            "skill": self.skill,
-            "ref": self.ref,
-            "digest": self.digest,
-            "text": self.text,
-            "truncated": self.truncated,
-        }
-
 
 @dataclass(frozen=True)
 class HomeReviewChange:
@@ -133,32 +121,6 @@ class HomeReviewChange:
         ).encode("utf-8")
         return "home_change_v1_" + sha256(encoded).hexdigest()
 
-    def to_review_json(self) -> JsonObject:
-        value: JsonObject = {
-            "kind": "change",
-            "token": self.token,
-            "ref": self.ref,
-            "relative_path": self.relative_path,
-            "state": self.state.value,
-            "baseline_digest": self.baseline_digest,
-            "runtime": {
-                "digest": self.runtime_digest,
-                "size": self.runtime_size,
-                "text": self.runtime_text,
-                "truncated": self.runtime_truncated,
-            },
-            "actual": {
-                "exists": self.actual_exists,
-                "digest": self.actual_digest,
-                "text": self.actual_text,
-                "truncated": self.actual_truncated,
-                "changed_from_baseline": self.actual_changed_from_baseline,
-            },
-            "allowed_resolutions": ["accept", "reject", "rewrite"],
-        }
-        return value
-
-
 @dataclass(frozen=True)
 class HomeSkillReview:
     """Token-bound review of an actual skill using runtime-only skill memory."""
@@ -200,23 +162,6 @@ class HomeSkillReview:
             separators=(",", ":"),
         ).encode("utf-8")
         return "home_skill_review_v1_" + sha256(encoded).hexdigest()
-
-    def to_review_json(self) -> JsonObject:
-        return {
-            "kind": "skill_review",
-            "token": self.token,
-            "skill": self.skill,
-            "ref": self.ref,
-            "relative_path": self.relative_path,
-            "actual": {
-                "digest": self.actual_digest,
-                "text": self.actual_text,
-                "truncated": self.actual_truncated,
-            },
-            "skill_memory": self.skill_memory.to_json(),
-            "allowed_resolutions": ["reject", "rewrite"],
-        }
-
 
 HomeReview = HomeReviewChange | HomeSkillReview
 

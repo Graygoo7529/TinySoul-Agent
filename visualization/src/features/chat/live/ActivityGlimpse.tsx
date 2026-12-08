@@ -307,16 +307,16 @@ function lowFrequencyGist(data: ActionGlimpseData): ReactElement | null | undefi
     const connectionId = asString(payload.connection_id);
     return <div className="space-y-1"><div className="text-[10px] font-medium text-accent">{t("chat.disconnected")}</div>{connectionId !== null && <ChipRow items={[{ text: connectionId, tone: "accent" }]} />}</div>;
   }
-  if (data.actionId === "expand.describe_servers") {
-    const servers = Array.isArray(payload.servers) ? payload.servers : [];
+  if (data.actionId === "expand.inspect" && payload.ref === "mcp:") {
+    const servers = Array.isArray(payload.items) ? payload.items : [];
     const items = servers.flatMap((entry) => {
       const id = asString(asObject(entry)?.server_id);
       return id !== null ? [{ text: id }] : [];
     });
     return items.length > 0 ? <div className="space-y-1"><div className="text-[10px] font-medium text-accent">{t("chat.mcpServers")}</div><ChipRow items={items.slice(0, 3)} /></div> : undefined;
   }
-  if (data.actionId === "expand.describe_tools") {
-    const tools = Array.isArray(payload.tools) ? payload.tools : [];
+  if (data.actionId === "expand.inspect") {
+    const tools = Array.isArray(payload.items) ? payload.items : [];
     const items = tools.flatMap((entry) => {
       const id = asString(asObject(entry)?.tool_name);
       return id !== null ? [{ text: id }] : [];
@@ -324,8 +324,8 @@ function lowFrequencyGist(data: ActionGlimpseData): ReactElement | null | undefi
     return items.length > 0 ? <div className="space-y-1"><div className="text-[10px] font-medium text-accent">{t("chat.mcpTools")}</div><ChipRow items={items.slice(0, 3)} /></div> : undefined;
   }
   if (data.actionId === "expand.call") {
-    const server = asString(params.server_id);
-    const tool = asString(params.tool_name);
+    const server = asString(payload.server_id) ?? asString(params.server_id);
+    const tool = asString(payload.tool_name) ?? asString(params.tool_name);
     const content = Array.isArray(payload.content) ? payload.content : [];
     const first = content.map(asObject).find((entry) => asString(entry?.text) !== null);
     const text = first !== undefined && first !== null ? asString(first.text) : null;

@@ -26,7 +26,6 @@ REQUIRED_ACTION_TEXT_OR_IDENTITY_IS_ABSENT = (
 REFERENCE_REFS_MUST_BE_A_BOUNDED_LIST = "Reference refs must be a bounded list."
 
 # Local model feedback. Used by plugins/capabilities/subagent/actions.py:_execute.
-COLLECTION_CURSOR_MUST_BE_AN_INTEGER = "Collection cursor must be an integer."
 
 # Local model feedback. Used by plugins/capabilities/subagent/engine.py:connect.
 CONFIGURED_AGENT_TARGET_IS_UNAVAILABLE = "Configured Agent target is unavailable."
@@ -86,3 +85,13 @@ OUTPUT_CURSOR_IS_UNAVAILABLE = "Output cursor is unavailable."
 
 # Local model feedback. Used by plugins/capabilities/subagent/jobs/backend.py:read_output.
 BACKEND_OUTPUT_CURSOR_IS_UNAVAILABLE = "Output cursor is unavailable"
+def collected(job_id: str, chars: int, ref: str) -> str:
+    return f"Collected {chars} characters from Job {job_id}. Saved output: {ref}."
+
+
+def next_cursor(offset: str) -> str:
+    return f'Next collect cursor: {{"text":{offset}}}'
+
+
+def listed_agents(count: int, names: tuple[str, ...]) -> str:
+    return f"Listed {count} available agents: " + ", ".join(names)

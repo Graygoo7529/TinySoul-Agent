@@ -41,3 +41,4 @@ ACP 与进程 Job 共享同一 Registry、live/retained 容量和 answer guard�
 未知 Job、已关闭 stdin、无效参数与启动失败属于可修正的 Action 结果。Job 监督、Workspace/Home IO 或模块不变量失败经各自 owner bridge 转换；模型反馈不包含原始异常文本、绝对路径或 traceback。通用 answer guard 只阻止存在尚未关闭执行的 Job，未 collect 的终态结果本身不阻止回答。
 
 资源读取、工作目录和 Job 请求错误由所属 owner 提供简短反馈，Execution 在既有局部结果中保留该反馈；没有明确反馈时使用通用提示。活动 Job 容量与保留结果容量分别说明等待/停止和结束本轮的修正方向，数值取自实际配置。模型提示与异常诊断分别维护，避免把内部路径或底层异常交给模型解释。
+Action 与 SDK 均以 `job_id` 和完整 `cursor` 对象读取规范化字符位置（stdout、stderr 独立）。成功 run/collect 的实际输出只作可折叠展示；Session 保留退出事实、计数、摘要与真实日志引用。非零退出仍是 run 失败，读取该 Job 的输出则可成功。

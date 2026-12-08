@@ -78,19 +78,17 @@ export interface SearchCoverageStep {
   [key: string]: unknown;
 }
 
-/** SearchPage.page: member window info; `continuation` here is not a cursor. */
+/** SearchPage.page: counts and offset within the retained set. */
 export interface SearchPageWindow {
   offset: number;
   count: number;
   total: number;
-  continuation: string | null;
   [key: string]: unknown;
 }
 
 /**
  * Schema: search-page.json (POST /v2/{home,memory,workspace}/search and
- * Turn/Action results). The page cursor is the top-level `continuation`;
- * `page.continuation` is window metadata, not a general cursor. Empty items
+ * Turn/Action results). The next bookmark is the top-level `next_continuation`. Empty items
  * are a valid result, not a failure.
  */
 export interface SearchPage {
@@ -100,7 +98,7 @@ export interface SearchPage {
   items: SearchItem[];
   coverage: SearchCoverage;
   page: SearchPageWindow;
-  continuation?: string | null;
+  next_continuation?: string | null;
   [key: string]: unknown;
 }
 
