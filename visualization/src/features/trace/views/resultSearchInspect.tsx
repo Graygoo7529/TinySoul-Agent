@@ -7,6 +7,7 @@ import type { JsonObject } from "../../../api/v2/types";
 import { Badge } from "../../../components/ui/Badge";
 import { Collapsible } from "../../../components/ui/Collapsible";
 import { refTypeIcon } from "../../resources/refTypeIcon";
+import { isRoutableReference } from "../../resources/reference";
 import { asNumber, asObject, asString } from "../model/facts";
 import { DiffGlimpse } from "../../chat/live/ActivityGlimpse";
 import type { ResultViewProps } from "../model/registry";
@@ -33,6 +34,21 @@ export function isSearchRecollection(value: JsonObject | null): boolean {
   );
 }
 
+function formatSearchRecollectionScope(scopeValue: unknown): string | null {
+  if (typeof scopeValue === "string") {
+    const trimmed = scopeValue.trim();
+    return trimmed !== "" && trimmed !== "all" && trimmed !== "workspace"
+      ? trimmed
+      : null;
+  }
+  const obj = asObject(scopeValue);
+  if (obj === null) return null;
+  const ref = asString(obj.ref);
+  if (ref !== null && ref !== "") return ref;
+  const kind = asString(obj.kind);
+  return kind !== null && kind !== "" && kind !== "workspace" ? kind : null;
+}
+
 export function SearchRecollectionView({
   result,
   onOpenReference,
@@ -42,6 +58,7 @@ export function SearchRecollectionView({
 }) {
   useI18n();
   const source = asString(result.source);
+  const scopeLabel = formatSearchRecollectionScope(result.scope);
   const entries = Array.isArray(result.selected)
     ? result.selected.map(asObject).filter((entry): entry is JsonObject => entry !== null)
     : [];
@@ -54,44 +71,50 @@ export function SearchRecollectionView({
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
         {source !== null && <Badge tone="gray">{source}</Badge>}
-        <Badge tone="accent">{t("trace.resultCount", { count: shown })}</Badge>
+        {scopeLabel !== null && (
+          <span className="rounded border border-line/70 bg-bg-sunken/70 px-1.5 py-px font-mono text-[10.5px] text-fg-muted">
+            {scopeLabel}
+          </span>
+        )}
+        <Badge tone="accent">{t("trace.searchShownCount", { count: shown })}</Badge>
+        {entries.length > 0 && entries.length < shown && (
+          <Badge tone="gray">{t("trace.searchRetainedCount", { count: entries.length })}</Badge>
+        )}
         {incomplete && <Badge tone="yellow">{t("trace.sourceTruncated")}</Badge>}
-        {hasMore && <Badge tone="yellow">{t("trace.inspectHasMore")}</Badge>}
+        {hasMore && <Badge tone="yellow">{t("trace.recollectionHadMore")}</Badge>}
       </div>
       {entries.length > 0 && (
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           {entries.map((entry, index) => {
             const entryRef = asString(entry.ref);
             const entryTitle = asString(entry.title);
             const excerpt = asString(entry.excerpt);
+            const hasDistinctTitle =
+              entryTitle !== null && entryTitle !== "" && entryTitle !== entryRef;
             const iconMeta = entryRef !== null ? refTypeIcon(entryRef) : null;
             const EntryIcon = iconMeta?.Icon;
             return (
               <div
                 key={`${entryRef ?? index}:${index}`}
-                className="flex items-start gap-2 rounded-md border border-line/60 bg-bg-elev px-2.5 py-1.5 text-[11.5px]"
+                className="flex items-start gap-2 rounded-md border border-line/65 bg-bg-sunken/55 px-2.5 py-1.5 text-[11.5px]"
               >
                 {EntryIcon !== undefined && (
                   <EntryIcon size={13} className={`mt-0.5 shrink-0 ${iconMeta?.className ?? ""}`} />
                 )}
                 <div className="min-w-0 flex-1">
-                  {entryRef !== null ? (
+                  {hasDistinctTitle && (
+                    <div className="truncate text-[12px] font-medium text-fg">
+                      {entryTitle}
+                    </div>
+                  )}
+                  {entryRef !== null && (
                     <ReferenceButton
                       reference={entryRef}
-                      label={
-                        entryTitle && entryTitle !== entryRef
-                          ? entryTitle
-                          : undefined
-                      }
                       onOpen={onOpenReference}
                     />
-                  ) : (
-                    entryTitle !== null && (
-                      <div className="truncate font-medium text-fg-muted">{entryTitle}</div>
-                    )
                   )}
                   {excerpt !== null && excerpt !== "" && (
-                    <div className="mt-0.5 line-clamp-2 text-[11px] text-fg-faint">
+                    <div className="mt-1 whitespace-pre-wrap break-words text-[11px] leading-[1.45] text-fg-faint">
                       {excerpt}
                     </div>
                   )}
@@ -103,7 +126,7 @@ export function SearchRecollectionView({
       )}
       {omittedCount > 0 && (
         <div className="text-[11px] text-fg-faint">
-          {t("trace.recollectionOmitted", { count: omittedCount })}
+          {t("trace.searchRecollectionOmitted", { count: omittedCount })}
         </div>
       )}
     </div>
@@ -233,7 +256,7 @@ export function RecollectionView({
               title && <div className="truncate text-[12px] font-medium text-fg">{title}</div>
             )}
           </div>
-          {onOpenReference !== undefined && link !== null && (
+          {onOpenReference !== undefined && link !== null && isRoutableReference(link) && (
             <span className="shrink-0 text-[10.5px] text-fg-faint">
               {t("trace.currentContentHint")}
             </span>
@@ -250,7 +273,7 @@ export function RecollectionView({
               {t("trace.inspectPartialCount", { count: partialCount })}
             </Badge>
           )}
-          {hasMore && <Badge tone="yellow">{t("trace.inspectHasMore")}</Badge>}
+          {hasMore && <Badge tone="yellow">{t("trace.recollectionHadMore")}</Badge>}
           {query !== null && query !== "" && (
             <span className="rounded border border-line bg-bg-elev px-1.5 py-px font-mono text-[10.5px] text-fg-muted">
               ? {query}
@@ -260,46 +283,44 @@ export function RecollectionView({
       </div>
 
       {entries.length > 0 && (
-        <div className="space-y-1">
+        <div className="space-y-1.5">
           {entries.map((entry, index) => {
             const entryRef = asString(entry.ref);
             const entryTitle = asString(entry.title);
             const clue = asString(entry.clue);
             const span = formatCoverageBadge(asObject(entry.coverage));
+            const hasDistinctTitle =
+              entryTitle !== null && entryTitle !== "" && entryTitle !== entryRef;
             const iconMeta = entryRef !== null ? refTypeIcon(entryRef) : null;
             const EntryIcon = iconMeta?.Icon;
             return (
               <div
                 key={`${entryRef ?? index}:${index}`}
-                className="flex items-start gap-2 rounded-md border border-line/60 bg-bg-elev px-2.5 py-1.5 text-[11.5px]"
+                className="flex items-start gap-2 rounded-md border border-line/65 bg-bg-sunken/55 px-2.5 py-1.5 text-[11.5px]"
               >
                 {EntryIcon !== undefined && (
                   <EntryIcon size={13} className={`mt-0.5 shrink-0 ${iconMeta?.className ?? ""}`} />
                 )}
                 <div className="min-w-0 flex-1">
-                  {entryRef !== null ? (
+                  {hasDistinctTitle && (
+                    <div className="truncate text-[12px] font-medium text-fg">
+                      {entryTitle}
+                    </div>
+                  )}
+                  {entryRef !== null && (
                     <ReferenceButton
                       reference={entryRef}
-                      label={
-                        entryTitle && entryTitle !== entryRef
-                          ? entryTitle
-                          : undefined
-                      }
                       onOpen={onOpenReference}
                     />
-                  ) : (
-                    entryTitle !== null && (
-                      <div className="truncate font-medium text-fg-muted">{entryTitle}</div>
-                    )
                   )}
                   {clue !== null && clue !== "" && (
-                    <div className="mt-0.5 line-clamp-2 text-[11px] text-fg-faint">
+                    <div className="mt-1 whitespace-pre-wrap break-words text-[11px] leading-[1.45] text-fg-faint">
                       {clue}
                     </div>
                   )}
                 </div>
                 {span.label !== null && (
-                  <Badge tone={span.partial ? "yellow" : "gray"} className="font-mono tabular-nums">
+                  <Badge tone={span.partial ? "yellow" : "gray"} className="shrink-0 font-mono tabular-nums">
                     {span.label}
                   </Badge>
                 )}

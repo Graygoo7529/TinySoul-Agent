@@ -26,6 +26,13 @@ import { Markdown } from "../../components/markdown/Markdown";
 import { Button } from "../../components/ui/Button";
 import { Collapsible } from "../../components/ui/Collapsible";
 import { JsonTree } from "../../components/ui/JsonTree";
+import { splitFragment } from "../resources/reference";
+import { openReference } from "../resources/router";
+import {
+  isSearchRecollection,
+  RecollectionView,
+  SearchRecollectionView,
+} from "../trace/views/resultSearchInspect";
 import {
   openHistoryConversation,
   pushSessionRef,
@@ -313,6 +320,31 @@ function ContentCard({
       <FactText text={String(item.text ?? "")} />
     </FactCard>;
   }
+  const isHistoricalAction =
+    (item.kind === "interaction" && item.role === "agent.action") ||
+    item.kind === "session_action";
+  const actionResult =
+    isHistoricalAction &&
+    typeof item.result === "object" &&
+    item.result !== null &&
+    !Array.isArray(item.result)
+      ? (item.result as JsonObject)
+      : null;
+  if (actionResult !== null) {
+    const isSearchRec = isSearchRecollection(actionResult);
+    const isInspectRec = actionResult.inspected === true;
+    if (isSearchRec || isInspectRec) {
+      return (
+        <ActionRecollectionFactCard
+          epoch={epoch}
+          day={day}
+          item={item}
+          result={actionResult}
+          mode={isSearchRec ? "search" : "inspect"}
+        />
+      );
+    }
+  }
   if (typeof item.narrative === "string" && item.kind !== "session_turn") {
     return <FactCard label={String(item.title ?? item.role ?? item.kind ?? "Content")}>
       <FactText text={item.narrative} />
@@ -459,6 +491,93 @@ const OUTCOME_TONE: Record<string, "green" | "red" | "gray"> = {
   failed: "red",
   timeout: "red",
 };
+
+function extractActionTurnId(item: JsonObject): string | null {
+  if (typeof item.turn_ref === "string" && item.turn_ref !== "") {
+    const fromTurnRef = sessionTurnId(splitFragment(item.turn_ref).resource);
+    if (fromTurnRef !== null) return fromTurnRef;
+  }
+  if (typeof item.ref === "string" && item.ref !== "") {
+    return sessionTurnId(splitFragment(item.ref).resource);
+  }
+  return null;
+}
+
+function ActionRecollectionFactCard({
+  epoch,
+  day,
+  item,
+  result,
+  mode,
+}: {
+  epoch: number;
+  day: string;
+  item: JsonObject;
+  result: JsonObject;
+  mode: "search" | "inspect";
+}): ReactElement {
+  useI18n();
+  const outcome = typeof item.outcome === "string" ? item.outcome : "";
+  const turnId = extractActionTurnId(item);
+  const itemRef =
+    typeof item.ref === "string" && item.ref !== "" ? item.ref : undefined;
+  const inspectedTarget =
+    mode === "inspect" && typeof result.ref === "string" ? result.ref : null;
+  const originRef =
+    inspectedTarget !== null &&
+    /^(home|memory|workspace|workspace_archive):/.test(inspectedTarget)
+      ? inspectedTarget
+      : itemRef;
+  const isPartialSlice =
+    typeof item.coverage === "object" &&
+    item.coverage !== null &&
+    !Array.isArray(item.coverage) &&
+    (item.coverage as JsonObject).complete === false;
+  const sliceCoverage = isPartialSlice ? coverageDescription(item.coverage) : null;
+  const handleOpenReference = (target: string) => {
+    void openReference(epoch, target, {
+      day,
+      turnId: turnId ?? undefined,
+      ref: originRef,
+    });
+  };
+
+  return (
+    <FactCard label={t("history.action")}>
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+          <span className="font-mono font-medium text-fg">
+            {typeof item.action === "string" && item.action !== ""
+              ? item.action
+              : t("history.action")}
+          </span>
+          {outcome !== "" && (
+            <Badge tone={OUTCOME_TONE[outcome] ?? "gray"}>
+              {tStatus(outcome)}
+            </Badge>
+          )}
+        </div>
+        {mode === "search" ? (
+          <SearchRecollectionView
+            result={result}
+            onOpenReference={handleOpenReference}
+          />
+        ) : (
+          <RecollectionView
+            result={result}
+            onOpenReference={handleOpenReference}
+          />
+        )}
+        {sliceCoverage !== null && (
+          <div className="text-xs text-fg-muted">{sliceCoverage}</div>
+        )}
+        <Collapsible title={t("history.facts")} tone="sunken">
+          <JsonTree value={item} defaultExpanded={false} />
+        </Collapsible>
+      </div>
+    </FactCard>
+  );
+}
 
 function ActionFactCard({ item }: { item: JsonObject }) {
   useI18n();

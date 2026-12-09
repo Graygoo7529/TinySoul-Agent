@@ -93,10 +93,12 @@ export function referenceFields(payload: JsonObject): { key: string; value: stri
 
 export function LinksBlock({
   payload,
+  exclude,
   onOpen,
   title = "Resources",
 }: {
   payload: JsonObject;
+  exclude?: ReadonlySet<string>;
   onOpen?: (reference: string) => void;
   title?: string;
 }) {
@@ -109,7 +111,7 @@ export function LinksBlock({
       ...links,
       ...workspaceLinks,
     ]),
-  ];
+  ].filter((link) => exclude === undefined || !exclude.has(link));
   if (uniqueReferences.length === 0) {
     return null;
   }

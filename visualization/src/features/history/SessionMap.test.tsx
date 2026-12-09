@@ -14,9 +14,12 @@ import {
   resetAppStores,
   wireConnectedStores,
 } from "../../app/testing";
+import { useAppStore } from "../../store/appStore";
 import { useInspectorStore } from "../../store/inspectorStore";
 import { useTurnStore } from "../../store/turnStore";
 import { resetTurnController } from "../chat/turnController";
+import { useResourceTargets } from "../resources/targetsStore";
+import { useWorkspacePage } from "../workspace/store";
 import { SessionMapPanel } from "./SessionMapPanel";
 import { SessionRefPanel } from "./SessionRefPanel";
 
@@ -558,5 +561,245 @@ describe("SessionRefPanel", () => {
     expect(container.textContent).toContain(
       t("history.noReferenceRecords"),
     );
+  });
+
+  it("renders structured search and inspect recollections on both turn and action leaf pages, keeps content_slice plain, and forwards historical ResourceOrigin", async () => {
+    useWorkspacePage.setState({ day: null, ref: null, fragment: null });
+    endpoint.get("/v2/resources/resolve", (request) => {
+      const ref = queryOf(request, "ref");
+      const day = queryOf(request, "day");
+      const turnId = queryOf(request, "turn_id");
+      const originRef = queryOf(request, "origin_ref");
+      if (ref === "memory:current") {
+        return jsonResponse({
+          kind: "memory",
+          locator: { ref: "memory:daily/2026-09-28", day: day ?? undefined },
+          capabilities: ["read"],
+          resolved_from: `${ref}@${turnId}`,
+        });
+      }
+      return jsonResponse({
+        kind: "home",
+        locator: { ref: `${originRef}/../sub.md`, view: "effective" },
+        capabilities: ["read"],
+        resolved_from: ref ?? "",
+      });
+    });
+
+    const longExcerpt =
+      "Saved evidence excerpt preserving all 180 characters without extra truncation:Context slots partition Background, Trace, and Working state across immutable day boundaries.";
+    const turnSearchInteraction: JsonObject = {
+      kind: "interaction",
+      id: "session:turn/2026-09-28/1#action/0",
+      role: "agent.action",
+      ref: "session:turn/2026-09-28/1#action/0",
+      action: "workspace.search",
+      outcome: "success",
+      request: { source: { kind: "query", scope: "all", query: "context" } },
+      result: {
+        searched: true,
+        source: "query",
+        scope: { kind: "directory", ref: "workspace:docs" },
+        shown: 5,
+        has_more: true,
+        incomplete_source: true,
+        selected: [
+          {
+            ref: "workspace:docs/plan.md#L10-L24",
+            title: "Release Architecture",
+            excerpt: longExcerpt,
+          },
+          {
+            ref: "mcp:docs/read",
+            title: "read",
+            excerpt: "Read documentation section",
+          },
+        ],
+      },
+      narrative: "RAW_SEARCH_NARRATIVE_MUST_NOT_REPEAT",
+      title: "agent.action",
+      coverage: { start: 0, end: 240, total: 240, complete: true },
+    };
+
+    const leafInspectFact: JsonObject = {
+      kind: "session_action",
+      ref: "session:turn/2026-09-28/1#action/1",
+      turn_ref: "session:turn/2026-09-28/1",
+      action: "home.inspect",
+      outcome: "success",
+      request: { ref: "home:top/skills/guide.md", view: "direct_refs" },
+      result: {
+        inspected: true,
+        ref: "home:top/skills/guide.md",
+        title: "guide.md",
+        view: "direct_refs",
+        item_count: 3,
+        partial_count: 1,
+        has_more: true,
+        coverage: [
+          {
+            ref: "memory:current",
+            title: "Active day memory",
+            clue: "Line 8",
+            coverage: { start: 0, end: 48, total: 120, complete: false },
+          },
+          {
+            ref: "sub.md",
+            title: "Relative guide",
+            clue: "Line 14",
+            coverage: { start: 0, end: 32, total: 32, complete: true },
+          },
+        ],
+      },
+      narrative: "RAW_INSPECT_NARRATIVE_MUST_NOT_REPEAT",
+      title: "home.inspect",
+      coverage: { start: 0, end: 310, total: 310, complete: true },
+    };
+
+    const slicedActionPage: JsonObject = {
+      ref: "session:turn/2026-09-28/1#action/2",
+      kind: "session_detail",
+      items: [
+        {
+          kind: "content_slice",
+          source_kind: "session_action",
+          ref: "session:turn/2026-09-28/1#action/2",
+          title: "workspace.search",
+          text: "Sliced partial search narrative chunk",
+          coverage: { start: 0, end: 37, total: 120, complete: false },
+        },
+      ],
+      next_continuation: "slice_2",
+    };
+
+    inspectRoute({
+      "session:turn/2026-09-28/1": {
+        ref: "session:turn/2026-09-28/1",
+        kind: "session_turn",
+        items: [
+          {
+            kind: "session_turn",
+            ref: "session:turn/2026-09-28/1",
+            day: DAY,
+            status: "answered",
+          },
+          turnSearchInteraction,
+        ],
+      },
+      "session:turn/2026-09-28/1#action/1": {
+        ref: "session:turn/2026-09-28/1#action/1",
+        kind: "session_detail",
+        items: [leafInspectFact],
+      },
+      "session:turn/2026-09-28/1#action/2": {
+        "": slicedActionPage,
+        slice_2: {
+          ref: "session:turn/2026-09-28/1#action/2",
+          kind: "session_detail",
+          items: [
+            {
+              kind: "content_slice",
+              source_kind: "session_action",
+              ref: "session:turn/2026-09-28/1#action/2",
+              title: "workspace.search",
+              text: "Remaining slice tail",
+              coverage: { start: 37, end: 120, total: 120, complete: true },
+            },
+          ],
+        },
+      },
+    });
+
+    // 1. Turn page (`interaction` + `role: agent.action` with `narrative`)
+    await renderAndSettle(
+      <SessionRefPanel epoch={epoch} day={DAY} targetRef="session:turn/2026-09-28/1" />,
+    );
+    const turnText = container.textContent ?? "";
+    expect(turnText).toContain("workspace.search");
+    expect(turnText).toContain("workspace:docs");
+    expect(turnText).toContain(t("trace.searchShownCount", { count: 5 }));
+    expect(turnText).toContain(t("trace.searchRetainedCount", { count: 2 }));
+    expect(turnText).toContain(t("trace.searchRecollectionOmitted", { count: 3 }));
+    expect(turnText).toContain(t("trace.recollectionHadMore"));
+    expect(turnText).toContain(t("trace.sourceTruncated"));
+    expect(turnText).toContain("Release Architecture");
+    expect(turnText).toContain("workspace:docs/plan.md#L10-L24");
+    expect(turnText).toContain(longExcerpt);
+    expect(turnText).toContain("mcp:docs/read");
+    expect(turnText).not.toContain("RAW_SEARCH_NARRATIVE_MUST_NOT_REPEAT");
+
+    // Non-routable MCP tool ref degrades quietly to plain text (never a button).
+    const mcpButtons = Array.from(container.querySelectorAll("button")).filter(
+      (btn) => btn.textContent?.includes("mcp:docs/read"),
+    );
+    expect(mcpButtons).toHaveLength(0);
+
+    // Raw facts collapsible stays available on demand.
+    await act(async () => {
+      buttonByText(t("history.facts")).click();
+    });
+    expect(container.textContent).toContain("RAW_SEARCH_NARRATIVE_MUST_NOT_REPEAT");
+
+    // Clicking historical workspace: ref lands on archived DAY (not today's workspace).
+    await act(async () => {
+      buttonByText("workspace:docs/plan.md#L10-L24").click();
+    });
+    expect(useAppStore.getState().activeTab).toBe("workspace");
+    expect(useWorkspacePage.getState().day).toBe(DAY);
+    expect(useWorkspacePage.getState().ref).toBe("workspace:docs/plan.md");
+    expect(useWorkspacePage.getState().fragment).toBe("L10-L24");
+
+    // 2. `#action/1` leaf page (`session_action` + `inspected: true` with `narrative`)
+    await renderAndSettle(
+      <SessionRefPanel
+        epoch={epoch}
+        day={DAY}
+        targetRef="session:turn/2026-09-28/1#action/1"
+      />,
+    );
+    const leafText = container.textContent ?? "";
+    expect(leafText).toContain("home.inspect");
+    expect(leafText).toContain(t("trace.inspectRecollection"));
+    expect(leafText).toContain("guide.md · home:top/skills/guide.md");
+    expect(leafText).toContain("Active day memory");
+    expect(leafText).toContain("memory:current");
+    expect(leafText).not.toContain("RAW_INSPECT_NARRATIVE_MUST_NOT_REPEAT");
+
+    // Dynamic `memory:current` forwards both `day` and extracted `turn_id` to `/v2/resources/resolve`.
+    await act(async () => {
+      buttonByText("memory:current").click();
+    });
+    const resolveCalls = endpoint.calls("/v2/resources/resolve");
+    expect(resolveCalls).toHaveLength(1);
+    expect(queryOf(resolveCalls[0]!, "ref")).toBe("memory:current");
+    expect(queryOf(resolveCalls[0]!, "day")).toBe(DAY);
+    expect(queryOf(resolveCalls[0]!, "turn_id")).toBe("2026-09-28/1");
+    expect(queryOf(resolveCalls[0]!, "origin_ref")).toBe("home:top/skills/guide.md");
+    expect(useAppStore.getState().activeTab).toBe("memory");
+    expect(useResourceTargets.getState().memory?.ref).toBe("memory:daily/2026-09-28");
+
+    // Relative ref inside inspected document forwards the inspected document's `origin_ref`.
+    await act(async () => {
+      buttonByText("sub.md").click();
+    });
+    const secondResolve = endpoint.calls("/v2/resources/resolve")[1]!;
+    expect(queryOf(secondResolve, "ref")).toBe("sub.md");
+    expect(queryOf(secondResolve, "origin_ref")).toBe("home:top/skills/guide.md");
+    expect(queryOf(secondResolve, "turn_id")).toBe("2026-09-28/1");
+
+    // 3. `content_slice` page stays plain slice text + coverage + DisclosurePage pager.
+    await renderAndSettle(
+      <SessionRefPanel
+        epoch={epoch}
+        day={DAY}
+        targetRef="session:turn/2026-09-28/1#action/2"
+      />,
+    );
+    expect(container.textContent).toContain("Sliced partial search narrative chunk");
+    expect(container.textContent).not.toContain(t("trace.inspectRecollection"));
+    await act(async () => {
+      buttonByText(t("common.showMore")).click();
+    });
+    expect(container.textContent).toContain("Remaining slice tail");
   });
 });

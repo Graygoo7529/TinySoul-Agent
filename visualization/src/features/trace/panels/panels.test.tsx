@@ -5,8 +5,10 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { JsonObject, ObservationEvent } from "../../../api/v2/types";
+import { useAppStore } from "../../../store/appStore";
 import { useInspectorStore } from "../../../store/inspectorStore";
 import { useUiPrefsStore } from "../../../store/uiPrefsStore";
+import { useWorkspacePage } from "../../workspace/store";
 import {
   FakeEndpoint,
   jsonResponse,
@@ -1072,6 +1074,172 @@ describe("ActionDetailPanel", () => {
     );
     // Once in planning input (target_ref) and once in output resources (deduplicated ref + written_ref).
     expect(reportButtons).toHaveLength(2);
+  });
+
+  it("renders expand.call content blocks in order, opens per-block workspace artifacts, deduplicates against result_ref, and isolates structured.ref and external URIs", async () => {
+    useWorkspacePage.setState({ day: null, ref: null, fragment: null });
+    serveEvents([
+      event("action.call", 10, {
+        call_id: "m_blocks",
+        action: "expand.call",
+        domain: "expand",
+        sequence: 1,
+        params: { ref: "mcp:notes/export_bundle", arguments: { topic: "context" } },
+      }, [TURN, CYCLE, PHASE2]),
+      event("action.result", 20, {
+        result_id: "rm_blocks",
+        call_id: "m_blocks",
+        action: "expand.call",
+        sequence: 1,
+        status: "success",
+        stage: "execute",
+        domain: "expand",
+        invoke_id: "inv_mb",
+        batch_id: "b1",
+        failure: null,
+        payload: {
+          server_id: "notes",
+          tool_name: "export_bundle",
+          is_error: false,
+          structured: {
+            ref: "workspace:mcp/fake_structured_field.txt",
+            rows: 12,
+          },
+          content: [
+            { type: "text", text: "Bundle export completed cleanly." },
+            {
+              ref: "workspace:mcp/call_9/1.txt",
+              summary: "First 500 chars of spilled markdown report",
+            },
+            {
+              ref: "workspace:mcp/call_9/2.png",
+              media_type: "image/png",
+            },
+            {
+              type: "external_resource",
+              uri: "https://docs.example.com/report",
+              name: "Published report",
+            },
+            {
+              type: "external_resource",
+              uri: "postgres://warehouse/public/events",
+              name: "Events relation",
+            },
+          ],
+          result_ref: "workspace:mcp/call_9/result.json",
+          result_refs: [
+            "workspace:mcp/call_9/1.txt",
+            "workspace:mcp/call_9/2.png",
+            "workspace:mcp/call_9/result.json",
+          ],
+        },
+      }, [TURN, CYCLE, PHASE3]),
+      event("action.call", 30, {
+        call_id: "m_folded",
+        action: "expand.call",
+        domain: "expand",
+        sequence: 2,
+        params: { ref: "mcp:notes/export_bundle", arguments: {} },
+      }, [TURN, CYCLE, PHASE2]),
+      event("action.result", 40, {
+        result_id: "rm_folded",
+        call_id: "m_folded",
+        action: "expand.call",
+        sequence: 2,
+        status: "success",
+        stage: "execute",
+        domain: "expand",
+        invoke_id: "inv_mf",
+        batch_id: "b1",
+        failure: null,
+        payload: {
+          server_id: "notes",
+          tool_name: "export_bundle",
+          is_error: false,
+          content: [{ type: "text", text: "Folded 600-char recollection excerpt" }],
+          result_refs: ["workspace:mcp/call_9/1.txt"],
+        },
+      }, [TURN, CYCLE, PHASE3]),
+    ]);
+
+    render(
+      <ActionDetailPanel
+        epoch={epoch}
+        turnId={TURN_ID}
+        day="2026-09-29"
+        selector={{ callId: "m_blocks", action: "expand.call", ordinal: 0 }}
+      />,
+    );
+    await flush();
+
+    const text = container.textContent ?? "";
+    expect(text).toContain("Bundle export completed cleanly.");
+    expect(text).toContain("First 500 chars of spilled markdown report");
+    expect(text).toContain("image/png");
+    expect(text).toContain("Published report");
+    expect(text).toContain("Events relation");
+    expect(text).toContain("postgres://warehouse/public/events");
+
+    // Preserve declared content block order in the rendered DOM.
+    expect(text.indexOf("Bundle export completed cleanly.")).toBeLessThan(
+      text.indexOf("First 500 chars of spilled markdown report"),
+    );
+    expect(text.indexOf("First 500 chars of spilled markdown report")).toBeLessThan(
+      text.indexOf("image/png"),
+    );
+    expect(text.indexOf("image/png")).toBeLessThan(text.indexOf("Published report"));
+    expect(text.indexOf("Published report")).toBeLessThan(
+      text.indexOf("postgres://warehouse/public/events"),
+    );
+
+    // Block-level artifacts appear once in their block (not duplicated in bottom LinksBlock);
+    // top-level bundle result_ref still renders in LinksBlock.
+    const buttonsMatching = (label: string) =>
+      Array.from(container.querySelectorAll("button")).filter(
+        (btn) => btn.textContent?.trim() === label,
+      );
+    expect(buttonsMatching("workspace:mcp/call_9/1.txt")).toHaveLength(1);
+    expect(buttonsMatching("workspace:mcp/call_9/2.png")).toHaveLength(1);
+    expect(buttonsMatching("workspace:mcp/call_9/result.json")).toHaveLength(1);
+
+    // Negative isolation: `structured.ref` must never produce a Workspace file button.
+    expect(buttonsMatching("workspace:mcp/fake_structured_field.txt")).toHaveLength(0);
+
+    // External URIs: HTTP(S) uses <a target="_blank" rel="noopener noreferrer">,
+    // custom MCP schemes stay plain text without anchor or ReferenceButton.
+    const anchors = Array.from(container.querySelectorAll("a"));
+    const httpAnchor = anchors.find(
+      (a) => a.getAttribute("href") === "https://docs.example.com/report",
+    );
+    expect(httpAnchor).toBeDefined();
+    expect(httpAnchor?.getAttribute("target")).toBe("_blank");
+    expect(httpAnchor?.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(
+      anchors.find((a) => a.getAttribute("href")?.startsWith("postgres://")),
+    ).toBeUndefined();
+    expect(buttonsMatching("postgres://warehouse/public/events")).toHaveLength(0);
+
+    // Clicking a per-block Workspace artifact routes directly to that file on the Turn's day.
+    act(() => {
+      buttonsMatching("workspace:mcp/call_9/1.txt")[0]!.click();
+    });
+    await flush();
+    expect(useAppStore.getState().activeTab).toBe("workspace");
+    expect(useWorkspacePage.getState().day).toBe("2026-09-29");
+    expect(useWorkspacePage.getState().ref).toBe("workspace:mcp/call_9/1.txt");
+
+    // Folded canonical_payload renders the single text excerpt cleanly + bottom result_refs button.
+    render(
+      <ActionDetailPanel
+        epoch={epoch}
+        turnId={TURN_ID}
+        day="2026-09-29"
+        selector={{ callId: "m_folded", action: "expand.call", ordinal: 1 }}
+      />,
+    );
+    await flush();
+    expect(container.textContent).toContain("Folded 600-char recollection excerpt");
+    expect(buttonsMatching("workspace:mcp/call_9/1.txt")).toHaveLength(1);
   });
 });
 

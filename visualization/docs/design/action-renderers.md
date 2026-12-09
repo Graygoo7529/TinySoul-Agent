@@ -36,17 +36,17 @@
 | core.job.status | job-control | job_id · state | Job snapshot 描述 | Job 面板 |
 | core.job.stop | job-control | job_id · 停止意图 | 停止回执（不冒充已结束） | Job 面板 |
 | core.session.organize | session-organize | N 个解释 ref 更新 | changed/created refs、不可变事实注记 | ref → Session 历史 |
-| core.context.inspect | inspect | 所读 ref/范围 | DisclosurePage 内容、范围 | ref → Context/资源 |
-| core.context.search | search | 结果数 · source | Search 卡片（§9.2） | item ref → 资源路由；search_id → 模型 Inspector |
+| core.context.inspect | inspect | 所读 ref/范围 | DisclosurePage 内容、范围或已折叠 `inspected: true` 读取回忆 | ref → Context/资源 |
+| core.context.search | search | 结果数 · source | Search 卡片（§9.2）或已折叠检索回忆 | item ref → 资源路由；search_id → 模型 Inspector |
 | execution.start | execution | job_id · state / exit | JobSnapshot、启动事实 | Job 面板；产物链接 |
 | execution.run | execution | exit N | stdout/stderr 尾部、截断注记 | Job 面板；产物链接 |
 | execution.stdin | execution | job_id · state | 写入事实与 Job 状态 | Job 面板 |
 | execution.collect | execution | job_id · exit N | 终态、输出尾部 | Job 面板；产物链接 |
-| expand.call | mcp | 内容摘录 / 落盘引用 | 服务与工具、structured/content 返回或溢出 `result_ref`、is_error | 溢出产物 → Workspace |
-| expand.inspect | mcp | N servers / N tools | `mcp:` 服务列表、`mcp:<server>` 工具摘要、`mcp:<server>/<tool>` 完整定义或已折叠读取回忆 | — |
-| expand.search | mcp | 结果数 · source | Search 卡片（MCP 目录管道复用）或已折叠检索回忆 | search_id → 模型 Inspector |
-| home.search | search | 结果数 · home | Search 卡片 | item ref → Home；search_id → 模型 Inspector |
-| home.inspect | inspect | 所读 ref | DisclosurePage/目录内容 | ref → Home |
+| expand.call | mcp | 内容摘录 / 落盘引用 | 服务与工具、`is_error`、`structured` JSON，按返回顺序逐块呈现四类 `content`（内联文本 `Excerpt`、单块落盘文本 `{ref, summary}` 就近卡片、单块落盘媒体 `{ref, media_type}` 产物条、`external_resource` 按 `http(s)` 外链与自定义 scheme 等宽标识分流；未知块单块回退 `JsonTree`），底部 `LinksBlock` 承接整包 `result_ref` / 折叠 `result_refs` 并与块内 `ref` 去重（不递归扫描 `structured`） | 块级与整包产物 → Workspace；`http(s)` URI → 外部浏览器 |
+| expand.inspect | mcp | N servers / N tools | `mcp:` 服务列表、`mcp:<server>` 工具摘要、`mcp:<server>/<tool>` 完整定义或已折叠读取回忆（`mcp:…` 安静降级为等宽文本） | — |
+| expand.search | mcp | 结果数 · source | Search 卡片（MCP 目录管道复用）或已折叠检索回忆（`mcp:<server>/<tool>` 安静降级为等宽文本） | search_id → 模型 Inspector |
+| home.search | search | 结果数 · home | Search 卡片或已折叠检索回忆 | item ref → Home；search_id → 模型 Inspector |
+| home.inspect | inspect | 所读 ref | DisclosurePage/目录内容或已折叠读取回忆 | ref → Home |
 | home.diff | reflection-write | N items | overlay 变化条目（review json/缺失说明） | link → Home |
 | home.review | reflection-write | N items 处理 | 各项决定/原因；无前端审核按钮 | link → Home |
 | home.top.write | write | 目标 link | 操作 + locator + 无 before/after 注记 | link → Home |
@@ -57,8 +57,8 @@
 | home.resource.delete | write | 目标 link | 同上 | link → Home |
 | home.prompt_mount.write | write | 目标 link | 同上 | link → Home |
 | home.prompt_mount.patch | write | 目标 link | 同上 | link → Home |
-| memory.search | search | 结果数 · memory | Search 卡片 | item ref → Memory；search_id → 模型 Inspector |
-| memory.inspect | inspect | 所读 ref | 文档内容、direct refs | ref → Memory |
+| memory.search | search | 结果数 · memory | Search 卡片或已折叠检索回忆 | item ref → Memory；search_id → 模型 Inspector |
+| memory.inspect | inspect | 所读 ref | 文档内容、direct refs 或已折叠读取回忆 | ref → Memory |
 | memory.memorize | write | memory:current | changed/cleared/chars 事实 | — |
 | memory.write | reflection-write | 提交 link | 原子替换结果、读取入口 | link → Memory |
 | memory.write_daily | reflection-write | 提交 link | 同上 | link → Memory |
@@ -73,7 +73,7 @@
 | web.fetch_with_defuddle | web | 页面标题 | 同上 | 同上 |
 | web.fetch_with_kimi | web | 页面标题 | 同上（`extractor="kimi"`） | 同上 |
 | web.discover_pages | web | N pages · host | 来源、逐页目录（链接/visited-failed-candidate 状态/失败原因，截断显示+计数）、停止原因 | 页面链接 → 外部浏览器 |
-| workspace.search | search | 结果数 · workspace | Search 卡片 | item ref → Workspace；search_id → 模型 Inspector |
+| workspace.search | search | 结果数 · workspace | Search 卡片或已折叠检索回忆 | item ref → Workspace；search_id → 模型 Inspector |
 | workspace.inspect | inspect | 所读 ref / 首行摘录 | `DisclosurePage` 内容（带行号/覆盖区间、目录子项、续页提示）或已完成轮次的 `inspected: true` 覆盖回忆 | ref → Workspace（含 `workspace_archive:`） |
 | workspace.compose | analysis | 目标 ref · 片段 · 生成字数 | 指令、参考引用、定位片段/模式/行区间、产物资源 | 产物 → Workspace |
 | workspace.convert_with_pypdf | analysis | 转换产物 | converter、产物 markdown、视觉引用、警告码 | 产物 → Workspace |
@@ -91,11 +91,12 @@
 每个族选能区分真实行为的样例，不为每个 Action 复制用例：
 
 - **search**：`searchResultView.test.tsx` 用契约 fixture `search-evidence.json`——真实 evidence 高亮（码点映射含 emoji/CJK）、无 matches 片段如实显示、双分数分离、覆盖注记与 continuation 提示。
-- **inspect / write / web / analysis / execution / job-control / acp / mcp / session-organize / reflection-write / core-dialog / generic**：族视图经 `ActivityGlimpse.test.tsx`（`edit` 替换与锚点插入预览、失败 feedback、`discover_pages` 逐页目录与失败原因、`compose` 与 `convert_with_*` 摘要、`DisclosurePage` 正文预览）与 `panels.test.tsx`（`DisclosurePage` 行号与 `inspected` 回忆卡、失败详情、无 result 说明、模块域关联模型调用、Job 分页）覆盖；generic 兜底由 `registry.test.ts` 的未知 ID 断言与 `FAMILY_VIEWS.generic` 存在性保证。
+- **inspect / write / web / analysis / execution / job-control / acp / mcp / session-organize / reflection-write / core-dialog / generic**：族视图经 `ActivityGlimpse.test.tsx`（`edit` 替换与锚点插入预览、失败 feedback、`discover_pages` 逐页目录与失败原因、`compose` 与 `convert_with_*` 摘要、`DisclosurePage` 正文预览）、`panels.test.tsx`（`DisclosurePage` 行号与 `inspected` 回忆卡、`expand.call` 四类内容块与整包 `result_ref` 去重及 `structured.ref` 负向隔离、失败详情、无 result 说明、模块域关联模型调用、Job 分页）与 `SessionMap.test.tsx`（已完成 Turn 页与 `#action/N` 叶子页的 `SearchRecollectionView` / `RecollectionView`、`content_slice` 分支、历史 `{ day, turnId, ref }` 资源跳转与 `mcp:…` 非路由降级）覆盖；generic 兜底由 `registry.test.ts` 的未知 ID 断言与 `FAMILY_VIEWS.generic` 存在性保证。
 
 ## 已知边界
 
-- 历史轮（Session 投影）的 agent.action 只携带 action/outcome/failure/references，无 result payload——历史内联卡展开时族视图以"无记录 payload"呈现，详情面板经事件定向读取补齐（保留窗口内）。
+- 已完成轮的 Session 事实页（`SessionRefPanel`：Turn 页 `interaction` `role === "agent.action"` 与 `#action/N` `session_action`）直接消费 Session 持久记录中的 `canonical_payload`，对检索回忆（`searched: true` / `source + selected`）与渐进读取回忆（`inspected: true`）复用 `SearchRecollectionView` / `RecollectionView`，区分当时展示数 `shown`、保留证据 `selected`、`has_more` 与 `incomplete_source`（差额不是待拉取分页，被 `DisclosurePage` 切出的 `content_slice` 保持纯切片与原翻页），并向 `openReference` 透传 `{ day, turnId, ref }` 使历史 `workspace:` 落回对应归档日、动态/相对引用按当轮绑定解析；实时完整 `SearchPage` 与调用级过程细节仍由保留窗口内的 `ActionDetailPanel` 定向读取事件流呈现。
+- `expand.call` 仅解释 `content[i].ref` 与顶层正式引用字段（`result_ref` / `result_refs`），绝不递归扫描 `structured` 业务字段，也不把外部 `uri` 当作 TinySoul 引用；整包超限返回顶层 `result_ref` 时仅提供打开 `result.json` 的资源入口，不在前端自动拉取反解子块。
 - Action 参数只存在于 verbose 事件流；保留窗口截断后详情面板标注 truncated，不从别处拼补。
 - Observation level 为 normal 时 model 级 request/response 不记录，模型 Inspector 如实显示"未记录"。
 - Detail 的 Trace 导出生成 ZIP 目录包。LLM request/response 按 cycle/phase/task/attempt 保存；相同 task request 只保留一份，attempt 通过引用关联。Phase3 的 LLM 调用按实际 scope 导出，辅助模型调用放在所属 phase，Phase2 的 action.call 与 Phase3 的 action.result 分开保存并由索引关联。
