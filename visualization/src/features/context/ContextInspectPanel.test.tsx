@@ -102,6 +102,7 @@ describe("ContextInspectPanel", () => {
     expect(text).toContain("decision");
     expect(text).toContain("action_result");
     expect(text).toContain("phase_note");
+    expect(text).toContain("Environment event (workspace.changed via workspace.owner)");
     expect(text.indexOf("execution.start")).toBeGreaterThanOrEqual(0);
     expect(text.indexOf("execution.start")).toBeLessThan(text.indexOf("core.ask"));
     // UI inspect is user-side reading: no write requests at all.
@@ -111,9 +112,10 @@ describe("ContextInspectPanel", () => {
   });
 
   it("expands a child node into its own ref page (back returns to the parent)", async () => {
+    const decisionEntryRef = "turn:trace/2026-10-07/1#entry/2";
     endpoint.get(`/v2/requests/${TURN_ID}/context/inspect`, (request) => {
       const ref = queryOf(request, "ref");
-      if (ref === `${TRACE_REF}#entry/trace_1`) {
+      if (ref === decisionEntryRef) {
         return jsonResponse({
           ref,
           kind: "context_trace_entry",
@@ -133,14 +135,58 @@ describe("ContextInspectPanel", () => {
       childButton!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
     });
     expect(topEntry().key).toContain(
-      `context:inspect:${TURN_ID}:${TRACE_REF}#entry/trace_1`,
+      `context:inspect:${TURN_ID}:${decisionEntryRef}`,
     );
 
     renderTop();
     await flush();
     expect(inspectCalls()).toHaveLength(2);
-    expect(queryOf(inspectCalls()[1]!, "ref")).toBe(`${TRACE_REF}#entry/trace_1`);
+    expect(queryOf(inspectCalls()[1]!, "ref")).toBe(decisionEntryRef);
     expect(container.textContent).toContain("entry body");
+  });
+
+  it("renders complete pure-document items with single text and total_lines coverage", async () => {
+    const docRef = "workspace_archive:2026-09-28/notes.md#L10-L20";
+    endpoint.get(`/v2/requests/${TURN_ID}/context/inspect`, () =>
+      jsonResponse({
+        ref: docRef,
+        kind: "content",
+        view: "content",
+        items: [
+          {
+            ref: docRef,
+            title: "notes.md",
+            text: "Archived line ten\nArchived line twenty\n",
+            coverage: {
+              start: 120,
+              end: 159,
+              total: 159,
+              complete: true,
+              start_line: 10,
+              end_line: 20,
+              total_lines: 1360,
+            },
+          },
+        ],
+        next_continuation: null,
+      }),
+    );
+    act(() => {
+      root.render(
+        <ContextInspectPanel
+          epoch={epoch}
+          turnId={TURN_ID}
+          targetRef={docRef}
+        />,
+      );
+    });
+    await flush();
+
+    const text = container.textContent ?? "";
+    expect(text).toContain("Archived line ten");
+    expect(text).toContain(
+      t("history.lineCoverageTotal", { start: 10, end: 20, total: 1360 }),
+    );
   });
 
   it("offers locate-in-scope only with the query capability", async () => {

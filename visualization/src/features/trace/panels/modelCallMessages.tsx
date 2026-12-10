@@ -584,8 +584,17 @@ export function ResponseView({ response }: { response: JsonObject }): ReactEleme
   const metadata = asObject(response.metadata);
   const reasoning = asObject(response.reasoning);
   const reasoningSummary = reasoning !== null ? asString(reasoning.summary) : null;
-  const inputTokens = usage !== null ? asNumber(usage.input_tokens) : null;
-  const outputTokens = usage !== null ? asNumber(usage.output_tokens) : null;
+  const inputTokens =
+    usage !== null ? (asNumber(usage.input_tokens) ?? asNumber(usage.prompt_tokens)) : null;
+  const outputTokens =
+    usage !== null ? (asNumber(usage.output_tokens) ?? asNumber(usage.completion_tokens)) : null;
+  const cachedInputTokens = usage !== null ? asNumber(usage.cached_input_tokens) : null;
+  const cacheCreationTokens =
+    usage !== null ? asNumber(usage.cache_creation_input_tokens) : null;
+  const reasoningTokens = usage !== null ? asNumber(usage.reasoning_tokens) : null;
+  const totalTokens =
+    (usage !== null ? asNumber(usage.total_tokens) : null) ??
+    (inputTokens !== null && outputTokens !== null ? inputTokens + outputTokens : null);
   // 思考过程/工具调用/模型回答默认折叠（带规模摘要）；Response 整体默认折叠。
   const [reasoningOpen, setReasoningOpen] = useState(false);
   const [callsOpen, setCallsOpen] = useState(false);
@@ -675,11 +684,22 @@ export function ResponseView({ response }: { response: JsonObject }): ReactEleme
           </Fold>
         )}
         {usage !== null && (
-          <div className="flex flex-wrap gap-x-3 text-[11px] text-fg-faint">
-            {inputTokens !== null && <span>in {inputTokens}</span>}
-            {outputTokens !== null && <span>out {outputTokens}</span>}
-            {inputTokens !== null && outputTokens !== null && (
-              <span>{t("trace.total")}{inputTokens + outputTokens}</span>
+          <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono tabular-nums text-[11px] text-fg-faint">
+            {inputTokens !== null && <span>in {inputTokens.toLocaleString()}</span>}
+            {cachedInputTokens !== null && cachedInputTokens > 0 && (
+              <span>{t("trace.usageCached", { count: cachedInputTokens.toLocaleString() })}</span>
+            )}
+            {cacheCreationTokens !== null && cacheCreationTokens > 0 && (
+              <span>{t("trace.usageCacheWrite", { count: cacheCreationTokens.toLocaleString() })}</span>
+            )}
+            {outputTokens !== null && <span>out {outputTokens.toLocaleString()}</span>}
+            {reasoningTokens !== null && reasoningTokens > 0 && (
+              <span>{t("trace.usageReasoning", { count: reasoningTokens.toLocaleString() })}</span>
+            )}
+            {totalTokens !== null && (
+              <span>
+                {t("trace.total")} {totalTokens.toLocaleString()}
+              </span>
             )}
           </div>
         )}

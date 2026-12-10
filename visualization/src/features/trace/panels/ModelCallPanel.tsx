@@ -379,14 +379,23 @@ function LlmTaskView({
       : null;
   let inputTokens = 0;
   let outputTokens = 0;
+  let cachedInputTokens = 0;
+  let cacheCreationTokens = 0;
+  let reasoningTokens = 0;
   let hasUsage = false;
   for (const attempt of orderedAttempts) {
     const usage = asObject(attempt.response?.usage);
     if (usage === null) continue;
-    const input = asNumber(usage.input_tokens);
-    const output = asNumber(usage.output_tokens);
+    const input = asNumber(usage.input_tokens) ?? asNumber(usage.prompt_tokens);
+    const output = asNumber(usage.output_tokens) ?? asNumber(usage.completion_tokens);
+    const cached = asNumber(usage.cached_input_tokens);
+    const cacheCreation = asNumber(usage.cache_creation_input_tokens);
+    const reasoning = asNumber(usage.reasoning_tokens);
     if (input !== null) { inputTokens += input; hasUsage = true; }
     if (output !== null) { outputTokens += output; hasUsage = true; }
+    if (cached !== null && cached > 0) { cachedInputTokens += cached; hasUsage = true; }
+    if (cacheCreation !== null && cacheCreation > 0) { cacheCreationTokens += cacheCreation; hasUsage = true; }
+    if (reasoning !== null && reasoning > 0) { reasoningTokens += reasoning; hasUsage = true; }
   }
 
   if (task === null && lifecycle.length === 0 && orderedAttempts.length === 0) {
@@ -493,13 +502,50 @@ function LlmTaskView({
             <>
               <dt className="text-fg-faint">tokens</dt>
               <dd className="text-fg-muted">
-                <span className="font-mono">
+                <span className="font-mono tabular-nums">
                   {formatTokens(inputTokens)} → {formatTokens(outputTokens)}
                 </span>
                 {" "}
-                <span className="text-fg-faint">
+                <span className="font-mono tabular-nums text-fg-faint">
                   {t("trace.totalTokens", { count: formatTokens(inputTokens + outputTokens) })}
                 </span>
+                {(cachedInputTokens > 0 || cacheCreationTokens > 0 || reasoningTokens > 0) && (
+                  <span className="ml-2 inline-flex flex-wrap items-center gap-x-1.5 font-mono tabular-nums text-[11px] text-fg-faint">
+                    {[
+                      cachedInputTokens > 0
+                        ? {
+                            key: "cached",
+                            label: t("trace.usageCached", { count: formatTokens(cachedInputTokens) }),
+                            exact: cachedInputTokens.toLocaleString(),
+                          }
+                        : null,
+                      cacheCreationTokens > 0
+                        ? {
+                            key: "cacheWrite",
+                            label: t("trace.usageCacheWrite", { count: formatTokens(cacheCreationTokens) }),
+                            exact: cacheCreationTokens.toLocaleString(),
+                          }
+                        : null,
+                      reasoningTokens > 0
+                        ? {
+                            key: "reasoning",
+                            label: t("trace.usageReasoning", { count: formatTokens(reasoningTokens) }),
+                            exact: reasoningTokens.toLocaleString(),
+                          }
+                        : null,
+                    ]
+                      .filter(
+                        (item): item is { key: string; label: string; exact: string } =>
+                          item !== null,
+                      )
+                      .map((item, idx) => (
+                        <span key={item.key} title={item.exact}>
+                          {idx > 0 ? "· " : ""}
+                          {item.label}
+                        </span>
+                      ))}
+                  </span>
+                )}
               </dd>
             </>
           )}

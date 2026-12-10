@@ -156,7 +156,16 @@ class TurnNarrative {
       if (payload.usage !== undefined) {
         const usage = object(payload.usage);
         const compactUsage = usage === null ? payload.usage : Object.fromEntries(
-          ["prompt_tokens", "completion_tokens", "reasoning_tokens", "total_tokens"]
+          [
+            "input_tokens",
+            "cached_input_tokens",
+            "cache_creation_input_tokens",
+            "output_tokens",
+            "reasoning_tokens",
+            "prompt_tokens",
+            "completion_tokens",
+            "total_tokens",
+          ]
             .filter((key) => usage[key] !== undefined)
             .map((key) => [key, usage[key]]),
         ) as JsonObject;

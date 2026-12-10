@@ -104,10 +104,14 @@ it("summarizes compose, document conversion and DisclosurePage inspect items fro
       markdown_ref: "workspace:parsed/paper.md",
       converter: "pypdf",
       generated_resource_count: 3,
+      markdown_lines: 1360,
+      markdown_chars: 82386,
     },
   }))));
   expect(host.textContent).toContain(t("chat.converted"));
   expect(host.textContent).toContain("pypdf");
+  expect(host.textContent).toContain(t("trace.lineCount", { count: (1360).toLocaleString() }));
+  expect(host.textContent).toContain(`${(82386).toLocaleString()} ${t("chat.characters")}`);
   expect(host.textContent).toContain("workspace:parsed/paper.md");
 
   act(() => root.render(glimpseBody(result({
@@ -115,7 +119,7 @@ it("summarizes compose, document conversion and DisclosurePage inspect items fro
     payload: {
       ref: "workspace:notes.md",
       view: "content",
-      items: [{ ref: "workspace:notes.md", title: "notes.md", narrative: "单页完整披露正文" }],
+      items: [{ ref: "workspace:notes.md", title: "notes.md", text: "单页完整披露正文" }],
     },
   }))));
   expect(host.textContent).toContain("notes.md");

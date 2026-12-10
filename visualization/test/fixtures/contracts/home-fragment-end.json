@@ -5,14 +5,15 @@
   "items": [
     {
       "kind": "content_slice",
-      "text": "tent Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content ",
+      "text": "ntent Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content Long content ",
       "ref": "home:top/agent/long-contract",
       "title": "long-contract.md",
       "coverage": {
-        "start": 1243,
+        "start": 1294,
         "end": 1820,
         "total": 1820,
         "complete": false,
+        "total_lines": 1,
         "start_line": 1,
         "end_line": 1
       }

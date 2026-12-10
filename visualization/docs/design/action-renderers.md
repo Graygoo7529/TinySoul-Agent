@@ -74,10 +74,10 @@
 | web.fetch_with_kimi | web | 页面标题 | 同上（`extractor="kimi"`） | 同上 |
 | web.discover_pages | web | N pages · host | 来源、逐页目录（链接/visited-failed-candidate 状态/失败原因，截断显示+计数）、停止原因 | 页面链接 → 外部浏览器 |
 | workspace.search | search | 结果数 · workspace | Search 卡片或已折叠检索回忆 | item ref → Workspace；search_id → 模型 Inspector |
-| workspace.inspect | inspect | 所读 ref / 首行摘录 | `DisclosurePage` 内容（带行号/覆盖区间、目录子项、续页提示）或已完成轮次的 `inspected: true` 覆盖回忆 | ref → Workspace（含 `workspace_archive:`） |
-| workspace.compose | analysis | 目标 ref · 片段 · 生成字数 | 指令、参考引用、定位片段/模式/行区间、产物资源 | 产物 → Workspace |
-| workspace.convert_with_pypdf | analysis | 转换产物 | converter、产物 markdown、视觉引用、警告码 | 产物 → Workspace |
-| workspace.convert_with_markitdown | analysis | 转换产物 | 同上 | 产物 → Workspace |
+| workspace.inspect | inspect | 所读 ref / 首行摘录 | `DisclosurePage` 内容（单份 `text` 正文、带行号与 `L<a>–<b> / <total_lines>` 覆盖区间、目录子项、续页提示）或已完成轮次的 `inspected: true` 覆盖回忆 | ref → Workspace（含 `workspace_archive:`） |
+| workspace.compose | analysis | 目标 ref · 片段 · 生成字数 | 指令、参考引用、定位片段/模式/行区间（局部覆盖时附 `/ total_lines`）、写入首屏有界预览（`preview` / `generated_excerpt`）、产物资源 | 产物 → Workspace |
+| workspace.convert_with_pypdf | analysis | 转换产物 · 行数/字符数 | converter、产出 Markdown 规模（`markdown_lines` / `markdown_chars`）、产物资源、视觉引用、警告码 | 产物 → Workspace |
+| workspace.convert_with_markitdown | analysis | 转换产物 · 行数/字符数 | 同上 | 产物 → Workspace |
 | workspace.create | write | 目标 ref | 写入内容预览、操作 + locator + 无 before/after 注记 | ref → Workspace |
 | workspace.append | write | 目标 ref | 同上 | ref → Workspace |
 | workspace.edit | write | N 项编辑 | `replace` 行级差异或 `before/after` 锚点上下文插入预览 + 产出引用 | ref → Workspace |

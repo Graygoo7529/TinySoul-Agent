@@ -19,10 +19,43 @@ import { t, tStatus, type MessageId } from "../../i18n";
 import type { JsonObject, JsonValue } from "../../api/v2/json";
 
 export function coverageDescription(value: JsonValue | undefined): string | null {
-  if (value === undefined || !isRecord(value) || typeof value.start !== "number" || typeof value.end !== "number" || typeof value.total !== "number") return null;
-  const lines = typeof value.start_line === "number" && typeof value.end_line === "number"
-    ? t("history.lineCoverage", { start: value.start_line, end: value.end_line }) : "";
-  return lines + t("history.characterCoverage", { start: value.start, end: value.end, total: value.total, coverage: value.complete ? t("trace.coverageComplete") : t("trace.coveragePartial") });
+  if (
+    value === undefined ||
+    !isRecord(value) ||
+    typeof value.start !== "number" ||
+    typeof value.end !== "number" ||
+    typeof value.total !== "number"
+  ) {
+    return null;
+  }
+  const startLine = typeof value.start_line === "number" ? value.start_line : null;
+  const endLine = typeof value.end_line === "number" ? value.end_line : null;
+  const totalLines =
+    typeof value.total_lines === "number" && value.total_lines > 0
+      ? value.total_lines
+      : null;
+  const lines =
+    startLine !== null && endLine !== null
+      ? totalLines !== null
+        ? t("history.lineCoverageTotal", {
+            start: startLine,
+            end: endLine,
+            total: totalLines,
+          })
+        : t("history.lineCoverage", {
+            start: startLine,
+            end: endLine,
+          })
+      : "";
+  return (
+    lines +
+    t("history.characterCoverage", {
+      start: value.start,
+      end: value.end,
+      total: value.total,
+      coverage: value.complete ? t("trace.coverageComplete") : t("trace.coveragePartial"),
+    })
+  );
 }
 
 /** A navigation hint (`{kind:"child"}`) — opens its ref's own page. */

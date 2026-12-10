@@ -562,8 +562,16 @@ describe("ActionDetailPanel", () => {
             {
               ref: "workspace:src/context.ts#L120-L121",
               title: "src/context.ts",
-              narrative: "alpha\nbeta\n",
-              coverage: { start: 0, end: 11, total: 11, complete: true, start_line: 120, end_line: 121 },
+              text: "alpha\nbeta\n",
+              coverage: {
+                start: 0,
+                end: 11,
+                total: 11,
+                complete: true,
+                start_line: 120,
+                end_line: 121,
+                total_lines: 300,
+              },
             },
           ],
           next_continuation: "tok_2",
@@ -577,6 +585,7 @@ describe("ActionDetailPanel", () => {
     await flush();
     expect([...container.querySelectorAll("[data-line-number]")].map((node) => node.textContent))
       .toEqual(["120", "121"]);
+    expect(container.textContent).toContain("L120–L121 / 300");
     expect(container.textContent).toContain(t("trace.boundedRead"));
 
     serveEvents([
@@ -1240,6 +1249,142 @@ describe("ActionDetailPanel", () => {
     await flush();
     expect(container.textContent).toContain("Folded 600-char recollection excerpt");
     expect(buttonsMatching("workspace:mcp/call_9/1.txt")).toHaveLength(1);
+  });
+
+  it("renders conversion Markdown line/char scale and workspace.compose partial total_lines + first-page preview", async () => {
+    serveEvents([
+      event("action.call", 10, {
+        call_id: "conv_1",
+        action: "workspace.convert_with_pypdf",
+        domain: "workspace",
+        sequence: 1,
+        params: { source_ref: "workspace:raw/paper.pdf" },
+      }, [TURN, CYCLE, PHASE2]),
+      event("action.result", 20, {
+        result_id: "r_conv_1",
+        call_id: "conv_1",
+        action: "workspace.convert_with_pypdf",
+        sequence: 1,
+        status: "success",
+        stage: "execute",
+        domain: "workspace",
+        invoke_id: "inv_conv_1",
+        batch_id: "b1",
+        failure: null,
+        payload: {
+          source_ref: "workspace:raw/paper.pdf",
+          markdown_ref: "workspace:parsed/paper.md",
+          converter: "pypdf",
+          content_status: "ready",
+          generated_resource_count: 2,
+          markdown_lines: 1360,
+          markdown_chars: 82386,
+        },
+      }, [TURN, CYCLE, PHASE3]),
+      event("action.call", 30, {
+        call_id: "comp_partial",
+        action: "workspace.compose",
+        domain: "workspace",
+        sequence: 2,
+        params: {
+          target_ref: "workspace:report.md#appendix",
+          mode: "after",
+          instruction: "Append appendix notes",
+        },
+      }, [TURN, CYCLE, PHASE2]),
+      event("action.result", 40, {
+        result_id: "r_comp_partial",
+        call_id: "comp_partial",
+        action: "workspace.compose",
+        sequence: 2,
+        status: "success",
+        stage: "execute",
+        domain: "workspace",
+        invoke_id: "inv_comp_partial",
+        batch_id: "b1",
+        failure: null,
+        payload: {
+          ref: "workspace:report.md",
+          written_ref: "workspace:report.md#L42-L43",
+          fragment: "appendix",
+          mode: "after",
+          written_range: { start_line: 42, end_line: 43 },
+          generated_chars: 28,
+          size: 4820,
+          preview_complete: false,
+          preview_coverage: [
+            {
+              start: 0,
+              end: 28,
+              total: 28,
+              complete: true,
+              start_line: 42,
+              end_line: 43,
+              total_lines: 210,
+            },
+          ],
+          preview: {
+            ref: "workspace:report.md#L42-L43",
+            title: "report.md",
+            view: "content",
+            items: [
+              {
+                ref: "workspace:report.md#L42-L43",
+                title: "report.md",
+                text: "## Appendix\nComposed line 43\n",
+                coverage: {
+                  start: 0,
+                  end: 28,
+                  total: 28,
+                  complete: true,
+                  start_line: 42,
+                  end_line: 43,
+                  total_lines: 210,
+                },
+              },
+            ],
+            next_continuation: "tok_next",
+          },
+        },
+      }, [TURN, CYCLE, PHASE3]),
+    ]);
+
+    render(
+      <ActionDetailPanel
+        epoch={epoch}
+        turnId={TURN_ID}
+        day="2026-09-29"
+        selector={{ callId: "conv_1", action: "workspace.convert_with_pypdf", ordinal: 0 }}
+      />,
+    );
+    await flush();
+    expect(container.textContent).toContain(t("trace.markdownOutput"));
+    expect(container.textContent).toContain(
+      t("trace.lineCount", { count: (1360).toLocaleString() }),
+    );
+    expect(container.textContent).toContain(
+      t("trace.charCount", { count: (82386).toLocaleString() }),
+    );
+
+    render(
+      <ActionDetailPanel
+        epoch={epoch}
+        turnId={TURN_ID}
+        day="2026-09-29"
+        selector={{ callId: "comp_partial", action: "workspace.compose", ordinal: 1 }}
+      />,
+    );
+    await flush();
+    expect(container.textContent).toContain(
+      t("trace.lineRangeTotal", { start: 42, end: 43, total: 210 }),
+    );
+    expect(container.textContent).toContain(t("trace.composePreview"));
+    expect(container.textContent).toContain("L42–L43 / 210");
+    expect(container.textContent).toContain(t("trace.boundedRead"));
+    expect(container.textContent).toContain("Composed line 43");
+    expect(
+      [...container.querySelectorAll("[data-line-number]")].map((node) => node.textContent),
+    ).toEqual(["42", "43"]);
   });
 });
 

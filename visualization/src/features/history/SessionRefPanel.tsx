@@ -382,12 +382,31 @@ function ContentCard({
       );
     case "resource":
       return <ResourceFactCard item={item} />;
-    default:
+    default: {
+      if (typeof item.text === "string") {
+        const coverage = coverageDescription(item.coverage);
+        return (
+          <FactCard label={String(item.title ?? item.kind ?? "Content")}>
+            {typeof item.ref === "string" && item.ref !== "" && (
+              <div className="mb-1 font-mono text-[11px] text-fg-faint">
+                {item.ref}
+              </div>
+            )}
+            <FactText text={item.text} />
+            {coverage !== null && (
+              <div className="mt-1.5 font-mono tabular-nums text-xs text-fg-muted">
+                {coverage}
+              </div>
+            )}
+          </FactCard>
+        );
+      }
       return (
         <FactCard label={typeof item.kind === "string" ? item.kind : "detail"}>
           <JsonTree value={item} defaultExpanded={false} />
         </FactCard>
       );
+    }
   }
 }
 

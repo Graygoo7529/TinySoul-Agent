@@ -285,5 +285,12 @@ export const traceMessages = {
   "trace.reasoningEffort": "Reasoning effort",
   "trace.effortSourceLiveOverride": "Live override",
   "trace.effortSourceTask": "Task baseline",
-  "trace.effortSourceModel": "Model default"
+  "trace.effortSourceModel": "Model default",
+  "trace.markdownOutput": "Markdown output",
+  "trace.lineCount": "{count} lines",
+  "trace.lineRangeTotal": "Lines {start}–{end} of {total}",
+  "trace.composePreview": "First-page write preview",
+  "trace.usageCached": "cached {count}",
+  "trace.usageCacheWrite": "cache+ {count}",
+  "trace.usageReasoning": "reasoning {count}"
 } as const;

@@ -285,5 +285,12 @@ export const traceMessages = {
   "trace.reasoningEffort": "推理强度",
   "trace.effortSourceLiveOverride": "即时覆盖",
   "trace.effortSourceTask": "任务链基准",
-  "trace.effortSourceModel": "模型默认"
+  "trace.effortSourceModel": "模型默认",
+  "trace.markdownOutput": "产出 Markdown",
+  "trace.lineCount": "{count} 行",
+  "trace.lineRangeTotal": "第 {start}–{end} / {total} 行",
+  "trace.composePreview": "写入首屏预览",
+  "trace.usageCached": "缓存命中 {count}",
+  "trace.usageCacheWrite": "缓存写入 {count}",
+  "trace.usageReasoning": "思考 {count}"
 } as const;

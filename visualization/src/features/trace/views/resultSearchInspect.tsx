@@ -161,13 +161,14 @@ export function SearchFamilyView({ result, params, nav }: ResultViewProps) {
 // inspect (DisclosurePage & compacted canonical_payload recollection)
 // ---------------------------------------------------------------------------
 
-function formatCoverageBadge(coverage: JsonObject | null): {
+export function formatCoverageBadge(coverage: JsonObject | null): {
   label: string | null;
   partial: boolean;
 } {
   if (coverage === null) return { label: null, partial: false };
   const startLine = asNumber(coverage.start_line);
   const endLine = asNumber(coverage.end_line);
+  const totalLines = asNumber(coverage.total_lines);
   const start = asNumber(coverage.start);
   const end = asNumber(coverage.end);
   const total = asNumber(coverage.total);
@@ -176,7 +177,14 @@ function formatCoverageBadge(coverage: JsonObject | null): {
   if (startLine !== null && endLine !== null) {
     const span =
       startLine === endLine ? `L${startLine}` : `L${startLine}–L${endLine}`;
-    return { label: span, partial };
+    const showTotal =
+      totalLines !== null &&
+      totalLines > 0 &&
+      (partial || startLine > 1 || endLine < totalLines);
+    return {
+      label: showTotal ? `${span} / ${totalLines}` : span,
+      partial,
+    };
   }
   if (start !== null && end !== null && total !== null && total > 0) {
     return {
@@ -187,7 +195,7 @@ function formatCoverageBadge(coverage: JsonObject | null): {
   return { label: null, partial };
 }
 
-function NumberedDisclosureText({
+export function NumberedDisclosureText({
   text,
   startLine,
 }: {

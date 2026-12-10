@@ -57,6 +57,7 @@ export const historyMessages = {
   "history.yourReply": "你的回复",
   "history.unknownLink": "（未知链接）",
   "history.lineCoverage": "第 {start}–{end} 行；",
+  "history.lineCoverageTotal": "第 {start}–{end} / {total} 行；",
   "history.characterCoverage": "字符 {start}–{end} / {total}（{coverage}）",
   "history.memberTurns": "成员轮次",
   "history.groupTopics": "话题",

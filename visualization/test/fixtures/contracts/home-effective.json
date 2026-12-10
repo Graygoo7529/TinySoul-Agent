@@ -5,7 +5,6 @@
   "items": [
     {
       "text": "Workspace guidance\n",
-      "narrative": "Workspace guidance\n",
       "ref": "home:top/agent/contract",
       "title": "contract.md",
       "coverage": {
@@ -13,6 +12,7 @@
         "end": 19,
         "total": 19,
         "complete": true,
+        "total_lines": 1,
         "start_line": 1,
         "end_line": 1
       }

@@ -20,7 +20,7 @@ import { parseLineFragment, splitFragment } from "./reference";
 export interface ContentChunk {
   ref: string;
   text: string;
-  coverage?: { start_line?: number; end_line?: number };
+  coverage?: { start_line?: number; end_line?: number; total_lines?: number };
 }
 
 export function isReferenceItem(item: Record<string, unknown>): boolean {

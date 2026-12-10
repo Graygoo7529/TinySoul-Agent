@@ -802,4 +802,44 @@ describe("SessionRefPanel", () => {
     });
     expect(container.textContent).toContain("Remaining slice tail");
   });
+
+  it("renders complete pure-document items carrying only text and total_lines without falling back to JsonTree", async () => {
+    inspectRoute({
+      "memory:entity/project": {
+        ref: "memory:entity/project",
+        kind: "content",
+        view: "content",
+        items: [
+          {
+            ref: "memory:entity/project",
+            title: "project",
+            text: "Pure document body without narrative",
+            coverage: {
+              start: 0,
+              end: 36,
+              total: 36,
+              complete: true,
+              start_line: 1,
+              end_line: 8,
+              total_lines: 40,
+            },
+          },
+        ],
+      },
+    });
+    await renderAndSettle(
+      <SessionRefPanel
+        epoch={epoch}
+        day={DAY}
+        targetRef="memory:entity/project"
+      />,
+    );
+    const text = container.textContent ?? "";
+    expect(text).toContain("project");
+    expect(text).toContain("Pure document body without narrative");
+    expect(text).toContain(
+      t("history.lineCoverageTotal", { start: 1, end: 8, total: 40 }),
+    );
+    expect(text).not.toContain("total_lines");
+  });
 });

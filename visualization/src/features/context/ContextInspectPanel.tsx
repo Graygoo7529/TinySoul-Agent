@@ -215,16 +215,26 @@ export function ContextInspectPanel({
 
       {parsed.content.length > 0 && (
         <section className="space-y-2">
-          {parsed.content.map((item, index) => (
-            <div key={index} className="rounded-lg border border-line p-3">
-              <div className="font-medium">{String(item.title ?? item.kind ?? "Content")}</div>
-              <div className="text-xs text-fg-muted">{String(item.ref ?? targetRef)}</div>
-              {typeof item.narrative === "string" || typeof item.text === "string"
-                ? <Markdown origin={{ref: String(item.ref ?? targetRef)}}>{String(item.narrative ?? item.text)}</Markdown>
-                : <JsonTree value={item} defaultExpanded={false} />}
-              {item.kind === "content_slice" && <div className="text-xs text-fg-muted">{coverageDescription(item.coverage)}</div>}
-            </div>
-          ))}
+          {parsed.content.map((item, index) => {
+            const showCoverage =
+              item.kind === "content_slice" ||
+              (isRecord(item.coverage) && typeof item.coverage.start_line === "number");
+            const coverageText = showCoverage ? coverageDescription(item.coverage) : null;
+            return (
+              <div key={index} className="rounded-lg border border-line bg-bg-elev p-3">
+                <div className="font-medium">{String(item.title ?? item.kind ?? "Content")}</div>
+                <div className="font-mono text-xs text-fg-muted">{String(item.ref ?? targetRef)}</div>
+                {typeof item.narrative === "string" || typeof item.text === "string"
+                  ? <Markdown origin={{ref: String(item.ref ?? targetRef)}}>{String(item.narrative ?? item.text)}</Markdown>
+                  : <JsonTree value={item} defaultExpanded={false} />}
+                {coverageText !== null && (
+                  <div className="mt-1.5 font-mono tabular-nums text-xs text-fg-muted">
+                    {coverageText}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </section>
       )}
 

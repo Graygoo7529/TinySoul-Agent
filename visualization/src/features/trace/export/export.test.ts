@@ -282,6 +282,47 @@ describe("buildTraceExport", () => {
     expect(file(empty, "/turn.md")).toContain("No LLM request is retained");
   });
 
+  it("exports all five standard TokenUsage fields and single-line text phase_notes in turn.md", () => {
+    const bundle = buildTraceExport("usage-and-prose-notes", "2026-12-09", window([
+      event("llm.model.request", 1, {
+        task_id: "task_u1",
+        attempt: 1,
+        messages: [
+          {
+            role: "user",
+            label: "phase_note",
+            parts: [{ type: "text", text: "Wait resumed (job: 20261209-1-1 completed)." }],
+          },
+        ],
+        tools: [],
+      }, "phase1", "cycle_1"),
+      event("llm.model.response", 2, {
+        task_id: "task_u1",
+        attempt: 1,
+        model_id: "claude-sonnet",
+        provider_id: "anthropic",
+        stop_reason: "complete",
+        answer_text: "Ready.",
+        tool_calls: [],
+        usage: {
+          input_tokens: 1840,
+          cached_input_tokens: 1280,
+          cache_creation_input_tokens: 320,
+          output_tokens: 410,
+          reasoning_tokens: 192,
+        },
+      }, "phase1", "cycle_1"),
+    ]));
+    const narrative = file(bundle, "/turn.md");
+    expect(narrative).toContain("Wait resumed (job: 20261209-1-1 completed).");
+    expect(narrative).toContain('"input_tokens": 1840');
+    expect(narrative).toContain('"cached_input_tokens": 1280');
+    expect(narrative).toContain('"cache_creation_input_tokens": 320');
+    expect(narrative).toContain('"output_tokens": 410');
+    expect(narrative).toContain('"reasoning_tokens": 192');
+    expectLinksToResolve(bundle);
+  });
+
   it("shows prompt tail changes against the last observed version, including reversions", () => {
     const guide = "# Review guide\n" + "Stable instruction.\n".repeat(100);
     const feedback = "Review feedback: check the missing reference.";

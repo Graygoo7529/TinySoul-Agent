@@ -441,4 +441,55 @@ describe("ModelCallPanel directed reads (plan §9.3)", () => {
     expect(text).toContain(t("chat.effort.xhigh"));
     expect(text).toContain(t("trace.effortSourceLiveOverride"));
   });
+
+  it("renders cached input, cache creation, and reasoning token counts in both task header and ResponseView", async () => {
+    serveEvents([
+      event("llm.task.started", 10, {
+        task_id: "task_cache",
+        consumer: "loop.phase2",
+        profile: "action",
+      }),
+      event("llm.model.response", 20, {
+        task_id: "task_cache",
+        profile: "action",
+        model_id: "claude-sonnet",
+        provider_id: "anthropic",
+        provider_model: "claude-sonnet-4-5",
+        adapter: "anthropic",
+        attempt: 1,
+        stop_reason: "complete",
+        answer_text: "Ready.",
+        tool_calls: [],
+        usage: {
+          input_tokens: 1200,
+          cached_input_tokens: 960,
+          cache_creation_input_tokens: 240,
+          output_tokens: 320,
+          reasoning_tokens: 128,
+        },
+      }),
+      event("llm.task.completed", 30, { task_id: "task_cache", status: "completed" }),
+    ]);
+    await renderPanel({ kind: "llm", taskId: "task_cache" });
+
+    // Task header shows aggregated cached/cache-creation/reasoning breakdown.
+    expect(container.textContent).toContain("1.2k → 320");
+    expect(container.textContent).toContain(t("trace.usageCached", { count: "960" }));
+    expect(container.textContent).toContain(t("trace.usageCacheWrite", { count: "240" }));
+    expect(container.textContent).toContain(t("trace.usageReasoning", { count: "128" }));
+
+    // Expanding ResponseView reveals the full per-attempt token ledger.
+    const responseFold = Array.from(container.querySelectorAll("button")).find(
+      (button) =>
+        button.hasAttribute("aria-expanded") &&
+        button.textContent?.includes(t("trace.response")),
+    )!;
+    act(() => {
+      responseFold.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    const text = container.textContent ?? "";
+    expect(text).toContain(`in ${(1200).toLocaleString()}`);
+    expect(text).toContain(`out ${(320).toLocaleString()}`);
+    expect(text).toContain(`${t("trace.total")} ${(1520).toLocaleString()}`);
+  });
 });

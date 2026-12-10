@@ -114,12 +114,27 @@ export function glimpseBody(data: ActionGlimpseData) {
     const markdownRef = asString(payload.markdown_ref);
     if (converter !== null || markdownRef !== null) {
       const resourceCount = asNumber(payload.generated_resource_count);
+      const markdownLines = asNumber(payload.markdown_lines);
+      const markdownChars = asNumber(payload.markdown_chars);
+      const scaleParts = [
+        markdownLines !== null
+          ? t("trace.lineCount", { count: markdownLines.toLocaleString() })
+          : null,
+        markdownChars !== null
+          ? `${markdownChars.toLocaleString()} ${t("chat.characters")}`
+          : null,
+      ].filter((part): part is string => part !== null);
       return <div className="space-y-1">
-        <ChipRow items={[
-          { text: t("chat.converted"), tone: "green" },
-          ...(converter !== null ? [{ text: converter, tone: "accent" as const }] : []),
-          ...(resourceCount !== null && resourceCount > 0 ? [{ text: `+${resourceCount}` }] : []),
-        ]} />
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Chip text={t("chat.converted")} tone="green" />
+          {converter !== null && <Chip text={converter} tone="accent" />}
+          {resourceCount !== null && resourceCount > 0 && <Chip text={`+${resourceCount}`} />}
+          {scaleParts.length > 0 && (
+            <span className="font-mono tabular-nums text-[10px] text-fg-faint">
+              {scaleParts.join(" · ")}
+            </span>
+          )}
+        </div>
         {markdownRef !== null && <div className="truncate font-mono text-[11px] text-fg-muted">{markdownRef}</div>}
       </div>;
     }

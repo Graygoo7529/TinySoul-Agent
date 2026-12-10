@@ -181,38 +181,62 @@ describe("contract fixtures: context family", () => {
     expect("items" in page).toBe(false);
   });
 
-  it("context-trace-page is a disclosure page with kind/ref items", () => {
+  it("context-trace-page is a disclosure page with kind/ref items and prose phase_note", () => {
     const page = checkPageEnvelope(contextTracePage);
     expect(page.kind).toBe("context_trace");
     const first = page.items[0] as Record<string, unknown>;
     expect(first.kind).toBe("child");
     expect(typeof first.ref).toBe("string");
+    const phaseNote = (page.items as Array<Record<string, unknown>>).find(
+      (entry) => entry.title === "phase_note",
+    );
+    expect(phaseNote).toBeDefined();
+    expect(String(phaseNote?.clue)).toContain("Environment event (workspace.changed via workspace.owner)");
   });
 });
 
 describe("contract fixtures: resource pages", () => {
-  it("home-effective is a content page with locator metadata", () => {
+  it("home-effective is a content page with single text, total_lines and locator metadata", () => {
     const page = checkPageEnvelope(homeEffective) as HomeContentPage;
     expect(page.metadata?.locator.ref).toBe("home:top/agent/contract");
-    expect(page.items[0].coverage).toMatchObject({ complete: true });
+    expect("narrative" in page.items[0]!).toBe(false);
+    expect(typeof page.items[0]?.text).toBe("string");
+    expect(page.items[0]?.coverage).toMatchObject({
+      complete: true,
+      total_lines: 1,
+      start_line: 1,
+      end_line: 1,
+    });
   });
 
-  it("home fragments carry readable text and actual coverage", () => {
+  it("home fragments carry readable text and actual coverage with total_lines", () => {
     for (const fixture of [homeFragment, homeFragmentEnd]) {
       const page = checkPageEnvelope(fixture);
       expect(page.content_fragment).toBeUndefined();
-      expect(page.items[0]).toMatchObject({ kind: "content_slice", coverage: { complete: false } });
-      expect(typeof (page.items[0] as Record<string, unknown>).text).toBe("string");
+      const first = page.items[0] as Record<string, unknown>;
+      expect("narrative" in first).toBe(false);
+      expect(first).toMatchObject({
+        kind: "content_slice",
+        coverage: { complete: false, total_lines: 1 },
+      });
+      expect(typeof first.text).toBe("string");
     }
     // First page continues, last page has no token.
     expect(typeof homeFragment.next_continuation).toBe("string");
     expect("next_continuation" in homeFragmentEnd).toBe(false);
   });
 
-  it("memory-document metadata carries kind and resolution chain", () => {
+  it("memory-document metadata carries kind, resolution chain and single-text total_lines", () => {
     const page = checkPageEnvelope(memoryDocument) as MemoryDocumentPage;
     expect(page.metadata?.kind).toBe("entity");
     expect(page.metadata?.resolution_chain).toEqual(["memory:entity/project"]);
+    expect("narrative" in page.items[0]!).toBe(false);
+    expect(page.items[0]?.coverage).toMatchObject({
+      complete: true,
+      total_lines: 13,
+      start_line: 1,
+      end_line: 13,
+    });
   });
 
   it("memory-fragment is a resource-resolve response (no dedicated example)", () => {
@@ -223,14 +247,24 @@ describe("contract fixtures: resource pages", () => {
     expect(resolved.capabilities).toContain("read");
   });
 
-  it("home-diff exposes baseline_diverged; memory redirect keeps chain", () => {
+  it("home-diff exposes baseline_diverged and single text; memory redirect keeps chain", () => {
     const bundle = homeDiffMemoryRedirect as {
       home_diff: HomeDiffPage;
       memory_redirect: MemoryDocumentPage;
     };
     expect(bundle.home_diff.metadata?.baseline_diverged).toBe(false);
+    expect("narrative" in bundle.home_diff.items[0]!).toBe(false);
+    expect(bundle.home_diff.items[0]?.coverage).toMatchObject({
+      complete: true,
+      total_lines: 4,
+    });
     expect(bundle.memory_redirect.metadata?.status).toBe("merged");
     expect(bundle.memory_redirect.metadata?.resolution_chain).toHaveLength(2);
+    expect("narrative" in bundle.memory_redirect.items[0]!).toBe(false);
+    expect(bundle.memory_redirect.items[0]?.coverage).toMatchObject({
+      complete: true,
+      total_lines: 13,
+    });
     expect(bundle.memory_redirect.items).toEqual(expect.arrayContaining([expect.objectContaining({kind: "child", ref: "memory:entity/project"})]));
   });
 

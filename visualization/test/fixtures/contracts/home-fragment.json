@@ -5,20 +5,21 @@
   "items": [
     {
       "kind": "content_slice",
-      "text": "Long content Long content Long content Long content Long content Long content Long ",
+      "text": "Long content Long content Long content Long content Long content Lo",
       "ref": "home:top/agent/long-contract",
       "title": "long-contract.md",
       "coverage": {
         "start": 0,
-        "end": 83,
+        "end": 67,
         "total": 1820,
         "complete": false,
+        "total_lines": 1,
         "start_line": 1,
         "end_line": 1
       }
     }
   ],
-  "next_continuation": "v1.eyJiaW5kaW5nIjp7Im1vZGUiOiJjb250ZW50IiwidmlldyI6IjUyMzRkYWQzM2RkMzhjMmMyNmM0NmJkMzJhNGFjZTNlYjQ3NGExMDhlMDIwYTNjZDllODBmOGRmN2ZmMTk5NDEifSwib3BlcmF0aW9uIjoiaW5zcGVjdCIsIm93bmVyIjoiaG9tZS5lZmZlY3RpdmUiLCJwb3NpdGlvbiI6eyJjaGFyX29mZnNldCI6ODMsIml0ZW1fZGlnZXN0Ijoic2hhMjU2OmFiMDU0Nzk4Y2MyZjI0ODMyN2VmMmZmOTNiNTI2YTI2YmVjMjIxZTBiZjgxOWM5OWEzZWE1YzNjNjYzNTU1ZjMiLCJpdGVtX2luZGV4IjowfSwicmVmIjoiaG9tZTp0b3AvYWdlbnQvbG9uZy1jb250cmFjdCIsInZlcnNpb24iOjF9.e40387005a6257a14559778bdf45c360108fbf5d8094543a97422532e8d9a008",
+  "next_continuation": "v1.eyJiaW5kaW5nIjp7Im1vZGUiOiJjb250ZW50IiwidmlldyI6IjQ2MDA4Y2RkY2U1OWIzODU2M2RmYTFhZGI5ODkyOWIzMzc5MjNmYjZhM2M5M2Y4OTM0ODgwOWNhYjliZmQ0MWUifSwib3BlcmF0aW9uIjoiaW5zcGVjdCIsIm93bmVyIjoiaG9tZS5lZmZlY3RpdmUiLCJwb3NpdGlvbiI6eyJjaGFyX29mZnNldCI6NjcsIml0ZW1fZGlnZXN0Ijoic2hhMjU2OmFiMDU0Nzk4Y2MyZjI0ODMyN2VmMmZmOTNiNTI2YTI2YmVjMjIxZTBiZjgxOWM5OWEzZWE1YzNjNjYzNTU1ZjMiLCJpdGVtX2luZGV4IjowfSwicmVmIjoiaG9tZTp0b3AvYWdlbnQvbG9uZy1jb250cmFjdCIsInZlcnNpb24iOjF9.ea0cc93e0890879295d63f397cc5678611375400a059a2d58ea371816db38b02",
   "metadata": {
     "locator": {
       "ref": "home:top/agent/long-contract",
