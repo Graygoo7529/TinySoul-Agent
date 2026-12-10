@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from tinysoul.kernel.context import ContextEngine
 from tinysoul.llm.failures import LLM_CONTEXT_CAPACITY_EXCEEDED
-from tinysoul.kernel.registration import ResolvedProfileExtensions
 from tinysoul.kernel.context.failures import CONTEXT_COMPRESSION_REQUIRED
 from tinysoul.runtime import (
     RUNTIME_CYCLE_END,
@@ -29,7 +28,6 @@ from tinysoul.kernel.loop.failures import LOOP_BUDGET_REQUIRED
 def build_user_turn_trap(
     *,
     context: ContextEngine,
-    plugins: ResolvedProfileExtensions,
 ) -> RuntimeTrap:
     registry = TrapHandlerRegistry()
     registry.register(LOOP_BUDGET_REQUIRED, BudgetSuspendTrapHandler())
@@ -45,6 +43,5 @@ def build_user_turn_trap(
     )
     registry.register(CONTEXT_COMPRESSION_REQUIRED, pressure_handler)
     registry.register(LLM_CONTEXT_CAPACITY_EXCEEDED, pressure_handler)
-    plugins.install_traps(registry)
     registry.register_fallback(EndTurnOrAgentTrapHandler())
     return RuntimeTrap(registry=registry)

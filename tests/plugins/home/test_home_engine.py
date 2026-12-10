@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
 from datetime import date
 from pathlib import Path
-from typing import TypeVar, cast
+from typing import cast
 
 import pytest
 
@@ -32,8 +31,6 @@ from tinysoul.plugins.home import (
     AgentHomeEngineBuilder,
     AgentHomeFailureKind,
     AgentHomeIOError,
-    AgentHomeRuntimeCopyRequired,
-    AgentHomeRuntimeCopyTrapHandler,
     AgentHomeSettings,
     HomeActionSkillProvider,
     HomeBackgroundEntryProvider,
@@ -48,7 +45,6 @@ from tinysoul.plugins.home.background import (
     home_segment_registration,
 )
 from tinysoul.plugins.home.errors import AgentHomeNotFoundError
-from tinysoul.plugins.home.failures import HOME_RUNTIME_COPY_REQUIRED
 from tinysoul.plugins.home.refs import parse_home_ref
 from tinysoul.plugins.home.services import HomeService
 from tinysoul.runtime import (
@@ -56,16 +52,10 @@ from tinysoul.runtime import (
     RunLevel,
     RunScope,
     RuntimeException,
-    RuntimeModuleRunner,
-    RuntimeTransferAction,
-    RuntimeTrap,
     Signal,
     SignalBus,
-    TrapHandlerRegistry,
-    TrapSnap,
 )
 
-T = TypeVar("T")
 _SKILL_TEXT = (
     "---\n"
     "title: Refactor\n"
@@ -176,7 +166,6 @@ async def test_home_background_is_copied_only_when_context_loads_it(
         .build()
     )
     turn_id = context.begin_turn("load project background", turn_id="2026-10-06/176")
-    home.ensure_runtime_copy(HomeTopRef.parse("home:top/agent/AGENT"))
     await context.open_segments(date(2026, 7, 14))
     scope = (
         RunScope()
@@ -185,19 +174,7 @@ async def test_home_background_is_copied_only_when_context_loads_it(
         .push(RunLevel.PHASE, "phase1")
     )
     bus = SignalBus()
-    registry = TrapHandlerRegistry()
-    registry.register(
-        HOME_RUNTIME_COPY_REQUIRED,
-        AgentHomeRuntimeCopyTrapHandler(home),
-    )
-    consumer = ContextSignalConsumer(
-        context=context,
-        bus=bus,
-        module_runner=RuntimeModuleRunner(
-            trap=RuntimeTrap(registry=registry),
-            bus=bus,
-        ),
-    )
+    consumer = ContextSignalConsumer(context=context, bus=bus)
     runtime_path = tmp_path / "runtime" / "home" / "agent" / "context" / "project.md"
     assert not runtime_path.exists()
     late_signal = build_background_patch_signal(
@@ -247,15 +224,9 @@ async def test_home_provides_default_background_without_exposing_domain_skills(
     ).build()
     _bind_workspace_mounts(home)
 
-    defaults = _run_copy_trap_after_runtime_exception(
-        home.default_background_entries,
-        home=home,
-    )
+    defaults = home.default_background_entries()
     loadable = home.loadable_background_refs()
-    guidance = await _run_async_copy_trap(
-        lambda: HomeDomainSkillProvider(HomeService(home)).guidance_for(("workspace",)),
-        home=home,
-    )
+    guidance = await HomeDomainSkillProvider(HomeService(home)).guidance_for(("workspace",))
 
     assert defaults[0].ref == "home:top/agent/AGENT"
     assert defaults[0].content == "core rules"
@@ -305,9 +276,6 @@ async def test_home_background_provider_catalog_does_not_materialize_core(
     assert catalog.default_refs == ("home:top/agent/AGENT",)
     assert not (tmp_path / "runtime" / "home" / "agent" / "AGENT.md").exists()
 
-    with pytest.raises(RuntimeException):
-        await provider.load("home:top/agent/AGENT", date(2026, 7, 14))
-    home.ensure_runtime_copy(home.parse_ref("home:top/agent/AGENT"))
     content = await provider.load("home:top/agent/AGENT", date(2026, 7, 14))
 
     assert content == "core rules"
@@ -380,52 +348,6 @@ async def test_home_background_provider_automatically_loads_allowlisted_agent_to
     )
 
 
-def test_home_runtime_copy_trap_prepares_copy_and_retries_current_frame(
-    tmp_path: Path,
-) -> None:
-    skill = tmp_path / "home" / "skills" / "refactor"
-    skill.mkdir(parents=True)
-    (skill / "SKILL.md").write_text(_SKILL_TEXT, encoding="utf-8")
-    home = AgentHomeEngineBuilder(
-        AgentHomeSettings(
-            original_root=tmp_path / "home",
-            runtime_root=tmp_path / "runtime" / "home",
-        )
-    ).build()
-    scope = (
-        RunScope()
-        .push(RunLevel.AGENT, "program")
-        .push(RunLevel.TURN, "turn")
-        .push(RunLevel.PHASE, "phase3")
-    )
-
-    result = AgentHomeRuntimeCopyTrapHandler(home).handle(
-        TrapSnap(
-            reason=HOME_RUNTIME_COPY_REQUIRED,
-            message="copy required",
-            payload={"ref": "home:top/skills/refactor"},
-            scope=scope,
-        )
-    )
-
-    assert result.transfer.action is RuntimeTransferAction.RETRY
-    assert result.transfer.target == scope.current()
-    assert (
-        tmp_path / "runtime" / "home" / "skills" / "refactor" / "SKILL.md"
-    ).is_file()
-
-    repeated = AgentHomeRuntimeCopyTrapHandler(home).handle(
-        TrapSnap(
-            reason=HOME_RUNTIME_COPY_REQUIRED,
-            message="copy still required",
-            payload={"ref": "home:top/skills/refactor"},
-            scope=scope,
-        )
-    )
-    assert repeated.transfer.action is RuntimeTransferAction.END
-    assert repeated.transfer.target == scope.nearest(RunLevel.TURN)
-
-
 def test_home_runtime_copy_restores_missing_unmodified_copy(
     tmp_path: Path,
 ) -> None:
@@ -442,19 +364,7 @@ def test_home_runtime_copy_restores_missing_unmodified_copy(
     home.ensure_runtime_copy(ref)
     runtime = tmp_path / "runtime" / "home" / "agent" / "AGENT.md"
     runtime.unlink()
-    scope = RunScope().push(RunLevel.AGENT, "program").push(RunLevel.TURN, "turn")
-
-    result = AgentHomeRuntimeCopyTrapHandler(home).handle(
-        TrapSnap(
-            reason=HOME_RUNTIME_COPY_REQUIRED,
-            message="copy required",
-            payload={"ref": str(ref)},
-            scope=scope,
-        )
-    )
-
-    assert result.transfer.action is RuntimeTransferAction.RETRY
-    assert result.transfer.target == scope.current()
+    assert home.read_top(ref) == "rules"
     assert runtime.read_text(encoding="utf-8") == "rules"
 
 
@@ -615,7 +525,7 @@ def test_home_engine_resource_read_rejects_bool_limit(tmp_path: Path) -> None:
         )
 
 
-async def test_home_domain_skills_uses_runtime_copy_trap(tmp_path: Path) -> None:
+async def test_home_domain_skill_materializes_on_first_read(tmp_path: Path) -> None:
     skills_domain = tmp_path / "home" / "skills_domain" / "workspace"
     skills_domain.mkdir(parents=True)
     (skills_domain / "DOMAIN.md").write_text("workspace guidance", encoding="utf-8")
@@ -628,15 +538,12 @@ async def test_home_domain_skills_uses_runtime_copy_trap(tmp_path: Path) -> None
     _bind_workspace_mounts(home)
     provider = HomeDomainSkillProvider(HomeService(home))
 
-    guidance = await _run_async_copy_trap(
-        lambda: provider.guidance_for(("workspace",)),
-        home=home,
-    )
+    guidance = await provider.guidance_for(("workspace",))
 
     assert tuple(item.text for item in guidance) == ("workspace guidance",)
 
 
-async def test_home_action_skills_uses_runtime_copy_trap(tmp_path: Path) -> None:
+async def test_home_action_skill_materializes_on_first_read(tmp_path: Path) -> None:
     actions = tmp_path / "home" / "skills_action" / "workspace"
     actions.mkdir(parents=True)
     (actions / "compose.md").write_text("rewrite guidance", encoding="utf-8")
@@ -649,13 +556,7 @@ async def test_home_action_skills_uses_runtime_copy_trap(tmp_path: Path) -> None
     _bind_workspace_mounts(home)
     provider = HomeActionSkillProvider(HomeService(home))
 
-    guidance = await _run_async_copy_trap(
-        lambda: provider.guidance_for(
-            domain="workspace",
-            action_name="workspace.compose",
-        ),
-        home=home,
-    )
+    guidance = await provider.guidance_for(domain="workspace", action_name="workspace.compose")
 
     assert guidance.domain == ()
     assert tuple(item.text for item in guidance.action) == ("rewrite guidance",)
@@ -683,13 +584,7 @@ async def test_home_action_skills_includes_domain_and_action_skills(
     _bind_workspace_mounts(home)
     provider = HomeActionSkillProvider(HomeService(home))
 
-    guidance = await _run_async_copy_trap(
-        lambda: provider.guidance_for(
-            domain="workspace",
-            action_name="workspace.compose",
-        ),
-        home=home,
-    )
+    guidance = await provider.guidance_for(domain="workspace", action_name="workspace.compose")
 
     assert tuple(item.text for item in guidance.domain) == ("workspace guidance",)
     assert tuple(item.text for item in guidance.action) == ("rewrite guidance",)
@@ -766,35 +661,6 @@ async def test_home_prompt_mount_io_error_maps_to_runtime_failure(
     assert raised.value.reason == RUNTIME_TURN_END
     assert raised.value.payload["kind"] == AgentHomeFailureKind.IO_FAILED.value
     assert raised.value.payload["domain"] == "workspace"
-
-
-def test_home_runtime_copy_failure_ends_nearest_turn(tmp_path: Path) -> None:
-    home_root = tmp_path / "home"
-    home_root.mkdir()
-    home = AgentHomeEngineBuilder(
-        AgentHomeSettings(
-            original_root=home_root,
-            runtime_root=tmp_path / "runtime" / "home",
-        )
-    ).build()
-    scope = (
-        RunScope()
-        .push(RunLevel.AGENT, "program")
-        .push(RunLevel.TURN, "turn")
-        .push(RunLevel.PHASE, "phase2")
-    )
-
-    result = AgentHomeRuntimeCopyTrapHandler(home).handle(
-        TrapSnap(
-            reason=HOME_RUNTIME_COPY_REQUIRED,
-            message="copy required",
-            payload={"ref": "home:mount/domain/missing"},
-            scope=scope,
-        )
-    )
-
-    assert result.transfer.action is RuntimeTransferAction.END
-    assert result.transfer.target == scope.nearest(RunLevel.TURN)
 
 
 async def test_home_inspect_reads_source_without_runtime_copy(tmp_path: Path) -> None:
@@ -894,76 +760,8 @@ def _execution(action_name: str, params: JsonObject) -> ActionExecution:
     return preparation.batch.executions[0]
 
 
-def _run_copy_trap_after_runtime_exception(
-    callback: Callable[[], T],
-    *,
-    home: AgentHomeEngine,
-) -> T:
-    scope = (
-        RunScope()
-        .push(RunLevel.AGENT, "program")
-        .push(RunLevel.TURN, "turn")
-        .push(RunLevel.PHASE, "phase")
-    )
-    while True:
-        try:
-            return callback()
-        except AgentHomeRuntimeCopyRequired as exc:
-            _handle_copy_trap(
-                home,
-                message=str(exc),
-                payload=exc.to_payload(),
-                scope=scope,
-            )
-        except RuntimeException as exc:
-            assert exc.reason == HOME_RUNTIME_COPY_REQUIRED
-            _handle_copy_trap(
-                home,
-                message=exc.message,
-                payload=exc.payload,
-                scope=scope,
-            )
-
-
-def _handle_copy_trap(
-    home: AgentHomeEngine,
-    *,
-    message: str,
-    payload: JsonObject,
-    scope: RunScope,
-) -> None:
-    trap_result = AgentHomeRuntimeCopyTrapHandler(home).handle(
-        TrapSnap(
-            reason=HOME_RUNTIME_COPY_REQUIRED,
-            message=message,
-            payload=payload,
-            scope=scope,
-        )
-    )
-    assert trap_result.transfer.action is RuntimeTransferAction.RETRY
-
-
 def _bind_workspace_mounts(home: AgentHomeEngine) -> None:
     home.reconcile_prompt_mounts(
         domains=("workspace",),
         actions=(("workspace", "workspace.compose"),),
     )
-
-
-async def _run_async_copy_trap(
-    callback: Callable[[], Awaitable[T]], *, home: AgentHomeEngine
-) -> T:
-    scope = (
-        RunScope()
-        .push(RunLevel.AGENT, "program")
-        .push(RunLevel.TURN, "turn")
-        .push(RunLevel.PHASE, "phase")
-    )
-    while True:
-        try:
-            return await callback()
-        except RuntimeException as exc:
-            assert exc.reason == HOME_RUNTIME_COPY_REQUIRED
-            _handle_copy_trap(
-                home, message=exc.message, payload=exc.payload, scope=scope
-            )

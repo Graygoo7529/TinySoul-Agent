@@ -860,11 +860,12 @@ class WorkspaceEngine:
             return SearchCorpus(tuple(candidates), query, scanned, complete)
 
     def write_text(
-        self, ref: str, text: str, *, overwrite: bool = False
+        self, ref: str, text: str, *, overwrite: bool = False, event_source: str = WORKSPACE_OWNER
     ) -> WorkspaceResourceRecord:
         return self._change(
             WorkspaceChangeOperation.WRITE,
             lambda: self._mutations.write_text(ref, text, overwrite=overwrite),
+            source=event_source,
         )
 
     def write_bundle(
@@ -872,46 +873,52 @@ class WorkspaceEngine:
         writes: Sequence[WorkspaceBundleWrite],
         *,
         delete_refs: Sequence[str] = (),
+        event_source: str = WORKSPACE_OWNER,
     ) -> WorkspaceBundleResult:
         return self._change(
             WorkspaceChangeOperation.BUNDLE,
             lambda: self._mutations.write_bundle(writes, delete_refs=delete_refs),
+            source=event_source,
         )
 
-    def append_text(self, ref: str, text: str) -> WorkspaceResourceRecord:
+    def append_text(self, ref: str, text: str, *, event_source: str = WORKSPACE_OWNER) -> WorkspaceResourceRecord:
         return self._change(
             WorkspaceChangeOperation.APPEND,
             lambda: self._mutations.append_text(ref, text),
+            source=event_source,
         )
 
     def edit_text(
-        self, ref: str, edits: Sequence[WorkspaceTextEdit]
+        self, ref: str, edits: Sequence[WorkspaceTextEdit], *, event_source: str = WORKSPACE_OWNER
     ) -> WorkspaceResourceRecord:
         return self._change(
             WorkspaceChangeOperation.EDIT,
             lambda: self._mutations.edit_text(ref, edits),
+            source=event_source,
         )
 
-    def mkdir(self, ref: str) -> WorkspaceResourceRecord:
+    def mkdir(self, ref: str, *, event_source: str = WORKSPACE_OWNER) -> WorkspaceResourceRecord:
         return self._change(
-            WorkspaceChangeOperation.MKDIR, lambda: self._mutations.mkdir(ref)
+            WorkspaceChangeOperation.MKDIR, lambda: self._mutations.mkdir(ref), source=event_source
         )
 
-    def move(self, ref: str, target_ref: str) -> WorkspaceResourceRecord:
+    def move(self, ref: str, target_ref: str, *, event_source: str = WORKSPACE_OWNER) -> WorkspaceResourceRecord:
         return self._change(
             WorkspaceChangeOperation.MOVE,
             lambda: self._mutations.move(ref, target_ref),
+            source=event_source,
         )
 
-    def trash_resource(self, ref: str) -> WorkspaceTrashItem:
+    def trash_resource(self, ref: str, *, event_source: str = WORKSPACE_OWNER) -> WorkspaceTrashItem:
         return self._change(
-            WorkspaceChangeOperation.TRASH, lambda: self._mutations.trash_resource(ref)
+            WorkspaceChangeOperation.TRASH, lambda: self._mutations.trash_resource(ref), source=event_source
         )
 
-    def restore_resource(self, ref: str) -> WorkspaceResourceRecord:
+    def restore_resource(self, ref: str, *, event_source: str = WORKSPACE_OWNER) -> WorkspaceResourceRecord:
         return self._change(
             WorkspaceChangeOperation.RESTORE,
             lambda: self._mutations.restore_resource(ref),
+            source=event_source,
         )
 
     def _directory_page(

@@ -6,7 +6,6 @@ from collections.abc import Mapping
 
 from tinysoul.kernel.context import ContextEngine
 from tinysoul.kernel.context.errors import ContextError
-from tinysoul.kernel.registration import ResolvedProfileExtensions
 from tinysoul.llm.failures import LLM_CONTEXT_CAPACITY_EXCEEDED
 from tinysoul.infra.json import JsonValue
 from tinysoul.kernel.loop.pressure import (
@@ -75,8 +74,6 @@ class ReflectionContextPressureRecovery:
 
 def build_reflection_turn_trap(
     context: ContextEngine,
-    *,
-    plugins: ResolvedProfileExtensions,
 ) -> RuntimeTrap:
     registry = TrapHandlerRegistry()
     registry.register(LOOP_BUDGET_REQUIRED, BudgetSuspendTrapHandler())
@@ -89,6 +86,5 @@ def build_reflection_turn_trap(
     )
     registry.register(CONTEXT_COMPRESSION_REQUIRED, pressure_handler)
     registry.register(LLM_CONTEXT_CAPACITY_EXCEEDED, pressure_handler)
-    plugins.install_traps(registry)
     registry.register_fallback(EndTurnOrAgentTrapHandler())
     return RuntimeTrap(registry=registry)

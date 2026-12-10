@@ -6,7 +6,7 @@ Home 的正向引用在由 browse/inspect 返回或参与反链证据计算前�
 
 ## 状态
 
-本文描述 Agent Home 的设计边界与实现状态。代码已完成 `home:` 链接解析、仅含 `agent`/`skills` 的 effective 顶层目录、`home:top/agent/AGENT`、严格 skill frontmatter 与自动 metadata 目录、领域/动作 skill、带 operation recovery 的跨日 overlay、渐进资源与 top/prompt mount mutation、覆盖完整 effective Home 的 `home.search`、Action Catalog mount reconciliation、`SKILL_MEMORY.md` 路径约束和 Runtime copy Trap。旧 `what`、`why`、`how` 命名空间已删除，不提供兼容引用、双读或迁移 API。Home 已从 DailyLifecycleCoordinator 解耦，不再提供 active day/archive 业务 API。
+本文描述 Agent Home 的引用、effective 顶层目录、领域与动作 Skill、渐进资源、跨日 overlay 与审核边界。Home 按需物化运行副本，不拥有 CalendarDay 或 Archive 的生命周期。
 
 Home 顶层内容、skill 和渐进资源在真正使用前透明物化到 `runtime/home`。Context 在每个 User Turn 开始时清空通用 Background，再由 Home provider 从 effective Home 提供自动 skill metadata 目录、不可逐出的默认 core、effective 存在时同样不可逐出的 allowlisted Context/user Agent Top 正文，以及内部可加载顶层目录；Phase1 临时加载项不跨 Turn 保留。普通 Turn 的编辑只落到跨日保留的 active overlay；skill 的 runtime 包额外维护自上次 Home Reflection 以来有效的 `SKILL_MEMORY.md`。Home search 覆盖 effective agent/skills 内容，按已配置来源独立召回并执行有限的 rank/select；Home Reflection service 提供有界 diff snapshot 和 accept/reject/rewrite mutation，推理与任务编排属于 `tinysoul.plugins.reflection.home`。
 
@@ -159,18 +159,13 @@ runtime mutation 按链接类别拆分：
 
 当前实现已将上述 mutation 全部注册到 Home action catalog。Action executor 只解析参数并映射局部结果/Runtime failure，链接映射、effective resolution 和实际 overlay mutation 仍由 `AgentHomeEngine` 统一负责。
 
-运行时副本准备有两种入口：
-
-1. Home 门面在需要可写副本时同步确保副本存在；
-2. 操作边界发现需要全局恢复时，通过 `HOME_RUNTIME_COPY_REQUIRED` 进入 Trap，由 Home runtime copy handler 创建副本后重试当前 frame。
-
-后一种入口用于保持与 Runtime 的 OS 风格陷入设计一致，尤其适合在 Phase 或 action 执行边界处理缺页式副本准备。
+加载 Background 正文、实际挂载 Skill 或通过运行资源端口读取文件时，Home 在本次 owner 操作内物化所需副本，然后返回其内容。创建 `copied` 记录不是模型修改，也不意味着该条目已安装到 Context；段仍在整个候选批次准备成功后才安装。枚举、搜索、Inspect、actual Background 和 UI 浏览不因查看而物化。
 
 当前实现由 `HomeOverlayManager` 统一承担 copy、write、patch、delete 和 reconciliation。Manifest 只接受不含 CalendarDay 的 schema v2；每条记录包含 relative path、`copied/created/modified/deleted` state、actual baseline digest、runtime digest、size 与 mtime。Builder 在构建 Home 时恢复 operation、初始化 manifest，并通过 reconciliation 核对现有 runtime 文件。修改先写入 `.tinysoul/operations/<operation-id>` intent 和 staged bytes，再替换目标、提交 Manifest、清理 operation；若在替换后、Manifest 前退出，下次 initialization/reconciliation 按 digest 前滚。
 
 Home overlay 的存在本身就是尚未提交的事实，不建立第二份 pending/workset/store。每日 Session/Workspace rollover 已保证不移动、清空或重新初始化 `runtime/home`。
 
-Overlay manager 使用进程内 `RLock` 串行化同一 Engine 的读写。纯 `copied` 文件丢失且 actual 仍等于 baseline 时可以确定性重建；modified/created 文件丢失、tombstone 路径重现或 Manifest/operation 状态歧义均属于不变量失败。actual baseline 后续变化不是自动覆盖理由，Home Reflection 应基于 baseline、runtime 和当前 actual 内容形成明确 review 输入。runtime copy handler 只有在调用前 runtime 文件确实缺失、调用后完成物化时才返回一次 RETRY；文件已经存在却再次请求缺页时直接结束最近 Turn，避免无上限重试。
+Overlay manager 使用进程内 `RLock` 串行化副本的创建与复用。纯 `copied` 文件丢失且 actual 仍等于 baseline 时可以确定性重建；modified/created 文件丢失、tombstone 路径重现或 Manifest/operation 状态歧义均属于不变量失败。actual baseline 后续变化不是自动覆盖理由，Home Reflection 应基于 baseline、runtime 和当前 actual 内容形成明确 review 输入。
 
 actual Home 严格位于 `home/`，runtime Home 严格位于 `runtime/home/`。`home:top/agent/AGENT` 只映射 `home/agent/AGENT.md` 到 `runtime/home/agent/AGENT.md`；项目根 `AGENT.md` 是仓库开发规约，不属于运行时 Agent Home，也不存在 fallback。
 
@@ -206,8 +201,7 @@ actual Home 文件不被即时删除。对应 actual/runtime 正文都不存在�
 `home.prompt_mount.write` 可以为合法 mount 物化 runtime 内容，`home.prompt_mount.patch` 修改已有
 effective 内容。Home Reflection 决定是否接受待审删除；模型不拥有
 prompt mount create/delete action。文件存在但编码损坏、不可读或映射不变量失败时，不得伪装成
-“没有 skill”，而应由 Home provider 通过 Runtime bridge 映射为模块边界失败。副本缺失仍使用
-专门的 runtime-copy 恢复原因。
+“没有 skill”，而应由 Home provider 通过 Runtime bridge 映射模块边界失败。
 
 ## Progressive Resource Actions
 
@@ -274,11 +268,7 @@ Agent Home 失败分三层：
 
 1. 局部 action result：链接不存在、链接类别不适用于当前 mutation、skill frontmatter 不合法、core delete、文件过大、写入冲突、patch 不适用；
 2. 模块边界异常：home root 不可用、已有内容无法按 UTF-8 解释、链接映射不变量破坏、runtime copy 缺失且无法本地修复、索引损坏、配置不可解释；
-3. Runtime 语义异常：启动配置失败映射为 `runtime.startup_failed`，User Turn 中不可继续失败默认映射为 `runtime.turn_end`，运行时副本准备映射为 `home.runtime_copy_required`；Home Reflection failure 结束对应 reflection task，不伪装为 User Turn failure。
-
-Agent Home 通过自身 `runtime_bridge.py` 将 `AgentHomeFailureKind` 转换为运行原因。`home.runtime_copy_required` 由 Home `failures.py` 声明，payload 保留 ref、error_type、module 和 kind；source_path/runtime_path 仅留在本地异常，不跨 Runtime 边界。恢复由 Home owner 解析引用。Home 配置错误由 Home bridge 映射为 `runtime.startup_failed`。
-
-当 Home action 或 provider 需要通过 Runtime 触发 copy handler 时，action runner 必须允许 `RuntimeException` 穿透到 Loop/Trap，而不是把它吞成普通 `ActionResult`。
+3. Runtime 语义异常：启动配置失败映射为 `runtime.startup_failed`，User Turn 中不可继续失败默认映射为 `runtime.turn_end`；Home Reflection failure 结束对应 reflection task，不伪装为 User Turn failure。正常的首次读取不经过 Runtime 恢复。
 
 ## 组装入口
 
@@ -290,7 +280,7 @@ tinysoul/plugins/home/
   background.py, config.py, refs.py
   errors.py, failures.py, runtime_bridge.py
   actions/{content,review}.py
-  content/{layout,runtime_copy}.py
+  content/layout.py
   overlay/{files,manager,models,store}.py
   review/{models,service}.py
   skills/{guidance,metadata}.py
@@ -304,9 +294,8 @@ AgentBuilder 的目标职责是：
 2. 将 `HomeBackgroundEntryProvider` 交给 ContextEngineBuilder，不在启动时读取或物化 core；
 3. 将 HomeDomainSkillProvider 注入 Phase2Unit，并将 HomeActionSkillProvider 注入 LLM action executor；
 4. 将 Home search/inspect executor 注册到 ActionEngineBuilder，并注入统一 SearchSession 与 owner service；
-5. 注册 home runtime copy Trap handler；
-6. 为 Reflection Context 注入 `ActualHomeBackgroundEntryProvider`，为 Home Reflection task 注册 owner-bound actions；
-7. 不直接读取 `AGENT.md`、skill 文件，也不读取 Memory 文件。
+5. 为 Reflection Context 注入 `ActualHomeBackgroundEntryProvider`，为 Home Reflection task 注册 owner-bound actions；
+6. 不直接读取 `AGENT.md`、skill 文件，也不读取 Memory 文件。
 
 ## 测试与验收
 
@@ -317,14 +306,13 @@ AgentBuilder 的目标职责是：
 - `DomainSkillProvider` 能从 `home:mount/domain/domain` 获取 domain skill；`ActionSkillProvider` 能从 `home:mount/domain/domain` 与 `home:mount/action/<domain>/<action>` 获取 domain/action skill；
 - `home:top/...`、`home:resource/...` 与 `home:mount/...` 链接解析和越界防护有单元测试；
 - runtime home 显式副本准备行为有单元测试；
-- 每个 User Turn 的 preparation 通过动态 provider 重建默认 core 与 effective 存在时的 allowlisted Context/user Agent Top；其它背景在 Context Module frame 中按需复制并重放同一 signal batch；
+- 每个 User Turn 的 preparation 通过动态 provider 重建默认 core 与 effective 存在时的 allowlisted Context/user Agent Top；按需加载其它背景时不重放 signal batch；
 - `home:top/agent/AGENT` 的 runtime 副本位置稳定为 `agent/AGENT.md`；
 - `home.inspect` 不写入 BackgroundContext，并返回有界内容/direct refs；write/patch/delete 只修改 active overlay，actual Home 保持零写入；
 - `home.top.write/patch/delete` 只修改 runtime；skill create 要求严格 frontmatter，core delete 被拒绝；
-- `home.search` 返回 effective Home 全部资源的有界候选、真实内容预览与证据；actual 搜索不物化，尚未通过 trap 加载的 runtime-only 资源也可见，tombstone 不可见，来源/操作策略由 retrieval policy 绑定；
+- `home.search` 返回 effective Home 全部资源的有界候选、真实内容预览与证据；actual 搜索不物化，runtime-only 资源也可见，tombstone 不可见，来源/操作策略由 retrieval policy 绑定；
 - Endpoint Home catalog/content 的 `actual` 与 `effective` view 分别读取 actual 源和已物化 runtime overlay，不产生 runtime copy 副作用；
 - prompt mount 由 Action Catalog 自动维护逻辑生命周期，模型只通过 write/patch 修改 runtime；
-- `HOME_RUNTIME_COPY_REQUIRED` trap handler 能准备副本并重试当前 frame；
 - Agent Home 的配置错误、索引损坏和 runtime copy 失败经专门 bridge 映射；
 - Home parser/catalog 拒绝 `memory` space 和 `home:top/memory/...`；runtime-only Home 内容、tombstone 和 operation recovery 跨日、跨重启保持；
 - 只有通用 skill runtime 包拥有 `SKILL_MEMORY.md`，跨 Turn/跨日可读写且 Home Reflection 后清空；

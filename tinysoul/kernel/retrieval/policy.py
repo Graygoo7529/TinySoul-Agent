@@ -9,7 +9,7 @@ from typing import TypeVar, cast
 
 from tinysoul.prompts.kernel import retrieval as prompt_text
 from tinysoul.infra.config import ConfigError, reject_unknown_keys
-from tinysoul.infra.json import JsonObject, JsonValue
+from tinysoul.infra.json import JsonObject
 
 from .contracts import (
     AttributeFilters,
@@ -45,27 +45,18 @@ class SearchCapability:
 
     def scope_schema(self) -> JsonObject:
         if self.resource_scope:
-            return {
-                "oneOf": [
-                    {
-                        "type": "object",
-                        "properties": {
-                            "kind": {"type": "string", "enum": ["workspace"]}
-                        },
-                        "required": ["kind"],
-                        "additionalProperties": False,
-                    },
-                    {
-                        "type": "object",
-                        "properties": {
-                            "kind": {"type": "string", "enum": ["directory", "file"]},
+            return _object_forms(
+                [
+                    ({"kind": _choices(["workspace"])}, ["kind"]),
+                    (
+                        {
+                            "kind": _choices(["directory", "file"]),
                             "ref": {"type": "string", "minLength": 1},
                         },
-                        "required": ["kind", "ref"],
-                        "additionalProperties": False,
-                    },
-                ],
-            }
+                        ["kind", "ref"],
+                    ),
+                ]
+            )
         if self.server_scope:
             return {
                 "type": "string",
@@ -376,6 +367,45 @@ def validate_retrieval_policies(
             )
 
 
+def _choices(values: list[str]) -> JsonObject:
+    return {"type": "string", "enum": list(values)}
+
+
+def _object_forms(forms: list[tuple[dict[str, JsonObject], list[str]]]) -> JsonObject:
+    """Declare field types once. Branches restrict field sets and tagged choices."""
+    fields: JsonObject = {}
+    for props, _ in forms:
+        for key, schema in props.items():
+            current = fields.get(key)
+            if current is None:
+                fields[key] = schema
+            elif current != schema:
+                # Only discriminants and operation-specific context choices vary.
+                assert isinstance(current, dict)
+                left, right = current["enum"], schema["enum"]
+                assert isinstance(left, list) and isinstance(right, list)
+                fields[key] = {
+                    **schema,
+                    "enum": [*left, *(v for v in right if v not in left)],
+                }
+    return {
+        "type": "object",
+        "properties": fields,
+        "additionalProperties": False,
+        "oneOf": [
+            {
+                "type": "object",
+                "additionalProperties": False,
+                "required": list(required),
+                "properties": {
+                    k: {} if fields[k] == v else v for k, v in props.items()
+                },
+            }
+            for props, required in forms
+        ],
+    }
+
+
 def retrieval_schema(base: JsonObject, policy: RetrievalPolicy) -> JsonObject:
     """Build one schema for the finite source/step language exposed to Phase2."""
     scope_schema = (
@@ -384,9 +414,9 @@ def retrieval_schema(base: JsonObject, policy: RetrievalPolicy) -> JsonObject:
     where_schema = (
         policy.capability.where_schema() if policy.capability else {"type": "object"}
     )
-    source_variants: list[JsonValue] = []
+    source_variants: list[tuple[dict[str, JsonObject], list[str]]] = []
     for source in policy.sources:
-        props: JsonObject = {"kind": {"enum": [source.value]}}
+        props: dict[str, JsonObject] = {"kind": _choices([source.value])}
         required = ["kind"]
         if source is SourceKind.QUERY:
             props.update(
@@ -439,94 +469,62 @@ def retrieval_schema(base: JsonObject, policy: RetrievalPolicy) -> JsonObject:
         else:
             props["result_handle"] = {"type": "string", "minLength": 1}
             required.append("result_handle")
-        source_variants.append(
-            cast(
-                JsonValue,
-                {
-                    "type": "object",
-                    "properties": props,
-                    "required": required,
-                    "additionalProperties": False,
-                },
-            )
-        )
-    steps: list[JsonValue] = []
+        source_variants.append((props, required))
+    steps: list[tuple[dict[str, JsonObject], list[str]]] = []
     if OperationKind.FILTER in policy.operations:
         filter_schema = dict(where_schema)
         filter_schema["minProperties"] = 1
-        steps.append(
-            cast(
-                JsonValue,
-                {
-                    "type": "object",
-                    "properties": {
-                        "op": {"enum": ["filter"]},
-                        "where": filter_schema,
-                    },
-                    "required": ["op", "where"],
-                    "additionalProperties": False,
-                },
-            )
-        )
+        steps.append(({"op": _choices(["filter"]), "where": filter_schema}, ["op", "where"]))
     for op in (OperationKind.SELECT, OperationKind.RERANK):
         if op in policy.operations:
             allowed = policy.operation(op).allowed_context
             steps.append(
-                cast(
-                    JsonValue,
+                (
                     {
-                        "type": "object",
-                        "properties": {
-                            "op": {"enum": [op.value]},
-                            "criterion": {"type": "string", "minLength": 1},
-                            "context": {
-                                "type": "string",
-                                "enum": [item.value for item in allowed],
-                            },
-                        },
-                        "required": ["op", "criterion"],
-                        "additionalProperties": False,
+                        "op": _choices([op.value]),
+                        "criterion": {"type": "string", "minLength": 1},
+                        "context": _choices([item.value for item in allowed]),
                     },
+                    ["op", "criterion"],
                 )
             )
-    request: JsonObject = {
-        "type": "object",
-        "properties": {
-            "source": {"oneOf": source_variants},
-            "exclude_refs": {"type": "array", "items": {"type": "string"}},
-            "steps": {
-                "type": "array",
-                "items": {"oneOf": steps} if steps else {"type": "object"},
-                "maxItems": policy.max_steps if steps else 0,
-            },
-            "page": {
-                "type": "object",
-                "properties": {
-                    "limit": {
-                        "type": "integer",
-                        "minimum": 1,
-                        "maximum": policy.page_max_items,
-                    },
-                    "max_chars": {"type": "integer", "minimum": 1},
-                },
-                "additionalProperties": False,
-            },
+    request: dict[str, JsonObject] = {
+        "source": _object_forms(source_variants),
+        "exclude_refs": {"type": "array", "items": {"type": "string"}},
+        "steps": {
+            "type": "array",
+            "items": _object_forms(steps) if steps else {"type": "object"},
+            "maxItems": policy.max_steps if steps else 0,
         },
-        "required": ["source"],
-        "additionalProperties": False,
-    }
-    return {
-        "type": "object",
-        "oneOf": [
-            request,
-            {
-                "type": "object",
-                "properties": {"continuation": {"type": "string", "minLength": 1}},
-                "required": ["continuation"],
-                "additionalProperties": False,
+        "page": {
+            "type": "object",
+            "properties": {
+                "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": policy.page_max_items,
+                },
+                "max_chars": {"type": "integer", "minimum": 1},
             },
-        ],
+            "additionalProperties": False,
+        },
     }
+    return _object_forms(
+        [
+            (request, ["source"]),
+            (
+                {
+                    "continuation": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 16,
+                        "description": prompt_text.SEARCH_BOOKMARK,
+                    }
+                },
+                ["continuation"],
+            ),
+        ]
+    )
 
 
 def _new_table(value: object, *, key: str) -> dict[str, object]:

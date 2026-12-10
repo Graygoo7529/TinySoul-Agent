@@ -31,6 +31,8 @@ class ResourceConversionResult:
     content_status: ResourceContentStatus
     manifest: WorkspaceManifest
     records: tuple[WorkspaceResourceRecord, ...]
+    markdown_lines: int
+    markdown_chars: int
     visual_refs: tuple[str, ...] = ()
     warning_codes: tuple[str, ...] = ()
 

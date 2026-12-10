@@ -53,7 +53,7 @@ def test_core_task_catalog_accepts_guidance_without_resource_loading(name: str) 
 @pytest.mark.parametrize(
     ("field", "value", "clues"),
     [
-        ({"type": "array"}, "prose", ("params.input", "array", "string")),
+        ({"type": "array"}, "prose", ("'input'", "array", "string")),
         ({"type": "string", "enum": ["python", "bash"]}, "sh", ("python", "bash")),
         (
             {
@@ -71,7 +71,7 @@ def test_core_task_catalog_accepts_guidance_without_resource_loading(name: str) 
                 ]
             },
             {},
-            ("params.input.path", "params.input.query"),
+            ("'input.path'", "'input.query'"),
         ),
         (
             {"oneOf": [{"type": "object"}, {"type": "object"}]},
@@ -99,6 +99,23 @@ def test_schema_feedback_bounds_large_alternatives() -> None:
         validate_action_params({"input": "unknown"}, schema=schema)
     assert len(error.value.feedback) <= 2000
     assert error.value.feedback.count("must be one of") == 1
+
+
+@pytest.mark.packaging
+def test_workspace_read_type_error_reports_the_field_before_branch_selection() -> None:
+    with builtin_action_catalog_root() as root:
+        schema = (
+            ActionCatalogLoader().load(root).get_action("workspace.inspect").tool.schema
+        )
+    with pytest.raises(ActionSchemaValidationError) as error:
+        validate_action_params(
+            {"ref": "workspace:file.md", "max_chars": "12000"}, schema=schema
+        )
+    assert "'max_chars'" in error.value.feedback and "integer" in error.value.feedback
+    assert (
+        "params." not in error.value.feedback
+        and "continuation" not in error.value.feedback
+    )
 
 
 def test_load_project_documents_preserves_sources_and_timeout_provenance(

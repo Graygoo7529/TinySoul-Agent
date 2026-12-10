@@ -55,12 +55,14 @@ Inputs 的初始文本、追加和回答在可见边界生成独立输入 Entry�
 TurnTraceHeap 是当前 Turn 的 append-only 运行事实：
 
 - hot entries 直接进入 MessageStack；
-- 压力回收先折叠 foldable ActionResult 的完整 visible overlay；
+- 压力回收按最早可见顺序折叠已解除保护且能省下 token 的 ActionResult 正文，以实际回收目标为限，够用即停；
 - 再按完整 Cycle 把较旧 hot entries 移入 immutable leaf；
 - leaf 按 branch factor 合并为多层 branch；
 - MessageStack 只保留 heap head 与剩余 hot entries。
 
 压缩不删除 canonical entry，也不把已展开内容复制为第二份热历史。heap topology、node id 和压缩布局只在当前 Context 生命周期内存在，不写入 Session。
+
+同一固定批次内已被接受的计划修改只在 Trace 留一条净变化说明：记 milestone 键与 todo 状态，不复写其正文。无净变化不发说明；逐次 ControlResult 与成功安装后的 Observation 不合并。
 
 ### 渐进检查
 

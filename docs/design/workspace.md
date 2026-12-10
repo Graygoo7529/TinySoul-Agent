@@ -83,7 +83,7 @@ WorkspaceRuntime 绑定当前世代的 owner 发布端和可选文件监听。en
 
 WorkspaceContractError 可以携带 owner 明确整理的短 feedback；Action 和 Endpoint 使用该反馈，否则沿用通用请求错误。诊断 message 不自动成为模型叙事，原始 IO 异常仍由 Workspace bridge 处理。
 
-Engine 在同一提交锁内形成 WorkspaceChange，锁外分别投影为业务事件和 Observation。业务事件 topic 为 `workspace.changed`，source 区分 `workspace.owner` 与 `workspace.fswatch`，只携带日期、操作、数量和有界引用/摘要；每个来源的未发布变化合并为一个待刷新状态。Service 在返回正式写入结果前等待发布受理。无活动订阅时只更新 owner，下一 Turn 从现态开始。
+Engine 在同一提交锁内形成 WorkspaceChange，锁外分别投影为业务事件和 Observation。`workspace.changed` 业务事件区分同步 Action 产物（`workspace.action`）、SDK/后台 owner 写入（`workspace.owner`）与外部监听（`workspace.fswatch`）。来源由实际写入调用确定，不由文件路径或共享服务实例推断。三者都刷新 Working；只有已由同步回执说明的写入省去 Trace 回声。变化按来源合并，携带日期、操作、数量和有界引用/摘要；Observation 不因 Trace 静默而取消。无活动订阅时下一 Turn 从现态开始。
 
 普通文件通知可在 Inbox 合并，不占用输入、回复或 Job 终态预留；被捕获的批次不变。它刷新状态但不强迫已完成回答再运行一轮模型。原生监听失败停止该来源，SDK/Observation 报告有限诊断，相关 EVENT 等待收到来源不可用反馈；正式操作和显式扫描继续。重新激活使用 reload/restart，不设置自动恢复循环。owner 扫描/存储失败保留 owner 归属，通过插件事件适配进入合法 Turn bridge，不伪称成功刷新或普通监听降级。
 

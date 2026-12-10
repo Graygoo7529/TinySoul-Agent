@@ -38,6 +38,7 @@ from tinysoul.kernel.retrieval.contracts import (
 from tinysoul.kernel.retrieval.operations import SearchCorpus
 from tinysoul.plugins.workspace.inspection.models import WorkspaceBundleWrite
 from tinysoul.plugins.workspace.services import WorkspaceExecutionPort
+from tinysoul.plugins.workspace.events import WORKSPACE_ACTION
 from tinysoul.prompts.plugins.capabilities import expand as prompt_text
 from tinysoul.runtime import (
     ObservationEmitter,
@@ -600,7 +601,7 @@ class ExpandEngine:
                 "result_ref": ref,
             }
         if writes:
-            await operations.run(lambda: self._workspace.write_bundle(tuple(writes)))
+            await operations.run(lambda: self._workspace.write_bundle(tuple(writes), event_source=WORKSPACE_ACTION))
         return payload
 
     async def close(self) -> tuple[CleanupDiagnostic, ...]:

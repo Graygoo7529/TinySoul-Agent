@@ -182,6 +182,12 @@ async def test_agent_builder_runs_resource_conversion_through_real_action_chain(
     outcome = await _run_once(app, "convert the PDF")
 
     assert outcome.answered is True
+    assert outcome.context_completion is not None
+    assert "workspace:converted/blank.md" in str(
+        outcome.context_completion.segments["workspace"]
+    )
+    (record,) = SessionStore(root=tmp_path / "runtime" / "session").list_records()
+    assert not any("workspace.changed" in str(note) and "bundle" in str(note) for note in record.notes)
     markdown = workspace_root / "converted" / "blank.md"
     page = workspace_root / "converted" / "blank.assets" / "page-001.png"
     assert markdown.is_file()

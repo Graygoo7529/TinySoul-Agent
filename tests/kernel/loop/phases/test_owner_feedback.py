@@ -106,7 +106,7 @@ async def test_real_workspace_inspection_actions_preserve_trace_lifecycle(
 ) -> None:
     workspace_root = tmp_path / "workspace"
     workspace_root.mkdir()
-    (workspace_root / "a.md").write_text("alpha needle\n", encoding="utf-8")
+    (workspace_root / "a.md").write_text("alpha needle\n" * 100, encoding="utf-8")
     (workspace_root / "b.md").write_text("beta\n", encoding="utf-8")
     workspace = WorkspaceEngineBuilder(WorkspaceSettings(root=workspace_root)).build()
     workspace.reconcile()
@@ -183,7 +183,9 @@ async def test_real_workspace_inspection_actions_preserve_trace_lifecycle(
     context.mark_model_consumed(
         MessageStack(tuple(entry.visible_message for entry in entries))
     )
-    assert context.compress(required_tokens=0).folded_overlay_count == 2
+    assert context.compress(required_tokens=0).folded_overlay_count == 0
+    assert context.compress(required_tokens=1).folded_overlay_count == 1
+    assert context.compress(required_tokens=1).folded_overlay_count == 1
     assert all(entry.visible_overlay is None for entry in context.seal_trace().entries)
 
     summary = context.end_turn()
@@ -220,6 +222,12 @@ async def test_phase1_applies_working_reconciliation_before_returning() -> None:
                         "content": "Write the report",
                         "status": "in_progress",
                     },
+                    kind=ToolKind.CONTROL,
+                ),
+                ToolCallRecord(
+                    id="finding",
+                    name="set_milestone",
+                    arguments={"key": "cause", "content": "Unique diagnostic evidence"},
                     kind=ToolKind.CONTROL,
                 ),
             ),
@@ -266,6 +274,18 @@ async def test_phase1_applies_working_reconciliation_before_returning() -> None:
     )
 
     assert outcome_1.selected_domains == ("workspace",)
+    notes = [
+        entry.message.parts[0]
+        for entry in context.seal_trace().entries
+        if entry.kind is TraceKind.PHASE_NOTE
+    ]
+    assert len(notes) == 2 and all(isinstance(part, TextPart) for part in notes)
+    assert (
+        isinstance(notes[0], TextPart)
+        and "cause" in notes[0].text
+        and "report=in_progress" in notes[0].text
+    )
+    assert "Unique diagnostic evidence" not in notes[0].text
     assert outcome.selected_domains == ("core",)
     assert context.working_snapshot()["todos"] == [
         {"key": "report", "content": "Write the report", "status": "done"}

@@ -29,6 +29,7 @@ from tinysoul.plugins.workspace import (
     WorkspaceRef,
 )
 from tinysoul.plugins.workspace.services import WorkspaceService
+from tinysoul.plugins.workspace.events import WORKSPACE_ACTION
 from tinysoul.prompts.plugins.capabilities import web as prompt_text
 
 from .config import WebSettings
@@ -196,7 +197,8 @@ class WebCapabilityService:
                     ref=target_ref,
                     data=markdown.encode("utf-8"),
                 ),
-            )
+            ),
+            event_source=WORKSPACE_ACTION,
         )
         payload = _search_preview_payload(
             mode=selected.value,
@@ -294,7 +296,8 @@ class WebCapabilityService:
                         data=data,
                         overwrite=overwrite,
                     ),
-                )
+                ),
+                event_source=WORKSPACE_ACTION,
             )
         return WebFetchResult(
             markdown_ref=str(target),
@@ -401,7 +404,8 @@ class WebCapabilityService:
                     ref=target_ref,
                     data=document.encode("utf-8"),
                 ),
-            )
+            ),
+            event_source=WORKSPACE_ACTION,
         )
         preview = _discovery_preview_payload(
             full_payload,

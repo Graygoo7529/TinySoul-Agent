@@ -544,7 +544,7 @@ class TurnTraceHeap:
         if required_tokens < 0:
             raise ContextContractError("required_tokens cannot be negative")
         before_tokens = self.visible_token_count()
-        folded = self.fold_overlays()
+        folded = self._fold_overlays(required_tokens)
         reclaimed = before_tokens - self.visible_token_count()
         compacted: list[TraceEntry] = []
         available = max(0, len(self._hot_entry_ids) - self._min_hot_entries)
@@ -566,22 +566,26 @@ class TurnTraceHeap:
             node_refs=refs,
         )
 
-    def fold_overlays(self) -> int:
-        """Remove current-Turn visible overlays from foldable trace entries."""
-
+    def _fold_overlays(self, required_tokens: int) -> int:
+        """Fold the oldest unlocked pages only until the visible stack meets its target."""
         folded = 0
-        updated: list[TraceEntry] = []
-        for entry in self._entries:
+        remaining = required_tokens
+        for index, entry in enumerate(self._entries):
+            if remaining <= 0:
+                break
             if (
                 entry.visible_overlay is None
                 or entry.entry_id in self._protected_overlays
             ):
-                updated.append(entry)
                 continue
-            updated.append(replace(entry, visible_overlay=None))
+            saved = estimate_message_tokens(
+                entry.visible_overlay
+            ) - estimate_message_tokens(entry.message)
+            if saved <= 0:
+                continue
+            self._entries[index] = replace(entry, visible_overlay=None)
+            remaining -= saved
             folded += 1
-        if folded:
-            self._entries = updated
         return folded
 
     def inspect(self, ref: str) -> JsonObject:
@@ -744,6 +748,18 @@ class TurnTraceHeap:
             if selected_tokens >= target_tokens:
                 break
         selected = [by_id[entry_id] for entry_id in selected_ids]
+        # A tiny overlay can cost less than its canonical message. It was worth
+        # keeping while hot, but a cold node only needs the canonical entry.
+        discard = {
+            entry.entry_id for entry in selected if entry.visible_overlay is not None
+        }
+        if discard:
+            self._entries = [
+                replace(entry, visible_overlay=None)
+                if entry.entry_id in discard
+                else entry
+                for entry in self._entries
+            ]
         self._hot_entry_ids = self._hot_entry_ids[len(selected_ids) :]
         return selected
 

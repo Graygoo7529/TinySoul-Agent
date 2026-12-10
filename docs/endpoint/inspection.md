@@ -31,13 +31,15 @@ rather than being copied into another business model.
 
 普通列表参数为 continuation、limit（默认 30，1–100）、max_chars（默认 16384，1024–65536），具体支持项见 OpenAPI。结果为 `items` 与可选 `next_continuation`。单项超预算使用公共 JSON fragment 协议，沿 continuation 顺序拼接同一项的 `content_fragment.text`，按 `encoding=canonical_json` 解码。先消费本页内容，再由 `next_continuation` 判断是否续读；空 `items` 可能仍带正文 fragment，最后一个 fragment 也可能没有续页 token。continuation 绑定实际读取内容，变化返回 409 invalid_continuation/continuation_mismatch/continuation_content_changed/continuation_out_of_range；无效容量为 422 invalid_limit/page_budget_too_small。SearchPage/DisclosurePage 保留各自协议，不再套一层分页。
 
-Context/Session Inspect、Session map、Home content/diff、Memory document/active 使用语义披露页：`ref/title/view/items/next_continuation`，保留 owner metadata。完整项保留原有机器字段并提供 narrative；超长正文直接返回 `kind=content_slice`、`text`、`ref/title/coverage`，可有 source_kind/role。coverage 的 start/end 是所选正文中从零开始、右端不含的字符范围，total 为该项正文长度，complete 表示本页完整覆盖该项；文档另给从一开始的 start_line/end_line。每页可立即展示，不需要等待拼接框架 JSON。末页续页字段为空或省略；只由该字段判断结束。
+Context/Session Inspect、Session map、Home content/diff、Memory document/active 使用语义披露页：`ref/title/view/items/next_continuation`，保留 owner metadata。纯文档完整项直接读 `text`，不再同时返回一份同值 `narrative`；结构化事实保留机器字段和可读解释 `narrative`。超长正文返回 `kind=content_slice`、`text`、`ref/title/coverage`，可有 source_kind/role。`coverage.start/end` 是所选正文中从零开始、右端不含的字符范围，`total` 为该项正文长度，`complete` 表示本页完整覆盖该项。文档 `start_line/end_line` 为原文中的一基闭区间，可选 `total_lines` 为**整份文档**的行数，不是片段行数；空文档为零，不给行区间。只由 `next_continuation` 判断是否还有页，读完整段正文后仍可能有引用项。
 
 导航项使用 `kind=child` 和 ref/title/clue，来源为真实名称、Markdown label 或摘录；长导航说明也可返回 source_kind=child 的正文片段。Home/Memory 直接引用在 items 中随正文后分页，或由模型 Inspect 的 direct_refs 视图单独读取；metadata 不再包含重复的 direct_refs 列表。前端将这些项展示为引用入口，不能把它们拼入文档正文。折叠只影响模型 Context；宿主只读查看不标记模型已消费页面，也不改变 Background。
 
 Reply 的 title 在各读取入口中保留核心问题及回答线索；部分正文页还标明当前段落（关联提问、选择、选项说明、comment 或自由回答），完整项不附加分页段落标签。narrative/text 和 coverage 的原有字段语义不变。
 
 历史 Inspect Action 的 result 是精简读取事实，不是旧返回页：`inspected/ref/title/view/query?/item_count/partial_count/coverage/has_more`。item_count/partial_count 统计本次实际返回项及其中的部分项；coverage 仅列预算内保留的条目 ref/title、实际字符或行范围和可选 clue，不能用它的长度代替返回总数。其余条目由原读取入口再次发现；不提供旧正文和旧续页链恢复。活动 Turn 的 Action fact 仍可读取其当前保留的实际结果；读取该事实的 Inspect 自身独立折叠。
+
+Workspace 文档转换 Action 的成功结果另给 `markdown_lines` 和 `markdown_chars`，分别为产出 Markdown 的行数和归一化换行后的字符数，口径与 Inspect 一致。它们不是原始 PDF 页数或文件字节数。
 
 ## Turn、Context 与 Session
 

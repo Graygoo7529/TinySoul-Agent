@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import re
+from bisect import bisect_right
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from hashlib import sha256
+from itertools import accumulate
 
 from markdown_it import MarkdownIt
 
@@ -57,7 +59,6 @@ class DisclosureUnit:
     title: str
     text: str
     data: JsonObject = field(default_factory=dict)
-    first_line: int | None = None
     sections: tuple[tuple[int, str], ...] = ()
 
     def __post_init__(self) -> None:
@@ -73,6 +74,31 @@ class DisclosureUnit:
     def slice_data(self, start: int, end: int) -> JsonObject:
         """Owner facts applicable to a partial body (not the unsliced original)."""
         return {}
+
+
+@dataclass(frozen=True)
+class DocumentTextUnit(DisclosureUnit):
+    """A document body, not a narrative explaining other structured facts."""
+
+    first_line: int = 1
+    total_lines: int = 0
+    line_starts: tuple[int, ...] = ()
+
+    @classmethod
+    def from_document(
+        cls, ref: str, title: str, text: str, fragment: str
+    ) -> DocumentTextUnit:
+        lines = text.splitlines(keepends=True)
+        first, last = _fragment_range(text, fragment, lines)
+        selected = lines[first - 1 : last]
+        return cls(
+            ref,
+            title,
+            "".join(selected),
+            first_line=first,
+            total_lines=len(lines),
+            line_starts=tuple(accumulate(map(len, selected), initial=0))[:-1],
+        )
 
 
 @dataclass(frozen=True)
@@ -110,20 +136,23 @@ class DisclosureSlice:
             "total": len(self.unit.text),
             "complete": self.start == 0 and self.end == len(self.unit.text),
         }
-        if self.unit.first_line is not None:
-            value["start_line"] = self.unit.first_line + self.unit.text[
-                : self.start
-            ].count("\n")
-            value["end_line"] = (
-                self.unit.first_line
-                + self.unit.text[: self.end].count("\n")
-                - int(self.end > self.start and self.unit.text[self.end - 1] == "\n")
-            )
+        if isinstance(self.unit, DocumentTextUnit):
+            value["total_lines"] = self.unit.total_lines
+            if self.unit.line_starts:
+                first = self.unit.first_line - 1
+                value["start_line"] = first + bisect_right(
+                    self.unit.line_starts, self.start
+                )
+                value["end_line"] = first + bisect_right(self.unit.line_starts, max(self.start, self.end - 1))
         return value
 
     def to_json(self) -> JsonObject:
         if self.coverage["complete"]:
-            value = {**self.unit.data, "narrative": self.unit.text}
+            value = (
+                {"text": self.unit.text}
+                if isinstance(self.unit, DocumentTextUnit)
+                else {**self.unit.data, "narrative": self.unit.text}
+            )
         else:
             value = {
                 "kind": "content_slice",
@@ -281,6 +310,7 @@ def coverage_text(value: JsonObject) -> str:
         complete=value["complete"] is True,
         first_line=int(str(value["start_line"])) if "start_line" in value else None,
         last_line=int(str(value["end_line"])) if "end_line" in value else None,
+        total_lines=int(str(value["total_lines"])) if "total_lines" in value else None,
     )
 
 
@@ -357,7 +387,7 @@ class DisclosurePage:
                             "title": u.title,
                             "text": u.text,
                             "data": u.data,
-                            "line": u.first_line,
+                            "line": u.first_line if isinstance(u, DocumentTextUnit) else None,
                             "sections": [
                                 [offset, title] for offset, title in u.sections
                             ],
@@ -504,9 +534,7 @@ def inspect_document(
     )
     content = ()
     if view == "content":
-        first, last = fragment_range(text, ref.partition("#")[2])
-        selected = "".join(text.splitlines(keepends=True)[first - 1 : last])
-        content = (DisclosureUnit(ref, title, selected, {"text": selected}, first),)
+        content = (DocumentTextUnit.from_document(ref, title, text, ref.partition("#")[2]),)
     return DisclosurePage(
         ref,
         view,
@@ -657,7 +685,10 @@ def project_candidate(candidate: SearchCandidate, budget: int) -> CandidatePrevi
 
 
 def fragment_range(text: str, fragment: str) -> tuple[int, int]:
-    lines = text.splitlines(keepends=True)
+    return _fragment_range(text, fragment, text.splitlines(keepends=True))
+
+
+def _fragment_range(text: str, fragment: str, lines: list[str]) -> tuple[int, int]:
     if not fragment:
         return 1, len(lines)
     match = re.fullmatch(r"L([1-9][0-9]*)(?:-L?([1-9][0-9]*))?", fragment)

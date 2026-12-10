@@ -698,6 +698,10 @@ async def test_real_owner_http_responses_match_handoff(tmp_path: Path) -> None:
         assert isinstance(value, dict)
         _validate("page", value)
     for collection in (samples, examples):
+        for document in ("home-effective", "memory-document"):
+            body = cast(list[JsonObject], collection[document]["items"])[0]
+            assert "narrative" not in body and isinstance(body["text"], str)
+            assert cast(JsonObject, body["coverage"])["total_lines"] == len(body["text"].splitlines())
         assert collection["turn-waiting"]["state"] == "waiting"
         assert isinstance(collection["turn-waiting"]["question"], dict)
         assert isinstance(collection["turn-waiting"]["budget_request"], dict)

@@ -16,7 +16,6 @@ from tinysoul.kernel.registration import (
     PluginGeneration,
     PluginProfileExtension,
     PluginRegistry,
-    PluginTrapHandler,
     RegistrationError,
     Service,
     ServiceRegistration,
@@ -42,8 +41,6 @@ from tinysoul.runtime import (
     TrapHandlerRegistry,
 )
 from tinysoul.runtime.events import EnvironmentEvent, EventKind, EventFilter
-from tinysoul.runtime.trap.handler import TrapResult
-from tinysoul.runtime.trap.snap import TrapSnap
 from tinysoul.kernel.loop.lifecycle.completion import TurnCompletion
 
 
@@ -214,26 +211,14 @@ async def test_plugin_generation_declaration_failure_closes_candidate(
     assert closed == 1
 
 
-def test_profile_rejects_duplicate_traps_and_completion_recorders_before_activation() -> (
+def test_profile_rejects_duplicate_completion_recorders_before_activation() -> (
     None
 ):
-    class Handler:
-        def handle(self, snap: TrapSnap) -> TrapResult:
-            raise AssertionError("invalid contributions must not run")
-
     class Recorder:
         async def handle(self, completion: TurnCompletion) -> None:
             raise AssertionError("invalid contributions must not run")
 
     context = ContextEngineBuilder(system_text="identity").build()
-    trap = PluginTrapHandler("probe.failed", Handler())
-    with pytest.raises(RegistrationError, match="Trap reasons"):
-        PluginRegistry(
-            tuple(
-                PluginProfileExtension(name, trap_handlers=(trap,))
-                for name in ("first", "second")
-            )
-        ).resolve(context)
     with pytest.raises(RegistrationError, match="completion recorder"):
         PluginRegistry(
             tuple(

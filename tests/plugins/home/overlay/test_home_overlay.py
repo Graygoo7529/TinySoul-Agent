@@ -11,7 +11,6 @@ from tinysoul.plugins.home import (
     AgentHomeEngineBuilder,
     AgentHomeIOError,
     AgentHomeInvariantError,
-    AgentHomeRuntimeCopyRequired,
     AgentHomeSettings,
     HomeOverlayState,
 )
@@ -76,9 +75,6 @@ def test_home_overlay_mutations_survive_restart_without_touching_original(
     home = _home(tmp_path)
     ref = "home:resource/skills/refactor/references/check.md"
 
-    with pytest.raises(AgentHomeRuntimeCopyRequired):
-        home.read_resource(ref)
-    assert home.ensure_runtime_copy(home.parse_ref(ref)) is True
     copied = home.read_resource(ref)
     patched = home.patch_resource(
         ref,

@@ -23,7 +23,7 @@ from tinysoul.kernel.retrieval.disclosure import (
     DisclosurePage,
     DisclosureUnit,
     InspectPage,
-    fragment_range,
+    DocumentTextUnit,
 )
 
 from ..config import WorkspaceSettings
@@ -145,7 +145,9 @@ class WorkspaceReader:
         record: WorkspaceResourceRecord, ref: str, text: str, *, metadata: JsonObject
     ) -> DisclosurePage:
         try:
-            first, last = fragment_range(text, unquote(ref.partition("#")[2]))
+            unit = DocumentTextUnit.from_document(
+                ref, record.relative_path, text, unquote(ref.partition("#")[2])
+            )
         except SearchFailure as exc:
             if (
                 not ref.startswith("workspace_archive:")
@@ -155,14 +157,12 @@ class WorkspaceReader:
             raise WorkspaceContractError(
                 "Invalid archived text fragment", feedback=str(exc)
             ) from exc
-        selected = "".join(text.splitlines(keepends=True)[first - 1 : last])
-        title = record.relative_path
         return DisclosurePage(
             ref,
             "content",
-            title=title,
+            title=record.relative_path,
             metadata=metadata,
-            content=(DisclosureUnit(ref, title, selected, {"text": selected}, first),),
+            content=(unit,),
         )
 
     def read_text(self, ref: str, *, max_chars: int | None = None) -> WorkspaceTextRead:

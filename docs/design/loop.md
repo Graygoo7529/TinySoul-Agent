@@ -70,6 +70,8 @@ Job 终态单调、只交付一次。停止确认与附属清理分开：日志/
 
 可反馈 Action/Phase 失败留在本轮语境。模块失败在自身 bridge 映射为有限 Runtime 原因；Trap 只决定合法 frame 的重试、结束或受限 SUSPEND。已解析的 RuntimeTransferInterrupt 原样展开，不重复捕获。
 
-Context/LLM 容量恢复使用同一压力协议，段按能力和形状回收；有进展才重试，无进展结束恢复。Home owner 恢复策略由外围注册，handler 发 Signal，内核在重试前消费；Workspace 不参与压力删除或 Trash 恢复，不直接安装 Context，也不因投影失败撤销已完成 owner 提交。
+Context/LLM 容量恢复使用同一压力协议，段按能力和形状回收；有进展才重试，无进展结束恢复。Home 在 owner 内准备运行副本。Workspace 不参与压力删除或 Trash 恢复，不直接安装 Context，也不因投影失败撤销已完成 owner 提交。
+
+TurnInbox 接受、唤醒、刷新 Working 与记录 Trace 是不同决定。已由同步 Action 回执说明的 Workspace 写入和连接现态通知只刷新订阅段；SDK、文件监听、Job 与 timer 仍留下可读事件，供 Trace 和 Session 解释。事件投递 ID 留在 Inbox；Job 待答的请求身份保留，可通过 Job 状态读取问题与选项。
 
 Agent queue、环境触发、外部协议、Archive journal 与领域存储均留在 Turn 内核之外。

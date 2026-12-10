@@ -5,10 +5,17 @@ domain = "memory"
 description = "Read a known persistent Memory document in pages, or enumerate its direct references. Does not search backlinks or call a model."
 [tool.schema]
 type = "object"
+additionalProperties = false
 oneOf = [
-    { type = "object", properties = { ref = { type = "string", minLength = 1 }, view = { type = "string", enum = ["content", "direct_refs"] }, max_chars = { type = "integer", minimum = 1024 } }, required = ["ref"], additionalProperties = false },
-    { type = "object", required = ["continuation"], properties = { continuation = { type = "string", minLength = 1, maxLength = 16 } }, additionalProperties = false },
+    { type = "object", required = ["ref"], properties = { ref = {}, view = {}, max_chars = {} }, additionalProperties = false },
+    { type = "object", required = ["continuation"], properties = { continuation = {} }, additionalProperties = false },
 ]
+
+[tool.schema.properties]
+ref = { type = "string", minLength = 1 }
+view = { type = "string", enum = ["content", "direct_refs"] }
+max_chars = { type = "integer", minimum = 1024 }
+continuation = { type = "string", minLength = 1, maxLength = 16, description = "Bookmark from memory.inspect; pass alone." }
 
 [semantic]
 use_when = [

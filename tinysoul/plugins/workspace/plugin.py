@@ -52,6 +52,7 @@ from .engine import (
 from .errors import WorkspaceError, WorkspaceReconciliationError
 from .events import (
     WORKSPACE_CHANGED,
+    WORKSPACE_ACTION,
     WORKSPACE_OWNER,
     WORKSPACE_WATCH,
     WorkspaceRuntime,
@@ -293,8 +294,9 @@ def declare_workspace(
                 _refresh,
                 coalesce=True,
                 requires_decision=False,
+                record_trace_note=name != WORKSPACE_ACTION,
             )
-            for name in (WORKSPACE_OWNER, WORKSPACE_WATCH)
+            for name in (WORKSPACE_OWNER, WORKSPACE_WATCH, WORKSPACE_ACTION)
         )
         + (
             TurnEventSubscription(

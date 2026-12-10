@@ -6,7 +6,7 @@ from tinysoul.kernel.action.tasks import ActionSkillGuidance
 from tinysoul.kernel.context.prompts import PromptGuidance
 from tinysoul.plugins.home.runtime_bridge import RuntimeAgentHomeBridge
 
-from ..errors import AgentHomeError, AgentHomeRuntimeCopyRequired
+from ..errors import AgentHomeError
 from ..services import HomeService
 
 
@@ -28,11 +28,6 @@ class HomeDomainSkillProvider:
         for domain in domains:
             try:
                 guidance = await self._home.guidance_for_domain(domain)
-            except AgentHomeRuntimeCopyRequired as exc:
-                raise self._runtime_bridge.runtime_copy_required(
-                    ref=exc.ref,
-                    payload=exc.to_payload(),
-                ) from exc
             except AgentHomeError as exc:
                 raise self._runtime_bridge.from_home_error(
                     exc,
@@ -62,11 +57,6 @@ class HomeActionSkillProvider:
         try:
             domain_guidance = await self._home.guidance_for_domain(domain)
             action_guidance = await self._home.guidance_for_action(domain, action_name)
-        except AgentHomeRuntimeCopyRequired as exc:
-            raise self._runtime_bridge.runtime_copy_required(
-                ref=exc.ref,
-                payload=exc.to_payload(),
-            ) from exc
         except AgentHomeError as exc:
             raise self._runtime_bridge.from_home_error(
                 exc,

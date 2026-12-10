@@ -99,7 +99,7 @@ def validate_action_schema_definition(schema: JsonObject, *, key: str) -> None:
 def validate_action_params(params: JsonObject, *, schema: JsonObject) -> None:
     """Validate action parameters against the supported TinySoul schema subset."""
 
-    _validate_value(params, schema=schema, path="params")
+    _validate_value(params, schema=schema, path="")
 
 
 def _check_schema_node(schema: JsonObject, *, key: str, root: bool = False) -> None:
@@ -336,7 +336,7 @@ def _reject_keys(schema: Mapping[str, JsonValue], names: set[str], *, key: str) 
             )
 
 
-def _validate_value(value: JsonValue, *, schema: JsonObject, path: str) -> None:
+def _validate_variants(value: JsonValue, *, schema: JsonObject, path: str) -> None:
     alternatives = schema.get("oneOf")
     if isinstance(alternatives, list):
         matches = 0
@@ -358,6 +358,9 @@ def _validate_value(value: JsonValue, *, schema: JsonObject, path: str) -> None:
                     path=path, matches=matches, details=tuple(failures)
                 )
             )
+
+
+def _validate_value(value: JsonValue, *, schema: JsonObject, path: str) -> None:
     expected_type = schema.get("type")
     if expected_type is not None:
         if not isinstance(expected_type, str):
@@ -424,6 +427,11 @@ def _validate_value(value: JsonValue, *, schema: JsonObject, path: str) -> None:
         if isinstance(items_schema, dict):
             for index, item in enumerate(value):
                 _validate_value(item, schema=items_schema, path=f"{path}[{index}]")
+    _validate_variants(value, schema=schema, path=path)
+
+
+def _child_path(path: str, name: str) -> str:
+    return f"{path}.{name}" if path else name
 
 
 def _validate_object(value: JsonObject, *, schema: JsonObject, path: str) -> None:
@@ -451,20 +459,20 @@ def _validate_object(value: JsonObject, *, schema: JsonObject, path: str) -> Non
     for name in required:
         if isinstance(name, str) and name not in value:
             raise ActionSchemaValidationError(
-                prompt_text.missing_parameter(name=f"{path}.{name}")
+                prompt_text.missing_parameter(name=_child_path(path, name))
             )
 
     if schema.get("additionalProperties") is False:
         for name in value:
             if name not in properties:
                 raise ActionSchemaValidationError(
-                    prompt_text.unexpected_parameter(name=f"{path}.{name}")
+                    prompt_text.unexpected_parameter(name=_child_path(path, name))
                 )
 
     for name, item in value.items():
         property_schema = properties.get(name)
         if isinstance(property_schema, dict):
-            _validate_value(item, schema=property_schema, path=f"{path}.{name}")
+            _validate_value(item, schema=property_schema, path=_child_path(path, name))
 
 
 def _matches_json_type(value: JsonValue, expected_type: str) -> bool:

@@ -32,6 +32,7 @@ from tinysoul.kernel.retrieval.contracts import (
     ResultSource,
     RetrievalRequest,
     SearchCandidate,
+    SearchContext,
     SearchEvidence,
     SearchFailure,
     SearchFailureKind,
@@ -293,6 +294,48 @@ def test_parser_and_schema_share_the_source_step_contract():
     ):
         with pytest.raises(SearchFailure):
             parse_retrieval_request(cast(JsonObject, invalid), policy)
+
+
+def test_field_tree_preserves_mixed_query_types_and_operation_specific_choices():
+    from tinysoul.kernel.retrieval.policy import (
+        SearchCapability,
+        RetrievalOperationPolicy,
+    )
+
+    kinds = (OperationKind.SELECT, OperationKind.RERANK)
+    capability = SearchCapability(
+        "test.search", (SourceKind.QUERY,), kinds, document_query=True
+    )
+    policy = RetrievalPolicy(
+        capability.action_id,
+        capability.sources,
+        kinds,
+        capability=capability,
+        operation_policies=(
+            RetrievalOperationPolicy(
+                OperationKind.SELECT,
+                (SearchContext.CURRENT, SearchContext.NONE),
+            ),
+        ),
+    )
+    schema = retrieval_schema({}, policy)
+    for query in ("evidence", {"document_ref": "memory:entity/project"}):
+        value = cast(
+            JsonObject,
+            {
+                "source": {"kind": "query", "query": query},
+                "steps": [
+                    {"op": "select", "context": "current", "criterion": "relevance"}
+                ],
+            },
+        )
+        validate_action_params(value, schema=schema)
+        assert isinstance(parse_retrieval_request(value, policy), RetrievalRequest)
+        value["steps"] = [
+            {"op": "rerank", "context": "current", "criterion": "relevance"}
+        ]
+        with pytest.raises(ActionSchemaValidationError):
+            validate_action_params(value, schema=schema)
 
 
 @pytest.mark.parametrize("declare_operations", [False, True])

@@ -147,6 +147,32 @@ class WorkingContext:
         for key in patch.remove_todos:
             del self._todos[key]
 
+    def change_note(self, accepted: list[WorkingPatch]) -> str:
+        """Describe the net effect of a validated batch without copying plan content."""
+        before_m = self._milestones
+        before_t = self._todos
+        milestones: dict[str, Milestone | None] = {}
+        todos: dict[str, TodoItem | None] = {}
+        for patch in accepted:
+            milestones.update((m.key, m) for m in patch.set_milestones)
+            milestones.update((key, None) for key in patch.remove_milestones)
+            todos.update((t.key, t) for t in patch.set_todos)
+            todos.update((key, None) for key in patch.remove_todos)
+        return prompt_text.plan_updated_note(
+            tuple(
+                k
+                for k, m in milestones.items()
+                if m is not None and before_m.get(k) != m
+            ),
+            tuple(k for k, m in milestones.items() if m is None and k in before_m),
+            tuple(
+                (k, t.status.value)
+                for k, t in todos.items()
+                if t is not None and before_t.get(k) != t
+            ),
+            tuple(k for k, t in todos.items() if t is None and k in before_t),
+        )
+
     def to_json(self) -> JsonObject:
         return self._payload(self.milestones(), self.todos())
 

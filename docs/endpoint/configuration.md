@@ -191,3 +191,5 @@ disabled Provider 可以在没有凭据时长期保存。把 Provider 改为 ena
 1. 从本版本正式资源更新 `configs/action/catalog/` 中 core、workspace、home、memory、expand、execution、subagent、web 的受影响动作及域策略；保留自行编辑的描述和运行限额。删除 `expand.describe_servers/describe_tools` 两项声明，加入 `expand.inspect`，替换旧 `expand.call` 参数声明。Catalog 的 `trace_mode` 必须与相应 executor 配套。
 2. 手动核对 effective Home 的 Workspace domain skill：静态页只传书签；不覆盖已有 actual Home、overlay 或待审正文。更新项目自己的脚本/SDK 客户端：Search 从顶层 `next_continuation` 翻页，Job 输出将 `next_cursor` 原样 JSON 编码成 `cursor` 查询参数。不把老实例的活动句柄跨重载使用。
 3. 在空闲时按正常 apply/reload 流程激活 Catalog，并部署匹配版本的后端和客户端。已完成的 Session 记录不迁移；旧历史中的 token 不能在新一轮恢复原页。
+
+已有项目如需更新工具类型树和成文引导，应合并正式 Catalog 中各 `inspect`、`home.diff`、`core.answer`、`core.reason` 的定义；Search 类型树由后端结合有效 policy 编译。按需采纳 `home/skills_domain/core/DOMAIN.md`，不要用模板覆盖用户维护的 Home 或待审 overlay。客户端读取纯文档页用 `text`，读取结构化历史事实的解释用 `narrative`。

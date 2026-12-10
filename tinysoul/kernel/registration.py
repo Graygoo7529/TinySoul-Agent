@@ -23,8 +23,6 @@ from .loop.lifecycle.completion import TurnCompletionHandler, TurnCompletionPipe
 from tinysoul.runtime.sources import RuntimeSource
 from tinysoul.infra.concurrency import AsyncCloser
 from tinysoul.infra.services import ServiceScope
-from tinysoul.runtime import TrapHandlerRegistry
-from tinysoul.runtime.trap.handler import TrapHandler
 from tinysoul.infra.concurrency import CleanupDiagnostic, AsyncResourceScope
 from tinysoul.infra.clock import CalendarClock
 from tinysoul.infra.config import ConfigEnvironment, ConfigError, reject_unknown_keys
@@ -111,12 +109,6 @@ class PluginTurnResource:
 
 
 @dataclass(frozen=True)
-class PluginTrapHandler:
-    reason: str
-    handler: TrapHandler
-
-
-@dataclass(frozen=True)
 class PluginProfileExtension:
     id: str
     services: tuple[ServiceRegistration, ...] = ()
@@ -127,7 +119,6 @@ class PluginProfileExtension:
     preparation: tuple[TurnPreparationHandler, ...] = ()
     completion: tuple[TurnCompletionHandler, ...] = ()
     recorder: TurnCompletionHandler | None = None
-    trap_handlers: tuple[PluginTrapHandler, ...] = ()
     turn_resources: tuple[PluginTurnResource, ...] = ()
 
     def __post_init__(self) -> None:
@@ -143,7 +134,6 @@ class PluginProfileExtension:
             "events",
             "preparation",
             "completion",
-            "trap_handlers",
             "turn_resources",
         ):
             object.__setattr__(self, name, tuple(getattr(self, name)))
@@ -454,12 +444,6 @@ class ResolvedProfileExtensions:
         self.services = services
         self._context = context
         self._activated = False
-        self.trap_handlers = tuple(
-            item for declaration in declarations for item in declaration.trap_handlers
-        )
-        reasons = tuple(item.reason for item in self.trap_handlers)
-        if len(set(reasons)) != len(reasons):
-            raise RegistrationError("Profile Trap reasons must be unique")
         self.turn_resources = tuple(
             sorted(
                 (
@@ -491,10 +475,6 @@ class ResolvedProfileExtensions:
             ),
             recorders[0] if recorders else None,
         )
-
-    def install_traps(self, registry: TrapHandlerRegistry) -> None:
-        for contribution in self.trap_handlers:
-            registry.register(contribution.reason, contribution.handler)
 
     def activate(self, action: ActionEngineBuilder) -> None:
         if self._activated:

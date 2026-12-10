@@ -69,3 +69,5 @@ action.retrieval 是整体 object，内部含点 Action ID 是原子 map key。�
 
 Observation 通过 search_id 和 step_index 关联步骤，LLM 调用同时关联既有 task_id，decision model/Embedding 关联既有 call_id；query 通道标为来源阶段。沿现有 verbose/model 级别输出，不新增审计存储。SearchFailure 表达有限可修正失败，owner 契约/I/O 与不可恢复模型失败仍在所属模块边界处理，取消继续服从 Action 总期限和生命周期。
 模型按单一 `continuation` 翻既有选择：Search 不重跑候选或模型步骤，Inspect 不要求重填 ref/view/query。页面中的来源覆盖、候选实际依据与返回范围分别说明，折叠回忆不声称有限结果等于全库结论。
+
+Search 工具的公共字段树由实际启用的来源和操作生成：同类对象共用字段类型，分支只约束允许的字段组合和取值。不同操作的 context 限制仍各自生效；文本与文档引用等不同类型的合法查询保持联合，不强制转换参数。

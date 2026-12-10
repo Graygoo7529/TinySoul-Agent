@@ -244,3 +244,20 @@ def trace_directory(ref: str, entries: tuple[tuple[str, str], ...]) -> str:
 
 PLAN_LIMIT = "The active plan exceeds its display budget. Shorten milestones or consolidate pending work."
 TRACE_SCOPE_TOO_LARGE = "Narrow the trace selection; its navigation exceeds the snapshot budget."
+# Validated Working changes projected by kernel/context/builtin/working.py.
+def plan_updated_note(
+    milestones: tuple[str, ...],
+    removed_milestones: tuple[str, ...],
+    todos: tuple[tuple[str, str], ...],
+    removed_todos: tuple[str, ...],
+) -> str:
+    parts = []
+    if milestones:
+        parts.append("milestones set: " + ", ".join(milestones))
+    if removed_milestones:
+        parts.append("milestones removed: " + ", ".join(removed_milestones))
+    if todos:
+        parts.append("todos: " + ", ".join(f"{k}={s}" for k, s in todos))
+    if removed_todos:
+        parts.append("todos removed: " + ", ".join(removed_todos))
+    return "Plan updated: " + " ".join("; ".join(parts).split()) + "." if parts else ""

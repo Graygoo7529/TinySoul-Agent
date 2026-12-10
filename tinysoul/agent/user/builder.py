@@ -87,10 +87,7 @@ class UserTurnBuilder:
         )
         action = builder.with_scenario("user").build()
 
-        trap = build_user_turn_trap(
-            context=context,
-            plugins=plugins,
-        )
+        trap = build_user_turn_trap(context=context)
         profile = TurnProfile(
             kind=ProfileKind.USER,
             context=context,

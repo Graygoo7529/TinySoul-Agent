@@ -75,6 +75,28 @@ async def test_three_scenarios_have_independent_policies_and_owner_services(
     try:
         user = app.generation_handle.snapshot().generation.user_turn.profile
         home, memory = profiles
+        # Check the actual Phase2 definitions, after capability and profile narrowing.
+        scope = home.action.phase2_scope(
+            ("core", "workspace", "home", "expand", "memory")
+        ).tool_scope
+        assert scope is not None
+        inspection = {
+            t.name: t.parameters
+            for t in scope.tools
+            if t.name.endswith((".inspect", ".search")) or t.name == "home.diff"
+        }
+        assert "workspace.search" in inspection and "home.diff" in inspection
+        for schema in inspection.values():
+            fields = schema["properties"]
+            assert schema["additionalProperties"] is False and isinstance(fields, dict)
+            bookmark = fields["continuation"]
+            assert isinstance(bookmark, dict) and bookmark["maxLength"] == 16
+        for name, schema in inspection.items():
+            if name.endswith(".search"):
+                fields = schema["properties"]
+                assert isinstance(fields, dict)
+                source = fields["source"]
+                assert isinstance(source, dict) and source["type"] == "object" and source["properties"]
         identifiers = [
             {name for _, name in profile.action.action_identifiers()}
             for profile in (user, home, memory)

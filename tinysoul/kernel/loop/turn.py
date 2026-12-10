@@ -49,6 +49,7 @@ from .failures import LOOP_BUDGET_REQUIRED, LoopFailureKind
 from .interaction.cancellation import TurnCancellation
 from .interaction.inbox import (
     InboxKind,
+    InboxRecord,
     TurnInbox,
     TurnState,
     WaitCondition,
@@ -59,6 +60,30 @@ from .lifecycle.completion import TurnCompletion, TurnCompletionPipeline
 from .lifecycle.preparation import TurnPreparationPipeline, TurnPreparationRequest
 from .outcomes import TurnFailure, TurnOutcomeStatus, TurnOutput, failure_from_runtime
 from .signals import LoopControlKind, LoopTraceNoteKind
+
+
+def _inbox_note(record: InboxRecord) -> str:
+    payload = record.payload
+    summary = payload.get("summary")
+    detail = summary if isinstance(summary, str) else ""
+    if record.kind is InboxKind.JOB:
+        request = payload.get("request")
+        request_id = request.get("request_id") if isinstance(request, dict) else None
+        detail = prompt_text.job_event_detail(
+            str(payload.get("job_id", "")),
+            str(payload.get("state", "")),
+            request_id if isinstance(request_id, str) else "",
+            detail,
+        )
+    elif not detail:
+        detail = ", ".join(
+            f"{key}: {value}"
+            for key, value in payload.items()
+            if key != "event_id" and isinstance(value, (str, int, float, bool))
+        )
+    return prompt_text.environment_event_note(
+        record.topic or record.kind.value, record.source, detail
+    )
 
 
 @dataclass(frozen=True)
@@ -224,34 +249,24 @@ class TurnRunner:
                     )
                 )
                 continue
-            else:
-                if record.topic and record.kind in {InboxKind.EVENT, InboxKind.TIMER}:
-                    event = EnvironmentEvent(
-                        EventKind(record.kind.value),
-                        record.payload,
-                        record.record_id,
-                        topic=record.topic,
-                        source=record.source,
-                    )
-                    for subscription in self._events:
-                        if subscription.filter.matches(event):
-                            signals.extend(subscription.adapt(event, scope))
-                note = to_json_object(
-                    {
-                        "kind": "environment_event",
-                        "event_id": record.record_id,
-                        "event_kind": record.kind.value,
-                        "payload": record.payload,
-                        **(
-                            {"topic": record.topic, "source": record.source}
-                            if record.topic
-                            else {}
-                        ),
-                    }
+            if record.topic and record.kind in {InboxKind.EVENT, InboxKind.TIMER}:
+                event = EnvironmentEvent(
+                    EventKind(record.kind.value),
+                    record.payload,
+                    record.record_id,
+                    topic=record.topic,
+                    source=record.source,
                 )
+                matches = tuple(
+                    item for item in self._events if item.filter.matches(event)
+                )
+                for subscription in matches:
+                    signals.extend(subscription.adapt(event, scope))
+                if matches and not any(item.record_trace_note for item in matches):
+                    continue
             signals.append(
                 build_trace_phase_note_signal(
-                    note,
+                    _inbox_note(record),
                     scope=scope,
                     source="loop.inbox",
                     admission_sequence=sequence,

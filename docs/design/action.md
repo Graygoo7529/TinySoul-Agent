@@ -132,6 +132,8 @@ effective catalog；设置与 Endpoint 投影遍历 configured catalog，使关�
 
 normalize hook 发生在 Phase2，用于检查模型侧 action tool call 是否能成为 ActionCall。schema 参数检查属于内置 normalize hook，默认对所有 action 启用；action 也可以追加自己的 normalize hook，用于检查参数组合、链接格式或领域约束。
 
+有多种对象形态的读取工具在公共 `properties` 声明字段类型，`oneOf` 仅收紧可用组合。模型与本地校验共用同一工具定义；先报告字段类型错误，不把字符串猜成整数或 JSON 对象。`core.answer` 和 `core.reason` 的参数传递成文或分析指令，不预写产物；内部生成任务使用当时可见的 Context。
+
 execution hook 发生在 Phase3，用于检查 ActionExecution 是否可以真实执行，例如工作区状态、资源存在性或运行上下文限制。
 
 每个阶段内 hook 顺序为：

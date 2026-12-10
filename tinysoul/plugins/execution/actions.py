@@ -19,7 +19,6 @@ from tinysoul.kernel.jobs.output import channel_positions
 from tinysoul.kernel.jobs import JobError, JobRequestError, JobState
 from tinysoul.kernel.jobs.runtime_bridge import RuntimeJobsBridge
 from tinysoul.plugins.home import AgentHomeContractError, AgentHomeError
-from tinysoul.plugins.home.errors import AgentHomeRuntimeCopyRequired
 from tinysoul.plugins.home.runtime_bridge import RuntimeAgentHomeBridge
 from tinysoul.plugins.home.services import HomeService
 from tinysoul.plugins.workspace import WorkspaceContractError, WorkspaceError
@@ -84,10 +83,6 @@ class ExecutionActionExecutor:
             )
         except JobError as exc:
             raise RuntimeJobsBridge().from_error(exc) from exc
-        except AgentHomeRuntimeCopyRequired as exc:
-            raise RuntimeAgentHomeBridge().runtime_copy_required(
-                ref=exc.ref, payload=exc.to_payload()
-            ) from exc
         except WorkspaceError as exc:
             raise RuntimeWorkspaceBridge().from_workspace_error(exc) from exc
         except AgentHomeError as exc:

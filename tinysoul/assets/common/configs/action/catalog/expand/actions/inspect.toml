@@ -3,7 +3,18 @@ domain = "expand"
 
 [tool]
 description = "Open mcp: for configured services, a service reference for tools, or a tool reference for its complete definition. For the next page pass only continuation."
-schema = { type = "object", oneOf = [{type="object", required=["ref"], properties={ref={type="string", minLength=1}}, additionalProperties=false}, {type="object", required=["continuation"], properties={continuation={type="string", minLength=1, maxLength=16}}, additionalProperties=false}] }
+
+[tool.schema]
+type = "object"
+additionalProperties = false
+oneOf = [
+    { type = "object", required = ["ref"], properties = { ref = {} }, additionalProperties = false },
+    { type = "object", required = ["continuation"], properties = { continuation = {} }, additionalProperties = false },
+]
+
+[tool.schema.properties]
+ref = { type = "string", minLength = 1 }
+continuation = { type = "string", minLength = 1, maxLength = 16, description = "Bookmark from expand.inspect; pass alone." }
 
 [semantic]
 use_when = [

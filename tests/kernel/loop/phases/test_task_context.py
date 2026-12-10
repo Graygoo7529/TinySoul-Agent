@@ -60,7 +60,7 @@ async def test_only_a_responded_request_releases_inspect_overlay(response: str) 
     full = ToolResultMessage.from_json(
         call_id="inspect",
         tool_name="core.context.inspect",
-        value={"detail": "evidence"},
+        value={"detail": "evidence " * 80},
     )
     folded = ToolResultMessage.from_json(
         call_id="inspect",

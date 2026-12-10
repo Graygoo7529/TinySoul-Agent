@@ -36,7 +36,7 @@ Runtime 使用运行位置记录当前执行栈。运行位置应能表达 Agent
 
 模块内部可以使用普通 Python 异常或模块私有异常表达内部失败，例如参数错误、供应商错误、解析错误或局部状态错误。这些异常不应直接跨出模块边界进入 Runtime。模块边界负责捕获内部异常，先执行局部恢复、错误映射或结果结构化；只有确实需要上层运行控制介入时，才转换为 Runtime 可理解的语义异常。这样可以避免 Runtime 被供应商、解析器或具体模块内部错误类型污染。
 
-当局部处理失败，或发生需要全局协调的情况时，模块边界抛出 Runtime 可理解的语义异常，异常进入 Runtime 陷入流程。Runtime 语义异常使用少量稳定原因标识表达陷入后的运行意图，例如启动失败、结束 Turn、结束 Cycle、结束 Agent、语境压缩或 Agent Home 运行时副本准备。Trap 将异常和当前运行位置转换为 TrapSnap，并按照原因标识查找处理器。
+当局部处理失败，或发生需要全局协调的情况时，模块边界抛出 Runtime 可理解的语义异常，异常进入 Runtime 陷入流程。Runtime 语义异常使用少量稳定原因标识表达陷入后的运行意图，例如启动失败、结束 Turn、结束 Cycle、结束 Agent 或语境压缩。Trap 将异常和当前运行位置转换为 TrapSnap，并按照原因标识查找处理器。
 
 Runtime 的异常入口应保持单一。模块外交给 Runtime 的异常使用统一异常类型承载原因标识、错误消息和结构化载荷。Runtime 不通过庞大的异常继承树区分恢复、中断和退出，也不直接接收各模块的细粒度失败原因；模块失败原因由模块内部维护，并通过 bridge 映射到 Runtime 的通用原因。这样可以保持异常入口稳定，并避免 LLM、Infra、Action 或 Context 的内部错误分类污染 Runtime 控制协议。
 
@@ -88,19 +88,19 @@ Trap 处理器负责解释 Runtime 原因标识。它可以直接返回结束 Tu
 
 Trap registry 支持精确 reason、命名空间前缀和一个显式 fallback。应用装配为未识别的 RuntimeException 注册 fallback：运行期结束最近 Turn，启动期结束 Agent。这样无法由业务处理器恢复的 RuntimeException 不会泄漏为普通 Python 异常。registry 重复注册、非法 key、错误 Signal/TrapResult 等 Runtime 自身契约和装配错误仍使用 `RuntimeContractError`/`RuntimeInvariantError`，不进入 fallback。
 
-通用处理策略包括：启动失败结束 Agent；结束 Turn 原因结束当前 Turn；结束 Cycle 原因结束当前执行轮；结束 Agent 原因退出程序；语境压缩或 Agent Home 运行时副本准备等原因由对应处理器执行恢复后返回运行转移；Reflection contract/invariant failure 由专用 bridge 映射为 `runtime.agent_end` 并在 Agent 边界收束；未处理 RuntimeException 由 fallback 结束 Turn 或 Agent。普通 User/Reflection completion 由 Loop profile 的 completion detector 产生，不通过 Runtime reason 或 Trap 传递。
+通用处理策略包括：启动失败结束 Agent；结束 Turn 原因结束当前 Turn；结束 Cycle 原因结束当前执行轮；结束 Agent 原因退出程序；语境压缩由对应处理器执行恢复后返回运行转移；Reflection contract/invariant failure 由专用 bridge 映射为 `runtime.agent_end` 并在 Agent 边界收束；未处理 RuntimeException 由 fallback 结束 Turn 或 Agent。普通 User/Reflection completion 由 Loop profile 的 completion detector 产生，不通过 Runtime reason 或 Trap 传递。
 
 Trap 处理器可以发出信号，例如请求记录 TurnTrace 或通知某个恢复任务已完成。Trap 处理器不应直接修改业务状态；实际状态修改仍由对应信号消费者完成。运行器可在捕获 Trap 后另行发布观察事件，但输出适配器不参与 Trap 决策。
 
 ## 恢复例程
 
-部分陷入原因会触发恢复例程。恢复例程是 Trap 处理器执行的全局恢复任务，类似 OS 的异常服务例程。它用于执行那些不能由单个模块局部完成、但完成后可以恢复运行的任务，例如 MessageStack 压缩、Agent Home 运行时副本准备、用户追加输入合并或需要全局协调的资源状态修复。
+部分陷入原因会触发恢复例程。它用于不能由单个模块局部完成、但完成后可以恢复运行的任务，例如在实际模型容量拒绝后协调多个 Context 段回收。
 
 恢复例程通过 Trap 处理器注册表接入 Runtime。Trap 捕获 Runtime 语义异常后，记录陷入位置，按照原因标识查找处理器，执行必要的恢复任务，并依据处理结果生成运行转移。
 
 Trap 处理器的结果应表达运行转移和需要发出的信号。恢复成功后可以建议重试陷入模块、当前 Phase 或当前 Cycle。恢复失败时可以建议结束当前 Turn；用户或程序级中断时可以建议结束 Agent。
 
-例如，Agent Home 运行时副本缺失时，处理器可以创建所需副本，并建议重试陷入模块；MessageStack 超出预算时，处理器可以压缩语境，并建议重试当前 Phase；压缩失败时，处理器可以建议结束当前 Turn，并发出故障记录信号供 TurnTrace 或可观测模块消费。
+例如，MessageStack 超出预算时，处理器可以压缩语境并建议重试当前 Phase；压缩失败时，处理器可以建议结束当前 Turn。
 
 Trap 处理器不应直接驱动运行器跳转。Trap 只返回运行转移，具体的重试或结束由对应运行器消费。这样可以保留陷入点和恢复目标之间的清晰边界，也避免 Runtime 直接依赖 Phase、Action 或 Context 的内部执行方式。
 

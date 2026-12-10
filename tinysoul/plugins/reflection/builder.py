@@ -155,7 +155,7 @@ class ReflectionBuilder:
             context=context,
             action=action,
             services=plugins.services,
-            trap=build_reflection_turn_trap(context, plugins=plugins),
+            trap=build_reflection_turn_trap(context),
             settings=self._settings.home if kind == "home" else self._settings.memory,
             cycle_settings=self._loop_settings.cycle,
             turn_guidance=reflection_turn_guidance(kind),

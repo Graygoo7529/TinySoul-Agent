@@ -32,3 +32,25 @@ def target_ref_required(*, action_name: str) -> str:
 RESOURCE_CONVERSION_OVERWRITE_MUST_BE_BOOLEAN = (
     "Resource conversion overwrite must be boolean."
 )
+# Committed conversion receipt, used by plugins/capabilities/resource/actions.py.
+# Committed conversion receipt, used by plugins/capabilities/resource/actions.py.
+def conversion_completed(
+    source: str,
+    target: str,
+    converter: str,
+    status: str,
+    lines: int,
+    chars: int,
+    resources: int,
+    visuals: tuple[str, ...],
+    warnings: tuple[str, ...],
+) -> str:
+    parts = [
+        f"Converted {source} to {target} with {converter}: {lines} lines, "
+        f"{chars} characters ({status}; {resources} resources written)."
+    ]
+    if visuals:
+        parts.append("Visual assets for review: " + ", ".join(visuals))
+    if warnings:
+        parts.append("Warnings: " + ", ".join(warnings))
+    return "\n".join(parts)

@@ -389,18 +389,23 @@ def test_trace_inspect_overlay_folds_back_to_origin_pointer() -> None:
         tool_name="core.session.inspect",
         value={"origin_ref": "session:turn/2026-10-06/1000", "folded": True},
     )
-    trace.append_action_result(
-        full,
-        canonical_message=compact,
-        origin_refs=("session:turn/2026-10-06/1000",),
-    )
+    for i in range(3):
+        trace.append_action_result(
+            replace(full, call_id=str(i)),
+            canonical_message=replace(compact, call_id=str(i)),
+            origin_refs=("session:turn/2026-10-06/1000",),
+        )
 
-    assert trace.render_messages()[0] == full
-    assert trace.compact(required_tokens=0).folded_overlay_count == 0
+    assert trace.compact(required_tokens=1).folded_overlay_count == 0
     trace.mark_consumed(trace.render_messages())
-    report = trace.compact(required_tokens=0)
+    assert trace.compact(required_tokens=0).folded_overlay_count == 0
+    report = trace.compact(required_tokens=1)
     assert report.folded_overlay_count == 1
-    assert trace.render_messages()[0] == compact
+    assert trace.render_messages() == (
+        replace(compact, call_id="0"),
+        replace(full, call_id="1"),
+        replace(full, call_id="2"),
+    )
     assert trace.entries()[0].origin_refs == ("session:turn/2026-10-06/1000",)
 
 

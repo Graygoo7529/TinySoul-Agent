@@ -86,6 +86,7 @@ class SubagentPlugin:
                         connection_refresh,
                         coalesce=True,
                         requires_decision=False,
+                        record_trace_note=False,
                     ),
                 ),
                 turn_resources=(PluginTurnResource(SubagentTurnResources(engine)),),

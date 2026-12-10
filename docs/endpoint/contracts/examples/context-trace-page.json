@@ -47,15 +47,15 @@
     },
     {
       "kind": "child",
-      "text": "{\"event_id\":\"event_a634609c84234fee9536d97e703b817b\",\"event_kind\":\"event\",\"kind\":\"environment_event\",\"payload\":{\"changed_count\":6,\"day\":\"2026-10-07\",\"operation\":\"reconcile\",\"refs\":[\"workspace:jobs\",\"workspace:jobs/20261007-1-1",
+      "text": "Environment event (workspace.changed via workspace.owner): reconcile affected 6 resources (workspace:jobs, workspace:jobs/20261007-1-1, workspace:jobs/20261007-1-1/logs, workspace:jobs/20261007-1-1/logs/stderr.log, +2 more)",
       "ref": "turn:trace/2026-10-07/1#entry/4",
       "title": "phase_note",
-      "clue": "{\"event_id\":\"event_a634609c84234fee9536d97e703b817b\",\"event_kind\":\"event\",\"kind\":\"environment_event\",\"payload\":{\"changed_count\":6,\"day\":\"2026-10-07\",\"operation\":\"reconcile\",\"refs\":[\"workspace:jobs\",\"workspace:jobs/20261007-1-1",
-      "narrative": "{\"event_id\":\"event_a634609c84234fee9536d97e703b817b\",\"event_kind\":\"event\",\"kind\":\"environment_event\",\"payload\":{\"changed_count\":6,\"day\":\"2026-10-07\",\"operation\":\"reconcile\",\"refs\":[\"workspace:jobs\",\"workspace:jobs/20261007-1-1",
+      "clue": "Environment event (workspace.changed via workspace.owner): reconcile affected 6 resources (workspace:jobs, workspace:jobs/20261007-1-1, workspace:jobs/20261007-1-1/logs, workspace:jobs/20261007-1-1/logs/stderr.log, +2 more)",
+      "narrative": "Environment event (workspace.changed via workspace.owner): reconcile affected 6 resources (workspace:jobs, workspace:jobs/20261007-1-1, workspace:jobs/20261007-1-1/logs, workspace:jobs/20261007-1-1/logs/stderr.log, +2 more)",
       "coverage": {
         "start": 0,
-        "end": 240,
-        "total": 240,
+        "end": 223,
+        "total": 223,
         "complete": true
       }
     },

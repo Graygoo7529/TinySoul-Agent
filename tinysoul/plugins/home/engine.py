@@ -63,7 +63,6 @@ from .errors import (
     AgentHomeInvariantError,
     AgentHomeIOError,
     AgentHomeNotFoundError,
-    AgentHomeRuntimeCopyRequired,
 )
 from .overlay import HomeOverlayManager, HomeOverlayRecord, HomeOverlayState
 from .refs import (
@@ -318,7 +317,6 @@ class AgentHomeEngine:
             raise AgentHomeContractError(
                 f"Home top-level entry does not exist: {parsed}"
             )
-        source = self._layout.source_for_relative(relative)
         return _read_text(self._runtime_read_path(str(parsed), relative))
 
     def canonical_reference(
@@ -1097,11 +1095,7 @@ class AgentHomeEngine:
                 f"Home content does not exist: {ref}",
                 feedback=prompt_text.CONTENT_UNAVAILABLE,
             )
-        raise AgentHomeRuntimeCopyRequired(
-            ref,
-            source_path=source,
-            runtime_path=self._layout.runtime_for_relative(relative),
-        )
+        return self._overlay.ensure_copy(relative).path
 
     def _read_optional_prompt_mount(self, ref: HomePromptMountRef) -> str | None:
         content = self.read_prompt_mount(ref)

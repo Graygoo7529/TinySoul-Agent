@@ -25,7 +25,6 @@ from tinysoul.kernel.registration import (
     PluginGeneration,
     PluginProfileExtension,
     PluginServiceExport,
-    PluginTrapHandler,
     PluginTurnResource,
     ProfileBuildContext,
     ProfileKind,
@@ -39,7 +38,6 @@ from tinysoul.kernel.retrieval.operations import SearchSession
 from tinysoul.kernel.retrieval.policy import SearchCapability
 from tinysoul.kernel.retrieval.selection import CandidateSelector
 
-from . import AgentHomeRuntimeCopyTrapHandler
 from .actions import (
     HomeReviewExecutor,
     register_home_actions,
@@ -49,7 +47,6 @@ from .background import home_segment_registration
 from .config import AgentHomeSettings, parse_agent_home_settings
 from .engine import HOME_SEARCH_FILTERS, AgentHomeEngine, AgentHomeEngineBuilder
 from .errors import AgentHomeError
-from .failures import HOME_RUNTIME_COPY_REQUIRED
 from .runtime_bridge import RuntimeAgentHomeBridge
 from .services import HomeReviewService, HomeService
 
@@ -196,12 +193,6 @@ class HomePlugin:
                 services=(
                     *extension.services,
                     *((Service(HomeReviewService, review),) if review else ()),
-                ),
-                trap_handlers=(
-                    PluginTrapHandler(
-                        HOME_RUNTIME_COPY_REQUIRED,
-                        AgentHomeRuntimeCopyTrapHandler(owner),
-                    ),
                 ),
             )
 

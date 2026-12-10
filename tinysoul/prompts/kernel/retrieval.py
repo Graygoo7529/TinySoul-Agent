@@ -436,6 +436,7 @@ BOOKMARK_UNKNOWN = (
 )
 BOOKMARK_LIMIT = "Narrow the selection; this read exceeds the bookmark capacity."
 SEARCH_HAD_MORE = "More results followed this page."
+SEARCH_BOOKMARK = "Bookmark from this search action; pass alone to read the next page."
 
 
 def changed_selection(ref: str) -> str:
@@ -536,8 +537,10 @@ def inspect_range(
     complete: bool,
     first_line: int | None,
     last_line: int | None,
+    total_lines: int | None = None,
 ) -> str:
-    lines = f"lines {first_line}–{last_line}; " if first_line is not None else ""
+    denom = f" of {total_lines}" if total_lines is not None else ""
+    lines = f"lines {first_line}–{last_line}{denom}; " if first_line is not None else ""
     return f"{lines}characters {start}–{end} of {total}; " + (
         "complete item" if complete else "partial item"
     )

@@ -36,6 +36,7 @@ from ..errors import (
     WorkspacePromptReferenceError,
 )
 from ..prompts import WorkspacePromptReferenceResolver
+from ..events import WORKSPACE_ACTION
 from ..refs import WorkspaceRef
 from ..inspection.reader import WorkspaceReader
 from ..runtime_bridge import RuntimeWorkspaceBridge
@@ -162,6 +163,7 @@ class WorkspaceExecutor(ActionExecutor):
                 target,
                 text,
                 overwrite=_flag(params, "overwrite"),
+                event_source=WORKSPACE_ACTION,
             )
         elif action == "workspace.edit":
             values = params.get("edits")
@@ -184,15 +186,15 @@ class WorkspaceExecutor(ActionExecutor):
                         WorkspaceEditPosition.parse(item.get("position", "replace")),
                     )
                 )
-            record = await workspace.edit_text(target, edits)
+            record = await workspace.edit_text(target, edits, event_source=WORKSPACE_ACTION)
         elif action == "workspace.append":
             record = await workspace.append_text(
-                target, _text(params, "text", allow_empty=True)
+                target, _text(params, "text", allow_empty=True), event_source=WORKSPACE_ACTION
             )
         elif action == "workspace.move":
-            record = await workspace.move(_text(params, "source_ref"), target)
+            record = await workspace.move(_text(params, "source_ref"), target, event_source=WORKSPACE_ACTION)
         elif action == "workspace.mkdir":
-            record = await workspace.mkdir(target)
+            record = await workspace.mkdir(target, event_source=WORKSPACE_ACTION)
         elif action == "workspace.restore":
             if ("ref" in params) == ("trash_ref" in params):
                 raise WorkspaceContractError("Provide exactly one restore selector")
@@ -202,9 +204,9 @@ class WorkspaceExecutor(ActionExecutor):
                 "workspace:" if key == "ref" else "trash:workspace/"
             ):
                 raise WorkspaceContractError("Invalid restore selector")
-            record = await workspace.restore_resource(value)
+            record = await workspace.restore_resource(value, event_source=WORKSPACE_ACTION)
         elif action == "workspace.delete":
-            item = await workspace.trash_resource(target)
+            item = await workspace.trash_resource(target, event_source=WORKSPACE_ACTION)
             return _success(
                 execution, {"trash_ref": item.ref, "ref": item.original.ref}
             )
@@ -388,7 +390,7 @@ class WorkspaceExecutor(ActionExecutor):
         context.control.check_cancelled()
         final = prefix + text + suffix
         record = await workspace.write_text(
-            resource, final, overwrite=bool(marker) or overwrite
+            resource, final, overwrite=bool(marker) or overwrite, event_source=WORKSPACE_ACTION
         )
         # Locate generated lines, excluding a newline that merely terminates the old last line.
         start = len(prefix) + len(leading_separator)

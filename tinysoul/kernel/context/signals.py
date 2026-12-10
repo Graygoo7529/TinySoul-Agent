@@ -153,7 +153,7 @@ class TraceAppend:
     action_result: ToolResultMessage | None = None
     canonical_action_result: ToolResultMessage | None = None
     origin_refs: tuple[str, ...] = ()
-    note: JsonObject | None = None
+    note: str | JsonObject | None = None
     admission_sequence: int | None = None
 
 
@@ -239,7 +239,7 @@ def build_trace_action_result_signal(
 
 
 def build_trace_phase_note_signal(
-    note: JsonObject,
+    note: str | JsonObject,
     *,
     scope: RunScope,
     source: str,
@@ -251,7 +251,7 @@ def build_trace_phase_note_signal(
         "kind": TRACE_APPEND_PHASE_NOTE,
         "cycle_id": cycle_id,
         "phase": phase.value if phase is not None else "",
-        "note": to_json_object(note),
+        "note": note if isinstance(note, str) else to_json_object(note),
         "admission_sequence": admission_sequence,
     }
     return Signal(name=SIGNAL_TRACE_APPEND, source=source, scope=scope, payload=payload)
@@ -372,9 +372,9 @@ def parse_trace_append_signal(signal: Signal) -> TraceAppend:
         )
     if kind is TraceAppendKind.PHASE_NOTE:
         note = signal.payload.get("note")
-        if not isinstance(note, dict) or not note:
+        if not isinstance(note, (str, dict)) or not note or isinstance(note, str) and not note.strip():
             raise ContextContractError(
-                "Trace phase note signal requires a non-empty note object"
+                "Trace phase note signal requires non-empty text or an object"
             )
         sequence = signal.payload.get("admission_sequence")
         if sequence is not None and (type(sequence) is not int or sequence <= 0):

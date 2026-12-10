@@ -2,7 +2,7 @@ name = "core.reason"
 domain = "core"
 
 [tool]
-description = "Run a focused internal reasoning step and return a JSON object."
+description = "Run a focused reasoning task over the currently visible Context and return a JSON object."
 
 [tool.schema]
 type = "object"
@@ -11,7 +11,7 @@ additionalProperties = false
 
 [tool.schema.properties.guide_blocks]
 type = "array"
-description = "Required reasoning guidance blocks."
+description = "Concise analytical questions or criteria; do not restate the Context or pre-write the analysis."
 
 [tool.schema.properties.guide_blocks.items]
 type = "object"

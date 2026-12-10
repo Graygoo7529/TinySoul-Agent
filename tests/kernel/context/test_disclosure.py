@@ -79,7 +79,7 @@ def test_inspect_recollection_has_an_overall_budget_and_truthful_summary():
     from tinysoul.kernel.retrieval.disclosure import (
         DisclosureHint,
         DisclosurePage,
-        DisclosureUnit,
+        DocumentTextUnit,
         compact_recollection,
         render_recollection,
     )
@@ -115,11 +115,10 @@ def test_inspect_recollection_has_an_overall_budget_and_truthful_summary():
     assert page.next_continuation is not None
     assert page.next_continuation not in dumps_json(canonical)
 
-    unit = DisclosureUnit(
+    unit = DocumentTextUnit.from_document(
         "workspace:book.md#L40-L400",
         "Chapter on citations",
-        "evidence\n" * 600,
-        first_line=40,
+        "evidence\n" * 600, "L40-L400",
     )
     page = DisclosurePage(unit.ref, "content", content=(unit,)).render(
         codec=codec, max_chars=2048
@@ -169,10 +168,10 @@ def test_disclosure_blank_lines_keep_actual_source_range_and_small_budget_fails(
         ContinuationFailureReason,
         OpaqueContinuationCodec,
     )
-    from tinysoul.kernel.retrieval.disclosure import DisclosurePage, DisclosureUnit
+    from tinysoul.kernel.retrieval.disclosure import DisclosurePage, DocumentTextUnit
 
-    unit = DisclosureUnit(
-        "workspace:notes.md", "Notes", "first\n\nlast\n", first_line=8
+    unit = DocumentTextUnit.from_document(
+        "workspace:notes.md#L8-L10", "Notes", "\n" * 7 + "first\n\nlast\n", "L8-L10"
     )
     blank = unit.select(6, 7)
     assert blank.coverage["start_line"] == blank.coverage["end_line"] == 9

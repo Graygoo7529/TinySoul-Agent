@@ -634,7 +634,8 @@ class ContextEngine:
             tuple(patch for _, _, _, patch in working_candidates),
             self._core_descriptors["plan"].budget.max_tokens,
         )
-        for (sequence, signal, call_id, _patch), problem in zip(
+        accepted: list[WorkingPatch] = []
+        for (sequence, signal, call_id, patch), problem in zip(
             working_candidates, problems
         ):
             if problem:
@@ -643,16 +644,19 @@ class ContextEngine:
                 if signal.source == CONTROL_SIGNAL_SOURCE:
                     applied_controls.append((sequence, signal))
                 segment_signals.append((sequence, signal))
-                segment_signals.append(
-                    (
-                        sequence,
-                        build_trace_phase_note_signal(
-                            {"kind": "plan_changed", "patch": signal.payload["patch"]},
-                            scope=signal.scope,
-                            source="context.plan",
-                        ),
-                    )
+                accepted.append(patch)
+        if accepted and (note := self._working.change_note(accepted)):
+            sequence, last_patch = segment_signals[-1]
+            segment_signals.append(
+                (
+                    sequence,
+                    build_trace_phase_note_signal(
+                        note,
+                        scope=last_patch.scope,
+                        source="context.plan",
+                    ),
                 )
+            )
         problems = check_background_patches(
             self._selection_view(),
             tuple(patch for _, _, _, patch in background_candidates),

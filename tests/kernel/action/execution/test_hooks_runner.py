@@ -47,7 +47,6 @@ from tinysoul.kernel.action.catalog.specs import (
 )
 from tinysoul.infra.json import JsonObject
 from tinysoul.llm.protocol.tools import ToolCallRecord, ToolKind
-from tinysoul.plugins.home.failures import HOME_RUNTIME_COPY_REQUIRED
 from tinysoul.llm.failures import LLM_CONTEXT_CAPACITY_EXCEEDED, LLMFailureKind
 from tinysoul.llm.runtime_bridge import RuntimeLLMBridge
 from tinysoul.runtime import (
@@ -96,7 +95,7 @@ class ExplodingHook:
 class RuntimeExceptionHook:
     def check(self, execution, context) -> HookOutcome:
         raise RuntimeException(
-            reason=HOME_RUNTIME_COPY_REQUIRED,
+            reason="test.interrupt",
             message="copy required",
             payload={"ref": "home:resource/skills/test/ref.md"},
         )
@@ -112,7 +111,7 @@ class RuntimeTransferHook:
 class RuntimeNormalizeHook:
     def check(self, item) -> HookOutcome:
         raise RuntimeException(
-            reason=HOME_RUNTIME_COPY_REQUIRED,
+            reason="test.interrupt",
             message="copy required",
             payload={"ref": "home:resource/skills/test/ref.md"},
         )
@@ -133,7 +132,7 @@ class MismatchedExecutor:
 class RuntimeExceptionExecutor:
     async def execute(self, execution, context) -> ActionResult:
         raise RuntimeException(
-            reason=HOME_RUNTIME_COPY_REQUIRED,
+            reason="test.interrupt",
             message="copy required",
             payload={"ref": "home:resource/skills/test/ref.md"},
         )
@@ -274,7 +273,7 @@ async def test_runner_allows_runtime_exception_to_reach_trap() -> None:
             )
         )
 
-    assert raised.value.reason == HOME_RUNTIME_COPY_REQUIRED
+    assert raised.value.reason == "test.interrupt"
     assert raised.value.payload["ref"] == "home:resource/skills/test/ref.md"
 
 
@@ -335,7 +334,7 @@ async def test_runtime_transfer_cancels_parallel_cooperative_action() -> None:
     def interrupting(execution, context):
         assert peer_started.wait(1.0)
         raise RuntimeException(
-            reason=HOME_RUNTIME_COPY_REQUIRED,
+            reason="test.interrupt",
             message="copy required",
         )
 
@@ -368,7 +367,7 @@ async def test_runtime_transfer_joins_owner_and_retains_commit(peer_timeout) -> 
     _, batch = _parallel_runtime_batch(peer_timeout_seconds=peer_timeout)
     executors = ExecutorRegistry()
     failure = RuntimeException(
-        reason=HOME_RUNTIME_COPY_REQUIRED, message="copy required"
+        reason="test.interrupt", message="interrupt batch"
     )
     facts: list[ExecutionFact] = []
 

@@ -34,6 +34,8 @@ def test_packaged_default_home_is_valid_in_an_isolated_project(
     tmp_path: Path,
 ) -> None:
     root, home = _initialized_home(tmp_path)
+    home.reconcile_prompt_mounts(domains=("core",), actions=(("core", "core.answer"),))
+    assert home.guidance_for_domain("core")
 
     actual_top_refs = set(home.actual_top_refs())
     assert actual_top_refs
@@ -55,8 +57,6 @@ async def test_packaged_default_home_exposes_only_context_visible_load_targets(
     assert catalog.items
 
     targets = (catalog.items[0].ref,)
-    for ref in (*catalog.default_refs, *targets):
-        home.ensure_runtime_copy(HomeTopRef.parse(ref))
 
     context = (
         ContextEngineBuilder(system_text="You are TinySoul.")

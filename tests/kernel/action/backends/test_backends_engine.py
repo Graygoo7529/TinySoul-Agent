@@ -39,7 +39,6 @@ from tinysoul.kernel.action.catalog.specs import (
     ActionToolSpec,
 )
 from tinysoul.llm.protocol.tools import ToolCallRecord, ToolKind
-from tinysoul.plugins.home.failures import HOME_RUNTIME_COPY_REQUIRED
 from tinysoul.runtime import (
     RunScope,
     RuntimeException,
@@ -291,8 +290,8 @@ async def test_runtime_transfer_terminates_parallel_subprocess_without_deadline(
             sleep(0.005)
         assert marker.exists()
         raise RuntimeException(
-            reason=HOME_RUNTIME_COPY_REQUIRED,
-            message="copy required",
+            reason="test.interrupt",
+            message="interrupt batch",
         )
 
     executors.register(

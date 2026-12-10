@@ -14,6 +14,7 @@ class TurnEventSubscription:
     adapt: Callable[[EnvironmentEvent, RunScope], tuple[Signal, ...]]
     coalesce: bool = False
     requires_decision: bool = True
+    record_trace_note: bool = True
 
     def __post_init__(self) -> None:
         if not isinstance(self.filter, EventFilter) or not callable(self.adapt):

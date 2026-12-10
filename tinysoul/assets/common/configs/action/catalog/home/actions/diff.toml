@@ -5,10 +5,15 @@ domain = "home"
 description = "Inspect pending effective Home changes. Omit paths to list Home Links; select paths to inspect bounded baseline and candidate details."
 [tool.schema]
 type = "object"
+additionalProperties = false
 oneOf = [
-    { type = "object", properties = { paths = { type = "array", items = { type = "string" } } }, required = [], additionalProperties = false },
-    { type = "object", required = ["continuation"], properties = { continuation = { type = "string", minLength = 1, maxLength = 16 } }, additionalProperties = false },
+    { type = "object", properties = { paths = {} }, additionalProperties = false },
+    { type = "object", required = ["continuation"], properties = { continuation = {} }, additionalProperties = false },
 ]
+
+[tool.schema.properties]
+paths = { type = "array", items = { type = "string" } }
+continuation = { type = "string", minLength = 1, maxLength = 16, description = "Bookmark from home.diff; pass alone." }
 
 [semantic]
 use_when = [

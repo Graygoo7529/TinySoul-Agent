@@ -1144,6 +1144,28 @@ async def test_preview_failure_after_commit_does_not_retry_or_reclassify_the_wri
     assert len(llm.calls) == 1 and runtime.control.is_cancelled()
 
 
+@pytest.mark.parametrize("suffix,lines", [("", 70), ("#L6-L65", 60)])
+async def test_medium_workspace_document_fits_without_a_tail_bookmark(
+    tmp_path, suffix, lines
+):
+    engine = WorkspaceEngineBuilder(WorkspaceSettings(root=tmp_path)).build()
+    engine.initialize_day(CalendarDay.parse("2026-12-09"))
+    line = "x" * 99 + "\n"
+    engine.write_text("workspace:notes.md", line * 70)
+    result = await _executor(engine).execute(
+        _execution(
+            "workspace.inspect",
+            {"ref": "workspace:notes.md" + suffix, "max_chars": 8192},
+        ),
+        ActionExecutionContext(),
+    )
+    assert result.payload["next_continuation"] is None
+    items = result.payload["items"]
+    assert isinstance(items, list) and isinstance(items[0], dict)
+    assert items[0]["text"] == line * lines and "narrative" not in items[0]
+    assert result.model_text and "of 70;" in result.model_text
+
+
 async def test_fragment_bookmark_ignores_unrelated_file_size_but_not_selection_changes(
     tmp_path,
 ):
@@ -1174,6 +1196,9 @@ async def test_fragment_bookmark_ignores_unrelated_file_size_but_not_selection_c
     before = await call({"continuation": token})
     write("x", "different length elsewhere")
     assert (await call({"continuation": token})).payload == before.payload
+    write("x", "another\nline")
+    resumed = await call({"continuation": token})
+    assert resumed.model_text and "2–2 of 4" in resumed.model_text
     write("y", "changed here")
     stale = await call({"continuation": token})
     assert stale.failure and ref in stale.failure.feedback

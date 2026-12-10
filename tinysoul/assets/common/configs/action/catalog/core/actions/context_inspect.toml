@@ -6,10 +6,16 @@ description = "Follow Context clues to bounded detail in the current Turn trace,
 
 [tool.schema]
 type = "object"
+additionalProperties = false
 oneOf = [
-    { type = "object", required = ["ref"], additionalProperties = false, properties = { ref = { type = "string", description = "A visible turn:trace ref, Session Map, topic, history or fact ref, or a bound workspace_archive ref. Archived text accepts #L10-L20 or a Markdown heading fragment." }, query = { type = "string", description = "Optional text to find within this reference's facts. Omit to navigate clues and child references." } } },
-    { type = "object", required = ["continuation"], properties = { continuation = { type = "string", minLength = 1, maxLength = 16 } }, additionalProperties = false },
+    { type = "object", required = ["ref"], properties = { ref = {}, query = {} }, additionalProperties = false },
+    { type = "object", required = ["continuation"], properties = { continuation = {} }, additionalProperties = false },
 ]
+
+[tool.schema.properties]
+ref = { type = "string", description = "A visible turn:trace, Session or bound workspace_archive reference. Archived text accepts a line range or heading fragment." }
+query = { type = "string", description = "Optional text to locate within this reference's facts." }
+continuation = { type = "string", minLength = 1, maxLength = 16, description = "Bookmark from core.context.inspect; pass alone." }
 
 [semantic]
 use_when = [

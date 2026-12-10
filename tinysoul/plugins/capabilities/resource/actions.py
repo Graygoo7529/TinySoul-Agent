@@ -124,7 +124,7 @@ class ResourceConversionExecutor(ActionExecutor):
             )
         except WorkspaceError as exc:
             raise RuntimeWorkspaceBridge().from_workspace_error(exc) from exc
-        return _success(execution, _result_payload(result))
+        return _success(execution, result)
 
 
 def register_resource_actions(
@@ -199,6 +199,8 @@ def _result_payload(result: ResourceConversionResult) -> JsonObject:
     return {
         "source_ref": result.source_ref,
         "markdown_ref": result.markdown_ref,
+        "markdown_chars": result.markdown_chars,
+        "markdown_lines": result.markdown_lines,
         "converter": result.converter.value,
         "content_status": result.content_status.value,
         "generated_resource_count": len(result.records),
@@ -208,7 +210,7 @@ def _result_payload(result: ResourceConversionResult) -> JsonObject:
     }
 
 
-def _success(execution: ActionExecution, payload: JsonObject) -> ActionResult:
+def _success(execution: ActionExecution, result: ResourceConversionResult) -> ActionResult:
     return ActionResult.success(
         call_id=execution.call.call_id,
         invoke_id=execution.framework.invoke_id,
@@ -216,7 +218,18 @@ def _success(execution: ActionExecution, payload: JsonObject) -> ActionResult:
         action_name=execution.call.action_name,
         sequence=execution.call.sequence,
         domain=execution.framework.domain,
-        payload=payload,
+        payload=_result_payload(result),
+        model_text=prompt_text.conversion_completed(
+            result.source_ref,
+            result.markdown_ref,
+            result.converter.value,
+            result.content_status.value,
+            result.markdown_lines,
+            result.markdown_chars,
+            len(result.records),
+            result.visual_refs,
+            result.warning_codes,
+        ),
     )
 
 

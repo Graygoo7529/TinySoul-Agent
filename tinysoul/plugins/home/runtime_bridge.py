@@ -9,10 +9,7 @@ from tinysoul.plugins.home.errors import (
     AgentHomeInvariantError,
     AgentHomeIOError,
 )
-from tinysoul.plugins.home.failures import (
-    AgentHomeFailureKind,
-    HOME_RUNTIME_COPY_REQUIRED,
-)
+from tinysoul.plugins.home.failures import AgentHomeFailureKind
 from tinysoul.infra.config import ConfigError
 from tinysoul.infra.config.errors import config_error_payload
 from tinysoul.infra.json import JsonObject
@@ -23,7 +20,6 @@ HOME_RUNTIME_REASON_MAP: dict[AgentHomeFailureKind, str] = {
     AgentHomeFailureKind.CONFIGURATION_FAILED: RUNTIME_STARTUP_FAILED,
     AgentHomeFailureKind.CONTRACT_VIOLATION: RUNTIME_TURN_END,
     AgentHomeFailureKind.IO_FAILED: RUNTIME_TURN_END,
-    AgentHomeFailureKind.RUNTIME_COPY_REQUIRED: HOME_RUNTIME_COPY_REQUIRED,
     AgentHomeFailureKind.INTERNAL_FAILURE: RUNTIME_TURN_END,
 }
 
@@ -32,7 +28,6 @@ HOME_FAILURE_MESSAGES: dict[AgentHomeFailureKind, str] = {
     AgentHomeFailureKind.CONFIGURATION_FAILED: "Home configuration is invalid.",
     AgentHomeFailureKind.CONTRACT_VIOLATION: "Home call violated its contract.",
     AgentHomeFailureKind.IO_FAILED: "Home storage operation failed.",
-    AgentHomeFailureKind.RUNTIME_COPY_REQUIRED: "Home runtime copy is required.",
     AgentHomeFailureKind.INTERNAL_FAILURE: "Home operation failed internally.",
 }
 
@@ -83,22 +78,6 @@ class RuntimeAgentHomeBridge:
         elif isinstance(error, AgentHomeIOError):
             kind = AgentHomeFailureKind.IO_FAILED
         return self.from_exception(kind, error, payload=payload)
-
-    def runtime_copy_required(
-        self,
-        *,
-        ref: str,
-        message: str = "Agent Home runtime copy is required.",
-        payload: JsonObject | None = None,
-    ) -> RuntimeException:
-        runtime_payload: JsonObject = {"ref": ref}
-        if payload is not None:
-            runtime_payload = {**runtime_payload, **payload}
-        return self.from_failure(
-            AgentHomeFailureKind.RUNTIME_COPY_REQUIRED,
-            message=message,
-            payload=runtime_payload,
-        )
 
     def startup_failure(
         self,

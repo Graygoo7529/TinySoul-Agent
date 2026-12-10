@@ -224,3 +224,8 @@ def inspect_metadata(kind: str, media_type: str, size: str) -> str:
 def inspect_page_budget(max_chars: int) -> str:
     """Consumer: plugins/workspace/actions/operations.py."""
     return f"This page budget cannot hold the resource metadata and content. Increase max_chars, up to the configured Workspace limit of {max_chars}."
+# Committed change detail for plugins/workspace/events.py.
+def change_summary(operation: str, refs: tuple[str, ...], count: int) -> str:
+    extra = f", +{count - len(refs)} more" if count > len(refs) else ""
+    detail = f" ({', '.join(refs)}{extra})" if refs else ""
+    return f"{operation} affected {count} resources{detail}"

@@ -12,7 +12,6 @@
     "items": [
       {
         "text": "--- actual:home:top/agent/contract\n+++ effective:home:top/agent/contract\n@@ -0,0 +1 @@\n+Workspace guidance\n",
-        "narrative": "--- actual:home:top/agent/contract\n+++ effective:home:top/agent/contract\n@@ -0,0 +1 @@\n+Workspace guidance\n",
         "ref": "home:top/agent/contract",
         "title": "Document",
         "coverage": {
@@ -20,6 +19,7 @@
           "end": 107,
           "total": 107,
           "complete": true,
+          "total_lines": 4,
           "start_line": 1,
           "end_line": 4
         }
@@ -34,7 +34,6 @@
     "items": [
       {
         "text": "---\nschema_version: 2\nkind: entity\ncite: old-project\nstatus: merged\ncreated_on: '2026-09-29'\nupdated_on: '2026-09-29'\nrelations: []\nevidence: []\nredirect_to: memory:entity/project\n---\n\nProject notes\n",
-        "narrative": "---\nschema_version: 2\nkind: entity\ncite: old-project\nstatus: merged\ncreated_on: '2026-09-29'\nupdated_on: '2026-09-29'\nrelations: []\nevidence: []\nredirect_to: memory:entity/project\n---\n\nProject notes\n",
         "ref": "memory:entity/old-project",
         "title": "old-project",
         "coverage": {
@@ -42,6 +41,7 @@
           "end": 199,
           "total": 199,
           "complete": true,
+          "total_lines": 13,
           "start_line": 1,
           "end_line": 13
         }

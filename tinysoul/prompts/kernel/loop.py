@@ -166,3 +166,19 @@ ENVIRONMENT_SOURCE_UNAVAILABLE = (
 CONFLICTING_CONTROL_INTENTS = (
     "Choose one answer, question or wait intent per Cycle; no actions were executed."
 )
+# TurnRunner inbox projections. Delivery identifiers stay with the inbox.
+def environment_event_note(topic: str, source: str, detail: str) -> str:
+    origin = f" via {source}" if source and source != topic else ""
+    body = " ".join(detail.split())
+    if len(body) > 500:
+        body = body[:499] + "…"
+    return f"Environment event ({topic}{origin})" + (f": {body}" if body else ".")
+
+
+def job_event_detail(job: str, state: str, request: str, summary: str) -> str:
+    detail = f"{job}: {state}"
+    if request:
+        detail += (
+            f"; pending request {request} (see Job status for the question and options)"
+        )
+    return f"{detail}. {summary}" if summary else detail

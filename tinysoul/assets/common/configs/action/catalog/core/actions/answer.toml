@@ -2,7 +2,7 @@ name = "core.answer"
 domain = "core"
 
 [tool]
-description = "Produce the user-facing response that concludes the current User Turn from the assembled Context and answer guidance."
+description = "Conclude this User Turn with a user-facing response. The answer task writes the response from the currently visible Context; hand it a concise outline, not a draft."
 
 [tool.schema]
 type = "object"
@@ -11,7 +11,7 @@ additionalProperties = false
 
 [tool.schema.properties.guide_blocks]
 type = "array"
-description = "Required answer guidance blocks."
+description = "Structure, emphasis, tone or handoff instructions. Do not repeat visible evidence or pre-write the response."
 
 [tool.schema.properties.guide_blocks.items]
 type = "object"
@@ -24,7 +24,7 @@ description = "Optional stable label for this guide block."
 
 [tool.schema.properties.guide_blocks.items.properties.text]
 type = "string"
-description = "Guide text for the final answer task."
+description = "Concise directive for this aspect of the response."
 
 [tool.schema.properties.input_blocks]
 type = "array"

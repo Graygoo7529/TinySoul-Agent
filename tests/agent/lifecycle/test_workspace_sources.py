@@ -73,6 +73,16 @@ async def test_workspace_change_resumes_same_turn_with_current_model_state(
         assert isinstance(part, TextPart)
         assert "workspace:new.md" in part.text
         assert "private resource body" not in part.text
+        expected_source = "workspace.owner" if origin == "sdk" else "workspace.fswatch"
+        assert any(
+            isinstance(part, TextPart)
+            and expected_source in part.text
+            and "workspace:new.md" in part.text
+            and "event_id" not in part.text
+            for msg in llm.calls[2].messages.messages
+            if msg.label == "phase_note"
+            for part in msg.parts
+        )
     finally:
         await agent.shutdown()
 

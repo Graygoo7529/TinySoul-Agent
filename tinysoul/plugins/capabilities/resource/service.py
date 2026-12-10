@@ -29,6 +29,7 @@ from tinysoul.plugins.workspace import (
 )
 
 from tinysoul.plugins.workspace.services import WorkspaceService
+from tinysoul.plugins.workspace.events import WORKSPACE_ACTION
 from tinysoul.infra.concurrency import JoinedOperations
 from tinysoul.prompts.plugins.capabilities import resource as prompt_text
 from .config import ResourceSettings
@@ -192,7 +193,7 @@ class ResourceConversionService:
                 asset_prefix=asset_prefix,
                 settings=self._settings,
             )
-            writes = await operations.run(
+            writes, markdown_lines, markdown_chars = await operations.run(
                 lambda: self._bundle_writes(
                     worker,
                     output_path=output_path,
@@ -210,6 +211,7 @@ class ResourceConversionService:
             committed = await workspace.write_bundle(
                 writes,
                 delete_refs=stale_assets,
+                event_source=WORKSPACE_ACTION,
             )
 
         return ResourceConversionResult(
@@ -219,6 +221,8 @@ class ResourceConversionService:
             content_status=worker.content_status,
             manifest=committed.manifest,
             records=committed.records,
+            markdown_lines=markdown_lines,
+            markdown_chars=markdown_chars,
             visual_refs=worker.visual_refs,
             warning_codes=worker.warning_codes,
         )
@@ -259,7 +263,7 @@ class ResourceConversionService:
         output_path: Path,
         target_ref: str,
         overwrite: bool,
-    ) -> tuple[WorkspaceBundleWrite, ...]:
+    ) -> tuple[tuple[WorkspaceBundleWrite, ...], int, int]:
         markdown_path = _worker_path(output_path, worker.markdown_file)
         try:
             markdown = markdown_path.read_bytes()
@@ -305,7 +309,9 @@ class ResourceConversionService:
                     overwrite=overwrite,
                 )
             )
-        return tuple(writes)
+        # Match the newline-normalized text Workspace Inspect will disclose.
+        body = text.replace("\r\n", "\n").replace("\r", "\n")
+        return tuple(writes), len(body.splitlines()), len(body)
 
     def _validate_converter_source(
         self,

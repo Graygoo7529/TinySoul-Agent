@@ -11,6 +11,7 @@ from threading import RLock
 from typing import TYPE_CHECKING, Protocol
 
 from tinysoul.infra.concurrency import JoinedOperations
+from tinysoul.prompts.plugins import workspace as prompt_text
 from tinysoul.runtime import (
     NullObservationEmitter,
     ObservationEmitter,
@@ -29,6 +30,7 @@ if TYPE_CHECKING:
 
 WORKSPACE_CHANGED = "workspace.changed"
 WORKSPACE_OWNER = "workspace.owner"
+WORKSPACE_ACTION = "workspace.action"
 WORKSPACE_WATCH = "workspace.fswatch"
 
 
@@ -140,9 +142,8 @@ class WorkspaceEvents:
                             "operation": change.operation.value,
                             "changed_count": len(refs),
                             "refs": list(refs[:16]),
-                            "summary": (
-                                "Workspace state changed; inspect the current "
-                                "workbench for resource summaries."
+                            "summary": prompt_text.change_summary(
+                                change.operation.value, refs[:4], len(refs)
                             ),
                         },
                         topic=WORKSPACE_CHANGED,

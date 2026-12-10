@@ -143,13 +143,14 @@ INVALID_ONEOF_DEFINITION = "Invalid oneOf definition"
 def parameter_variant_mismatch(
     *, path: str, matches: int, details: tuple[str, ...]
 ) -> str:
+    target = f"Action parameter '{path}' matches" if path else "Action arguments match"
     if matches:
         return (
-            f"Action parameter {path} matches {matches} variants; "
+            f"{target} {matches} variants; "
             "choose exactly one form from the tool definition."
         )
     return (
-        f"Action parameter {path} matches no declared variant. "
+        f"{target} no declared variant. "
         + " Alternative: ".join(details)
     )
 
@@ -161,8 +162,9 @@ def invalid_parameter_schema_type(*, path: str) -> str:
 
 # Local model feedback. Used by kernel/action/catalog/schema.py:_validate_value.
 def parameter_type_mismatch(*, path: str, expected_type: str, actual_type: str) -> str:
+    target = _parameter(path)
     return (
-        f"Action parameter {path} must be {expected_type}; received {actual_type}. "
+        f"{target} must be {expected_type}; received {actual_type}. "
         "Follow this field's tool definition."
     )
 
@@ -171,37 +173,41 @@ def parameter_type_mismatch(*, path: str, expected_type: str, actual_type: str) 
 def parameter_enum_mismatch(*, path: str, choices: tuple[str, ...], more: bool) -> str:
     values = ", ".join(choices)
     suffix = "; see the tool definition for remaining values" if more else ""
-    return f"Action parameter {path} must be one of: {values}{suffix}."
+    return f"{_parameter(path)} must be one of: {values}{suffix}."
+
+
+def _parameter(path: str) -> str:
+    return f"Action parameter '{path}'" if path else "Action arguments"
 
 
 # Local model feedback. Used by kernel/action/catalog/schema.py:_validate_value.
 def parameter_below_minimum(*, path: str, minimum: int | float) -> str:
-    return f"Action parameter {path} must be >= {minimum}"
+    return f"{_parameter(path)} must be >= {minimum}."
 
 
 # Local model feedback. Used by kernel/action/catalog/schema.py:_validate_value.
 def parameter_above_maximum(*, path: str, maximum: int | float) -> str:
-    return f"Action parameter {path} must be <= {maximum}"
+    return f"{_parameter(path)} must be <= {maximum}."
 
 
 # Local model feedback. Used by kernel/action/catalog/schema.py:_validate_value, kernel/action/catalog/schema.py:_validate_object.
 def parameter_size_below_minimum(*, path: str, minimum: int | float) -> str:
-    return f"Action parameter {path} size must be >= {minimum}"
+    return f"{_parameter(path)} size must be >= {minimum}."
 
 
 # Local model feedback. Used by kernel/action/catalog/schema.py:_validate_value, kernel/action/catalog/schema.py:_validate_object.
 def parameter_size_above_maximum(*, path: str, maximum: int | float) -> str:
-    return f"Action parameter {path} size must be <= {maximum}"
+    return f"{_parameter(path)} size must be <= {maximum}."
 
 
 # Local model feedback. Used by kernel/action/catalog/schema.py:_validate_value.
 def parameter_must_be_object(*, path: str) -> str:
-    return f"Action parameter {path} must be object"
+    return f"{_parameter(path)} must be an object."
 
 
 # Local model feedback. Used by kernel/action/catalog/schema.py:_validate_value.
 def parameter_must_be_array(*, path: str) -> str:
-    return f"Action parameter {path} must be array"
+    return f"{_parameter(path)} must be an array."
 
 
 # Local model feedback. Used by kernel/action/catalog/schema.py:_validate_object.
@@ -216,12 +222,12 @@ def invalid_schema_required(*, path: str) -> str:
 
 # Local model feedback. Used by kernel/action/catalog/schema.py:_validate_object.
 def missing_parameter(*, name: str) -> str:
-    return f"Missing required action parameter: {name}"
+    return f"Missing required action parameter: '{name}'."
 
 
 # Local model feedback. Used by kernel/action/catalog/schema.py:_validate_object.
 def unexpected_parameter(*, name: str) -> str:
-    return f"Unexpected action parameter: {name}"
+    return f"Unexpected action parameter: '{name}'."
 
 
 # Local model feedback. Used by kernel/action/execution/hooks.py:run.

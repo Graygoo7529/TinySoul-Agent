@@ -14,6 +14,7 @@ from tinysoul.kernel.retrieval.contracts import (
 from tinysoul.kernel.retrieval.operations import SearchSession, SelectionInput
 
 from .engine import WorkspaceEngine, WorkspaceExecutionLocation
+from .events import WORKSPACE_OWNER
 from .inspection.models import (
     WorkspaceBundleResult,
     WorkspaceBundleWrite,
@@ -44,6 +45,7 @@ class WorkspaceExecutionPort(Protocol):
         writes: Sequence[WorkspaceBundleWrite],
         *,
         delete_refs: Sequence[str] = (),
+        event_source: str = WORKSPACE_OWNER,
     ) -> WorkspaceBundleResult: ...
 
 
@@ -81,8 +83,9 @@ class WorkspaceExecutionService:
         writes: Sequence[WorkspaceBundleWrite],
         *,
         delete_refs: Sequence[str] = (),
+        event_source: str = WORKSPACE_OWNER,
     ) -> WorkspaceBundleResult:
-        return self._owner.write_bundle(writes, delete_refs=delete_refs)
+        return self._owner.write_bundle(writes, delete_refs=delete_refs, event_source=event_source)
 
 
 class WorkspaceService(ScopedService[WorkspaceEngine]):

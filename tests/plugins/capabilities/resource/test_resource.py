@@ -156,6 +156,7 @@ async def test_markitdown_conversion_commits_markdown_and_docx_image(
         max_chars=10000,
     ).text
     assert "Hello TinySoul" in markdown
+    assert (result.markdown_lines, result.markdown_chars) == (len(markdown.splitlines()), len(markdown))
     assert "workspace:converted/report.assets/image-001.png" in markdown
     assert (
         workspace.stat("workspace:converted/report.assets/image-001.png").media_type
@@ -439,6 +440,10 @@ async def test_resource_executor_returns_metadata_and_emits_one_workspace_signal
     assert result.status is ActionResultStatus.SUCCESS
     assert result.payload["markdown_ref"] == "workspace:converted/blank.md"
     assert result.payload["content_status"] == "visual_only"
+    markdown = (workspace.root / "converted" / "blank.md").read_text(encoding="utf-8")
+    assert result.payload["markdown_lines"] == len(markdown.splitlines())
+    assert result.payload["markdown_chars"] == len(markdown)
+    assert result.model_text and "workspace:converted/blank.md" in result.model_text
     assert "markdown" not in result.payload
     assert (
         workspace.stat("workspace:converted/blank.md").ref

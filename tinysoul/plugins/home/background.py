@@ -27,7 +27,6 @@ from .services import HomeService
 from .errors import (
     AgentHomeContractError,
     AgentHomeError,
-    AgentHomeRuntimeCopyRequired,
 )
 
 
@@ -42,11 +41,6 @@ class HomeBackgroundContentLoader:
     async def load(self) -> str:
         try:
             return await self.home.read_top(self.ref)
-        except AgentHomeRuntimeCopyRequired as exc:
-            raise self.runtime_bridge.runtime_copy_required(
-                ref=exc.ref,
-                payload=exc.to_payload(),
-            ) from exc
         except AgentHomeError as exc:
             raise self.runtime_bridge.from_home_error(
                 exc,

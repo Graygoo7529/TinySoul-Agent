@@ -72,3 +72,36 @@ def test_interleaved_positions_replay_and_evict_whole_selections():
     book.clear()
     with pytest.raises(SearchFailure):
         book.open("home.inspect", {"continuation": a})
+
+
+@pytest.mark.parametrize("fragment,first,last", [("", 1, 70), ("#L6-L65", 6, 65)])
+def test_medium_document_returns_complete_selected_text_once(fragment, first, last):
+    line = "文" * 99 + "\n"
+    ref = "home:doc" + fragment
+    page = inspect_document(
+        owner="home",
+        ref=ref,
+        text=line * 70,
+        direct_refs=(),
+        continuation=ReadBookmarks().open("home.inspect", {"ref": ref}),
+    )
+    (item,) = page.items
+    body = line * (last - first + 1)
+    assert item.to_json()["text"] == body and "narrative" not in item.to_json()
+    assert page.next_continuation is None
+    assert item.coverage == {
+        "start": 0,
+        "end": len(body),
+        "total": len(body),
+        "complete": True,
+        "start_line": first,
+        "end_line": last,
+        "total_lines": 70,
+    }
+    assert f"{first}–{last} of 70" in page.model_text
+
+
+def test_empty_document_has_no_addressable_line():
+    page = inspect_document(owner="memory", ref="memory:empty", text="", direct_refs=())
+    coverage = page.items[0].coverage
+    assert coverage["total_lines"] == 0 and "start_line" not in coverage
