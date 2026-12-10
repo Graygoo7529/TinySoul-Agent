@@ -199,7 +199,7 @@ async def test_trace_navigation_query_and_stable_refs_across_folding() -> None:
     for index in range(12):
         bus.emit(
             build_trace_phase_note_signal(
-                {"text": f"evidence-{index}: " + "body " * 100},
+                f"evidence-{index}: " + "body " * 100,
                 scope=scope,
                 source="test",
                 cycle_id=f"cycle_{index}",

@@ -189,10 +189,7 @@ async def test_ordered_facts_survive_parallel_completion_and_session_reopen(
     )
     bus.emit(
         build_trace_phase_note_signal(
-            {
-                "kind": "environment_event",
-                "payload": {"job_id": "job-1", "state": "completed"},
-            },
+            "Job job-1 completed.",
             scope=scope,
             source="test",
         )

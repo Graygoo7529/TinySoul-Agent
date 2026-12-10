@@ -16,7 +16,6 @@ from tinysoul.kernel.context import (
     build_trace_action_result_signal,
     build_trace_phase_note_signal,
 )
-from tinysoul.infra.json import JsonObject
 from tinysoul.runtime import (
     CyclePhase,
     RunScope,
@@ -37,7 +36,6 @@ from ..interaction.cancellation import TurnCancellation
 from ..context_signals import ContextSignalConsumer
 from ..errors import LoopError, LoopInvariantError
 from ..lifecycle.completion import question_from_results, wait_from_results
-from ..signals import LoopTraceNoteKind
 
 from .contracts import (
     PhaseFailure,
@@ -45,7 +43,7 @@ from .contracts import (
     TurnCompletionDetector,
     NoTurnCompletionDetector,
 )
-from .tasks import _control_result_payload
+from .tasks import _action_phase_note, _control_result_payload
 
 
 class Phase3Unit:
@@ -227,10 +225,7 @@ class Phase3Unit:
     ) -> None:
         signals = tuple(
             build_trace_phase_note_signal(
-                {
-                    "kind": LoopTraceNoteKind.ACTION_PHASE_RESULT.value,
-                    "result": self._action.render_phase_trace_payload(result),
-                },
+                _action_phase_note(result),
                 scope=scope,
                 source="loop.phase3",
                 cycle_id=cycle_id,
@@ -240,25 +235,3 @@ class Phase3Unit:
         )
         if signals:
             (await self._signal_consumer.emit_and_consume(signals, scope=scope))
-
-    async def _emit_note(
-        self,
-        note: JsonObject,
-        *,
-        scope: RunScope,
-        cycle_id: str,
-    ) -> None:
-        (
-            await self._signal_consumer.emit_and_consume(
-                (
-                    build_trace_phase_note_signal(
-                        note,
-                        scope=scope,
-                        source="loop.phase3",
-                        cycle_id=cycle_id,
-                        phase=CyclePhase.PHASE3,
-                    ),
-                ),
-                scope=scope,
-            )
-        )

@@ -33,7 +33,6 @@ RESOURCE_CONVERSION_OVERWRITE_MUST_BE_BOOLEAN = (
     "Resource conversion overwrite must be boolean."
 )
 # Committed conversion receipt, used by plugins/capabilities/resource/actions.py.
-# Committed conversion receipt, used by plugins/capabilities/resource/actions.py.
 def conversion_completed(
     source: str,
     target: str,

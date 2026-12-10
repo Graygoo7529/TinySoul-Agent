@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import replace
 from typing import cast
 
 from tinysoul.infra.json import JsonObject
@@ -15,7 +16,7 @@ from tinysoul.llm.protocol.tools import ToolSpec, ToolUse
 from ..base import ProviderRequest
 from ..replay import matching_replay
 from .options import ChatOptions, OpenAIOptions, ResponsesOptions
-from .payloads import to_chat_tool, to_responses_tool
+from .payloads import strict_parameters, to_chat_tool, to_responses_tool
 from .response_parsing import chat_reasoning_content, responses_reasoning_summary
 
 
@@ -93,6 +94,12 @@ class OpenAIAdapter:
             kwargs["include"] = ["reasoning.encrypted_content"]
 
     def tool_payload(self, tool: ToolSpec, *, api_mode: ApiMode) -> dict[str, object]:
+        if tool.strict and self.adapter_kind in {
+            AdapterKind.OPENAI_CHAT,
+            AdapterKind.OPENAI_RESPONSES,
+            AdapterKind.GPT,
+        }:
+            tool = replace(tool, parameters=strict_parameters(tool))
         return (
             to_responses_tool(tool)
             if api_mode is ApiMode.OPENAI_RESPONSES

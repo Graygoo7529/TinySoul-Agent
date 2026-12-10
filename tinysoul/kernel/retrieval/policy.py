@@ -388,7 +388,8 @@ def _object_forms(forms: list[tuple[dict[str, JsonObject], list[str]]]) -> JsonO
                     **schema,
                     "enum": [*left, *(v for v in right if v not in left)],
                 }
-    return {
+    common_required = [k for k in forms[0][1] if all(k in req for _, req in forms)]
+    result: JsonObject = {
         "type": "object",
         "properties": fields,
         "additionalProperties": False,
@@ -404,6 +405,9 @@ def _object_forms(forms: list[tuple[dict[str, JsonObject], list[str]]]) -> JsonO
             for props, required in forms
         ],
     }
+    if common_required:
+        result["required"] = list(common_required)
+    return result
 
 
 def retrieval_schema(base: JsonObject, policy: RetrievalPolicy) -> JsonObject:
@@ -423,6 +427,7 @@ def retrieval_schema(base: JsonObject, policy: RetrievalPolicy) -> JsonObject:
                 {
                     "scope": scope_schema,
                     "query": {
+                        "description": prompt_text.DOCUMENT_SEARCH_QUERY,
                         "oneOf": [
                             {"type": "string", "minLength": 1},
                             {
@@ -443,7 +448,7 @@ def retrieval_schema(base: JsonObject, policy: RetrievalPolicy) -> JsonObject:
             )
             if policy.capability is not None:
                 if not policy.capability.document_query:
-                    props["query"] = {"type": "string", "minLength": 1}
+                    props["query"] = {"type": "string", "minLength": 1, "description": prompt_text.TEXT_SEARCH_QUERY}
                 if not policy.capability.lexical_syntax:
                     for key in ("literal", "regex", "case_sensitive"):
                         props.pop(key)
@@ -452,7 +457,7 @@ def retrieval_schema(base: JsonObject, policy: RetrievalPolicy) -> JsonObject:
             props.update(
                 {
                     "scope": scope_schema,
-                    "anchor_ref": {"type": "string", "minLength": 1},
+                    "anchor_ref": {"type": "string", "minLength": 1, "description": prompt_text.SEARCH_ANCHOR},
                     "where": where_schema,
                 }
             )
@@ -462,18 +467,20 @@ def retrieval_schema(base: JsonObject, policy: RetrievalPolicy) -> JsonObject:
         elif source is SourceKind.REFS:
             props["refs"] = {
                 "type": "array",
+                "description": prompt_text.SEARCH_EXACT_REFS,
                 "items": {"type": "string", "minLength": 1},
                 "minItems": 1,
             }
             required.append("refs")
         else:
-            props["result_handle"] = {"type": "string", "minLength": 1}
+            props["result_handle"] = {"type": "string", "minLength": 1, "description": prompt_text.SEARCH_HANDLE}
             required.append("result_handle")
         source_variants.append((props, required))
     steps: list[tuple[dict[str, JsonObject], list[str]]] = []
     if OperationKind.FILTER in policy.operations:
         filter_schema = dict(where_schema)
         filter_schema["minProperties"] = 1
+        filter_schema["description"] = prompt_text.SEARCH_FILTER_WHERE
         steps.append(({"op": _choices(["filter"]), "where": filter_schema}, ["op", "where"]))
     for op in (OperationKind.SELECT, OperationKind.RERANK):
         if op in policy.operations:
@@ -482,7 +489,7 @@ def retrieval_schema(base: JsonObject, policy: RetrievalPolicy) -> JsonObject:
                 (
                     {
                         "op": _choices([op.value]),
-                        "criterion": {"type": "string", "minLength": 1},
+                        "criterion": {"type": "string", "minLength": 1, "description": prompt_text.SEARCH_CRITERION},
                         "context": _choices([item.value for item in allowed]),
                     },
                     ["op", "criterion"],

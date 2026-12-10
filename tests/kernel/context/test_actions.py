@@ -29,7 +29,7 @@ async def test_context_inspect_continuation_is_visible_only() -> None:
     bus = SignalBus()
     bus.emit(
         build_trace_phase_note_signal(
-            {"content": "x" * 3000},
+            "x" * 3000,
             scope=scope,
             source="test",
             cycle_id="cycle_1",

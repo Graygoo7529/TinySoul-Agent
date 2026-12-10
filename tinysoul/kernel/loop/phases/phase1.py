@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from tinysoul.infra.json import JsonObject
 from tinysoul.kernel.action import ActionEngine, ActionError
 from tinysoul.kernel.action.runtime_bridge import RuntimeActionBridge
 from tinysoul.kernel.context import (
@@ -22,10 +21,8 @@ from ..context_signals import ContextSignalConsumer
 from ..errors import LoopError
 from ..interaction.cancellation import TurnCancellation
 from ..prompts import phase1_task_prompt
-from ..signals import LoopTraceNoteKind
 from .contracts import LLMRunner, Phase1Outcome, PhaseFailure
 from .tasks import (
-    _control_result_payload,
     _merge_tool_scopes,
     _required_tool_settings,
     _run_visible_task,
@@ -119,9 +116,11 @@ class Phase1Unit:
 
         selection = self._action.normalize_domain_selection(result.tool_calls)
         if selection.feedback or not selection.selected_domains:
-            feedback = tuple(
-                prompt_text.phase1_domain_failure(feedback=item)
-                for item in (selection.feedback or (prompt_text.NO_DOMAIN_SELECTED,))
+            feedback = (
+                prompt_text.phase1_domain_failure(
+                    feedback="; ".join(selection.feedback)
+                    or prompt_text.NO_DOMAIN_SELECTED
+                ),
             )
             return await self._failed(
                 scope=scope,
@@ -147,15 +146,20 @@ class Phase1Unit:
             raise self._context_bridge.from_context_error(exc) from exc
         control_results = (*normalization.results, *consume_results)
         if control_results:
+            # A consume failure identifies the Signal (e.g. context.working.patch);
+            # the model needs the original control name, not that internal topic.
+            names = {call.id: call.name for call in control_calls}
             (
                 await self._emit_phase_note(
-                    {
-                        "kind": LoopTraceNoteKind.PHASE1_CONTROL_FEEDBACK.value,
-                        "results": [
-                            _control_result_payload(result)
+                    prompt_text.controls_rejected(
+                        tuple(
+                            (
+                                names.get(result.call_id, result.tool_name),
+                                result.model_feedback,
+                            )
                             for result in control_results
-                        ],
-                    },
+                        )
+                    ),
                     scope=scope,
                     cycle_id=cycle_id,
                 )
@@ -177,11 +181,7 @@ class Phase1Unit:
     ) -> Phase1Outcome:
         (
             await self._emit_phase_note(
-                {
-                    "kind": LoopTraceNoteKind.PHASE1_TASK_FAILED.value,
-                    "reason": reason,
-                    "feedback": list(feedback),
-                },
+                " ".join(feedback),
                 scope=scope,
                 cycle_id=cycle_id,
             )
@@ -198,7 +198,7 @@ class Phase1Unit:
 
     async def _emit_phase_note(
         self,
-        note: JsonObject,
+        note: str,
         *,
         scope: RunScope,
         cycle_id: str,

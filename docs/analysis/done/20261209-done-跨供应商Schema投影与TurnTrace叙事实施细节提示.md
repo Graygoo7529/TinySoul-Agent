@@ -1,8 +1,8 @@
 # 跨供应商Schema投影与TurnTrace叙事实施细节提示（Tips）
 
 - 日期：2026-12-09
-- 状态：`pending`（随主计划实施一并核对归档）
-- 关联主计划：[跨供应商工具Schema投影、TurnTrace叙事统一与Session线索打磨后端执行计划](20261209%20跨供应商工具Schema投影、TurnTrace叙事统一与Session线索打磨后端执行计划.md)
+- 状态：`done`（随主计划核对归档；采纳情况见文末）
+- 关联主计划：[跨供应商工具Schema投影、TurnTrace叙事统一与Session线索打磨后端执行计划](20261209-done-跨供应商工具Schema投影、TurnTrace叙事统一与Session线索打磨后端执行计划.md)
 - 用途：记录主计划落地编码前核查出的 3 处代码级隐蔽细节、根因与建议处理方式，避免实施时踩坑或影响无关适配器。
 
 ---
@@ -11,7 +11,7 @@
 
 ### 现象与原因
 
-1. **当前共用代码位置**：[tinysoul/llm/adapter/openai/payloads.py](../../tinysoul/llm/adapter/openai/payloads.py) 第 367–389 行中，`to_responses_tool` 与 `to_chat_tool` 共用同一个 `function_payload(tool)`：
+1. **当前共用代码位置**：[tinysoul/llm/adapter/openai/payloads.py](../../../tinysoul/llm/adapter/openai/payloads.py) 第 367–389 行中，`to_responses_tool` 与 `to_chat_tool` 共用同一个 `function_payload(tool)`：
    ```python
    if tool.strict is not None:
        function["strict"] = tool.strict
@@ -19,7 +19,7 @@
    内置 56 个 Action 的 `ToolSpec.strict` 均为 `None`，因此当前两条路径都会**省略** `"strict"` 键。
 2. **两条 API 协议对“省略 `strict`”的解释相反**：
    - **OpenAI Responses API（`POST /v1/responses`）**：省略 `strict` 时，服务端默认尝试按严格模式规范化 Schema；必须显式发送 `"strict": false` 才明确进入普通函数调用模式。
-   - **Chat Completions API（`POST /v1/chat/completions`）**：省略 `strict` 本就代表普通（非严格）模式；且共用 `OpenAIChatAdapter` 的第三方兼容网关（[kimi.py](../../tinysoul/llm/adapter/models/kimi.py)、[deepseek.py](../../tinysoul/llm/adapter/models/deepseek.py)、[glm.py](../../tinysoul/llm/adapter/models/glm.py)、[minimax.py](../../tinysoul/llm/adapter/models/minimax.py)）中，部分端点（如非 `/beta` 的 DeepSeek、GLM、MiniMax）对 `tools[*].function.strict` 字段本身较敏感。
+   - **Chat Completions API（`POST /v1/chat/completions`）**：省略 `strict` 本就代表普通（非严格）模式；且共用 `OpenAIChatAdapter` 的第三方兼容网关（[kimi.py](../../../tinysoul/llm/adapter/models/kimi.py)、[deepseek.py](../../../tinysoul/llm/adapter/models/deepseek.py)、[glm.py](../../../tinysoul/llm/adapter/models/glm.py)、[minimax.py](../../../tinysoul/llm/adapter/models/minimax.py)）中，部分端点（如非 `/beta` 的 DeepSeek、GLM、MiniMax）对 `tools[*].function.strict` 字段本身较敏感。
 
 ### 实施建议
 
@@ -38,7 +38,7 @@
 
 ### 现象与原因
 
-1. **代码位置**：[tinysoul/kernel/loop/interaction/inbox.py](../../tinysoul/kernel/loop/interaction/inbox.py) 第 816–817 行与第 866–886 行（`_ready`、`_unavailable_source`），以及 [tinysoul/kernel/loop/turn.py](../../tinysoul/kernel/loop/turn.py) 第 433–472 行。
+1. **代码位置**：[tinysoul/kernel/loop/interaction/inbox.py](../../../tinysoul/kernel/loop/interaction/inbox.py) 第 816–817 行与第 866–886 行（`_ready`、`_unavailable_source`），以及 [tinysoul/kernel/loop/turn.py](../../../tinysoul/kernel/loop/turn.py) 第 433–472 行。
 2. **根因**：
    - 当 `core.wait` 等待的环境事件源进入 `FAILED` 或 `DISABLED` 状态时，`self._unavailable_source(condition)` 已经匹配并返回了具体的 `SourceStatus`（包含 `unavailable.source`，如 `"workspace.fswatch"`）。
    - 但 `_ready()` 第 816–817 行当前直接丢弃了该返回值：
@@ -50,7 +50,7 @@
 
 ### 实施建议
 
-- 在 [inbox.py](../../tinysoul/kernel/loop/interaction/inbox.py) 第 816–817 行顺手透传已匹配到的主题与来源标识：
+- 在 [inbox.py](../../../tinysoul/kernel/loop/interaction/inbox.py) 第 816–817 行顺手透传已匹配到的主题与来源标识：
   ```python
   if (unavailable := self._unavailable_source(condition)) is not None:
       return (
@@ -70,9 +70,9 @@
 ### 现象与原因
 
 1. **代码位置**：
-   - [tinysoul/kernel/action/planning/scope.py](../../tinysoul/kernel/action/planning/scope.py) 第 171–191 行（Phase 2 `ActionPhaseResultStage.SCOPE`）
-   - [tinysoul/kernel/action/execution/preparation.py](../../tinysoul/kernel/action/execution/preparation.py) 第 115–135 行（Phase 3 `ActionPhaseResultStage.PREPARE`）
-   - [tinysoul/kernel/loop/phases/phase2.py](../../tinysoul/kernel/loop/phases/phase2.py) 第 98–103 行与 [phase3.py](../../tinysoul/kernel/loop/phases/phase3.py) 第 135–142 行
+   - [tinysoul/kernel/action/planning/scope.py](../../../tinysoul/kernel/action/planning/scope.py) 第 171–191 行（Phase 2 `ActionPhaseResultStage.SCOPE`）
+   - [tinysoul/kernel/action/execution/preparation.py](../../../tinysoul/kernel/action/execution/preparation.py) 第 115–135 行（Phase 3 `ActionPhaseResultStage.PREPARE`）
+   - [tinysoul/kernel/loop/phases/phase2.py](../../../tinysoul/kernel/loop/phases/phase2.py) 第 98–103 行与 [phase3.py](../../../tinysoul/kernel/loop/phases/phase3.py) 第 135–142 行
 2. **根因**：
    - 目前两处 `ActionPhaseResult.failure.feedback` 仅存简短固定句 `"Action scope preparation failed."` 与 `"Action batch preparation failed."`，单看 `feedback` 既未说明“本次没有动作被执行”，也未包含已选域或 `disposition=STOP` 的恢复指引。
    - 同时，`ActionPhaseResult.frame_data` 中混合了**模型侧业务上下文**与**内部 Python 异常诊断**：
@@ -88,3 +88,9 @@
      - `PREPARE`：明确说明本次动作批次准备失败、**整批动作均未执行**（不伪造单个工具的 `action_result`）。
   2. **白名单业务上下文**：仅显式读取并校验 `result.frame_data.get("selected_domains")`（字符串列表），**显式忽略 `error_type` 及其他未知内部诊断字段**（`ActionPhaseResult` 对象本身仍保留 `frame_data` 供内部断言与诊断使用）。
   3. **局部 `disposition` 自然语言转译**：当 `result.failure.disposition is ActionFailureDisposition.STOP` 时，将其译为针对当前尝试的局部指示（如 `Do not retry the same selection/batch unchanged; choose domains with available actions or adjust the action combination.`），避免模型把局部 `STOP` 误读为需要终止整个 Turn。
+
+## 实施核对
+
+1. **采纳 Responses / Chat 分流。** Responses 发明确布尔值；Chat 和专用 Chat 适配器没有因普通工具增加 `strict`。本地 SDK 出站验证已跑；两种合成样本亦有独立的 external 测试入口，未运行线上探测。
+2. **采纳来源回传，并同步约束。** `SOURCE_UNAVAILABLE` 必须有实际匹配的 `wake_source`，`wake_topic` 仅在等待条件指定时存在；普通 EVENT 的 topic/source 配对校验不变。没有在 TurnRunner 回退到期待中的 source/topic，避免把过滤条件误写为事实。已测仅来源、指定来源及主题、以及仅主题等待在下一 Cycle 中可辨认失效来源。
+3. **采纳字段白名单。** SCOPE 仅读取校验过的 `selected_domains`；PREPARE 不读任意诊断字段。两者都从 typed 阶段与局部恢复意图生成叙事。测试注入私有错误标记，确认 note 不含标记但仍有执行事实与下一步；机器诊断对象未被裁剪。

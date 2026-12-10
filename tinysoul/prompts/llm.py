@@ -14,6 +14,16 @@ def tool_call_context(*, tool_name: str, call_id: str, arguments: str) -> str:
     return f"Requested tool call {tool_name} (call {call_id}):\nArguments: {arguments}"
 
 
+# Non-strict root alternatives for llm/adapter/anthropic/payloads.py.
+def tool_argument_forms(description: str, forms: tuple[str, ...]) -> str:
+    hint = (
+        "Use exactly one argument form (brackets mark optional fields): "
+        + " or ".join(forms)
+        + "."
+    )
+    return f"{description}\n{hint}" if description else hint
+
+
 # Local model feedback. Used by llm/execution/task.py:_run_task.
 INPUT_CAPACITY_EXCEEDED = (
     "The complete task exceeds model input capacity; reduce the task input scope."

@@ -66,7 +66,7 @@ from tinysoul.runtime import (
     SignalBus,
     TrapHandlerRegistry,
 )
-from tinysoul.llm.protocol.messages import JsonPart
+from tinysoul.llm.protocol.messages import TextPart
 
 DAY = CalendarDay.parse("2026-07-12")
 
@@ -810,6 +810,9 @@ async def test_turn_cycle_limit_reports_exhausted_at_normal_level() -> None:
         event for event in observations.events if event.name == "turn.exhausted"
     )
     assert exhausted.level is ObservationLevel.NORMAL
+    assert outcome.context_completion is not None
+    (note,) = outcome.context_completion.trace.entries[-1].message.parts
+    assert isinstance(note, TextPart) and "limit" in note.text and "1" in note.text
 
 
 async def test_repeated_phase_failure_carries_only_recent_feedback_until_cycle_limit() -> (
@@ -1106,14 +1109,55 @@ async def test_job_wake_reason_and_identity_are_recorded_in_trace() -> None:
         (entry.kind.value, entry.visible_message.parts)
         for entry in outcome.context_completion.trace.entries
     ]
-    wait_note = next(
-        entry.visible_message.parts[0].value
+    assert any(
+        "wait" in part.text.lower()
+        and "job" in part.text.lower()
+        and job_id in part.text
         for entry in notes
-        if isinstance(entry.visible_message.parts[0], JsonPart)
-        and entry.visible_message.parts[0].value.get("kind") == "wait_resumed"
+        for part in entry.visible_message.parts
+        if isinstance(part, TextPart)
     )
-    assert wait_note["reason"] == "job"
-    assert wait_note["job_id"] == job_id
+
+
+async def test_wait_note_names_matched_unavailable_source_and_next_step():
+    from tinysoul.runtime.sources import SourceState, SourceStatus
+
+    inbox = TurnInbox()
+    inbox.bind_source_status(
+        lambda: (
+            SourceStatus(
+                "files.watch", SourceState.FAILED, "OSError", ("files.changed",)
+            ),
+        )
+    )
+    context = ContextEngineBuilder(system_text="sys").build()
+
+    class Cycles:
+        async def run(self, *, cycle_index, **kwargs):
+            if cycle_index == 1:
+                return CycleOutcome(
+                    cycle_id="1",
+                    wait=WaitRequest(event_kind=InboxKind.EVENT, topic="files.changed"),
+                )
+            return CycleOutcome(cycle_id="2", completion={"kind": "complete"})
+
+    runner = TurnRunner(
+        context=context,
+        bus=SignalBus(),
+        trap=_trap(),
+        cycle_runner=cast(CycleRunner, Cycles()),
+        settings=TurnSettings(max_cycles=2),
+    )
+    outcome = await runner.run(
+        "wait", turn_id=f"{DAY}/1", active_day=DAY, scope=_agent_scope(), inbox=inbox
+    )
+    assert outcome.context_completion is not None
+    (part,) = outcome.context_completion.trace.entries[-1].message.parts
+    assert isinstance(part, TextPart) and all(
+        s in part.text
+        for s in ("files.watch", "files.changed", "unavailable", "another action")
+    )
+    assert "OSError" not in part.text
 
 
 async def test_question_timeout_records_waiting_terminal_without_user_answer() -> None:

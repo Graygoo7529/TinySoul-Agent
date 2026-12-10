@@ -20,17 +20,6 @@ class LoopControlKind(StrEnum):
     EXIT_PROGRAM = "exit_program"
 
 
-class LoopTraceNoteKind(StrEnum):
-    """Stable kinds for Loop-owned trace note payloads."""
-
-    PHASE1_CONTROL_FEEDBACK = "phase1_control_feedback"
-    PHASE1_TASK_FAILED = "phase1_task_failed"
-    PHASE2_TASK_FAILED = "phase2_task_failed"
-    ACTION_PHASE_RESULT = "action_phase_result"
-    TURN_CYCLE_LIMIT_REACHED = "turn_cycle_limit_reached"
-    WAIT_RESUMED = "wait_resumed"
-
-
 @dataclass(frozen=True)
 class LoopControlRequest:
     """Parsed loop control request."""

@@ -170,6 +170,14 @@ async def test_invalid_scope_ends_cycle_then_new_intent_reaches_only_next_phase2
         if isinstance(part, TextPart)
     )
     assert all(item in next_context for item in failed.phase_failure.feedback)
+    notes = [
+        part.text
+        for msg in next_phase1.messages.messages
+        if msg.label == "phase_note"
+        for part in msg.parts
+        if isinstance(part, TextPart)
+    ]
+    assert any(effect in note and "\n" not in note for note in notes)
 
     def task_input(call: TaskCall) -> str:
         return "\n".join(
@@ -337,6 +345,51 @@ async def test_phase1_invalid_selection_returns_local_failure() -> None:
     assert context.working_snapshot()["todos"] == []
 
 
+async def test_one_rejected_control_does_not_hide_an_installed_peer():
+    context = ContextEngineBuilder(system_text="sys").build()
+    turn_id = context.begin_turn("work", turn_id="2026-12-09/1")
+    await context.open_segments(CalendarDate(2026, 12, 9))
+    llm = FakeLLM(
+        (
+            _tool_result(
+                ToolCallRecord(
+                    "s",
+                    "select_action_domains",
+                    {"domains": ["core"]},
+                    ToolKind.CONTROL,
+                ),
+                ToolCallRecord(
+                    "ok",
+                    "set_milestone",
+                    {"key": "found", "content": "verified"},
+                    ToolKind.CONTROL,
+                ),
+                ToolCallRecord(
+                    "internal-call", "remove_todo", {"key": "missing"}, ToolKind.CONTROL
+                ),
+            ),
+        )
+    )
+    outcome = await Phase1Unit(
+        context=context,
+        action=_action_engine(),
+        llm=llm,
+        bus=SignalBus(),
+        task_profile="framework",
+    ).run(scope=RunScope().push(RunLevel.TURN, turn_id), cycle_id="1")
+    assert outcome.selected_domains == ("core",) and "verified" in str(
+        context.working_snapshot()
+    )
+    (part,) = context.seal_trace().entries[-1].message.parts
+    assert (
+        isinstance(part, TextPart)
+        and "remove_todo" in part.text
+        and "missing" in part.text
+    )
+    assert "internal-call" not in part.text and "set_milestone" not in part.text
+    await context.close_segments()
+
+
 async def test_phase1_maps_loop_scope_failure_to_runtime(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -420,6 +473,7 @@ async def test_phase2_scope_failure_stops_before_task_generation(
     phase_result = ActionPhaseResult.failed(
         phase=CyclePhase.PHASE2,
         stage=ActionPhaseResultStage.SCOPE,
+        frame_data={"selected_domains": ["core"], "error_type": "private-error-marker"},
         failure=ActionLocalFailure(
             reason="scope_preparation_failed",
             scope="action.scope",
@@ -459,6 +513,50 @@ async def test_phase2_scope_failure_stops_before_task_generation(
     assert outcome.failure.reason == "action_scope_preparation_failed"
     assert outcome.failure.phase is CyclePhase.PHASE2
     assert llm.calls == []
+    (part,) = context.seal_trace().entries[-1].message.parts
+    assert (
+        isinstance(part, TextPart) and "core" in part.text and "executed" in part.text
+    )
+    assert "unchanged" in part.text and "private-error-marker" not in part.text
+
+
+async def test_phase3_batch_failure_is_not_an_action_result(monkeypatch):
+    from dataclasses import replace
+
+    context = ContextEngineBuilder(system_text="sys").build()
+    turn_id = context.begin_turn("work", turn_id="2026-12-09/1")
+    await context.open_segments(CalendarDate(2026, 12, 9))
+    action = _action_engine()
+    prepare = action.prepare_batch
+    detail = "batch detail " * 100 + "fix the conflict"
+    failure = ActionPhaseResult.failed(
+        phase=CyclePhase.PHASE3,
+        stage=ActionPhaseResultStage.PREPARE,
+        failure=ActionLocalFailure(
+            reason="batch_invariant_error",
+            scope="action.prepare",
+            disposition=ActionFailureDisposition.STOP,
+            feedback=detail,
+        ),
+        frame_data={"error_type": "private-error-marker"},
+    )
+    monkeypatch.setattr(
+        action,
+        "prepare_batch",
+        lambda *a, **kw: replace(prepare(*a, **kw), phase_results=(failure,)),
+    )
+    outcome = await Phase3Unit(context=context, action=action, bus=SignalBus()).run(
+        normalization=ActionNormalization(),
+        scope=RunScope().push(RunLevel.TURN, turn_id),
+        cycle_id="cycle_1",
+        turn_id=turn_id,
+    )
+    assert outcome.results == () and outcome.phase_results == (failure,)
+    (part,) = context.seal_trace().entries[-1].message.parts
+    assert isinstance(part, TextPart) and len(part.text) < 600
+    assert all(s in part.text for s in ("none", "fix the conflict", "unchanged"))
+    assert "private-error-marker" not in part.text
+    await context.close_segments()
 
 
 async def test_cycle_stops_after_phase2_failure_without_running_phase3() -> None:

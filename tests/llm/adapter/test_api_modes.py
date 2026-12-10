@@ -7,9 +7,11 @@ from typing import cast
 import httpx2 as httpx
 import pytest
 from openai import AsyncOpenAI
+from tests.llm.adapter.support import synthetic_read_tools
 
 from tinysoul.infra.config import ConfigError
 from tinysoul.llm.adapter.base import ProviderRequest
+from tinysoul.llm.adapter.base import ProviderError, ProviderErrorKind
 from tinysoul.llm.adapter.catalog import adapter_spec, adapter_specs_json
 from tinysoul.llm.adapter.factory import build_provider_registry
 from tinysoul.llm.adapter.models.glm import GlmAdapter
@@ -398,12 +400,76 @@ async def test_installed_sdk_serializes_adapter_requests_without_network(
         outgoing = replace(
             request(spec),
             max_output_tokens=128,
+            tool_use=ToolUse.OPTIONAL,
+            tool_scope=ToolScope(synthetic_read_tools()),
             prompt_cache=PromptCache(
                 key="2026-10-22/1",
                 breakpoints=(PromptCacheBreakpoint("background", 0),),
             ),
         )
         first = await adapter.invoke(outgoing)
+        wire = json.loads(captured[0].content)["tools"]
+        for decl, canonical in zip(wire, synthetic_read_tools(), strict=True):
+            function = (
+                decl if kind is AdapterKind.OPENAI_RESPONSES else decl["function"]
+            )
+            assert function["parameters"] == canonical.parameters
+            if kind is AdapterKind.OPENAI_RESPONSES:
+                assert function["strict"] is False
+            else:
+                assert "strict" not in function
+        if kind in (AdapterKind.OPENAI_CHAT, AdapterKind.OPENAI_RESPONSES):
+            root, nested = synthetic_read_tools()
+            # Two closed disjoint argument forms cannot become a strict flat root.
+            for invalid in (
+                root.parameters,
+                {"type": "object", "additionalProperties": True},
+                {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": ["value"],
+                    "properties": {
+                        "value": {"oneOf": [{"type": "number"}, {"type": "integer"}]}
+                    },
+                },
+            ):
+                with pytest.raises(ProviderError) as error:
+                    await adapter.invoke(
+                        replace(
+                            outgoing,
+                            tool_scope=ToolScope(
+                                (replace(root, parameters=invalid, strict=True),)
+                            ),
+                        )
+                    )
+                assert (
+                    error.value.kind is ProviderErrorKind.CONFIG and len(captured) == 1
+                )
+            await adapter.invoke(
+                replace(
+                    outgoing,
+                    tool_scope=ToolScope(
+                        (
+                            replace(root, strict=False),
+                            replace(nested, strict=True),
+                        )
+                    ),
+                )
+            )
+            pair = json.loads(captured[-1].content)["tools"]
+            relaxed, strict = (
+                d if kind is AdapterKind.OPENAI_RESPONSES else d["function"]
+                for d in pair
+            )
+            assert (
+                relaxed["strict"] is False and relaxed["parameters"] == root.parameters
+            )
+            assert strict["strict"] is True
+            assert strict["parameters"]["properties"]["query"] == {
+                "anyOf": wire[1].get("function", wire[1])["parameters"]["properties"][
+                    "query"
+                ]["oneOf"]
+            }
         assert first.usage.cached_input_tokens == 60
         assert first.usage.cache_creation_input_tokens == 30
         if kind is AdapterKind.OPENAI_RESPONSES:
@@ -418,9 +484,9 @@ async def test_installed_sdk_serializes_adapter_requests_without_network(
                     ),
                 )
             )
-    assert len(captured) == (2 if kind is AdapterKind.OPENAI_RESPONSES else 1)
+    assert len(captured) == (3 if kind is AdapterKind.OPENAI_RESPONSES else 2 if kind is AdapterKind.OPENAI_CHAT else 1)
     if kind is AdapterKind.OPENAI_RESPONSES:
-        replayed = json.loads(captured[1].content)["input"][0]
+        replayed = json.loads(captured[-1].content)["input"][0]
         assert replayed == {
             "type": "reasoning",
             "id": "rs-1",

@@ -53,6 +53,7 @@ from tinysoul.llm.protocol.responses import (
     ResponseStopReason,
 )
 from tinysoul.llm.protocol.tools import ToolKind, ToolScope, ToolSpec, ToolUse
+from tests.llm.adapter.support import synthetic_read_tools
 
 pytestmark = pytest.mark.external
 
@@ -388,6 +389,26 @@ async def test_real_model_remote_image_url(real_model: RealModel) -> None:
         url in item.values() for item in _objects(real_model.capture.bodies[-1])
     ), "The SDK request did not carry the remote URL"
     assert _json_answer(response).get("background") == "flag"
+
+
+@pytest.mark.parametrize("shape", ["root", "nested"])
+async def test_real_responses_ordinary_schema(
+    real_model: RealModel, shape: str
+) -> None:
+    if adapter_spec(real_model.model.adapter).api_mode is not ApiMode.OPENAI_RESPONSES:
+        pytest.skip("This probe isolates the Responses protocol")
+    real_model.require(ModelCapability.TOOL_CALLING)
+    root, nested = synthetic_read_tools()
+    tool = root if shape == "root" else nested
+    probe = replace(
+        real_model.request(MessageStack.of(UserMessage.from_text("Say OK."))),
+        tool_use=ToolUse.OPTIONAL,
+        tool_scope=ToolScope((tool,)),
+    )
+    await real_model.invoke(probe, f"ordinary-schema-{shape}")
+    tools = real_model.capture.bodies[-1]["tools"]
+    assert isinstance(tools, list) and isinstance(tools[0], dict)
+    assert tools[0]["strict"] is False and tools[0]["parameters"] == tool.parameters
 
 
 async def test_real_model_tools(real_model: RealModel) -> None:

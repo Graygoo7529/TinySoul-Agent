@@ -128,11 +128,13 @@ class CycleReadiness:
             not isinstance(self.wake_source, str) or not self.wake_source
         ):
             raise InboxError("Wake event source must be non-empty")
-        if (self.wake_topic is None) != (self.wake_source is None):
-            raise InboxError("Event wake topic and source must agree")
-        if self.reason is not WakeReason.EVENT and (
-            self.wake_topic is not None or self.wake_source is not None
-        ):
+        if self.reason is WakeReason.SOURCE_UNAVAILABLE:
+            if self.wake_source is None:
+                raise InboxError("Unavailable wake requires the matched source")
+        elif self.reason is WakeReason.EVENT:
+            if (self.wake_topic is None) != (self.wake_source is None):
+                raise InboxError("Event wake topic and source must agree")
+        elif self.wake_topic is not None or self.wake_source is not None:
             raise InboxError("Only event wakes may carry an event source")
 
 
@@ -813,8 +815,8 @@ class TurnInbox:
                     record.topic or None,
                     record.source or None,
                 )
-        if self._unavailable_source(condition) is not None:
-            return WakeReason.SOURCE_UNAVAILABLE, None, None, None, None
+        if (unavailable := self._unavailable_source(condition)) is not None:
+            return WakeReason.SOURCE_UNAVAILABLE, None, None, condition.topic, unavailable.source
         if condition.deadline is not None and now >= condition.deadline:
             return WakeReason.TIMER, None, None, None, None
         return None

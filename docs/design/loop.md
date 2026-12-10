@@ -68,6 +68,8 @@ Job 终态单调、只交付一次。停止确认与附属清理分开：日志/
 
 ## Trap 与失败
 
+Phase 提醒按执行事实说明被拒的控制、本次哪些操作未执行，以及下一步如何恢复。准备作用域或批次失败不是单一 Action 回执；局部 STOP 只表示不要原样重试本次请求，不是结束 Turn。模型不需要内部异常类型、投递序号或整份 frame_data。等待恢复由 Inbox 给出实际唤醒原因；当来源不可用时给出匹配到的来源和（若指定）主题，不把正在等待的条件当成已发生的事件。
+
 可反馈 Action/Phase 失败留在本轮语境。模块失败在自身 bridge 映射为有限 Runtime 原因；Trap 只决定合法 frame 的重试、结束或受限 SUSPEND。已解析的 RuntimeTransferInterrupt 原样展开，不重复捕获。
 
 Context/LLM 容量恢复使用同一压力协议，段按能力和形状回收；有进展才重试，无进展结束恢复。Home 在 owner 内准备运行副本。Workspace 不参与压力删除或 Trash 恢复，不直接安装 Context，也不因投影失败撤销已完成 owner 提交。

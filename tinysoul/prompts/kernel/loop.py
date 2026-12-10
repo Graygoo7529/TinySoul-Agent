@@ -105,8 +105,17 @@ NO_DOMAIN_SELECTED = "Phase1 did not select any action domain."
 # Model instruction or presentation. Used by kernel/loop/phases/tasks.py:_task_result_feedback.
 INVALID_PHASE_OUTPUT = "LLM task output did not satisfy the phase protocol."
 
+def _excerpt(text: str, limit: int) -> str:
+    body = " ".join(text.split())
+    if len(body) <= limit:
+        return body
+    # Preserve the tail as well: feedback often ends with the corrective step.
+    left = limit // 2
+    return body[:left] + "…" + body[-(limit - left - 1) :]
+
+
 def _sentence(text: str) -> str:
-    stripped = text.strip()
+    stripped = _excerpt(text, 350)
     if not stripped:
         return ""
     return stripped if stripped[-1] in ".!?" else f"{stripped}."
@@ -137,7 +146,7 @@ def phase2_task_failure(*, feedback: str, domains: tuple[str, ...]) -> str:
     cause = _sentence(feedback)
     return (
         "Phase2 did not complete; no Action from this response was accepted or "
-        f"executed. Cause: {cause} Selected domains: {', '.join(domains)}. "
+        f"executed. Cause: {cause} Selected domains: {_excerpt(', '.join(domains), 120)}. "
         "In the next Cycle, select the domains needed for the intended actions "
         "and use their current tool definitions in Phase2."
     )
@@ -158,10 +167,59 @@ def previous_cycle_failure(*, phase: str, reason: str) -> str:
 ACTIVE_JOBS_BLOCK_COMPLETION = "Resolve the active Jobs before completing this Turn."
 
 # Model context presentation or local feedback. Used by kernel/loop/turn.py:run.
-ENVIRONMENT_SOURCE_UNAVAILABLE = (
-    "The selected environment source is unavailable; choose another action or"
-    " ask the user."
-)
+def wait_resumed(
+    reason: str,
+    *,
+    job: str | None,
+    topic: str | None,
+    source: str | None,
+    question: str | None,
+) -> str:
+    origin = " via ".join(_excerpt(s, 120) for s in (topic, source) if s)
+    if reason == "source_unavailable":
+        return f"Wait ended: {origin} is unavailable. Choose another action or ask the user."
+    subject = " ".join(s for s in (reason, job, origin) if s)
+    outstanding = f" Question {question} remains unanswered." if question else ""
+    return f"Wait resumed ({subject}).{outstanding}"
+
+
+def cycle_limit_reached(limit: int) -> str:
+    return f"This Turn reached its limit of {limit} cycles."
+
+
+# Model-facing projections for phases/phase1.py and phases/tasks.py.
+def controls_rejected(items: tuple[tuple[str, str], ...]) -> str:
+    details = "; ".join(
+        f"{_excerpt(name, 80)}: {_excerpt(feedback, 180)}"
+        for name, feedback in items[:2]
+    )
+    rest = f"; {len(items) - 2} more rejected" if len(items) > 2 else ""
+    return f"Controls not applied: {details}{rest}."
+
+
+def action_phase_note(
+    stage: str, domains: tuple[str, ...], feedback: str, disposition: str
+) -> str:
+    if stage == "scope":
+        selection = f" ({_excerpt(', '.join(domains), 120)})" if domains else ""
+        fact = f"No action was generated or executed for this selection{selection}."
+    elif stage == "prepare":
+        fact = "The batch could not be prepared; none of its actions ran."
+    else:
+        fact = f"The action {stage} stage failed."
+    direction = {
+        "stop": (
+            "Do not retry this selection unchanged; choose domains with available actions."
+            if stage == "scope"
+            else "Do not retry this attempt unchanged."
+        ),
+        "change_request": "Change the request before retrying.",
+        "retry_same": "You may retry the same request.",
+        "use_fallback": "Choose a different execution path.",
+    }[disposition]
+    return f"{fact} {_sentence(feedback)} {direction}"
+
+
 # Local model feedback. Used by kernel/loop/phases/phase3.py:run.
 CONFLICTING_CONTROL_INTENTS = (
     "Choose one answer, question or wait intent per Cycle; no actions were executed."

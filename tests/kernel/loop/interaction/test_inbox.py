@@ -159,7 +159,22 @@ async def test_topic_source_wait_and_source_failure_still_require_budget() -> No
     await asyncio.sleep(0)
     assert not waiter.done()
     await inbox.grant_cycles(budget.request_id, 2)
-    assert (await asyncio.wait_for(waiter, 1)).reason is WakeReason.SOURCE_UNAVAILABLE
+    ready = await asyncio.wait_for(waiter, 1)
+    assert (ready.reason, ready.wake_topic, ready.wake_source) == (
+        WakeReason.SOURCE_UNAVAILABLE,
+        "files.changed",
+        "files",
+    )
+
+
+async def test_source_only_wait_returns_failed_source_without_inventing_a_topic():
+    inbox = TurnInbox()
+    inbox.bind_source_status(lambda: (SourceStatus("files", SourceState.DISABLED),))
+    ready = await inbox.wait_for_cycle(
+        WaitCondition(WaitReason.EVENT, 0, event_kind=InboxKind.EVENT, source="files")
+    )
+    assert ready.reason is WakeReason.SOURCE_UNAVAILABLE
+    assert ready.wake_source == "files" and ready.wake_topic is None
 
 
 async def test_job_wait_ignores_passive_refresh_until_an_event_needs_decision() -> None:

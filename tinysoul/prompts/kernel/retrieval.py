@@ -437,6 +437,20 @@ BOOKMARK_UNKNOWN = (
 BOOKMARK_LIMIT = "Narrow the selection; this read exceeds the bookmark capacity."
 SEARCH_HAD_MORE = "More results followed this page."
 SEARCH_BOOKMARK = "Bookmark from this search action; pass alone to read the next page."
+# Parameters of the enabled source/operation forms in kernel/retrieval/policy.py.
+TEXT_SEARCH_QUERY = "Search text; required for a query source."
+DOCUMENT_SEARCH_QUERY = (
+    "Search text or a document_ref object; required for a query source."
+)
+SEARCH_ANCHOR = "Target of incoming links; required for backlinks."
+SEARCH_EXACT_REFS = "Exact references to read in order; required for a refs source."
+SEARCH_HANDLE = (
+    "Earlier result set to reuse (not a page bookmark); required for a result source."
+)
+SEARCH_FILTER_WHERE = (
+    "Predicates on the current candidates; required for a filter step."
+)
+SEARCH_CRITERION = "Criterion for this model step."
 
 
 def changed_selection(ref: str) -> str:

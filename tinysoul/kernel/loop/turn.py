@@ -59,7 +59,7 @@ from .interaction.inbox import (
 from .lifecycle.completion import TurnCompletion, TurnCompletionPipeline
 from .lifecycle.preparation import TurnPreparationPipeline, TurnPreparationRequest
 from .outcomes import TurnFailure, TurnOutcomeStatus, TurnOutput, failure_from_runtime
-from .signals import LoopControlKind, LoopTraceNoteKind
+from .signals import LoopControlKind
 
 
 def _inbox_note(record: InboxRecord) -> str:
@@ -433,36 +433,20 @@ class TurnRunner:
                             await self._signal_consumer.emit_and_consume(
                                 (
                                     build_trace_phase_note_signal(
-                                        {
-                                            "kind": LoopTraceNoteKind.WAIT_RESUMED.value,
-                                            "reason": (
-                                                readiness.reason.value
-                                                if readiness.reason
-                                                else None
-                                            ),
-                                            "sequence": readiness.sequence,
-                                            "topic": readiness.wake_topic,
-                                            "source": readiness.wake_source,
-                                            **(
-                                                {"job_id": readiness.wake_job_id}
-                                                if readiness.wake_job_id is not None
-                                                else {}
-                                            ),
-                                            **(
-                                                {
-                                                    "feedback": prompt_text.ENVIRONMENT_SOURCE_UNAVAILABLE
-                                                }
-                                                if readiness.reason
-                                                is WakeReason.SOURCE_UNAVAILABLE
-                                                else {}
-                                            ),
-                                            "unanswered_question_id": (
+                                        prompt_text.wait_resumed(
+                                            readiness.reason.value
+                                            if readiness.reason
+                                            else "wake",
+                                            job=readiness.wake_job_id,
+                                            topic=readiness.wake_topic,
+                                            source=readiness.wake_source,
+                                            question=(
                                                 question.question_id
                                                 if question is not None
                                                 and readiness.reason is WakeReason.INPUT
                                                 else None
                                             ),
-                                        },
+                                        ),
                                         scope=turn_scope,
                                         source="loop.wait",
                                     ),
@@ -981,10 +965,7 @@ class TurnRunner:
             await self._signal_consumer.emit_and_consume(
                 (
                     build_trace_phase_note_signal(
-                        {
-                            "kind": LoopTraceNoteKind.TURN_CYCLE_LIMIT_REACHED.value,
-                            "max_cycles": self._settings.max_cycles,
-                        },
+                        prompt_text.cycle_limit_reached(self._settings.max_cycles),
                         scope=scope,
                         source="loop.turn",
                     ),

@@ -23,6 +23,57 @@ from tinysoul.llm.protocol.responses import AnswerFormat
 from tinysoul.llm.protocol.tools import ToolKind, ToolScope, ToolSpec, ToolUse
 
 
+def synthetic_read_tools() -> tuple[ToolSpec, ToolSpec]:
+    """Separate root form selection from a nested value union for wire probes."""
+    return (
+        ToolSpec(
+            "open_record",
+            "Use id or bookmark alone.",
+            {
+                "type": "object",
+                "additionalProperties": False,
+                "properties": {
+                    "id": {"type": "string"},
+                    "bookmark": {"type": "string"},
+                },
+                "oneOf": [
+                    {
+                        "type": "object",
+                        "properties": {k: {}},
+                        "required": [k],
+                        "additionalProperties": False,
+                    }
+                    for k in ("id", "bookmark")
+                ],
+            },
+            ToolKind.ACTION,
+        ),
+        ToolSpec(
+            "query_record",
+            "Query by text or a record reference.",
+            {
+                "type": "object",
+                "additionalProperties": False,
+                "required": ["query"],
+                "properties": {
+                    "query": {
+                        "oneOf": [
+                            {"type": "string"},
+                            {
+                                "type": "object",
+                                "properties": {"ref": {"type": "string"}},
+                                "required": ["ref"],
+                                "additionalProperties": False,
+                            },
+                        ]
+                    }
+                },
+            },
+            ToolKind.ACTION,
+        ),
+    )
+
+
 def ProviderRequest(
     *,
     model: ModelSpec,
@@ -217,6 +268,7 @@ def _write_provider_tool_payload() -> dict[str, object]:
 def _responses_tool_payload() -> dict[str, object]:
     return {
         "type": "function",
+        "strict": False,
         "name": "read_file",
         "description": "Read a workspace file",
         "parameters": {

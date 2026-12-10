@@ -38,6 +38,71 @@ from .synthetic import SyntheticAction, completion
 DAY = CalendarDay.parse("2026-07-25")
 
 
+def test_note_navigation_uses_short_clues_not_the_lookup_corpus(tmp_path):
+    from dataclasses import replace
+
+    from tinysoul.kernel.context.builtin.trace import TraceEntry, TraceKind
+    from tinysoul.llm import AssistantMessage, UserMessage
+    from tinysoul.llm.protocol.tools import ToolCallRecord, ToolKind
+
+    turn = completion(f"{DAY}/1")
+    text = "Plan updated: todos: read=done."
+    request = ToolCallRecord(
+        "intent",
+        "set_milestone",
+        {"content": "x" * 500 + "lookup-tail"},
+        ToolKind.CONTROL,
+    )
+    entries = (
+        TraceEntry("1", TraceKind.PHASE_NOTE, UserMessage.from_text(text)),
+        TraceEntry(
+            "2",
+            TraceKind.DECISION,
+            AssistantMessage.from_text("Visible explanation", tool_calls=(request,)),
+        ),
+        TraceEntry(
+            "3",
+            TraceKind.PHASE_NOTE,
+            UserMessage.from_json(
+                {
+                    "kind": "wait_resumed",
+                    "job_id": "job-9",
+                    "reason": "job",
+                    "sequence": 19,
+                }
+            ),
+        ),
+    )
+    session = _session(tmp_path)
+    session.record_turn(
+        replace(turn, trace=replace(turn.trace, entries=entries)),
+        day=DAY,
+        output=None,
+        status=TurnOutcomeStatus.STOPPED,
+        exhausted=False,
+    )
+    ref = "session:turn/" + turn.turn_id
+    parent = _json_object_list(session.inspect(ref).to_json()["items"])
+    clues = [
+        v["clue"]
+        for v in parent
+        if v.get("kind") == "child" and "#note/" in str(v["ref"])
+    ]
+    assert (
+        clues[0] == text
+        and "set_milestone" in str(clues[1])
+        and "lookup-tail" not in str(clues[1])
+    )
+    assert (
+        "Visible explanation" in str(clues[1])
+        and "job-9" in str(clues[2])
+        and "sequence" not in str(clues[2])
+    )
+    assert session.inspect(ref + "#note/1", query="lookup-tail").items
+    legacy = session.inspect(ref + "#note/2").items[0].unit.data
+    assert isinstance(legacy["content"], dict) and legacy["content"]["sequence"] == 19
+
+
 @pytest.mark.parametrize("filler", ["log output ", "日志详情"])
 def test_excerpted_turn_retains_request_and_conclusion_at_both_levels(tmp_path, filler):
     from dataclasses import replace

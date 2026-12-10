@@ -111,7 +111,7 @@ async def test_capacity_recovery_rebuilds_task_or_ends_without_replaying_complet
         for index in range(3):
             bus.emit(
                 build_trace_phase_note_signal(
-                    {"detail": "x" * 1000},
+                    "x" * 1000,
                     scope=scope,
                     source="test",
                     cycle_id=f"previous_{index}",

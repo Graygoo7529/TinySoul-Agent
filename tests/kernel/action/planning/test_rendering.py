@@ -99,7 +99,7 @@ def test_result_renderer_keeps_hook_diagnostics_out_of_model_feedback() -> None:
     }
 
 
-def test_result_renderer_renders_phase_result_payloads() -> None:
+def test_phase_result_retains_diagnostics_separate_from_local_failure() -> None:
     result = ActionPhaseResult.failed(
         phase=CyclePhase.PHASE2,
         stage=ActionPhaseResultStage.NORMALIZE,
@@ -107,13 +107,8 @@ def test_result_renderer_renders_phase_result_payloads() -> None:
         frame_data={"reason": "missing_action_call"},
     )
 
-    renderer = ActionResultRenderer()
-    model_payload = renderer.render_phase_model_payload(result)
-    trace_payload = renderer.render_phase_trace_payload(result)
-
-    assert model_payload["phase"] == "phase2"
-    assert model_payload["failure"] == _failure().to_json()
-    assert trace_payload["frame_data"] == {"reason": "missing_action_call"}
+    assert result.phase is CyclePhase.PHASE2 and result.failure == _failure()
+    assert result.frame_data == {"reason": "missing_action_call"}
 
 
 def test_canonical_result_parser_rejects_unknown_fields() -> None:

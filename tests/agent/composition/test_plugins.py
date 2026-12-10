@@ -76,14 +76,19 @@ async def test_three_scenarios_have_independent_policies_and_owner_services(
         user = app.generation_handle.snapshot().generation.user_turn.profile
         home, memory = profiles
         # Check the actual Phase2 definitions, after capability and profile narrowing.
-        scope = home.action.phase2_scope(
-            ("core", "workspace", "home", "expand", "memory")
-        ).tool_scope
-        assert scope is not None
+        schemas = {}
+        for profile in (user, home, memory):
+            ids = profile.action.action_identifiers()
+            scope = profile.action.phase2_scope(
+                tuple(dict.fromkeys(domain for domain, _ in ids))
+            ).tool_scope
+            assert scope and {t.name for t in scope.tools} == {name for _, name in ids}
+            schemas.update({t.name: t.parameters for t in scope.tools})
+            assert all(t.kind is ToolKind.CONTROL for t in profile.action.phase1_scope().tools)
         inspection = {
-            t.name: t.parameters
-            for t in scope.tools
-            if t.name.endswith((".inspect", ".search")) or t.name == "home.diff"
+            name: schema
+            for name, schema in schemas.items()
+            if name.endswith((".inspect", ".search")) or name == "home.diff"
         }
         assert "workspace.search" in inspection and "home.diff" in inspection
         for schema in inspection.values():
@@ -97,6 +102,8 @@ async def test_three_scenarios_have_independent_policies_and_owner_services(
                 assert isinstance(fields, dict)
                 source = fields["source"]
                 assert isinstance(source, dict) and source["type"] == "object" and source["properties"]
+                required = source.get("required")
+                assert isinstance(required, list) and "kind" in required
         identifiers = [
             {name for _, name in profile.action.action_identifiers()}
             for profile in (user, home, memory)

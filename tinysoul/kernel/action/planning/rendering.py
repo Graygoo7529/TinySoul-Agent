@@ -8,7 +8,7 @@ from tinysoul.infra.json import JsonObject
 from tinysoul.llm.protocol.messages import ToolResultMessage
 from tinysoul.llm.protocol.tools import ToolResultStatus
 
-from ..result import ActionPhaseResult, ActionResult, ActionResultStatus
+from ..result import ActionResult, ActionResultStatus
 
 
 @dataclass(frozen=True)
@@ -47,28 +47,6 @@ class ActionResultRenderer:
             value["failure"] = result.failure.to_json()
         if result.payload:
             value["payload"] = result.payload
-        if result.frame_data:
-            value["frame_data"] = result.frame_data
-        return value
-
-    def render_phase_model_payload(self, result: ActionPhaseResult) -> JsonObject:
-        return {
-            "phase": result.phase.value,
-            "status": "failed",
-            "stage": result.stage.value,
-            "failure": result.failure.to_json(),
-        }
-
-    def render_phase_trace_payload(self, result: ActionPhaseResult) -> JsonObject:
-        value: JsonObject = {
-            "result_id": result.result_id,
-            "phase": result.phase.value,
-            "status": "failed",
-            "stage": result.stage.value,
-            "turn_id": result.turn_id,
-            "cycle_id": result.cycle_id,
-            "failure": result.failure.to_json(),
-        }
         if result.frame_data:
             value["frame_data"] = result.frame_data
         return value
@@ -133,9 +111,3 @@ class ActionResultRenderer:
         results: tuple[ActionResult, ...],
     ) -> tuple[RenderedActionResult, ...]:
         return tuple(self.render_tool_result(result) for result in results)
-
-    def render_phase_many(
-        self,
-        results: tuple[ActionPhaseResult, ...],
-    ) -> tuple[JsonObject, ...]:
-        return tuple(self.render_phase_model_payload(result) for result in results)

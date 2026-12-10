@@ -319,6 +319,23 @@ def test_field_tree_preserves_mixed_query_types_and_operation_specific_choices()
         ),
     )
     schema = retrieval_schema({}, policy)
+    fields = cast(JsonObject, schema["properties"])
+    assert cast(JsonObject, fields["source"])["required"] == ["kind", "query"]
+    steps = cast(JsonObject, fields["steps"])
+    assert cast(JsonObject, steps["items"])["required"] == ["op", "criterion"]
+    for args, path in [
+        ({"source": {"query": "text"}}, "source.kind"),
+        (
+            {
+                "source": {"kind": "query", "query": "text"},
+                "steps": [{"criterion": "test"}],
+            },
+            "steps[0].op",
+        ),
+    ]:
+        with pytest.raises(ActionSchemaValidationError) as error:
+            validate_action_params(cast(JsonObject, args), schema=schema)
+        assert path in error.value.feedback and "Alternative" not in error.value.feedback
     for query in ("evidence", {"document_ref": "memory:entity/project"}):
         value = cast(
             JsonObject,
@@ -352,6 +369,8 @@ def test_source_only_policy_shares_config_schema_and_parser_contract(
         schema=retrieval_schema({}, policy),
     )
     schema = JSONSchema(tool.schema)
+    props = cast(JsonObject, tool.schema["properties"])
+    assert "required" not in tool.schema and cast(JsonObject, props["source"])["required"] == ["kind"]
     source: JsonObject = {"kind": "query", "query": "knowledge"}
     for value in (
         {"source": source},

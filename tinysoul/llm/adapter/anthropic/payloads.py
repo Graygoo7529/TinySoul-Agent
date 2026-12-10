@@ -4,6 +4,7 @@ from base64 import b64encode
 from hashlib import sha256
 
 from tinysoul.infra.json import JsonObject, dumps_json, to_json_object
+from tinysoul.prompts import llm as prompt_text
 from tinysoul.llm.execution.message_rendering import (
     MessageContentRenderer,
     RenderedImage,
@@ -18,7 +19,7 @@ from tinysoul.llm.protocol.messages import (
 )
 from tinysoul.llm.protocol.models import ModelCapability
 from tinysoul.llm.protocol.reasoning import NativeReplayMode
-from tinysoul.llm.protocol.tools import ToolResultStatus, ToolUse
+from tinysoul.llm.protocol.tools import ToolResultStatus, ToolSpec, ToolUse
 
 from ..base import ProviderError, ProviderErrorKind, ProviderRequest
 from ..common import cache_boundaries, cache_ttl
@@ -222,6 +223,90 @@ def automatic_cache_control(
     return automatic
 
 
+def _root_form_hint(form: object, fields: JsonObject) -> str | None:
+    """Recognize closed field alternatives, not arbitrary SDK composition schemas."""
+    if not isinstance(form, dict) or form.keys() - {
+        "type",
+        "properties",
+        "required",
+        "additionalProperties",
+    }:
+        return None
+    props, required = form.get("properties"), form.get("required", [])
+    if not (
+        form.get("type") == "object"
+        and form.get("additionalProperties") is False
+        and isinstance(props, dict)
+        and isinstance(required, list)
+        and all(isinstance(k, str) and k in props for k in required)
+    ):
+        return None
+    labels: list[str] = []
+    for key, branch in props.items():
+        public = fields.get(key)
+        if (
+            not isinstance(public, dict)
+            or not public.get("type")
+            or not isinstance(branch, dict)
+        ):
+            return None
+        label = key
+        # A branch may repeat a public type or narrow a common string enum
+        # (e.g. execution.run's interpreter); no branch-only business fields.
+        for constraint, value in branch.items():
+            if public.get(constraint) == value and constraint in public:
+                continue
+            if constraint == "enum" and isinstance(value, list):
+                choices = public.get("enum")
+                if (
+                    isinstance(choices, list)
+                    and value
+                    and all(isinstance(v, str) and v in choices for v in value)
+                ):
+                    label += "=" + "|".join(value)
+                    continue
+            return None
+        labels.append(label if key in required else f"[{label}]")
+    return "(" + ", ".join(labels) + ")"
+
+
+def _input_schema(tool: ToolSpec) -> JsonObject:
+    schema = tool.parameters
+    if schema.get("type") != "object":
+        raise ProviderError(
+            f"{tool.name}: Messages requires object parameters",
+            kind=ProviderErrorKind.CONFIG,
+        )
+    combinators = schema.keys() & {"oneOf", "anyOf", "allOf"}
+    if not combinators:
+        return schema
+    forms, fields = schema.get("oneOf"), schema.get("properties")
+    if (
+        not tool.strict
+        and combinators == {"oneOf"}
+        and schema.get("additionalProperties") is False
+        and isinstance(fields, dict)
+        and fields
+        and isinstance(forms, list)
+        and forms
+    ):
+        hints = tuple(_root_form_hint(form, fields) for form in forms)
+        if all(hint is not None for hint in hints):
+            # Only root form selection becomes prose; nested schemas stay exact.
+            projected = {k: v for k, v in schema.items() if k != "oneOf"}
+            previous = schema.get("description")
+            projected["description"] = prompt_text.tool_argument_forms(
+                previous if isinstance(previous, str) else "",
+                tuple(h for h in hints if h is not None),
+            )
+            return projected
+    raise ProviderError(
+        f"{tool.name}: Messages cannot represent this root {'/'.join(sorted(combinators))} "
+        "without losing tool constraints",
+        kind=ProviderErrorKind.CONFIG,
+    )
+
+
 def tools_payload(
     request: ProviderRequest, names: ProviderToolNameMap
 ) -> list[JsonObject]:
@@ -231,7 +316,7 @@ def tools_payload(
         {
             "name": names.to_provider_name(tool.name),
             "description": tool.description,
-            "input_schema": tool.parameters,
+            "input_schema": _input_schema(tool),
             **({"strict": True} if tool.strict else {}),
         }
         for tool in request.tool_scope.visible_tools()

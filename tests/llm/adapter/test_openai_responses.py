@@ -431,6 +431,7 @@ async def test_openai_responses_adapter_maps_dotted_tool_names_round_trip() -> N
             "type": "function",
             "name": "workspace_inspect",
             "description": "Scan the workspace",
+            "strict": False,
             "parameters": {"type": "object"},
         }
     ]

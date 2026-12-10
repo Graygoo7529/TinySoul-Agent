@@ -364,6 +364,80 @@ def apply_tools_kwargs(
         kwargs["tool_choice"] = tool_choice
 
 
+def strict_parameters(tool: ToolSpec) -> JsonObject:
+    """Do not turn optional fields into required ones or close an open SDK object."""
+
+    def unsupported(path: str, detail: str) -> ProviderError:
+        return ProviderError(
+            f"{tool.name} ({path}): {detail}", kind=ProviderErrorKind.CONFIG
+        )
+
+    def project(node: JsonObject, path: str) -> JsonObject:
+        result = dict(node)
+        if "allOf" in node:
+            raise unsupported(path, "strict function parameters do not support allOf")
+        if "oneOf" in node:
+            forms = node["oneOf"]
+            # Different primitive JSON types cannot overlap, except integer/number.
+            if (
+                path == "parameters"
+                or "anyOf" in node
+                or not isinstance(forms, list)
+                or not forms
+            ):
+                raise unsupported(path, "cannot preserve strict oneOf")
+            types = {
+                tag
+                for form in forms
+                if isinstance(form, dict) and isinstance(tag := form.get("type"), str)
+            }
+            if len(types) != len(forms) or {"integer", "number"} <= types:
+                raise unsupported(path, "cannot preserve strict oneOf")
+            result["anyOf"] = result.pop("oneOf")
+        if path == "parameters" and (node.get("type") != "object" or "anyOf" in node):
+            raise unsupported(
+                path,
+                "strict function parameters require an object root without a union",
+            )
+        props = node.get("properties", {})
+        kind = node.get("type")
+        if (
+            kind == "object"
+            or (isinstance(kind, list) and "object" in kind)
+            or "properties" in node
+        ):
+            required = node.get("required", [])
+            if not (
+                node.get("additionalProperties") is False
+                and isinstance(props, dict)
+                and isinstance(required, list)
+                and all(isinstance(k, str) for k in required)
+                and set(required) == props.keys()
+            ):
+                raise unsupported(
+                    path, "strict objects must be closed and require every property"
+                )
+        for key in ("properties", "$defs"):
+            children = result.get(key)
+            if isinstance(children, dict):
+                result[key] = {
+                    k: project(v, f"{path}.{key}.{k}") if isinstance(v, dict) else v
+                    for k, v in children.items()
+                }
+        items = result.get("items")
+        if isinstance(items, dict):
+            result["items"] = project(items, f"{path}.items")
+        union = result.get("anyOf")
+        if isinstance(union, list):
+            result["anyOf"] = [
+                project(v, f"{path}.anyOf[{i}]") if isinstance(v, dict) else v
+                for i, v in enumerate(union)
+            ]
+        return result
+
+    return project(tool.parameters, "parameters")
+
+
 def function_payload(tool: ToolSpec) -> dict[str, object]:
     function: dict[str, object] = {
         "name": tool.name,
@@ -386,6 +460,8 @@ def to_responses_tool(tool: ToolSpec) -> dict[str, object]:
     return {
         "type": "function",
         **function_payload(tool),
+        # Responses can normalize an omitted flag to strict mode. Chat does not.
+        "strict": tool.strict is True,
     }
 
 

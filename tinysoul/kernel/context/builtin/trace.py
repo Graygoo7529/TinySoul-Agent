@@ -43,6 +43,12 @@ class TraceKind(StrEnum):
     INPUT = "input"
 
 
+def phase_note_text(value: object) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise ContextContractError("Trace phase note requires non-empty text")
+    return " ".join(value.split())
+
+
 def parse_trace_reference(ref: str) -> str:
     """Parse the stable trace identity while keeping syntax owned by Context."""
     resource, marker, fragment = ref.partition("#")
@@ -521,17 +527,13 @@ class TurnTraceHeap:
 
     def append_phase_note(
         self,
-        note: object,
+        note: str,
         *,
         cycle_id: str = "",
         phase: CyclePhase | None = None,
         admission_sequence: int | None = None,
     ) -> TraceEntry:
-        message = (
-            UserMessage.from_text(note, label="phase_note")
-            if isinstance(note, str)
-            else UserMessage.from_json(note, label="phase_note")
-        )
+        message = UserMessage.from_text(phase_note_text(note), label="phase_note")
         return self._append(
             TraceKind.PHASE_NOTE,
             message,

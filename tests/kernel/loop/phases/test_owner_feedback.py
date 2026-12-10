@@ -6,7 +6,7 @@ from tinysoul.kernel.context import ContextEngineBuilder
 from tinysoul.kernel.context.builtin.trace import TraceKind
 from tinysoul.llm.protocol.messages import TextPart
 from tinysoul.llm.protocol.tools import ToolCallRecord, ToolKind
-from tinysoul.kernel.loop import Phase1Unit, Phase3Unit
+from tinysoul.kernel.loop import Phase1Unit, Phase2Unit, Phase3Unit
 from tinysoul.plugins.memory import DailyMemoryDocument, MemoryEngine, MemorySettings
 from tinysoul.runtime import CyclePhase, RunLevel, RunScope, SignalBus
 from tinysoul.plugins.workspace import WorkspaceEngineBuilder, WorkspaceSettings
@@ -197,6 +197,83 @@ async def test_real_workspace_inspection_actions_preserve_trace_lifecycle(
     assert record.result["searched"] and record.references == ("workspace:a.md",)
     l0 = background_action({"role":"agent.action", "action":record.action, "result":record.result})
     assert "workspace:a.md" in str(l0["result_excerpt"]) and "result_handle" not in str(l0)
+
+
+async def test_only_valid_read_forms_reach_workspace_after_phase2(tmp_path):
+    workspace = WorkspaceEngineBuilder(WorkspaceSettings(root=tmp_path)).build()
+    (tmp_path / "book.md").write_text("document text " * 400, encoding="utf-8")
+    workspace.reconcile()
+    context = ContextEngineBuilder(system_text="sys").build()
+    turn = context.begin_turn("read", turn_id="2026-12-09/2")
+    await context.open_segments(date(2026, 12, 9))
+    ref = "workspace:book.md"
+    name = "workspace.inspect"
+    llm = FakeLLM(
+        (
+            _tool_result(
+                ToolCallRecord(
+                    "first", name, {"ref": ref, "max_chars": 1024}, ToolKind.ACTION
+                )
+            ),
+        )
+    )
+    bus = SignalBus()
+    action = _action_engine(
+        workspace=workspace,
+        workspace_context=context,
+        workspace_bus=bus,
+        workspace_llm=llm,
+    )
+    scope = RunScope().push(RunLevel.TURN, turn)
+    decide = Phase2Unit(
+        context=context, action=action, llm=llm, bus=bus, task_profile="framework"
+    )
+    execute = Phase3Unit(context=context, action=action, bus=bus)
+
+    async def prepare(cycle: str):
+        return (
+            await decide.run(
+                selected_domains=("workspace",),
+                scope=scope,
+                cycle_id=cycle,
+                turn_id=turn,
+            )
+        ).normalization
+
+    first = await execute.run(
+        normalization=await prepare("1"), scope=scope, cycle_id="1", turn_id=turn
+    )
+    key = first.results[0].payload["next_continuation"]
+    assert isinstance(key, str)
+    llm.results.append(
+        _tool_result(
+            ToolCallRecord("next", name, {"continuation": key}, ToolKind.ACTION),
+            ToolCallRecord(
+                "mixed", name, {"continuation": key, "ref": ref}, ToolKind.ACTION
+            ),
+            ToolCallRecord(
+                "type", name, {"ref": ref, "max_chars": "1024"}, ToolKind.ACTION
+            ),
+        )
+    )
+    batch = await prepare("2")
+    assert [c.call_id for c in batch.calls] == ["next"]
+    assert {
+        r.call_id
+        for r in batch.results
+        if r.failure and r.failure.reason == "invalid_action_params"
+    } == {"mixed", "type"}
+    second = await execute.run(
+        normalization=batch, scope=scope, cycle_id="2", turn_id=turn
+    )
+    resumed = next(r for r in second.results if r.call_id == "next")
+    assert (
+        resumed.model_text
+        and "document text" in resumed.model_text
+        and resumed.payload["ref"] == ref
+    )
+    assert len(llm.calls) == 2
+    await context.close_segments()
 
 
 async def test_phase1_applies_working_reconciliation_before_returning() -> None:

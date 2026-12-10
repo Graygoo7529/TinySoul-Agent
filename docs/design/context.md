@@ -54,6 +54,8 @@ Inputs 的初始文本、追加和回答在可见边界生成独立输入 Entry�
 
 TurnTraceHeap 是当前 Turn 的 append-only 运行事实：
 
+新写入的框架 `phase_note` 是一条非空的可读文本消息，而非调试 JSON。Scope、Phase 和受理顺序仍是条目元数据，不需要模型从正文解析。此规则不改变 ActionResult 或已保存的历史事实。
+
 - hot entries 直接进入 MessageStack；
 - 压力回收按最早可见顺序折叠已解除保护且能省下 token 的 ActionResult 正文，以实际回收目标为限，够用即停；
 - 再按完整 Cycle 把较旧 hot entries 移入 immutable leaf；

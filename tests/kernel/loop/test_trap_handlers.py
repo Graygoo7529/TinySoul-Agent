@@ -56,7 +56,7 @@ async def test_context_pressure_trap_retries_current_phase_when_trace_changes(
     for index in range(3):
         bus.emit(
             build_trace_phase_note_signal(
-                {"index": index, "detail": "x" * 500},
+                f"{index}: " + "x" * 500,
                 scope=scope,
                 source="test",
                 cycle_id="cycle_1",

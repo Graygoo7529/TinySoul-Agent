@@ -931,7 +931,7 @@ async def test_consume_trace_and_input_signals() -> None:
     )
     bus.emit(
         build_trace_phase_note_signal(
-            {"feedback": "scope preparation failed"},
+            "scope preparation failed",
             scope=scope,
             source="loop.phase2",
             cycle_id="c1",
@@ -1058,7 +1058,7 @@ async def test_compress_via_engine() -> None:
     for index in range(3):
         bus.emit(
             build_trace_phase_note_signal(
-                {"note": f"extra {index}"},
+                f"extra {index}",
                 scope=scope,
                 source="test",
                 cycle_id="c1",

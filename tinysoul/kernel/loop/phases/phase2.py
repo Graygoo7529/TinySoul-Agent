@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from tinysoul.infra.json import JsonObject
 from tinysoul.kernel.action import (
     ActionEngine,
     ActionError,
@@ -37,9 +36,9 @@ from tinysoul.runtime import (
 from ..context_signals import ContextSignalConsumer
 from ..interaction.cancellation import TurnCancellation
 from ..prompts import DomainSkillProvider, EmptyDomainSkillProvider, phase2_task_prompt
-from ..signals import LoopTraceNoteKind
 from .contracts import LLMRunner, Phase2Outcome, PhaseFailure
 from .tasks import (
+    _action_phase_note,
     _required_tool_settings,
     _run_visible_task,
     _task_result_feedback,
@@ -153,11 +152,7 @@ class Phase2Unit:
             )
             (
                 await self._emit_note(
-                    {
-                        "kind": LoopTraceNoteKind.PHASE2_TASK_FAILED.value,
-                        "reason": "framework_task_failure",
-                        "feedback": list(feedback),
-                    },
+                    feedback[0],
                     scope=scope,
                     cycle_id=cycle_id,
                 )
@@ -255,10 +250,7 @@ class Phase2Unit:
     ) -> None:
         signals = tuple(
             build_trace_phase_note_signal(
-                {
-                    "kind": LoopTraceNoteKind.ACTION_PHASE_RESULT.value,
-                    "result": self._action.render_phase_trace_payload(result),
-                },
+                _action_phase_note(result),
                 scope=scope,
                 source="loop.phase2",
                 cycle_id=cycle_id,
@@ -271,7 +263,7 @@ class Phase2Unit:
 
     async def _emit_note(
         self,
-        note: JsonObject,
+        note: str,
         *,
         scope: RunScope,
         cycle_id: str,

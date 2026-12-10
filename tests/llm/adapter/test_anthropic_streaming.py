@@ -12,6 +12,9 @@ import pytest
 from anthropic import AsyncAnthropic
 
 from tests.support.anthropic import anthropic_sse_response
+from tests.llm.adapter.support import synthetic_read_tools
+from tinysoul.llm.protocol.tools import ToolScope, ToolUse
+from tinysoul.llm.execution.observation_payloads import task_request_observation
 from tinysoul.llm.adapter.anthropic.messages import (
     AnthropicMessagesAdapter,
     MessagesClient,
@@ -29,6 +32,82 @@ from tinysoul.llm.protocol.models import AdapterOptions, ModelProviderBinding, M
 from tinysoul.llm.protocol.responses import AnswerFormat, ResponseStopReason
 
 pytestmark = pytest.mark.anyio
+
+
+async def test_messages_projects_only_recognized_nonstrict_root_forms(invocation):
+    from tinysoul.llm.adapter.anthropic.payloads import prefix_fingerprint
+    from tinysoul.llm.adapter.tool_names import ProviderToolNameMap
+
+    bodies = []
+
+    def respond(request):
+        bodies.append(json.loads(request.content))
+        return anthropic_sse_response(
+            {
+                "id": "msg_1",
+                "type": "message",
+                "role": "assistant",
+                "model": "model-latest",
+                "content": [{"type": "text", "text": "ok"}],
+                "stop_reason": "end_turn",
+                "usage": {"input_tokens": 5, "output_tokens": 1},
+            }
+        )
+
+    root, nested = synthetic_read_tools()
+    async with adapter_for(respond) as adapter:
+        for flag in (None, False):
+            scope = ToolScope(
+                (replace(root, strict=flag), replace(nested, strict=True))
+            )
+            obs = task_request_observation(invocation.messages, scope)
+            call = replace(invocation, tool_scope=scope, tool_use=ToolUse.OPTIONAL)
+            await adapter.invoke(call)
+            first, second = bodies[-1]["tools"]
+            assert "oneOf" not in first["input_schema"] and "strict" not in first
+            assert first["input_schema"]["properties"] == root.parameters["properties"]
+            assert (
+                "(id)" in first["input_schema"]["description"]
+                and "(bookmark)" in first["input_schema"]["description"]
+            )
+            assert second["strict"] and second["input_schema"] == nested.parameters
+            assert (
+                obs == task_request_observation(invocation.messages, scope)
+                and "oneOf" in scope.tools[0].parameters
+            )
+            # Equal transmitted tools bind equal replay prefixes, even when
+            # the original in-memory declarations use different root shapes.
+            names = ProviderToolNameMap.from_request(call)
+            sent = replace(scope.tools[0], parameters=first["input_schema"])
+            wire_call = replace(call, tool_scope=ToolScope((sent, scope.tools[1])))
+            assert prefix_fingerprint([], [], call, names) == prefix_fingerprint(
+                [], [], wire_call, names
+            )
+        for unsupported in (
+            replace(root, strict=True),
+            replace(
+                root, parameters={**root.parameters, "allOf": [{"required": ["id"]}]}
+            ),
+            replace(
+                root,
+                parameters={
+                    **root.parameters,
+                    "properties": {"id": {"type": "string"}},
+                },
+            ),
+        ):
+            with pytest.raises(ProviderError) as error:
+                await adapter.invoke(
+                    replace(
+                        invocation,
+                        tool_scope=ToolScope((unsupported,)),
+                        tool_use=ToolUse.OPTIONAL,
+                    )
+                )
+            assert error.value.kind is ProviderErrorKind.CONFIG and root.name in str(
+                error.value
+            )
+        assert len(bodies) == 2
 
 
 @pytest.fixture

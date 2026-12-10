@@ -14,7 +14,7 @@ from tinysoul.infra.continuation import (
     ContinuationFailureReason,
     OpaqueContinuationCodec,
 )
-from tinysoul.infra.json import JsonObject, dumps_json
+from tinysoul.infra.json import JsonObject
 from tinysoul.infra.paging import PageOptions
 from tinysoul.infra.time import CalendarDay
 from tinysoul.kernel.context.background import background_projection
@@ -69,6 +69,53 @@ from .navigation import (
     session_input_projection,
     session_input_title,
 )
+
+
+def _note_clue(note: JsonObject) -> str:
+    content = note.get("content")
+    kind = note.get("kind")
+    parts: list[str] = []
+    controls = note.get("controls")
+    if kind == "decision" and isinstance(controls, list):
+        parts.extend(
+            dict.fromkeys(
+                name
+                for control in controls
+                if isinstance(control, dict)
+                and isinstance(name := control.get("control"), str)
+            )
+        )
+    if isinstance(content, str):
+        parts.append(content)
+    elif isinstance(content, list):
+        parts.extend(v for v in content if isinstance(v, str))
+    elif isinstance(content, dict):
+        # Older phase notes are immutable objects. Use only recorded clues;
+        # the occurrence itself remains available in full at the child ref.
+        parts.extend(
+            v
+            for k in ("kind", "reason", "topic", "source", "job_id")
+            if isinstance(v := content.get(k), str)
+        )
+        feedback = content.get("feedback")
+        if isinstance(feedback, list):
+            parts.extend(v for v in feedback if isinstance(v, str))
+        payload = content.get("payload")
+        if content.get("kind") == "environment_event" and isinstance(payload, dict):
+            parts.extend(
+                v
+                for k in ("operation", "job_id", "state", "summary")
+                if isinstance(v := payload.get(k), str)
+            )
+        result = content.get("result")
+        if content.get("kind") == "action_phase_result" and isinstance(result, dict):
+            failure = result.get("failure")
+            if isinstance(failure, dict) and isinstance(
+                reason := failure.get("feedback"), str
+            ):
+                parts.append(reason)
+    clue = " ".join("; ".join(parts).split())
+    return (clue or str(kind or "note"))[:240]
 
 
 @dataclass(frozen=True)
@@ -535,7 +582,7 @@ class SessionView:
                 DisclosureHint(
                     f"{turn_ref}#note/{index}",
                     "Event or decision",
-                    dumps_json(note)[:240],
+                    _note_clue(note),
                 )
                 for index, note in enumerate(record.notes)
             )

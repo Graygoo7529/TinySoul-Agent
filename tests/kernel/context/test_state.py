@@ -276,7 +276,7 @@ def test_trace_appends_and_render_order() -> None:
         ),
         cycle_id="c1",
     )
-    trace.append_phase_note({"feedback": "scope failed"}, cycle_id="c1")
+    trace.append_phase_note("scope failed", cycle_id="c1")
     kinds = [entry.kind for entry in trace.entries()]
     assert kinds == [
         TraceKind.DECISION,
@@ -284,6 +284,27 @@ def test_trace_appends_and_render_order() -> None:
         TraceKind.PHASE_NOTE,
     ]
     assert len(trace.render_messages()) == 3
+
+
+@pytest.mark.parametrize("invalid", ["  ", {"kind": "metadata"}])
+def test_live_note_contract_requires_text_at_all_ingress_points(invalid):
+    from tinysoul.kernel.context.signals import (
+        build_trace_phase_note_signal,
+        parse_trace_append_signal,
+    )
+
+    note = build_trace_phase_note_signal(
+        "first\nsecond", scope=RunScope(), source="test"
+    )
+    assert parse_trace_append_signal(note).note == "first second"
+    with pytest.raises(ContextContractError):
+        build_trace_phase_note_signal(invalid, scope=RunScope(), source="test")
+    with pytest.raises(ContextContractError):
+        parse_trace_append_signal(
+            replace(note, payload={**note.payload, "note": invalid})
+        )
+    with pytest.raises(ContextContractError):
+        TurnTraceHeap(turn_id="2026-12-09/1").append_phase_note(invalid)
 
 
 def test_trace_compaction_keeps_canonical_entries_and_exposes_heap_head() -> None:

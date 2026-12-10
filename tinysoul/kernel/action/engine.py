@@ -37,7 +37,7 @@ from .catalog.loader import (
     ActionCatalogDocumentRef,
     LoadedActionCatalog,
 )
-from .result import ActionPhaseResult, ActionResult
+from .result import ActionResult
 from .catalog.specs import ActionSemanticSpec, ActionVisibilitySpec
 from .execution.runner import ActionBatchRunner
 from .planning.scope import (
@@ -471,24 +471,6 @@ class ActionEngine:
         """Render visible and canonical model-side action result messages."""
 
         return self._renderer.render_many(results)
-
-    def render_phase_model_payload(self, result: ActionPhaseResult) -> JsonObject:
-        """Render one phase-level action result for model feedback."""
-
-        return self._renderer.render_phase_model_payload(result)
-
-    def render_phase_trace_payload(self, result: ActionPhaseResult) -> JsonObject:
-        """Render one phase-level action result for trace storage."""
-
-        return self._renderer.render_phase_trace_payload(result)
-
-    def render_phase_model_payloads(
-        self,
-        results: tuple[ActionPhaseResult, ...],
-    ) -> tuple[JsonObject, ...]:
-        """Render phase-level action results for compact model feedback."""
-
-        return self._renderer.render_phase_many(results)
 
 
 class ActionEngineBuilder:
