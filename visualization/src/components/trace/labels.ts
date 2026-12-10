@@ -124,30 +124,85 @@ export function turnStatusText(status: string): string {
 
 /* --------------------------- action summary -------------------------- */
 
+function compactRefSummary(ref: string): string {
+  if (
+    ref.startsWith("workspace:") ||
+    ref.startsWith("workspace_archive:")
+  ) {
+    const body = ref.slice(ref.indexOf(":") + 1);
+    if (body === "") return ref;
+    return body.split("/").pop() || body;
+  }
+  if (ref.includes("/")) {
+    return ref.split("/").pop() || ref;
+  }
+  return ref;
+}
+
+function truncateSummary(value: string, limit = 40): string {
+  return value.length > limit ? `${value.slice(0, limit)}…` : value;
+}
+
 /**
  * One-line human summary of an action call's params: the resource tail for
- * read/write actions, the command for execution, the query for search.
+ * read/write/convert/compose actions, the command or script for execution,
+ * the query/anchor for search, or URL/MCP target for external capabilities.
  * Returns null when nothing meaningful can be said.
  */
 export function actionSummary(
   params: Record<string, unknown>,
 ): string | null {
-  const ref =
-    typeof params.target_link === "string" ? params.target_link
-    : typeof params.ref === "string" ? params.ref
-    : typeof params.path === "string" ? params.path
+  const targetRef =
+    typeof params.target_ref === "string" ? params.target_ref
+    : typeof params.target_link === "string" ? params.target_link
     : null;
-  if (ref !== null && ref !== "") return ref.split("/").pop() ?? ref;
-  const command =
-    typeof params.command === "string" ? params.command
+  const sourceRef =
+    typeof params.source_ref === "string" ? params.source_ref
     : typeof params.source_link === "string" ? params.source_link
     : null;
-  if (command !== null && command !== "") {
-    return command.length > 40 ? `${command.slice(0, 40)}…` : command;
+  if (
+    sourceRef !== null &&
+    sourceRef !== "" &&
+    targetRef !== null &&
+    targetRef !== ""
+  ) {
+    return `${compactRefSummary(sourceRef)} → ${compactRefSummary(targetRef)}`;
   }
-  const query = typeof params.query === "string" ? params.query : null;
-  if (query !== null && query !== "") {
-    return query.length > 40 ? `${query.slice(0, 40)}…` : query;
+  const ref =
+    targetRef ??
+    (typeof params.ref === "string" ? params.ref
+    : typeof params.trash_ref === "string" ? params.trash_ref
+    : typeof params.path === "string" ? params.path
+    : null);
+  if (ref !== null && ref !== "") return compactRefSummary(ref);
+
+  const command = typeof params.command === "string" ? params.command : null;
+  if (command !== null && command !== "") return truncateSummary(command);
+  if (sourceRef !== null && sourceRef !== "") return compactRefSummary(sourceRef);
+
+  const sourceObj =
+    typeof params.source === "object" &&
+    params.source !== null &&
+    !Array.isArray(params.source)
+      ? (params.source as Record<string, unknown>)
+      : null;
+  const query =
+    typeof params.query === "string" ? params.query
+    : typeof sourceObj?.query === "string" ? sourceObj.query
+    : typeof sourceObj?.anchor_ref === "string" ? sourceObj.anchor_ref
+    : Array.isArray(sourceObj?.refs) && typeof sourceObj.refs[0] === "string"
+      ? sourceObj.refs[0]
+    : typeof params.url === "string" ? params.url
+    : null;
+  if (query !== null && query !== "") return truncateSummary(query);
+
+  if (
+    typeof params.server_id === "string" &&
+    params.server_id !== "" &&
+    typeof params.tool_name === "string" &&
+    params.tool_name !== ""
+  ) {
+    return `${params.server_id}:${params.tool_name}`;
   }
   return null;
 }

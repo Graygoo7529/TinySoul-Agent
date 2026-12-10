@@ -17,6 +17,44 @@ import { t, tStatus, type MessageId } from "../../i18n";
  */
 
 import type { JsonObject, JsonValue } from "../../api/v2/json";
+import { splitFragment } from "../resources/reference";
+
+/**
+ * Returns `coverage.start_line` when a disclosed pure-document item points to a
+ * non-Markdown Workspace/Home resource file (e.g. `.py`, `.ts`, `.toml`, `.log`,
+ * `.txt`) so drawers preserve line breaks and line numbers instead of rendering
+ * source comments as Markdown headings.
+ */
+export function sourceDocumentStartLine(
+  ref: string | null | undefined,
+  coverage: JsonValue | undefined,
+  hasNarrative: boolean,
+): number | null {
+  if (
+    hasNarrative ||
+    typeof ref !== "string" ||
+    ref === "" ||
+    coverage === undefined ||
+    !isRecord(coverage) ||
+    typeof coverage.start_line !== "number"
+  ) {
+    return null;
+  }
+  const { resource } = splitFragment(ref);
+  if (
+    !resource.startsWith("workspace:") &&
+    !resource.startsWith("workspace_archive:") &&
+    !resource.startsWith("home:resource/")
+  ) {
+    return null;
+  }
+  const tail = resource.slice(resource.indexOf(":") + 1).split("/").pop() ?? "";
+  const dot = tail.lastIndexOf(".");
+  if (dot <= 0 || dot === tail.length - 1) return null;
+  const ext = tail.slice(dot + 1).toLowerCase();
+  if (ext === "md" || ext === "markdown" || ext === "mdx") return null;
+  return coverage.start_line;
+}
 
 export function coverageDescription(value: JsonValue | undefined): string | null {
   if (

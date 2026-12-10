@@ -502,12 +502,16 @@ function LlmTaskView({
             <>
               <dt className="text-fg-faint">tokens</dt>
               <dd className="text-fg-muted">
-                <span className="font-mono tabular-nums">
-                  {formatTokens(inputTokens)} → {formatTokens(outputTokens)}
-                </span>
-                {" "}
-                <span className="font-mono tabular-nums text-fg-faint">
-                  {t("trace.totalTokens", { count: formatTokens(inputTokens + outputTokens) })}
+                <span
+                  title={`${inputTokens.toLocaleString()} → ${outputTokens.toLocaleString()} (${(inputTokens + outputTokens).toLocaleString()})`}
+                >
+                  <span className="font-mono tabular-nums">
+                    {formatTokens(inputTokens)} → {formatTokens(outputTokens)}
+                  </span>
+                  {" "}
+                  <span className="font-mono tabular-nums text-fg-faint">
+                    {t("trace.totalTokens", { count: formatTokens(inputTokens + outputTokens) })}
+                  </span>
                 </span>
                 {(cachedInputTokens > 0 || cacheCreationTokens > 0 || reasoningTokens > 0) && (
                   <span className="ml-2 inline-flex flex-wrap items-center gap-x-1.5 font-mono tabular-nums text-[11px] text-fg-faint">

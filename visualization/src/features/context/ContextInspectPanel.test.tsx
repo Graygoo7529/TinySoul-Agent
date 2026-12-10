@@ -189,6 +189,50 @@ describe("ContextInspectPanel", () => {
     );
   });
 
+  it("renders non-Markdown source slices with line numbers instead of Markdown headings", async () => {
+    const codeRef = "workspace_archive:2026-09-28/src/engine.py#L10-L11";
+    endpoint.get(`/v2/requests/${TURN_ID}/context/inspect`, () =>
+      jsonResponse({
+        ref: codeRef,
+        kind: "content",
+        view: "content",
+        items: [
+          {
+            ref: codeRef,
+            title: "src/engine.py",
+            text: "# Initialize engine\nvalue = 42\n",
+            coverage: {
+              start: 80,
+              end: 111,
+              total: 111,
+              complete: true,
+              start_line: 10,
+              end_line: 11,
+              total_lines: 90,
+            },
+          },
+        ],
+        next_continuation: null,
+      }),
+    );
+    act(() => {
+      root.render(
+        <ContextInspectPanel
+          epoch={epoch}
+          turnId={TURN_ID}
+          targetRef={codeRef}
+        />,
+      );
+    });
+    await flush();
+
+    expect(
+      [...container.querySelectorAll("[data-line-number]")].map((node) => node.textContent),
+    ).toEqual(["10", "11"]);
+    expect(container.querySelector("h1")).toBeNull();
+    expect(container.textContent).toContain("# Initialize engine");
+  });
+
   it("offers locate-in-scope only with the query capability", async () => {
     endpoint.get(`/v2/requests/${TURN_ID}/context/inspect`, () =>
       jsonResponse(structuredClone(tracePageFixture)),

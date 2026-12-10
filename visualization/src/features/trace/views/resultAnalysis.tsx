@@ -90,6 +90,10 @@ export function AnalysisView({ result, params, nav }: ResultViewProps) {
   const previewBadge = formatCoverageBadge(previewUnitCoverage);
   const generatedExcerpt = asString(result.generated_excerpt);
   const previewIncomplete = result.preview_complete === false || previewBadge.partial;
+  const excludedOutputRefs = new Set([
+    ...(sourceRef !== null ? [sourceRef] : []),
+    ...visualRefs,
+  ]);
 
   const hasPlanZone =
     instruction !== null ||
@@ -235,7 +239,7 @@ export function AnalysisView({ result, params, nav }: ResultViewProps) {
               title={[
                 t("trace.composePreview"),
                 previewBadge.label,
-                t("trace.charCount", { count: previewUnitText.length }),
+                t("trace.charCount", { count: previewUnitText.length.toLocaleString() }),
               ]
                 .filter((part): part is string => part !== null && part !== "")
                 .join(" · ")}
@@ -261,7 +265,7 @@ export function AnalysisView({ result, params, nav }: ResultViewProps) {
               <Collapsible
                 title={[
                   t("trace.composePreview"),
-                  t("trace.charCount", { count: generatedExcerpt.length }),
+                  t("trace.charCount", { count: generatedExcerpt.length.toLocaleString() }),
                 ].join(" · ")}
                 defaultOpen={generatedExcerpt.length <= 1200}
               >
@@ -278,6 +282,7 @@ export function AnalysisView({ result, params, nav }: ResultViewProps) {
 
           <LinksBlock
             payload={result}
+            exclude={excludedOutputRefs}
             onOpen={nav.openReference}
             title={t("trace.outputResources")}
           />

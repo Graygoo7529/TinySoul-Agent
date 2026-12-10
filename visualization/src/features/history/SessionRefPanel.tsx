@@ -9,7 +9,10 @@ import { t, useI18n, tStatus, type MessageId } from "../../i18n";
  * locates within the scope — it never widens it.
  */
 
-import { coverageDescription } from "./disclosure";
+import {
+  coverageDescription,
+  sourceDocumentStartLine,
+} from "./disclosure";
 import { useMemo, useState, type ReactElement } from "react";
 import {
   AlertTriangle,
@@ -22,6 +25,7 @@ import {
 import type { DisclosurePage, JsonObject, JsonValue } from "../../api/v2/types";
 import { nextContinuation } from "../../api/v2/pagination";
 import { Badge } from "../../components/ui/Badge";
+import type { MarkdownOrigin } from "../../components/markdown/codeBlockRegistry";
 import { Markdown } from "../../components/markdown/Markdown";
 import { Button } from "../../components/ui/Button";
 import { Collapsible } from "../../components/ui/Collapsible";
@@ -30,6 +34,7 @@ import { splitFragment } from "../resources/reference";
 import { openReference } from "../resources/router";
 import {
   isSearchRecollection,
+  NumberedDisclosureText,
   RecollectionView,
   SearchRecollectionView,
 } from "../trace/views/resultSearchInspect";
@@ -314,11 +319,19 @@ function ContentCard({
       </div>
     );
   }
+  const itemOrigin: MarkdownOrigin = {
+    ref: typeof item.ref === "string" && item.ref !== "" ? item.ref : undefined,
+    day,
+    turnId: extractActionTurnId(item) ?? undefined,
+  };
   if (item.kind === "content_slice") {
-    return <FactCard label={String(item.title ?? "Content")}>
-      <div className="text-xs text-fg-muted">{String(item.ref)} · {coverageDescription(item.coverage)}</div>
-      <FactText text={String(item.text ?? "")} />
-    </FactCard>;
+    return (
+      <DocumentDisclosureCard
+        item={item}
+        text={String(item.text ?? "")}
+        origin={itemOrigin}
+      />
+    );
   }
   const isHistoricalAction =
     (item.kind === "interaction" && item.role === "agent.action") ||
@@ -346,29 +359,54 @@ function ContentCard({
     }
   }
   if (typeof item.narrative === "string" && item.kind !== "session_turn") {
-    return <FactCard label={String(item.title ?? item.role ?? item.kind ?? "Content")}>
-      <FactText text={item.narrative} />
-      <div className="text-xs text-fg-muted">{coverageDescription(item.coverage)}</div>
-      <Collapsible title={t("history.facts")} tone="sunken">
-        <JsonTree value={item} defaultExpanded={false} />
-      </Collapsible>
-    </FactCard>;
+    const coverage = coverageDescription(item.coverage);
+    return (
+      <FactCard label={String(item.title ?? item.role ?? item.kind ?? "Content")}>
+        <FactText text={item.narrative} origin={itemOrigin} />
+        {coverage !== null && (
+          <div className="mt-1.5 font-mono tabular-nums text-xs text-fg-muted">
+            {coverage}
+          </div>
+        )}
+        <Collapsible title={t("history.facts")} tone="sunken">
+          <JsonTree value={item} defaultExpanded={false} />
+        </Collapsible>
+      </FactCard>
+    );
   }
   switch (item.kind) {
     case "session_turn":
       return <TurnHeaderCard item={item} />;
     case "interaction":
-      return <InteractionCard item={item} />;
+      return <InteractionCard item={item} origin={itemOrigin} />;
     case "session_input":
       return (
         <FactCard label={t("history.userInput")}>
-          <FactText text={typeof item.narrative === "string" ? item.narrative : typeof item.text === "string" ? item.text : ""} />
+          <FactText
+            text={
+              typeof item.narrative === "string"
+                ? item.narrative
+                : typeof item.text === "string"
+                  ? item.text
+                  : ""
+            }
+            origin={itemOrigin}
+          />
         </FactCard>
       );
     case "session_output":
       return (
         <FactCard label={t("history.answer")}>
-          <FactText text={typeof item.narrative === "string" ? item.narrative : typeof item.text === "string" ? item.text : ""} />
+          <FactText
+            text={
+              typeof item.narrative === "string"
+                ? item.narrative
+                : typeof item.text === "string"
+                  ? item.text
+                  : ""
+            }
+            origin={itemOrigin}
+          />
           <ReferenceList value={item.references} />
         </FactCard>
       );
@@ -384,21 +422,12 @@ function ContentCard({
       return <ResourceFactCard item={item} />;
     default: {
       if (typeof item.text === "string") {
-        const coverage = coverageDescription(item.coverage);
         return (
-          <FactCard label={String(item.title ?? item.kind ?? "Content")}>
-            {typeof item.ref === "string" && item.ref !== "" && (
-              <div className="mb-1 font-mono text-[11px] text-fg-faint">
-                {item.ref}
-              </div>
-            )}
-            <FactText text={item.text} />
-            {coverage !== null && (
-              <div className="mt-1.5 font-mono tabular-nums text-xs text-fg-muted">
-                {coverage}
-              </div>
-            )}
-          </FactCard>
+          <DocumentDisclosureCard
+            item={item}
+            text={item.text}
+            origin={itemOrigin}
+          />
         );
       }
       return (
@@ -408,6 +437,48 @@ function ContentCard({
       );
     }
   }
+}
+
+/** Shared frame for disclosed pure documents and paged `content_slice` chunks. */
+function DocumentDisclosureCard({
+  item,
+  text,
+  origin,
+}: {
+  item: JsonObject;
+  text: string;
+  origin: MarkdownOrigin;
+}): ReactElement {
+  const itemRef =
+    typeof item.ref === "string" && item.ref !== "" ? item.ref : null;
+  const coverage = coverageDescription(item.coverage);
+  const sourceStartLine = sourceDocumentStartLine(
+    itemRef,
+    item.coverage,
+    typeof item.narrative === "string",
+  );
+  return (
+    <div className="rounded-lg border border-line bg-bg-elev px-3 py-2.5">
+      <div className="text-[12.5px] font-medium text-fg">
+        {String(item.title ?? item.kind ?? "Content")}
+      </div>
+      {itemRef !== null && (
+        <div className="mb-1.5 font-mono text-[11px] text-fg-faint">
+          {itemRef}
+        </div>
+      )}
+      {sourceStartLine !== null ? (
+        <NumberedDisclosureText text={text} startLine={sourceStartLine} />
+      ) : (
+        <FactText text={text} origin={origin} />
+      )}
+      {coverage !== null && (
+        <div className="mt-1.5 font-mono tabular-nums text-xs text-fg-muted">
+          {coverage}
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** The neutral fact card frame — the default for immutable Session facts. */
@@ -428,9 +499,19 @@ function FactCard({
   );
 }
 
-function FactText({ text }: { text: string }) {
+function FactText({
+  text,
+  origin,
+}: {
+  text: string;
+  origin?: MarkdownOrigin;
+}) {
   if (text === "") return null;
-  return <Markdown density="compact">{text}</Markdown>;
+  return (
+    <Markdown density="compact" origin={origin}>
+      {text}
+    </Markdown>
+  );
 }
 
 function TurnHeaderCard({ item }: { item: JsonObject }) {
@@ -474,14 +555,29 @@ const INTERACTION_ROLE_MESSAGE: Record<string, MessageId> = {
   "agent.output": "history.agentAnswer",
 };
 
-function InteractionCard({ item }: { item: JsonObject }) {
+function InteractionCard({
+  item,
+  origin,
+}: {
+  item: JsonObject;
+  origin?: MarkdownOrigin;
+}) {
   const { t } = useI18n();
   const role = typeof item.role === "string" ? item.role : "";
   const options = Array.isArray(item.options) ? item.options : [];
   const labelId = INTERACTION_ROLE_MESSAGE[role];
   return (
     <FactCard label={labelId !== undefined ? t(labelId) : role || t("history.interaction")}>
-      <FactText text={typeof item.narrative === "string" ? item.narrative : typeof item.text === "string" ? item.text : ""} />
+      <FactText
+        text={
+          typeof item.narrative === "string"
+            ? item.narrative
+            : typeof item.text === "string"
+              ? item.text
+              : ""
+        }
+        origin={origin}
+      />
       {typeof item.action === "string" && role === "agent.action" && (
         <div className="mt-0.5 text-[11px] text-fg-faint">
           {item.action}

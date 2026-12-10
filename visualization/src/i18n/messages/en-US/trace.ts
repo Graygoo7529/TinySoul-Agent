@@ -292,5 +292,7 @@ export const traceMessages = {
   "trace.composePreview": "First-page write preview",
   "trace.usageCached": "cached {count}",
   "trace.usageCacheWrite": "cache+ {count}",
-  "trace.usageReasoning": "reasoning {count}"
+  "trace.usageReasoning": "reasoning {count}",
+  "trace.convertedSummary": "{ref} · {lines} lines · {chars} chars",
+  "trace.composedSummary": "{ref} · {chars} chars"
 } as const;

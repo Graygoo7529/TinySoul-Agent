@@ -83,13 +83,105 @@ export function actionTarget(params: JsonObject | null): string | null {
     asString(params.url);
 }
 
+function formatCompactLineSpan(coverage: JsonObject | null): string | null {
+  if (coverage === null) return null;
+  const startLine = asNumber(coverage.start_line);
+  const endLine = asNumber(coverage.end_line);
+  if (startLine === null || endLine === null) return null;
+  const totalLines = asNumber(coverage.total_lines);
+  const partial = coverage.complete === false;
+  const span =
+    startLine === endLine ? `L${startLine}` : `L${startLine}–L${endLine}`;
+  const showTotal =
+    totalLines !== null &&
+    totalLines > 0 &&
+    (partial || startLine > 1 || endLine < totalLines);
+  return showTotal ? `${span} / ${totalLines}` : span;
+}
+
 export function actionResultSummary(payload: JsonObject | null): UiText | undefined {
   if (!payload) return undefined;
-  const items = Array.isArray(payload.items) ? payload.items : null;
-  if (items) return message("trace.resultCount", { count: items.length });
   const code = asNumber(payload.exit_code);
   if (code !== null) return message("trace.exitCode", { code });
-  return asString(payload.summary) ?? asString(payload.ref) ?? undefined;
+
+  if (payload.inspected === true) {
+    const count = asNumber(payload.item_count);
+    const ref = asString(payload.ref);
+    if (count !== null && count !== 1) return message("trace.itemCount", { count });
+    if (ref !== null) return ref;
+    if (count !== null) return message("trace.itemCount", { count });
+  }
+
+  const converter = asString(payload.converter);
+  const markdownRef = asString(payload.markdown_ref);
+  if (converter !== null && markdownRef !== null) {
+    const lines = asNumber(payload.markdown_lines);
+    const chars = asNumber(payload.markdown_chars);
+    if (lines !== null && chars !== null) {
+      return message("trace.convertedSummary", {
+        ref: markdownRef,
+        lines: lines.toLocaleString("en-US"),
+        chars: chars.toLocaleString("en-US"),
+      });
+    }
+    return markdownRef;
+  }
+
+  const writtenRef = asString(payload.written_ref);
+  const generatedChars = asNumber(payload.generated_chars);
+  if (writtenRef !== null && generatedChars !== null) {
+    return message("trace.composedSummary", {
+      ref: writtenRef,
+      chars: generatedChars.toLocaleString("en-US"),
+    });
+  }
+
+  const items = Array.isArray(payload.items) ? payload.items : null;
+  if (items !== null) {
+    const page = asObject(payload.page);
+    if (page !== null || payload.searched === true) {
+      const total = page !== null ? (asNumber(page.total) ?? items.length) : items.length;
+      return message("trace.resultCount", { count: total });
+    }
+    const contentUnits = items
+      .map(asObject)
+      .filter(
+        (entry): entry is JsonObject =>
+          entry !== null && entry.kind !== "child" && entry.kind !== "source",
+      );
+    if (
+      contentUnits.length === 1 &&
+      (payload.view === "content" ||
+        typeof contentUnits[0]!.text === "string" ||
+        typeof contentUnits[0]!.narrative === "string")
+    ) {
+      const unit = contentUnits[0]!;
+      const unitTitle = asString(unit.title);
+      const unitRef = asString(unit.ref) ?? asString(payload.ref);
+      const label = unitTitle ?? unitRef;
+      const lineSpan = formatCompactLineSpan(asObject(unit.coverage));
+      if (label !== null && lineSpan !== null) return `${label} · ${lineSpan}`;
+      if (label !== null) return label;
+    }
+    return message("trace.itemCount", { count: items.length });
+  }
+
+  const results = Array.isArray(payload.results) ? payload.results : null;
+  if (results !== null) {
+    return message("trace.resultCount", {
+      count: asNumber(payload.result_count) ?? results.length,
+    });
+  }
+
+  return (
+    asString(payload.title) ??
+    asString(payload.summary) ??
+    writtenRef ??
+    markdownRef ??
+    asString(payload.ref) ??
+    asString(payload.result_ref) ??
+    undefined
+  );
 }
 
 export function taskSkillRefs(payload: JsonObject): string[] {

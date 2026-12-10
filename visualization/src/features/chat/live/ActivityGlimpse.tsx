@@ -149,7 +149,7 @@ export function glimpseBody(data: ActionGlimpseData) {
           <Chip text={t("chat.composed")} tone="green" />
           {mode !== null && <Chip text={mode} tone="accent" />}
           {fragment !== null && <Chip text={`#${fragment}`} />}
-          {generatedChars !== null && <span className="font-mono text-[10px] text-fg-faint">{generatedChars.toLocaleString()} {t("chat.characters")}</span>}
+          {generatedChars !== null && <span className="font-mono tabular-nums text-[10px] text-fg-faint">{generatedChars.toLocaleString()} {t("chat.characters")}</span>}
           {composeRef !== null && <span className="min-w-0 truncate font-mono text-fg-muted">{composeRef}</span>}
         </div>
         {composeSummary !== null && composeSummary !== "" && <div className="line-clamp-1 text-fg-muted">{composeSummary}</div>}

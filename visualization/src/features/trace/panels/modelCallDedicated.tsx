@@ -126,17 +126,17 @@ export function DedicatedCallView({
               <span className="text-fg-faint">{t("trace.retry")}{fact.retry}</span>
             )}
             {fact.elapsedSeconds !== null && (
-              <span className="text-fg-faint">{fact.elapsedSeconds}s</span>
+              <span className="font-mono tabular-nums text-fg-faint">{fact.elapsedSeconds}s</span>
             )}
             {fact.inputCount !== null && (
-              <span className="text-fg-faint">{fact.inputCount} {t("trace.inputs")}</span>
+              <span className="font-mono tabular-nums text-fg-faint">{fact.inputCount.toLocaleString()} {t("trace.inputs")}</span>
             )}
             {fact.dimensions !== null && (
-              <span className="text-fg-faint">{fact.dimensions} {t("trace.dimensions")}</span>
+              <span className="font-mono tabular-nums text-fg-faint">{fact.dimensions} {t("trace.dimensions")}</span>
             )}
-            {fact.usage !== null && asNumber(fact.usage.input_tokens) !== null && (
-              <span className="text-fg-faint">
-                in {asNumber(fact.usage.input_tokens)}
+            {fact.usage !== null && (asNumber(fact.usage.input_tokens) ?? asNumber(fact.usage.prompt_tokens) ?? asNumber(fact.usage.total_tokens)) !== null && (
+              <span className="font-mono tabular-nums text-fg-faint">
+                in {(asNumber(fact.usage.input_tokens) ?? asNumber(fact.usage.prompt_tokens) ?? asNumber(fact.usage.total_tokens))!.toLocaleString()}
               </span>
             )}
             {fact.failure !== null && (

@@ -595,6 +595,13 @@ export function ResponseView({ response }: { response: JsonObject }): ReactEleme
   const totalTokens =
     (usage !== null ? asNumber(usage.total_tokens) : null) ??
     (inputTokens !== null && outputTokens !== null ? inputTokens + outputTokens : null);
+  const hasRecordedUsage =
+    inputTokens !== null ||
+    outputTokens !== null ||
+    totalTokens !== null ||
+    (cachedInputTokens !== null && cachedInputTokens > 0) ||
+    (cacheCreationTokens !== null && cacheCreationTokens > 0) ||
+    (reasoningTokens !== null && reasoningTokens > 0);
   // 思考过程/工具调用/模型回答默认折叠（带规模摘要）；Response 整体默认折叠。
   const [reasoningOpen, setReasoningOpen] = useState(false);
   const [callsOpen, setCallsOpen] = useState(false);
@@ -683,7 +690,7 @@ export function ResponseView({ response }: { response: JsonObject }): ReactEleme
             </Markdown>
           </Fold>
         )}
-        {usage !== null && (
+        {hasRecordedUsage && (
           <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono tabular-nums text-[11px] text-fg-faint">
             {inputTokens !== null && <span>in {inputTokens.toLocaleString()}</span>}
             {cachedInputTokens !== null && cachedInputTokens > 0 && (

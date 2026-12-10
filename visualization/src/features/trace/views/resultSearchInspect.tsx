@@ -188,7 +188,9 @@ export function formatCoverageBadge(coverage: JsonObject | null): {
   }
   if (start !== null && end !== null && total !== null && total > 0) {
     return {
-      label: partial ? `${start}–${end} / ${total}` : t("trace.charCount", { count: total }),
+      label: partial
+        ? `${start.toLocaleString()}–${end.toLocaleString()} / ${total.toLocaleString()}`
+        : t("trace.charCount", { count: total.toLocaleString() }),
       partial,
     };
   }
@@ -414,7 +416,7 @@ export function InspectView({ result, nav }: ResultViewProps) {
         const headingParts = [
           unitTitle && unitTitle !== link ? unitTitle : null,
           badge.label,
-          t("trace.charCount", { count: body.length }),
+          t("trace.charCount", { count: body.length.toLocaleString() }),
         ].filter((part): part is string => part !== null && part !== "");
         return (
           <Collapsible

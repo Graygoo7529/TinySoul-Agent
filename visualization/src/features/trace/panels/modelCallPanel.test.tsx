@@ -472,8 +472,12 @@ describe("ModelCallPanel directed reads (plan §9.3)", () => {
     ]);
     await renderPanel({ kind: "llm", taskId: "task_cache" });
 
-    // Task header shows aggregated cached/cache-creation/reasoning breakdown.
+    // Task header shows aggregated cached/cache-creation/reasoning breakdown and exact tooltip.
     expect(container.textContent).toContain("1.2k → 320");
+    const primarySpan = container.querySelector(
+      `[title="${(1200).toLocaleString()} → ${(320).toLocaleString()} (${(1520).toLocaleString()})"]`,
+    );
+    expect(primarySpan).not.toBeNull();
     expect(container.textContent).toContain(t("trace.usageCached", { count: "960" }));
     expect(container.textContent).toContain(t("trace.usageCacheWrite", { count: "240" }));
     expect(container.textContent).toContain(t("trace.usageReasoning", { count: "128" }));

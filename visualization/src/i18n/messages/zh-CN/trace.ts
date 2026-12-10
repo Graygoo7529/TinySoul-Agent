@@ -292,5 +292,7 @@ export const traceMessages = {
   "trace.composePreview": "写入首屏预览",
   "trace.usageCached": "缓存命中 {count}",
   "trace.usageCacheWrite": "缓存写入 {count}",
-  "trace.usageReasoning": "思考 {count}"
+  "trace.usageReasoning": "思考 {count}",
+  "trace.convertedSummary": "{ref} · {lines} 行 · {chars} 字符",
+  "trace.composedSummary": "{ref} · {chars} 字符"
 } as const;

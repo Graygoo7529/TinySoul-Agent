@@ -1,8 +1,10 @@
-import { t } from "../../../i18n";
+import { t, resolveText } from "../../../i18n";
 import { describe, expect, it } from "vitest";
 
 import type { JsonObject, ObservationEvent } from "../../../api/v2/types";
+import { actionSummary } from "../../../components/trace/labels";
 import {
+  actionResultSummary,
   actionTraceStatus,
   buildTurnProcess,
   locateAction,
@@ -412,4 +414,110 @@ it("keeps requested domains distinct from accepted phase outcomes and totals ret
   expect(process.cycles[0].phases[0]).toMatchObject({ status: "failed", selectedDomains: [], finishedAt: completed.created_at });
   expect(process.llmTasks[0].tokens).toBe(14);
   expect(buildTurnProcess([...events, event("loop.phase.completed", { selected_domains: ["core"] }, scope)]).cycles[0].phases[0].selectedDomains).toEqual(["core"]);
+});
+
+describe("actionSummary and actionResultSummary", () => {
+  it("summarizes modern *_ref, conversion/move pairs, pipeline search queries, and MCP targets", () => {
+    expect(
+      actionSummary({
+        source_ref: "workspace:raw/paper.pdf",
+        target_ref: "workspace:parsed/paper.md",
+      }),
+    ).toBe("paper.pdf → paper.md");
+    expect(
+      actionSummary({
+        target_ref: "workspace:report.md#appendix",
+        instruction: "Write appendix",
+      }),
+    ).toBe("report.md#appendix");
+    expect(
+      actionSummary({
+        interpreter: "python",
+        source_ref: "workspace:scripts/run.py",
+      }),
+    ).toBe("run.py");
+    expect(
+      actionSummary({
+        source: { kind: "query", query: "token accounting ledger" },
+      }),
+    ).toBe("token accounting ledger");
+    expect(
+      actionSummary({
+        server_id: "notion",
+        tool_name: "retrieve_page",
+      }),
+    ).toBe("notion:retrieve_page");
+  });
+
+  it("distinguishes single-document inspect reads, directory pages, search hits, conversions, and compositions", () => {
+    const inspectSummary = actionResultSummary({
+      ref: "workspace:src/context.ts#L120-L121",
+      view: "content",
+      items: [
+        {
+          ref: "workspace:src/context.ts#L120-L121",
+          title: "src/context.ts",
+          text: "alpha\nbeta\n",
+          coverage: {
+            start: 0,
+            end: 11,
+            total: 11,
+            complete: true,
+            start_line: 120,
+            end_line: 121,
+            total_lines: 300,
+          },
+        },
+      ],
+    });
+    expect(inspectSummary).toBe("src/context.ts · L120–L121 / 300");
+
+    const dirSummary = actionResultSummary({
+      ref: "workspace:",
+      view: "children",
+      items: [
+        { kind: "child", ref: "workspace:a.md", title: "a.md" },
+        { kind: "child", ref: "workspace:b.md", title: "b.md" },
+      ],
+    });
+    expect(resolveText(dirSummary!, "zh-CN")).toBe(
+      t("trace.itemCount", { count: 2 }),
+    );
+
+    const searchSummary = actionResultSummary({
+      items: [{ ref: "workspace:a.md" }],
+      page: { offset: 0, count: 1, total: 5 },
+      coverage: { source_complete: true },
+    });
+    expect(resolveText(searchSummary!, "zh-CN")).toBe(
+      t("trace.resultCount", { count: 5 }),
+    );
+
+    const conversionSummary = actionResultSummary({
+      source_ref: "workspace:raw/paper.pdf",
+      markdown_ref: "workspace:parsed/paper.md",
+      converter: "pypdf",
+      markdown_lines: 1360,
+      markdown_chars: 82386,
+    });
+    expect(resolveText(conversionSummary!, "zh-CN")).toBe(
+      t("trace.convertedSummary", {
+        ref: "workspace:parsed/paper.md",
+        lines: "1,360",
+        chars: "82,386",
+      }),
+    );
+
+    const composeSummary = actionResultSummary({
+      ref: "workspace:report.md",
+      written_ref: "workspace:report.md#L42-L43",
+      generated_chars: 1280,
+    });
+    expect(resolveText(composeSummary!, "zh-CN")).toBe(
+      t("trace.composedSummary", {
+        ref: "workspace:report.md#L42-L43",
+        chars: "1,280",
+      }),
+    );
+  });
 });

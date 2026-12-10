@@ -1,6 +1,10 @@
 import { t, useI18n } from "../../i18n";
-import { coverageDescription } from "../history/disclosure";
+import {
+  coverageDescription,
+  sourceDocumentStartLine,
+} from "../history/disclosure";
 import { Markdown } from "../../components/markdown/Markdown";
+import { NumberedDisclosureText } from "../trace/views/resultSearchInspect";
 import { requestIdForTurn } from "../../store/turnStore";
 /**
  * Live disclosure reading for Context refs (plan §8, API-09 context/inspect).
@@ -216,17 +220,37 @@ export function ContextInspectPanel({
       {parsed.content.length > 0 && (
         <section className="space-y-2">
           {parsed.content.map((item, index) => {
+            const itemRef = String(item.ref ?? targetRef);
+            const hasNarrative = typeof item.narrative === "string";
+            const hasText = typeof item.text === "string";
+            const sourceStartLine = hasText
+              ? sourceDocumentStartLine(itemRef, item.coverage, hasNarrative)
+              : null;
             const showCoverage =
               item.kind === "content_slice" ||
               (isRecord(item.coverage) && typeof item.coverage.start_line === "number");
             const coverageText = showCoverage ? coverageDescription(item.coverage) : null;
             return (
               <div key={index} className="rounded-lg border border-line bg-bg-elev p-3">
-                <div className="font-medium">{String(item.title ?? item.kind ?? "Content")}</div>
-                <div className="font-mono text-xs text-fg-muted">{String(item.ref ?? targetRef)}</div>
-                {typeof item.narrative === "string" || typeof item.text === "string"
-                  ? <Markdown origin={{ref: String(item.ref ?? targetRef)}}>{String(item.narrative ?? item.text)}</Markdown>
-                  : <JsonTree value={item} defaultExpanded={false} />}
+                <div className="text-[12.5px] font-medium text-fg">
+                  {String(item.title ?? item.kind ?? "Content")}
+                </div>
+                <div className="mb-1.5 font-mono text-[11px] text-fg-faint">{itemRef}</div>
+                {sourceStartLine !== null ? (
+                  <NumberedDisclosureText
+                    text={String(item.text)}
+                    startLine={sourceStartLine}
+                  />
+                ) : hasNarrative || hasText ? (
+                  <Markdown
+                    density="compact"
+                    origin={{ ref: itemRef, turnId }}
+                  >
+                    {String(item.narrative ?? item.text)}
+                  </Markdown>
+                ) : (
+                  <JsonTree value={item} defaultExpanded={false} />
+                )}
                 {coverageText !== null && (
                   <div className="mt-1.5 font-mono tabular-nums text-xs text-fg-muted">
                     {coverageText}

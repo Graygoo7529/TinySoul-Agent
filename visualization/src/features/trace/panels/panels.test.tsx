@@ -1279,6 +1279,7 @@ describe("ActionDetailPanel", () => {
           generated_resource_count: 2,
           markdown_lines: 1360,
           markdown_chars: 82386,
+          visual_refs: ["workspace:parsed/assets/page-1.png"],
         },
       }, [TURN, CYCLE, PHASE3]),
       event("action.call", 30, {
@@ -1365,6 +1366,14 @@ describe("ActionDetailPanel", () => {
     expect(container.textContent).toContain(
       t("trace.charCount", { count: (82386).toLocaleString() }),
     );
+    // Input source_ref appears only once (Planning Input -> Source), never duplicated under Output Resources.
+    const buttonsWithText = (label: string) =>
+      Array.from(container.querySelectorAll("button")).filter(
+        (btn) => btn.textContent?.trim() === label,
+      );
+    expect(buttonsWithText("workspace:raw/paper.pdf")).toHaveLength(1);
+    expect(buttonsWithText("workspace:parsed/paper.md")).toHaveLength(1);
+    expect(buttonsWithText("workspace:parsed/assets/page-1.png")).toHaveLength(1);
 
     render(
       <ActionDetailPanel

@@ -841,5 +841,42 @@ describe("SessionRefPanel", () => {
       t("history.lineCoverageTotal", { start: 1, end: 8, total: 40 }),
     );
     expect(text).not.toContain("total_lines");
+
+    // Non-Markdown source file slices preserve line numbers and `#` comments.
+    inspectRoute({
+      "workspace_archive:2026-09-28/src/worker.py#L5-L6": {
+        ref: "workspace_archive:2026-09-28/src/worker.py#L5-L6",
+        kind: "content",
+        view: "content",
+        items: [
+          {
+            kind: "content_slice",
+            ref: "workspace_archive:2026-09-28/src/worker.py#L5-L6",
+            title: "worker.py",
+            text: "# worker comment\nrun()\n",
+            coverage: {
+              start: 0,
+              end: 23,
+              total: 120,
+              complete: false,
+              start_line: 5,
+              end_line: 6,
+              total_lines: 30,
+            },
+          },
+        ],
+      },
+    });
+    await renderAndSettle(
+      <SessionRefPanel
+        epoch={epoch}
+        day={DAY}
+        targetRef="workspace_archive:2026-09-28/src/worker.py#L5-L6"
+      />,
+    );
+    expect(
+      [...container.querySelectorAll("[data-line-number]")].map((node) => node.textContent),
+    ).toEqual(["5", "6"]);
+    expect(container.querySelector("h1")).toBeNull();
   });
 });
