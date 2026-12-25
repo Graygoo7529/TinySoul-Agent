@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from tinysoul.prompts.kernel import loop as prompt_text
+from tinysoul.kernel.context.signals import build_trace_visual_signal
 from tinysoul.kernel.action import (
     ActionEngine,
     ActionError,
@@ -214,7 +215,14 @@ class Phase3Unit:
                     canonical_message=(canonical if canonical is not visible else None),
                 )
             )
-        (await self._signal_consumer.emit_and_consume(tuple(signals), scope=scope))
+        refs = tuple(
+            dict.fromkeys(ref for result in results for ref in result.visual_refs)
+        )
+        if refs:
+            signals.append(
+                build_trace_visual_signal(refs, scope=scope, cycle_id=cycle_id)
+            )
+        await self._signal_consumer.emit_and_consume(tuple(signals), scope=scope)
 
     async def _emit_phase_results(
         self,

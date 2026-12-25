@@ -17,9 +17,18 @@ class UserTurnRequest:
     source: str = ""
     request_id: str = field(default_factory=lambda: f"request_{uuid4().hex}")
     metadata: JsonObject = field(default_factory=dict)
+    attachments: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
-        if not isinstance(self.text, str) or not self.text.strip():
+        if (
+            not isinstance(self.attachments, tuple)
+            or len(self.attachments) > 8
+            or any(not isinstance(r, str) or not r for r in self.attachments)
+        ):
+            raise AgentSDKError("Invalid input attachments")
+        if not isinstance(self.text, str) or not (
+            self.text.strip() or self.attachments
+        ):
             raise AgentSDKError("User Turn request text must be non-empty")
         if not isinstance(self.source, str):
             raise AgentSDKError("User Turn request source must be text")

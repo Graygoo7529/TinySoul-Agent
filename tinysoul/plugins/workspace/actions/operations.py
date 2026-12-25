@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+
 from urllib.parse import unquote
 from tinysoul.infra.continuation import (
     ContinuationError,
@@ -31,6 +32,7 @@ from tinysoul.kernel.retrieval.requests import parse_retrieval_request
 from tinysoul.prompts.plugins import workspace as prompt_text
 
 from ..errors import (
+    WorkspacePinQuotaError,
     WorkspaceContractError,
     WorkspaceError,
     WorkspacePromptReferenceError,
@@ -106,13 +108,23 @@ class WorkspaceExecutor(ActionExecutor):
                 continuation=read,
                 max_chars=_integer(params, "max_chars", workspace.max_inspect_chars),
             )
+            visuals = (ref,) if page.view == "image" else ()
+            recall = page.canonical_payload
+            if visuals:
+                recall.update(
+                    {
+                        k: page.metadata[k]
+                        for k in ("width", "height", "size", "media_type")
+                    }
+                )
             return _success(
                 execution,
                 page.to_json(),
                 model_text=page.model_text,
+                visual_refs=visuals,
                 trace_projection=ActionTraceProjection(
                     origin_refs=(ref,),
-                    canonical_payload=page.canonical_payload,
+                    canonical_payload=recall,
                     model_text=page.recollection_text,
                 ),
             )
@@ -142,6 +154,48 @@ class WorkspaceExecutor(ActionExecutor):
                     origin_refs=tuple(item.ref for item in page.items),
                     canonical_payload=page.recollection(),
                     model_text=search_memory(page.recollection()),
+                ),
+            )
+        if action == "workspace.pin":
+            refs = params.get("refs")
+            pinned = params.get("pinned", True)
+            if (
+                type(pinned) is not bool
+                or not isinstance(refs, list)
+                or not all(isinstance(r, str) for r in refs)
+            ):
+                return _failed(
+                    execution, prompt_text.INVALID_PIN, {"reason": "invalid_request"}
+                )
+            try:
+                result = await workspace.pin(
+                    tuple(r for r in refs if isinstance(r, str)),
+                    pinned=pinned,
+                    event_source=WORKSPACE_ACTION,
+                )
+            except WorkspacePinQuotaError as exc:
+                return _failed(execution, exc.feedback, {"reason": "quota_exceeded"})
+            except WorkspaceContractError as exc:
+                return _failed(
+                    execution,
+                    exc.feedback or prompt_text.INVALID_PIN,
+                    {"reason": "invalid_request"},
+                )
+            return _success(
+                execution,
+                {
+                    "pinned": pinned,
+                    "records": [
+                        {
+                            "ref": r.ref,
+                            "pinned": r.pinned,
+                            "pin_sources": list(r.pin_sources),
+                        }
+                        for r in result.records
+                    ],
+                },
+                model_text=prompt_text.pin_result(
+                    pinned, tuple((r.ref, r.pinned) for r in result.records)
                 ),
             )
         target = _text(params, "target_ref") if action != "workspace.restore" else ""
@@ -212,7 +266,10 @@ class WorkspaceExecutor(ActionExecutor):
             )
         else:
             raise WorkspaceContractError("Unknown Workspace action")
-        return _success(execution, _record_payload(record))
+        facts = _record_payload(record)
+        if action == "workspace.create" and _flag(params, "pin"):
+            await _pin_written(workspace, record.ref, facts)
+        return _success(execution, facts)
 
     async def _generate(
         self,
@@ -329,6 +386,10 @@ class WorkspaceExecutor(ActionExecutor):
         )
         for ref in references:
             blocks.extend(await resolver.resolve_reference(ref))
+            if not self._tasks.images_fit(tuple(blocks)):
+                return _failed(
+                    execution, prompt_text.IMAGE_BUDGET, {"reason": "input_capacity"}
+                )
         prompt = TaskPrompt(
             guide_blocks=(
                 PromptBlock.from_text(
@@ -414,6 +475,10 @@ class WorkspaceExecutor(ActionExecutor):
             "written_range": {"start_line": first, "end_line": last},
         }
         title = prompt_text.compose_receipt(written, len(value), record.size)
+        if _flag(params, "pin"):
+            await _pin_written(workspace, resource, facts)
+            if not facts["pin_applied"]:
+                title += " " + str(facts["pin_feedback"])
         limit = workspace.max_inspect_chars
         preview: JsonObject = {}
         coverage = ""
@@ -484,6 +549,18 @@ class WorkspaceExecutor(ActionExecutor):
                     title, facts.get("preview_complete") is True, coverage
                 ),
             ),
+        )
+
+
+async def _pin_written(
+    workspace: WorkspaceService, ref: str, facts: JsonObject
+) -> None:
+    try:
+        await workspace.pin((ref,), event_source=WORKSPACE_ACTION)
+        facts["pin_applied"] = True
+    except WorkspaceContractError as exc:
+        facts.update(
+            pin_applied=False, pin_feedback=exc.feedback or prompt_text.INVALID_PIN
         )
 
 

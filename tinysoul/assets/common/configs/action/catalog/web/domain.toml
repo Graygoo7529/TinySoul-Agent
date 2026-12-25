@@ -1,6 +1,6 @@
 name = "web"
-description = "Search the public Web and extract readable pages into Workspace Markdown."
-selection_hint = "Use to search for current public information, discover sources, or fetch readable Web pages into Workspace for analysis and reference."
+description = "Search the public Web, read pages and save images."
+selection_hint = "Find public sources, extract pages or download an HTTPS image into Workspace."
 
 [visibility]
 default = true

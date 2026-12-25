@@ -45,6 +45,7 @@ class WorkspaceChangeOperation(StrEnum):
     MKDIR = "mkdir"
     TRASH = "trash"
     RESTORE = "restore"
+    PIN = "pin"
 
 
 @dataclass(frozen=True)

@@ -39,7 +39,7 @@ Fetch action 接收 `url`、显式 `.md` `target_ref` 与可选 `overwrite`（�
 - HTML 进入 extractor 前把相对 link/image URL 规范化为远程绝对 URL；
 - Defuddle 只读取已下载的本地 HTML，不能自行 fetch URL；Trafilatura 也只处理同一 staged HTML；
 - Defuddle JSON 在解析前先经过 staged file bytes 上限检查和有界 UTF-8 读取，最终 Markdown 再检查 output chars 上限；
-- 图片暂不下载为本地 asset，Markdown 保留远程图片 URL；后续需要查看图片时才由已有加载能力处理；
+- Markdown 保留远程图片 URL，不自动加载。独立 `web.download` 通过固定 worker 逐跳验证 HTTPS，沿用直连 DNS 和代理策略，流式限额取下载与 Workspace 单图限制中较小者。允许 PNG/JPEG/GIF/WebP 或 octet-stream，暂存后核对实际格式、尺寸和后缀，再提交 Workspace。需要像素时另用 `workspace.inspect`；
 - 完整正文始终只写 Workspace，ActionResult 返回 Markdown 引用、extractor、title、有限 excerpt、字符数、远程图片计数和 warning code，不返回原始 URL 或完整正文。
 
 Defuddle 是可选 executable，默认关闭；启用时 `DependencyChecker` 必须在 Agent 启动期找到 `defuddle`。Trafilatura 是 wheel 基础 Python 依赖并默认启用。启用但缺依赖属于 Agent 装配失败；启动后 executable 被移除、网络失败、HTTP 状态、内容类型、资源超限或 extractor 失败属于单次局部 ActionResult。

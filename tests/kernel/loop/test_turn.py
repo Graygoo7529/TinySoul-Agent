@@ -161,7 +161,9 @@ class _EndFailingContext:
     def turn_active(self) -> bool:
         return self.active
 
-    def begin_turn(self, user_input: str, *, turn_id: str) -> str:
+    def begin_turn(
+        self, user_input: str, *, turn_id: str, received_at=None, attachments=()
+    ) -> str:
         self.active = True
         return turn_id
 

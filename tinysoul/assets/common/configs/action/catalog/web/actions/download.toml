@@ -1,0 +1,26 @@
+name = "web.download"
+domain = "web"
+
+[tool]
+description = "Save one public HTTPS image. Use workspace.inspect to view it."
+[tool.schema]
+type = "object"
+required = ["url", "target_ref"]
+additionalProperties = false
+[tool.schema.properties.url]
+type = "string"
+[tool.schema.properties.target_ref]
+type = "string"
+description = "Workspace image ref ending in .png, .jpg, .jpeg, .gif or .webp."
+[tool.schema.properties.overwrite]
+type = "boolean"
+
+[semantic]
+use_when = ["Save a remote image"]
+avoid_when = ["Reading a web page"]
+effects = ["modifying"]
+examples = ["Save a chart to workspace:web/chart.png"]
+[runtime]
+parallel_policy = "serial"
+[execution]
+executor = "web.download"

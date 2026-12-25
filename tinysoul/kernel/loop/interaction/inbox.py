@@ -214,7 +214,14 @@ class InboxRecord:
             raise InboxError("Inbox record requires a JSON object") from exc
         if self.kind in {InboxKind.INPUT, InboxKind.REPLY}:
             text = payload.get("text")
-            if not isinstance(text, str) or not text.strip():
+            images = payload.get("attachments", [])
+            if (
+                not isinstance(images, list)
+                or len(images) > 8
+                or any(not isinstance(r, str) or not r for r in images)
+            ):
+                raise InboxError("Invalid image attachments")
+            if not isinstance(text, str) or not (text.strip() or images):
                 raise InboxError("Input requires non-empty text")
         if not isinstance(self.record_id, str):
             raise InboxError("Record identity must be text")
@@ -513,7 +520,16 @@ class TurnInbox:
                 raise InboxError(str(exc)) from exc
             record = InboxRecord(
                 InboxKind.REPLY,
-                {"text": text, "reply_to": question_id, "answer": answer.to_json()},
+                {
+                    "text": text,
+                    "reply_to": question_id,
+                    "answer": answer.to_json(),
+                    **(
+                        {"attachments": list(answer.attachments)}
+                        if answer.attachments
+                        else {}
+                    ),
+                },
                 record_id,
             )
             encoded = _encode(record)

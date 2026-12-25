@@ -48,6 +48,7 @@ def web_dependency_requirements(
         requirements.append(CRAWLEE_REQUIREMENT)
     if (
         settings.discover_pages.enabled
+        or settings.download.enabled
         or settings.fetch_with_defuddle.enabled
         or settings.fetch_with_trafilatura.enabled
     ):

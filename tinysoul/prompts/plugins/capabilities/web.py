@@ -6,6 +6,21 @@ Consumers listed below decide visibility, role, data and failure semantics.
 # Local model feedback. Used by plugins/capabilities/web/service.py:_run_worker.
 WEB_WORKER_OUTPUT_COULD_NOT_BE_COLLECTED = "Web worker output could not be collected."
 
+# web/service.py and web/actions.py
+IMAGE_TARGET = "Choose a Workspace .png, .jpg, .jpeg, .gif or .webp file."
+INVALID_IMAGE = "The response is not a usable PNG, JPEG, GIF or WebP image."
+DOWNLOAD_HINT = (
+    "Use web.download for a linked image, then workspace.inspect to view it."
+)
+
+
+def image_mismatch(media: str, suffix: str) -> str:
+    return f"Received {media}. Use a {suffix} target."
+
+
+def image_saved(ref: str, width: str, height: str) -> str:
+    return f"Saved {ref} ({width}×{height}). View with workspace.inspect."
+
 
 # Local failure returned by backends/worker.py:main through service.py to actions.py.
 WEB_OPERATION_IS_UNSUPPORTED = "Web operation is unsupported"

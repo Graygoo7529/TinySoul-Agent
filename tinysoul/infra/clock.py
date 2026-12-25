@@ -3,13 +3,25 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, tzinfo
 from typing import Protocol
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from tinysoul.infra.time import CalendarDay
 
 from .time import CalendarDayError
+
+
+def local_minute(timestamp: float, zone: tzinfo | None, day: str) -> str:
+    if zone is None or timestamp <= 0:
+        return ""
+    try:
+        value = datetime.fromtimestamp(timestamp, tz=zone)
+    except (ValueError, OSError, OverflowError):
+        return ""
+    return value.strftime(
+        "%H:%M" if value.date().isoformat() == day else "%Y-%m-%d %H:%M"
+    )
 
 
 class CalendarClock(Protocol):

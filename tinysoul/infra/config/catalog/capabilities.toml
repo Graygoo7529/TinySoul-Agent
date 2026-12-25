@@ -328,6 +328,23 @@ description = "Enables Markdown extraction through the Kimi Web service."
 value_kind = "boolean"
 
 [[field]]
+path = "capabilities.web.download.enabled"
+surface = "capabilities.web"
+group = "capabilities.web.fetchers"
+title = "Download Images"
+description = "Save public HTTPS images to Workspace."
+value_kind = "boolean"
+
+[[field]]
+path = "capabilities.web.download.max_bytes"
+surface = "capabilities.web"
+group = "capabilities.web.fetchers"
+title = "Download Limit"
+description = "Maximum image bytes, also bounded by the Workspace limit."
+value_kind = "integer"
+importance = "advanced"
+
+[[field]]
 path = "capabilities.web.fetch_with_trafilatura.enabled"
 surface = "capabilities.web"
 group = "capabilities.web.fetchers"

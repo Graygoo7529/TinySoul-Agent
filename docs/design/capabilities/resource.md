@@ -44,7 +44,7 @@ workspace:converted/report.assets/page-003.png
 
 图片、渲染页面和附件统一进入 Markdown 末尾的 `Extracted Resources`，使用 canonical Workspace 引用；资源 label 保留可确定的页面或原文件名信息。无有效文本但页面可渲染时，Markdown 对每页给出有界占位，并在资源段列出页面图片引用，结果状态为 `visual_only` 或 `partial`，不是 OCR 失败。
 
-转换过程不产生 `ImagePart` 或 base64。Workspace 自己的 compose 模型任务读取图片参考资源时，由 Workspace 的提示资源解析器构造 ImagePart，再由 LLM provider adapter 编码供应商传输格式。core.answer/core.reason 使用已组装 Context，不通过 references 参数加载图片；workspace.inspect 对图片只提供元数据，不等价于视觉读取。
+转换过程不产生 `ImagePart` 或 base64。Workspace compose 的显式图片参考仅进入局部提示；活动图片可由 `workspace.inspect` 请求在批次末尾呈现。core.answer/core.reason 使用已组装 Context，不通过 references 参数加载图片；实际像素是否送达以对应模型请求为准。
 
 ## Workspace 协作
 

@@ -229,3 +229,42 @@ def change_summary(operation: str, refs: tuple[str, ...], count: int) -> str:
     extra = f", +{count - len(refs)} more" if count > len(refs) else ""
     detail = f" ({', '.join(refs)}{extra})" if refs else ""
     return f"{operation} affected {count} resources{detail}"
+
+
+# Workspace project parsing, cwd resolution, PIN and directory projection.
+PROJECT_INVALID = "Check project YAML: title, absolute roots and workspace pins."
+PROJECT_TOO_LONG = "Shorten the project document to the Workspace write limit."
+PROJECT_ROOT = "Choose a declared project root with #root/<key>."
+PROJECT_MISSING = "Project directory unavailable. Check the root or choose another."
+INVALID_PIN = "Pin existing files or directories, not fragments, jobs or connections."
+PIN_QUOTA = (
+    "Daily carry limit exceeded. Pin fewer resources or use an external project root."
+)
+INPUT_IMAGE_SIZE = "Choose a non-empty image within the Workspace image limit."
+IMAGE_BUDGET = "Use fewer image references to fit the task."
+
+
+def image_receipt(ref: str, media: str, width: int, height: int, size: int) -> str:
+    return f"{ref} · {media} · {width}×{height} · {size} bytes"
+
+
+def selection_limit(total: int, limit: int) -> str:
+    return f"Images exceed the {limit} byte limit ({total} bytes so far). Choose fewer images."
+
+
+def project_line(title: str, roots: str, diagnostic: str) -> str:
+    return f"Project: {title}" + (
+        f"; {diagnostic}" if diagnostic else f"; roots: {roots}" if roots else ""
+    )
+
+
+def pinned_summary(summary: str) -> str:
+    return summary + ", pinned"
+
+
+def pin_result(pinned: bool, records: tuple[tuple[str, bool], ...]) -> str:
+    action = "Pinned" if pinned else "Cleared manual pins"
+    retained = [ref for ref, effective in records if effective and not pinned]
+    return f"{action}: {len(records)}." + (
+        " Still pinned by project or parent: " + ", ".join(retained) if retained else ""
+    )

@@ -28,6 +28,43 @@ class EndpointWorkspaceEngine:
     def __init__(self, context: EndpointEngineContext) -> None:
         self._context = context
 
+    async def upload_input(self, data: bytes, filename: str) -> JsonObject:
+        try:
+            workspace = self._context.services.registry.get(WorkspaceService)
+            if len(data) > min(
+                self._context.settings.max_request_bytes, workspace.max_image_bytes
+            ):
+                raise EndpointRequestError(
+                    status_code=413,
+                    code="request.too_large",
+                    message="Image exceeds upload limit.",
+                )
+            result = await workspace.stage_input_image(data, filename=filename)
+            return {
+                "record": result.records[0].to_json(),
+                "manifest": result.manifest.to_json(),
+            }
+        except WorkspaceContractError as exc:
+            raise EndpointRequestError(
+                status_code=400,
+                code="workspace.invalid_image",
+                message="Choose a valid PNG, JPEG, GIF or WebP.",
+            ) from exc
+        except WorkspaceError as exc:
+            raise _workspace_error(exc) from exc
+
+    async def pin(self, refs: tuple[str, ...], pinned: bool) -> JsonObject:
+        try:
+            result = await self._context.services.registry.get(WorkspaceService).pin(
+                refs, pinned=pinned
+            )
+            return {
+                "manifest": result.manifest.to_json(),
+                "records": [r.to_json() for r in result.records],
+            }
+        except WorkspaceError as exc:
+            raise _workspace_error(exc) from exc
+
     async def write_text(
         self,
         *,

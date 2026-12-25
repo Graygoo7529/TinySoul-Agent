@@ -32,6 +32,10 @@ Turn 内的 Search/Inspect 通过 Agent 的 Action 执行与事件返回，不�
 
 ## 结构化 Turn
 
+User 创建和 `/input` 接受 `attachments`，如 `{"text":"","attachments":["workspace:inputs/example.png"]}`。最多 8 个不重复、无片段的当前日图片引用；文本与附图不能同时为空。排队时可提交带图新请求；向既有 Turn 追加图片须等待其取得活动日。`/reply` 的 `answer` 也接受 `attachments`，如 `{"kind":"choice","option_id":"a","attachments":["workspace:chart.png"]}`；选择或自由文本仍必填。Reflection 创建不接受附图。
+
+无效附件或超出整体图片预算返回 `400 turn.invalid_attachments`；不会把部分图片当作整组发送。正式输入保留 Workspace 独立副本，引用可与上传或选择时不同；排队跨日从来源日准备，来源不可用则返回执行前失败 `attachment_unavailable`。按交互的正式定位读取，不拿原始路径替换副本。
+
 `POST /v2/requests` 创建独立根请求，已有活动或等待 Turn 时排队；text 中的斜杠命令保持普通文本，不进入终端解析器。
 
 ```json
@@ -54,7 +58,7 @@ User output 的 text 是最终回答正文，references 是从正文内部 Markd
 
 | 操作 | 请求体 | 回执 |
 |---|---|---|
-| POST /v2/requests/{request_id}/input | text、可选 input_id | Inbox sequence、record_id、accepted |
+| POST /v2/requests/{request_id}/input | text 或 attachments、可选 input_id | Inbox sequence、record_id、accepted |
 | POST /v2/requests/{request_id}/reply | question_id、answer | Inbox sequence、record_id、accepted |
 | POST /v2/requests/{request_id}/grant | budget_request_id、正整数 count | request_id、budget_request_id、accepted |
 | POST /v2/requests/{request_id}/cancel | 无 | request_id、accepted |

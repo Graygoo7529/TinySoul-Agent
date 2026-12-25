@@ -51,6 +51,8 @@ class WorkspaceImageRead:
     data: bytes
     media_type: str
     size: int
+    width: int
+    height: int
 
 
 @dataclass(frozen=True)

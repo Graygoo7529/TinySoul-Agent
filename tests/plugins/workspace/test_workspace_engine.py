@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import date as CalendarDate
 from pathlib import Path
+from PIL import Image
 
 import pytest
 
@@ -280,7 +281,7 @@ def test_workspace_classifies_prompt_access_kinds(tmp_path: Path) -> None:
 async def test_workspace_prompt_resolver_loads_images_and_rejects_documents(
     tmp_path: Path,
 ) -> None:
-    (tmp_path / "image.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+    Image.new("RGB", (2, 3)).save(tmp_path / "image.png")
     (tmp_path / "report.pdf").write_bytes(b"%PDF")
     engine = WorkspaceEngineBuilder(
         WorkspaceSettings(
@@ -761,6 +762,63 @@ def _executor(engine: WorkspaceEngine) -> WorkspaceExecutor:
     )
 
 
+async def test_pin_action_preserves_committed_create_on_quota_failure(
+    tmp_path: Path,
+) -> None:
+    owner = WorkspaceEngineBuilder(
+        WorkspaceSettings(root=tmp_path, max_pinned_bytes=4)
+    ).build()
+    executor = _executor(owner)
+    call = ActionExecutionContext()
+    small = await executor.execute(
+        _execution(
+            "workspace.create",
+            {
+                "target_ref": "workspace:note.md",
+                "text": "abc",
+                "pin": True,
+            },
+        ),
+        call,
+    )
+    assert small.payload["pin_applied"] is True
+    large = await executor.execute(
+        _execution(
+            "workspace.create",
+            {
+                "target_ref": "workspace:large.md",
+                "text": "12345",
+                "pin": True,
+            },
+        ),
+        call,
+    )
+    assert large.payload["pin_applied"] is False
+    assert owner.read_text("workspace:large.md").text == "12345"
+    error = await executor.execute(
+        _execution(
+            "workspace.pin", {"refs": ["workspace:note.md", "workspace:large.md"]}
+        ),
+        call,
+    )
+    assert error.failure and error.failure.reason == "quota_exceeded"
+    assert owner.snapshot().explicit_pins == ("workspace:note.md",)
+
+
+def test_attachment_admission_checks_whole_selection_before_saving(
+    tmp_path: Path,
+) -> None:
+    owner = WorkspaceEngineBuilder(WorkspaceSettings(root=tmp_path)).build()
+    for index in range(3):
+        Image.new("RGB", (8, 8), (index, 0, 0)).save(tmp_path / f"{index}.png")
+    refs = tuple(f"workspace:{n}.png" for n in range(3))
+    limit = sum(owner.stat(r).size for r in refs[:2])
+    with pytest.raises(WorkspaceContractError):
+        owner.snapshot_images(refs, limit=limit)
+    assert not (tmp_path / "inputs").exists()
+    assert len(owner.snapshot_images(refs[:2], limit=limit)) == 2
+
+
 @pytest.mark.parametrize("overwrite", [False, True])
 async def test_compose_uses_local_sources_and_commits_only_complete_text(
     tmp_path: Path, overwrite: bool
@@ -1217,7 +1275,7 @@ async def test_inspect_directory_and_nontext_describe_current_resources(
     page = (engine.inspect("workspace:docs")).to_json()
     assert "workspace:docs/note.md" in str(page["items"])
     assert engine.stat("workspace:docs/note.md").summary in str(page["items"])
-    (tmp_path / "image.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+    Image.new("RGB", (2, 3)).save(tmp_path / "image.png")
     page = (engine.inspect("workspace:image.png")).to_json()
     assert page["view"] == "metadata" and "text" not in page
     executor = _executor(engine)
@@ -1227,7 +1285,9 @@ async def test_inspect_directory_and_nontext_describe_current_resources(
     )
     assert metadata.model_text is not None and "image/png" in metadata.model_text
     assert metadata.trace_projection is not None
-    assert metadata.trace_projection.canonical_payload["view"] == "metadata"
+    assert metadata.trace_projection.canonical_payload["view"] == "image"
+    assert metadata.visual_refs == ("workspace:image.png",)
+    assert metadata.payload["width"] == 2 and metadata.payload["height"] == 3
     directory = await executor.execute(
         _execution("workspace.inspect", {"ref": "workspace:docs"}),
         ActionExecutionContext(),

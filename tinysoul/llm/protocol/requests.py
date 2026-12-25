@@ -149,6 +149,7 @@ class ResponseReceipt:
     """Whether this logical task has actually received a model response."""
 
     received: bool = False
+    images_sent: bool = False
 
 
 @dataclass(frozen=True)

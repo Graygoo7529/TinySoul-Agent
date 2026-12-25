@@ -49,6 +49,7 @@ class WebPlugin:
             action.enabled
             for action in (
                 settings.search_by_kimi,
+                settings.download,
                 settings.discover_pages,
                 settings.fetch_with_defuddle,
                 settings.fetch_with_trafilatura,

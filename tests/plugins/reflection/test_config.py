@@ -10,6 +10,31 @@ from tinysoul.kernel.loop import TurnSettings
 from tinysoul.plugins.reflection import ReflectionSettings, parse_reflection_settings
 
 
+def test_clock_is_not_a_reflection_setting() -> None:
+    from tinysoul.agent.config import parse_agent_settings
+
+    assert parse_agent_settings({"timezone": "UTC"}).timezone == "UTC"
+    with pytest.raises(ConfigError):
+        parse_reflection_settings({"timezone": "UTC"})
+    for value in ("bad zone", "../localtime", "", False):
+        with pytest.raises(ConfigError):
+            parse_agent_settings({"timezone": value})
+    for days in (-1, False):
+        with pytest.raises(ConfigError):
+            parse_reflection_settings({"archived_trash_retention_days": days})
+
+
+@pytest.mark.parametrize("month,day,hours", [(3, 8, 23), (11, 1, 25)])
+def test_daily_schedule_uses_elapsed_time(month: int, day: int, hours: int) -> None:
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    from tinysoul.plugins.reflection.schedule import ReflectionSchedule
+
+    now = datetime(2026, month, day, 0, 16, tzinfo=ZoneInfo("America/New_York"))
+    schedule = ReflectionSchedule(ReflectionSettings().schedule, now=now)
+    assert schedule.seconds_until_next(now) == hours * 3600 - 60
+
+
 def test_reflection_owns_its_turn_budget(tmp_path: Path) -> None:
     settings = parse_reflection_settings(
         {"home": {"max_cycles": 31}},

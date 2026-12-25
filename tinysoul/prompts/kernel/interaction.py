@@ -1,6 +1,10 @@
 """Fixed narrative wrappers consumed by kernel.interaction."""
 
 
+def attached(text: str, refs: tuple[str, ...]) -> str:
+    return (text + "\n" if text else "") + "Images: " + ", ".join(refs)
+
+
 def question(
     *,
     text: str,

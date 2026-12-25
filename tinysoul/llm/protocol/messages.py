@@ -40,8 +40,11 @@ class ImagePart:
 
     data: bytes
     mime_type: str
+    optional: bool = False
 
     def __post_init__(self) -> None:
+        if type(self.optional) is not bool:
+            raise LLMContractError("Image optional policy must be boolean")
         if not isinstance(self.data, bytes) or not self.data:
             raise LLMContractError("ImagePart requires non-empty image data")
         if not isinstance(self.mime_type, str) or not self.mime_type:

@@ -51,9 +51,11 @@ class DailyLifecycleCoordinator:
         session: SessionDailyLifecycle,
         workspace: WorkspaceDailyLifecycle,
         memory: ActiveMemoryDailyLifecycle,
+        archived_trash_retention_days: int = 14,
         observations: ObservationEmitter | None = None,
     ) -> None:
         self._archive_root = archive_root
+        self._retention = archived_trash_retention_days
         self._catalog = ArchiveCatalog(archive_root)
         self._session = session
         self._workspace = workspace
@@ -356,10 +358,10 @@ class DailyLifecycleCoordinator:
         self._initialize_all(inherited)
         return inherited
 
-    def _initialize_all(self, day: CalendarDay) -> None:
+    def _initialize_all(self, day: CalendarDay, *, carry: Path | None = None) -> None:
         self._session.initialize_day(day)
         self._memory.initialize_active_day(day)
-        self._workspace.initialize_day(day)
+        self._workspace.initialize_day(day, carry_forward_from=carry)
         days = {
             self._session.active_day,
             self._workspace.active_day,
@@ -448,7 +450,7 @@ class DailyLifecycleCoordinator:
             self._save_journal(pending, journal)
 
         if not journal.completed(DailyTransitionStep.ACTIVE_INITIALIZED):
-            self._initialize_all(to_day)
+            self._initialize_all(to_day, carry=pending / "workspace")
             journal = journal.with_step(DailyTransitionStep.ACTIVE_INITIALIZED)
             self._save_journal(pending, journal)
 
@@ -462,7 +464,45 @@ class DailyLifecycleCoordinator:
             raise ArchiveInvariantError(
                 f"Failed to finalize Daily archive: {exc}"
             ) from exc
+        if self._retention:
+            self._expire_trash(to_day)
         return archive
+
+    def _expire_trash(self, day: CalendarDay) -> None:
+        """Only finalized owner trash, never a redirected tree or participant."""
+        try:
+            entries = self._catalog.load()
+        except ArchiveInvariantError:
+            entries = {}
+        failed = int(not entries)
+        for archived, name in entries.items():
+            if (day.value - archived.value).days < self._retention:
+                continue
+            folder = self._archive_root / name
+            trash = folder / "trash"
+            try:
+                if any(p.is_symlink() or p.is_junction() for p in (folder, trash)):
+                    continue
+                journal = self._load_journal(folder)
+                if journal.from_day != str(archived) or journal.archive_name != name:
+                    continue
+                for child in trash.iterdir():
+                    if child.is_symlink() or child.is_junction():
+                        continue
+                    if child.is_dir():
+                        shutil.rmtree(child)
+                    else:
+                        child.unlink()
+            except (OSError, ArchiveInvariantError):
+                failed += 1
+        if failed:
+            self._emit(
+                "daily.trash.cleanup_failed",
+                ObservationLevel.NORMAL,
+                "Some archived Trash could not be cleared.",
+                scope=RunScope(),
+                payload={"failed_count": failed},
+            )
 
     def _pending_directory(self) -> Path | None:
         if not self._archive_root.exists():

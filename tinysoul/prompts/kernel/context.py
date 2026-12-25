@@ -7,6 +7,35 @@ Consumers listed below decide visibility, role, data and failure semantics.
 SET_MILESTONE_DESCRIPTION = "Set or replace one WorkingContext milestone."
 
 
+# kernel/context/engine.py:compose
+def current_time(local: str, weekday: int, zone: str, active_day: str) -> str:
+    name = (
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+        "Sunday",
+    )[weekday]
+    suffix = f" · active day {active_day}" if active_day else ""
+    return f"Now: {local} ({name}, {zone}){suffix}"
+
+
+# kernel/context/builtin/trace.py: short visual receipt, not a second tool result.
+def unavailable_image(ref: str) -> str:
+    return f"{ref}: not shown (unavailable or over image budget)."
+
+
+def folded_visual(refs: tuple[str, ...]) -> str:
+    return "Image references only: " + ", ".join(refs)
+
+
+# kernel/context/projection/composer.py
+IMAGE_IN_TASK = "[Image included with task input.]"
+IMAGE_OUTSIDE_BUDGET = "[Image omitted to fit task references.]"
+
+
 # Tool description. Used by kernel/context/control/tools.py:_remove_milestone_spec.
 REMOVE_MILESTONE_DESCRIPTION = "Remove one existing WorkingContext milestone."
 

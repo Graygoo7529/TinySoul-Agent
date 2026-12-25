@@ -4,6 +4,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from io import BytesIO
+from PIL import Image
+from ..errors import WorkspaceImageValidationError
 
 from ..storage.manifest import WorkspaceResourceKind
 
@@ -94,18 +97,20 @@ class WorkspaceResourceClassifier:
         )
 
 
-def image_data_matches(media_type: str, data: bytes) -> bool:
-    """Return whether image bytes match a supported classified media type."""
-
-    if media_type == "image/png":
-        return data.startswith(b"\x89PNG\r\n\x1a\n")
-    if media_type == "image/jpeg":
-        return data.startswith(b"\xff\xd8\xff")
-    if media_type == "image/gif":
-        return data.startswith((b"GIF87a", b"GIF89a"))
-    if media_type == "image/webp":
-        return len(data) >= 12 and data.startswith(b"RIFF") and data[8:12] == b"WEBP"
-    return False
+def image_info(data: bytes) -> tuple[str, int, int]:
+    """Validate the container and bound the first frame before decoding it."""
+    try:
+        with Image.open(BytesIO(data), formats=("PNG", "JPEG", "GIF", "WEBP")) as image:
+            if image.width * image.height > 32_000_000:
+                raise WorkspaceImageValidationError("Image exceeds pixel limit")
+            assert image.format is not None
+            info = (Image.MIME[image.format], image.width, image.height)
+            image.verify()
+        with Image.open(BytesIO(data)) as image:
+            image.load()
+        return info
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError) as exc:
+        raise WorkspaceImageValidationError("Invalid or unsupported image") from exc
 
 
 def _text_label(suffix: str) -> str:

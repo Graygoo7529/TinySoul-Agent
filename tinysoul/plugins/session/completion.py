@@ -93,7 +93,7 @@ def project_turn_record(
                 f"{turn_ref}#input/{occurrence}"
             )
             continue
-        if entry.kind is TraceKind.ACTION_RESULT:
+        if entry.kind in (TraceKind.ACTION_RESULT, TraceKind.VISUAL):
             continue  # Action canonical results already have their own records.
         value = entry.to_semantic()
         value.pop("actions", None)  # Requests belong to typed Action records.
@@ -112,6 +112,7 @@ def project_turn_record(
         inputs=tuple(
             SessionInputRecord(
                 text=item.text,
+                attachments=item.attachments,
                 received_at=item.received_at,
                 input_id=item.input_id,
                 reply_to=item.reply_to,

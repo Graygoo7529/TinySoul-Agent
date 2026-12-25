@@ -34,6 +34,8 @@ class _Work:
         scope,
         request_id,
         input_source,
+        received_at,
+        attachments,
         inbox=None,
     ):
         self.inbox = inbox

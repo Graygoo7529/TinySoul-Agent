@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+from pathlib import Path
 from typing import Any
 
 from acp import Agent, Client, run_agent
@@ -60,6 +61,7 @@ class LocalAgent(Agent):
         | None = None,
         **kwargs: Any,
     ) -> NewSessionResponse:
+        assert Path(cwd).resolve() == Path.cwd().resolve()
         self.number += 1
         identity = f"session_{self.number}"
         self.sessions[identity] = 0

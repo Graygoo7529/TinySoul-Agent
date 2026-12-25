@@ -9,6 +9,7 @@ from pathlib import Path
 from tinysoul.infra.json import JsonObject, to_json_object
 from tinysoul.infra.time import CalendarDay
 from tinysoul.kernel.loop.outcomes import TurnFailure, TurnOutcomeStatus
+from tinysoul.kernel.interaction import attached_text
 
 from ..errors import SessionContractError, SessionInvariantError
 from ..records.models import SessionTurnRecord
@@ -159,7 +160,9 @@ def _turn_fact(record: SessionTurnRecord) -> SessionMemoryFact:
     return SessionMemoryFact(
         ref=record.ref,
         started_at=_turn_started_at(record),
-        user_inputs=tuple(item.text for item in record.inputs),
+        user_inputs=tuple(
+            attached_text(item.text, item.attachments) for item in record.inputs
+        ),
         working=record.working,
         segments=record.segments,
         background_refs=record.background_refs,

@@ -14,6 +14,10 @@ ReflectionScheduler 属于 Reflection 插件，使用注入的通用 DeadlineTim
 
 ## 日切与归档
 
+Reflection 只定义本地触发时刻，时区来自应用时钟。按本地日期选择下一次触发目标，用两端时间戳之差等待，避免夏令时把实际间隔固定为 24 小时。
+
+旧日 Workspace 整体归档，PIN 由 Workspace 从冻结来源独立复制；历史证据仍来自目标日，不能用当前工作台上的新内容倒推昨日。归档完成后按 `reflection.archived_trash_retention_days` 清理到期日期的回收站内容，0 禁用。清理失败只报告诊断，不回滚日切；不清理 Session 或正式文件。
+
 DailyLifecycleCoordinator 的 read/write lease 协调活动访问和排他日切。初始化顺序为 Session root、空活动 Memory.md、Workspace；归档前由 Memory owner 校验活动记忆，Session 连同 Memory.md 归档，然后归档 Workspace/Trash 并初始化新日。Home overlay 与持久 memory 跨日保留。
 
 pending transition journal 记录已完成的 owner 步骤，可在启动时恢复。完成布局为 archive/catalog.json 和按时间戳冻结的目录，后者包含 transition.json、session、workspace、trash。ArchiveProjection 只提供日期和 owner 可用的只读来源位置；Reflection 不自行拼接 Memory 或 Session 私有路径。

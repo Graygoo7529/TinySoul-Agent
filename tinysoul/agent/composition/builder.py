@@ -521,9 +521,7 @@ class AgentBuilder:
             )
             references = ReferenceResolver()
             resources.register("model_services", model_services.close)
-            clock = self._calendar_clock or IanaCalendarClock(
-                reflection_settings.timezone
-            )
+            clock = self._calendar_clock or IanaCalendarClock(agent_settings.timezone)
             plugin_generations = await self._definitions.build(
                 GenerationBuildContext(
                     root=self._root,
@@ -562,6 +560,11 @@ class AgentBuilder:
                 services.get(SessionEngine),
                 services.get(WorkspaceEngine),
             )
+            if session.active_day and session.active_day > clock.today():
+                raise ConfigError(
+                    "Timezone would reopen a previous calendar day; try again later",
+                    key="agent.timezone",
+                )
             references.bind(
                 {
                     "home": home.canonical_reference,
@@ -595,6 +598,7 @@ class AgentBuilder:
                 )
             )
             user_builder = UserTurnBuilder(
+                clock=clock,
                 context_settings=context_settings,
                 preferred_window=preferred_window,
                 loop_settings=loop_settings,
@@ -612,6 +616,7 @@ class AgentBuilder:
             archive = DailyLifecycleCoordinator(
                 session=session,
                 archive_root=reflection_settings.archive_root,
+                archived_trash_retention_days=reflection_settings.archived_trash_retention_days,
                 workspace=workspace,
                 memory=memory,
                 observations=observations,
@@ -619,7 +624,7 @@ class AgentBuilder:
             day = AgentDayCoordinator(
                 archive,
                 memory,
-                self._calendar_clock or IanaCalendarClock(reflection_settings.timezone),
+                clock,
                 turn_sequence_path=self._root
                 / "runtime"
                 / "agent"
@@ -635,6 +640,7 @@ class AgentBuilder:
                 ),
             )
             reflection = ReflectionBuilder(
+                clock=clock,
                 action_assembly=action_assembly,
                 context_settings=context_settings,
                 preferred_window=preferred_window,

@@ -669,6 +669,14 @@ class AgentRuntimeServices:
                         "text": handle.request.text[:240],
                         "truncated": len(handle.request.text) > 240,
                         "delivery": "queued",
+                        **(
+                            {
+                                "attachments": list(handle.attachments),
+                                "day": str(handle.attachment_day),
+                            }
+                            if handle.attachments
+                            else {}
+                        ),
                     }
                 values = ()
             else:

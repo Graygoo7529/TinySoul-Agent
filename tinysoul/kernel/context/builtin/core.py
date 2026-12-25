@@ -6,7 +6,7 @@ from tinysoul.kernel.retrieval.bookmarks import ModelRead
 from tinysoul.prompts.kernel import context as prompt_text
 from tinysoul.infra.continuation import ContinuationFailureReason
 
-from collections.abc import Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from copy import deepcopy
 from dataclasses import dataclass, replace
 from ..budget import SegmentBudgetSpec
@@ -26,6 +26,7 @@ from tinysoul.kernel.retrieval.disclosure import (
 )
 from tinysoul.llm.protocol.messages import (
     AssistantMessage,
+    ImagePart,
     Message,
     SystemMessage,
     ToolResultMessage,
@@ -125,17 +126,56 @@ class FixedTextSegment:
         pass
 
 
+ImageLoader = Callable[[str], Awaitable[ImagePart | None]]
+
+
+async def prepare_images(
+    refs: tuple[str, ...], loader: ImageLoader | None, limit: int | None
+) -> tuple[ImagePart | None, ...]:
+    items = []
+    for ref in refs:
+        image = await loader(ref) if loader and limit != 0 else None
+        if image and limit is not None:
+            if len(image.data) > limit:
+                image = None
+            else:
+                limit -= len(image.data)
+        items.append(image)
+    return tuple(items)
+
+
 class InputsSegment:
-    def __init__(self, initial: str | None = None) -> None:
+    def __init__(
+        self,
+        initial: str | None = None,
+        *,
+        attachments: tuple[str, ...] = (),
+        received_at: float | None = None,
+        loader: ImageLoader | None = None,
+        limit: int | None = None,
+    ) -> None:
+        self.loader, self.limit = loader, limit
         self.state = PendingInputs()
         if initial is not None:
-            self.state.add(initial, merged=True)
+            self.state.add(
+                initial, merged=True, attachments=attachments, received_at=received_at
+            )
 
     async def prepare(self, updates: tuple[InputAppend, ...]) -> PendingInputs:
         candidate = deepcopy(self.state)
+        remaining = self.limit
+        if remaining is not None:
+            remaining -= sum(
+                len(p.data) for item in candidate.unmerged() for p in item.images if p
+            )
         for update in updates:
+            images = await prepare_images(update.attachments, self.loader, remaining)
+            if remaining is not None:
+                remaining -= sum(len(p.data) for p in images if p)
             candidate.add(
                 update.text,
+                attachments=update.attachments,
+                images=images,
                 input_id=update.input_id,
                 reply_to=update.reply_to,
                 received_at=update.received_at,
@@ -222,8 +262,11 @@ class TraceSegment:
         *,
         max_inspect_chars: int,
         input_projection: Callable[[str], InteractionNarrative],
+        loader: ImageLoader | None = None,
+        limit: int | None = None,
     ) -> None:
         self.state = trace
+        self.loader, self.limit = loader, limit
         self._input_projection = input_projection
         self._folded_overlays = 0
         self._max_trace_inspect_chars = max_inspect_chars
@@ -245,6 +288,12 @@ class TraceSegment:
                     canonical_message=update.canonical_action_result,
                     origin_refs=update.origin_refs,
                 )
+            elif update.visual_refs:
+                images = await prepare_images(
+                    update.visual_refs, self.loader, self.limit
+                )
+                candidate.append_visual(update.visual_refs, cycle_id=update.cycle_id)
+                candidate.attach_images(update.visual_refs, images, limit=self.limit)
             elif update.note is not None:
                 candidate.append_phase_note(
                     update.note,

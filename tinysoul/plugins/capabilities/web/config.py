@@ -24,6 +24,16 @@ class KimiSearchMode(StrEnum):
 
 
 @dataclass(frozen=True)
+class WebDownloadSettings:
+    enabled: bool = True
+    max_bytes: int = DEFAULT_MAX_SOURCE_BYTES
+
+    def __post_init__(self) -> None:
+        _bool(self.enabled, key="capabilities.web.download.enabled")
+        _positive(self.max_bytes, key="capabilities.web.download.max_bytes")
+
+
+@dataclass(frozen=True)
 class WebFetchSettings:
     enabled: bool = True
 
@@ -177,6 +187,7 @@ class WebSettings:
         default_factory=lambda: WebFetchSettings(enabled=False)
     )
     fetch_with_trafilatura: WebFetchSettings = field(default_factory=WebFetchSettings)
+    download: WebDownloadSettings = field(default_factory=WebDownloadSettings)
 
     def __post_init__(self) -> None:
         for name in (
@@ -202,6 +213,10 @@ class WebSettings:
             raise ConfigError(
                 "Web discovery settings are invalid",
                 key="capabilities.web.discover_pages",
+            )
+        if not isinstance(self.download, WebDownloadSettings):
+            raise ConfigError(
+                "Invalid download settings", key="capabilities.web.download"
             )
         for name in (
             "fetch_with_defuddle",
@@ -232,12 +247,28 @@ def parse_web_settings(tree: Mapping[str, object]) -> WebSettings:
             "kimi",
             "fetch_with_kimi",
             "discover_pages",
+            "download",
             "fetch_with_defuddle",
             "fetch_with_trafilatura",
         },
         key="capabilities.web",
     )
+    download = _table(tree.get("download"), key="capabilities.web.download")
+    reject_unknown_keys(
+        download, {"enabled", "max_bytes"}, key="capabilities.web.download"
+    )
     return WebSettings(
+        download=WebDownloadSettings(
+            enabled=_bool_value(
+                download, "enabled", True, key="capabilities.web.download.enabled"
+            ),
+            max_bytes=_int(
+                download,
+                "max_bytes",
+                DEFAULT_MAX_SOURCE_BYTES,
+                key="capabilities.web.download",
+            ),
+        ),
         network=parse_network(tree.get("network", {}), key="capabilities.web.network"),
         max_source_bytes=_int(tree, "max_source_bytes", DEFAULT_MAX_SOURCE_BYTES),
         max_output_chars=_int(tree, "max_output_chars", DEFAULT_MAX_OUTPUT_CHARS),

@@ -101,6 +101,8 @@ class WorkspaceService(ScopedService[WorkspaceEngine]):
         self.retrieval_policies = queries.retrieval_policies if queries else ()
         self.search = scope.remote(self._search)
         self.max_inspect_chars = owner.settings.max_inspect_chars
+        self.max_image_bytes = owner.settings.max_image_bytes
+        self.pin = scope.local(owner.pin, after=owner.events.flush)
         self.max_write_chars = owner.settings.max_write_chars
         self.compose_settings = owner.settings.compose
         self.max_create_chars = owner.settings.max_create_chars
@@ -108,6 +110,9 @@ class WorkspaceService(ScopedService[WorkspaceEngine]):
         self.stat = scope.local(owner.stat)
         self.inspect = scope.local(owner.inspect)
         self.read_image = scope.local(owner.read_image)
+        self.stage_input_image = scope.local(
+            owner.stage_input_image, after=owner.events.flush
+        )
         self.read_document = scope.local(owner.read_document)
         self.reconcile = scope.local(owner.reconcile, after=owner.events.flush)
         self.load_manifest = scope.local(owner.load_manifest)

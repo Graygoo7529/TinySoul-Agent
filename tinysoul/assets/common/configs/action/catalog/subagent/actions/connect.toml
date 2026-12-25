@@ -2,7 +2,7 @@ name = "subagent.connect"
 domain = "subagent"
 
 [tool]
-description = "Prepare an ACP session for this Turn; optional cwd_ref names an existing daily Workspace directory."
+description = "Prepare an ACP session for this Turn, optionally in a Workspace directory or project root."
 
 [tool.schema]
 type = "object"
@@ -14,6 +14,7 @@ type = "string"
 
 [tool.schema.properties.cwd_ref]
 type = "string"
+description = "Workspace directory or workspace:<name>.project.md#root/<key>. Omit for an isolated directory."
 
 [semantic]
 use_when = [

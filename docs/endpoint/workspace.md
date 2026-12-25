@@ -13,6 +13,8 @@ Workspace endpoint 使用 `workspace:` ref 和受约束 async WorkspaceService�
 - `POST /v2/workspace/append`：`{ref, text}`，追加明确文本
 - `GET/POST /v2/workspace/trash`
 - `POST /v2/workspace/restore`
+- `POST /v2/workspace/pin`：`{"refs":["workspace:notes"],"pinned":true}`，1–32 个已有文件或目录，默认 true。响应 `{records, manifest}`，顺序同去重后的请求。false 仅解除手动固定。根、片段、jobs、connections、内部位置和超额拒绝；读取最终记录，不据请求推算状态。
+- `POST /v2/workspace/inputs?filename=...`：原始 `application/octet-stream`，响应 `{record, manifest}`。PNG/JPEG/GIF/WebP 按实际格式命名，非空、单图字节上限同时受 Endpoint 和 Workspace 约束，首帧不超过 3200 万像素。格式错误 400，过大 413。生成普通文件；移除草稿不自动删除已上传文件。发送方式见 [Turn](runtime.md#结构化-turn)。
 
 从 Reflection 跳转时，先将 `workspace_archive:<day>[/path]` 交给 `/v2/resources/resolve`，使用返回的 Workspace locator 和目标日。归档根打开 `GET /v2/workspace/manifest?day=...`；文件使用去掉片段的 `workspace:<path>` 请求对应日期的资源或 blob，片段用于导航。不要将归档 scheme 当作活动文件路径，也不要用当前日期补写 locator。
 
@@ -26,7 +28,25 @@ edit 优先精确匹配；没有匹配才按完整行忽略末尾空格/tab，�
 
 正式写入和外部文件监听均由 Workspace owner 更新当前状态，后端自动通知活动 Turn 刷新工作台；前端无需再提交同步命令。`workspace.watch.enabled/debounce_ms` 沿配置接口保存并显式 reload。这里只监听当前 Workspace，观察事件仍是 UI 旁路，不能用 replay 代替 manifest 查询。
 
-文本写入 `{ref, text, overwrite?}` 默认不覆盖，受完整文件 `max_write_chars` 限制；较小的 `max_create_chars` 仅约束模型的 create 字面量。恢复请求为 `{trash_ref}`（精确项）或 `{ref}`（该活动日该原路径最近仍可恢复的一项），恰选一个。目标已存在不覆盖。Manifest schema v5 的 record 仅含 `ref, relative_path, kind, media_type, suffix, summary, size, mtime_ns`；目录 size 为 0。Trash original/descendants 使用相同记录。旧 manifest/Trash 记录不兼容；使用新配置和数据前单独备份，服务不会清空或改写旧归档。
+文本写入 `{ref, text, overwrite?}` 默认不覆盖，受完整文件 `max_write_chars` 限制；较小的 `max_create_chars` 仅约束模型的 create 字面量。恢复请求为 `{trash_ref}`（精确项）或 `{ref}`（该活动日该原路径最近仍可恢复的一项），恰选一个。目标已存在不覆盖。
+
+## Manifest 与项目
+
+活动索引 v6：`schema_version, day, resources, explicit_pins, carried_from, skipped_pins`。`carried_from` 为空或上次结转的来源日；超额未结转组见 `skipped_pins`，按来源日回看。v5 历史只读，缺省无固定。记录含 `ref, relative_path, kind, media_type, suffix, summary, size, mtime_ns, pinned, pin_sources, project`；目录 size 为 0。来源是 `explicit`、`inherited`、`project` 或固定该项的项目引用。Trash 附原显式固定子集。
+
+`*.project.md` 仍是 `.md` 文本。project 非空时含 `title, status, diagnostic, roots[{key,path,exists}], linked_refs`；status 为 `valid` 或 `invalid_frontmatter`。根状态是上次扫描线索，不能据此推断归档工程仍可用。`/v2/resources/resolve` 保留 `#root/<key>`，打开对应日期的项目文档后定位根，不提供主机文件 API。可选 YAML 头只允许以下键，最多 16 个命名绝对根（key 为 1–32 位英数、下划线或连字符），pins 与正文链接、图片合并最多 64 个直接目标：
+
+```markdown
+---
+title: Workbench
+roots:
+  repo: D:/projects/workbench
+pins:
+  - workspace:captures
+---
+# Notes
+[Plan](workspace:notes/plan.md)
+```
 
 参数、目标冲突返回稳定的 Workspace 请求错误；存储损坏或 IO 失败与参数错误分开。客户端看到已提交引用时应重新查询资源状态，不能假定整次操作已回滚。前端字段与路由使用同一契约。
 

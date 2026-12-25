@@ -65,6 +65,74 @@ SECOND_ROLLOVER_TIME = datetime(
 )
 
 
+def test_pinned_project_rollover_recovers_copy_and_keeps_history(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _, workspace, _, coordinator = _daily_system(tmp_path)
+    coordinator.ensure_active_day(OLD_DAY, now=ROLLOVER_TIME)
+    workspace.write_text("workspace:notes/plan.md", "old")
+    workspace.write_text("workspace:other.md", "temporary")
+    workspace.write_text(
+        "workspace:projects/app.project.md", "[Plan](../notes/plan.md#todo)"
+    )
+    workspace.pin(("workspace:notes/plan.md",))
+    import shutil
+
+    copy = shutil.copy2
+
+    def broken(*args, **kwargs):
+        raise OSError("copy interrupted")
+
+    monkeypatch.setattr(shutil, "copy2", broken)
+    with pytest.raises(ArchiveInvariantError):
+        coordinator.ensure_active_day(NEW_DAY, now=ROLLOVER_TIME)
+    assert not workspace.root.exists()
+    monkeypatch.setattr(shutil, "copy2", copy)
+    outcome = coordinator.ensure_active_day(NEW_DAY, now=ROLLOVER_TIME)
+    assert outcome.resumed
+    view = workspace.archive_view(OLD_DAY, root=outcome.archives[0].workspace_root)
+    assert workspace.snapshot().explicit_pins == ("workspace:notes/plan.md",)
+    assert workspace.read_text("workspace:notes/plan.md").text == "old"
+    assert not workspace.path_for("workspace:other.md").exists()
+    workspace.write_text("workspace:notes/plan.md", "today", overwrite=True)
+    assert (
+        "old" in view.inspect(f"workspace_archive:{OLD_DAY}/notes/plan.md").model_text
+    )
+    assert (view.root / "other.md").exists()
+
+
+def test_pinned_directory_overflow_skips_whole_group_and_expires_only_trash(
+    tmp_path: Path,
+) -> None:
+    session, _, _, _ = _daily_system(tmp_path)
+    workspace = WorkspaceEngineBuilder(
+        WorkspaceSettings(root=tmp_path / "runtime/workspace", max_pinned_bytes=10)
+    ).build()
+    coordinator = DailyLifecycleCoordinator(
+        archive_root=tmp_path / "archive",
+        session=session,
+        workspace=workspace,
+        memory=_memory(tmp_path, session),
+        archived_trash_retention_days=2,
+    )
+    coordinator.ensure_active_day(OLD_DAY, now=ROLLOVER_TIME)
+    workspace.write_text("workspace:dir/a", "123")
+    workspace.pin(("workspace:dir",))
+    workspace.write_text("workspace:dir/b", "123456789")
+    workspace.write_text("workspace:remove", "temp")
+    workspace.trash_resource("workspace:remove")
+    archive = coordinator.ensure_active_day(NEW_DAY, now=ROLLOVER_TIME).archives[0]
+    assert not workspace.path_for("workspace:dir").exists()
+    assert workspace.snapshot().skipped_pins == ("workspace:dir",)
+    assert any((archive.root / "trash").iterdir())
+    coordinator.ensure_active_day(THIRD_DAY, now=SECOND_ROLLOVER_TIME)
+    assert not any((archive.root / "trash").iterdir())
+    assert (
+        archive.workspace_root / "dir/a"
+    ).is_file() and archive.session_root.is_dir()
+
+
 def test_daily_lifecycle_initializes_session_workspace_and_active_memory(
     tmp_path: Path,
 ) -> None:
@@ -482,8 +550,10 @@ class _FailAfterArchiveWorkspace:
     def active_day(self) -> CalendarDay | None:
         return self.engine.active_day
 
-    def initialize_day(self, day: CalendarDay) -> object:
-        return self.engine.initialize_day(day)
+    def initialize_day(
+        self, day: CalendarDay, *, carry_forward_from: Path | None = None
+    ) -> object:
+        return self.engine.initialize_day(day, carry_forward_from=carry_forward_from)
 
     def archive_day(
         self,

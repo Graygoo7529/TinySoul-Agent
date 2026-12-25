@@ -81,6 +81,7 @@ async def test_capability_activation_config_failure_preserves_generation_and_sav
             tuple(
                 mutation(path, False)
                 for path in (
+                    "capabilities.web.download.enabled",
                     "capabilities.web.search_by_kimi.enabled",
                     "capabilities.web.discover_pages.enabled",
                     "capabilities.web.fetch_with_defuddle.enabled",

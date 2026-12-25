@@ -82,6 +82,7 @@ class SessionInputRecord:
     input_id: str = field(default_factory=lambda: f"input_{uuid4().hex}")
     reply_to: str = ""
     answer: QuestionAnswer | None = None
+    attachments: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if (
@@ -90,8 +91,11 @@ class SessionInputRecord:
             or not isinstance(self.reply_to, str)
         ):
             raise SessionContractError("Session input identity is invalid")
-        if not isinstance(self.text, str) or not self.text:
-            raise SessionContractError("Session input text must be non-empty")
+        if not isinstance(self.text, str) or not (self.text or self.attachments):
+            raise SessionContractError("Session requires text or attachments")
+        if len(self.attachments) > 8 or not isinstance(self.attachments, tuple):
+            raise SessionContractError("Invalid input attachments")
+        _non_empty_strings(self.attachments, "Session attachments", unique=True)
         if (
             isinstance(self.received_at, bool)
             or not isinstance(self.received_at, (int, float))
@@ -110,13 +114,15 @@ class SessionInputRecord:
         }
         if self.answer is not None:
             value["answer"] = self.answer.to_json()
+        if self.attachments:
+            value["attachments"] = list(self.attachments)
         return value
 
     @classmethod
     def from_json(cls, value: object) -> "SessionInputRecord":
         item = _limited_object(
             value,
-            {"text", "received_at", "input_id", "reply_to", "answer"},
+            {"text", "received_at", "input_id", "reply_to", "answer", "attachments"},
             "Session input",
         )
         if not {"text", "received_at", "input_id", "reply_to"} <= set(item):
@@ -130,8 +136,16 @@ class SessionInputRecord:
             )
         except QuestionError as exc:
             raise SessionContractError("Session input answer is invalid") from exc
+        text, images = item.get("text"), item.get("attachments", [])
+        if (
+            not isinstance(text, str)
+            or not isinstance(images, list)
+            or any(not isinstance(ref, str) for ref in images)
+        ):
+            raise SessionContractError("Invalid input body")
         return cls(
-            text=_required_text(item, "text"),
+            text=text,
+            attachments=tuple(ref for ref in images if isinstance(ref, str)),
             received_at=_non_negative_number(item, "received_at"),
             input_id=_required_text(item, "input_id"),
             reply_to=reply_to,

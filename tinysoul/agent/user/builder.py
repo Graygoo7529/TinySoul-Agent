@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tinysoul.infra.clock import CalendarClock
+
 from dataclasses import replace
 
 from tinysoul.kernel.action import LoadedActionCatalog
@@ -40,6 +42,7 @@ class UserTurnBuilder:
         self,
         *,
         context_settings: ContextSettings,
+        clock: CalendarClock | None = None,
         preferred_window: int | None = None,
         loop_settings: LoopSettings,
         llm: LLMRunner,
@@ -49,6 +52,7 @@ class UserTurnBuilder:
         action_assembly: ProfileAssembly,
     ) -> None:
         self._preferred_window = preferred_window
+        self._clock = clock
         self._context_settings = context_settings
         self._loop_settings = loop_settings
         self._action_catalog = action_catalog
@@ -74,7 +78,10 @@ class UserTurnBuilder:
 
     def build(self) -> UserTurnEntry:
         context = build_turn_context(
-            self._context_settings, self._observations, self._preferred_window
+            self._context_settings,
+            self._observations,
+            self._preferred_window,
+            clock=self._clock,
         )
         builder, process_jobs, plugins = self._action_assembly.prepare(
             context,

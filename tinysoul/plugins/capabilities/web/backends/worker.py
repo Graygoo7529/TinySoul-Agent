@@ -24,10 +24,16 @@ from ..config import KimiSearchMode
 from ..errors import WebProcessingError, WebWorkerProtocolError
 from ..operations.search import search_results
 from .kimi import post_tool
-from .network import FetchedPage, fetch_public_page, public_https_target
+from .network import (
+    FetchedPage,
+    fetch_public_page,
+    fetch_public_image,
+    public_https_target,
+)
 
 
 def main() -> int:
+    response: JsonObject
     try:
         request = _request()
         operation = _required_string(request, "operation")
@@ -37,6 +43,21 @@ def main() -> int:
             response = _fetch_kimi(request)
         elif operation == "discover_pages":
             response = _discover_pages(request)
+        elif operation == "download":
+            data = fetch_public_image(
+                _required_string(request, "url"),
+                network=network_from_environment(os.environ),
+                max_bytes=_required_positive_int(request, "max_source_bytes"),
+                timeout_seconds=_required_positive_int(
+                    request, "request_timeout_seconds"
+                ),
+                max_redirects=_required_non_negative_int(request, "max_redirects"),
+                user_agent=_required_string(request, "user_agent"),
+            )
+            (Path(_required_string(request, "output_path")) / "download").write_bytes(
+                data
+            )
+            response = {"ok": True, "size": len(data)}
         elif operation in {"fetch_with_defuddle", "fetch_with_trafilatura"}:
             response = _fetch(request, operation=operation)
         else:

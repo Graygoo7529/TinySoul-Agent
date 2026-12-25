@@ -122,3 +122,10 @@ def expected_json_object(*, type_name: str) -> str:
         "NoneType": "null",
     }.get(type_name, type_name)
     return f"Expected a JSON object, got {actual}."
+
+
+# llm/execution/task.py: candidate-specific fallback for optional visuals
+IMAGE_NOT_VISIBLE = "[Image unavailable to this model; do not infer its contents.]"
+IMAGE_REQUIRED = (
+    "This task requires vision. Use a vision-capable model or omit the image reference."
+)

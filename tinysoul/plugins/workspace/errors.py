@@ -36,6 +36,10 @@ class WorkspaceImageValidationError(WorkspaceContractError):
     """Raised when image bytes do not match the classified media type."""
 
 
+class WorkspacePinQuotaError(WorkspaceContractError):
+    """The requested explicit pin set does not fit."""
+
+
 class WorkspaceNotFoundError(WorkspaceContractError):
     """Requested Workspace resource is absent from its day."""
 

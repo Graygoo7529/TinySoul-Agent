@@ -13,7 +13,7 @@ from tinysoul.infra.filesystem import atomic_write_text
 from tinysoul.infra.json import JsonObject, JsonTypeError, to_json_object
 from tinysoul.infra.time import CalendarDay, CalendarDayError
 from ..errors import WorkspaceContractError, WorkspaceIOError, WorkspaceInvariantError
-from .manifest import WorkspaceResourceRecord
+from .manifest import WorkspaceResourceRecord, pin_refs
 
 
 @dataclass(frozen=True)
@@ -23,6 +23,7 @@ class WorkspaceTrashItem:
     descendants: tuple[WorkspaceResourceRecord, ...]
     trashed_at: float
     day: str
+    explicit_pins: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if (
@@ -50,6 +51,11 @@ class WorkspaceTrashItem:
                 raise WorkspaceContractError("Workspace Trash day is invalid") from exc
         prefix = self.original.relative_path + "/"
         if any(
+            r != self.original.ref and not r.startswith(self.original.ref + "/")
+            for r in self.explicit_pins
+        ):
+            raise WorkspaceContractError("Trash pins outside resource")
+        if any(
             not isinstance(item, WorkspaceResourceRecord)
             or not item.relative_path.startswith(prefix)
             for item in self.descendants
@@ -71,11 +77,18 @@ class WorkspaceTrashItem:
             "descendants": [item.to_json() for item in self.descendants],
             "trashed_at": self.trashed_at,
             "day": self.day,
+            "explicit_pins": list(self.explicit_pins),
         }
 
     @classmethod
     def from_json(cls, value: JsonObject) -> WorkspaceTrashItem:
-        if set(value) != {"trash_id", "original", "descendants", "trashed_at", "day"}:
+        if set(value) - {"explicit_pins"} != {
+            "trash_id",
+            "original",
+            "descendants",
+            "trashed_at",
+            "day",
+        }:
             raise WorkspaceContractError(
                 "Workspace Trash fields do not match the storage schema"
             )
@@ -109,6 +122,7 @@ class WorkspaceTrashItem:
             ),
             float(timestamp),
             day,
+            pin_refs(value.get("explicit_pins", [])),
         )
 
 
@@ -123,8 +137,11 @@ class WorkspaceTrashStore:
         descendants: tuple[WorkspaceResourceRecord, ...],
         *,
         day: str,
+        explicit_pins: tuple[str, ...] = (),
     ) -> WorkspaceTrashItem:
-        item = WorkspaceTrashItem(uuid4().hex, original, descendants, time(), day)
+        item = WorkspaceTrashItem(
+            uuid4().hex, original, descendants, time(), day, explicit_pins
+        )
         directory = self.root / item.trash_id
         try:
             directory.mkdir(parents=True)

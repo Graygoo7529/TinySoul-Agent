@@ -20,6 +20,10 @@ type = "string"
 [tool.schema.properties.overwrite]
 type = "boolean"
 
+[tool.schema.properties.pin]
+type = "boolean"
+description = "Keep across days."
+
 [tool.schema.properties.references]
 type = "array"
 

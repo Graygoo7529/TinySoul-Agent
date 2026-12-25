@@ -441,19 +441,80 @@ class LLMTaskRunner:
     ) -> TaskResult:
         # The supplement has a different message/tool scope and starts a fresh step.
         rejected_by_model: dict[str, set[str]] = {}
+        chain = self._routable_chain(task)
+        images = [
+            p
+            for m in call.messages.messages
+            for p in m.parts
+            if isinstance(p, ImagePart)
+        ]
+        if (
+            call.consumer
+            and any(not image.optional for image in images)
+            and not any(
+                models[mid].model.supports(ModelCapability.IMAGE_INPUT)
+                for mid in chain.model_ids
+            )
+        ):
+            return TaskResult(
+                status=TaskResultStatus.FAILURE,
+                raw_response=None,
+                answer=None,
+                failure=TaskFailure(
+                    reason=TaskFailureReason.INPUT_CAPABILITY,
+                    model_feedback=prompt_text.IMAGE_REQUIRED,
+                ),
+            )
+        deferred: frozenset[str] = frozenset()
+        text_call = call
+        if (
+            images
+            and all(p.optional for p in images)
+            and (
+                ModelCapability.IMAGE_INPUT
+                not in self._resolve_settings(call, task).required_capabilities
+            )
+        ):
+            deferred = frozenset(
+                mid
+                for mid in chain.model_ids
+                if not models[mid].model.supports(ModelCapability.IMAGE_INPUT)
+            )
+            if deferred:
+                messages = tuple(
+                    replace(
+                        message,
+                        parts=tuple(
+                            TextPart(prompt_text.IMAGE_NOT_VISIBLE)
+                            if isinstance(part, ImagePart)
+                            else part
+                            for part in message.parts
+                        ),
+                    )
+                    if any(isinstance(part, ImagePart) for part in message.parts)
+                    else message
+                    for message in call.messages.messages
+                )
+                text_call = replace(
+                    call, messages=replace(call.messages, messages=messages)
+                )
 
         async def run_model(model_id: str) -> TaskResult:
             first_attempt = model_id not in rejected_by_model
             return await self._run_model(
-                call, task, models[model_id], attempts,
+                text_call if model_id in deferred else call,
+                task,
+                models[model_id],
+                attempts,
                 rejected_providers=rejected_by_model.setdefault(model_id, set()),
                 use_provider_preference=first_attempt,
             )
 
         return await self._chain_runner.run(
-            self._routable_chain(task),
+            chain,
             run_model,
             classify_error=self._classify_chain_error,
+            deferred=deferred,
         )
 
     async def close(self) -> tuple[CleanupDiagnostic, ...]:
@@ -731,14 +792,21 @@ class LLMTaskRunner:
                     raise
                 last_error = exc
                 continue
+            images_sent = any(
+                isinstance(p, ImagePart)
+                for m in call.messages.messages
+                for p in m.parts
+            )
             if call.receipt is not None:
                 call.receipt.received = True
+                call.receipt.images_sent |= images_sent
             self._emit(
                 call,
                 "llm.provider.completed",
                 ObservationLevel.VERBOSE,
                 "Provider attempt completed.",
                 {
+                    "images_sent": images_sent,
                     "profile": task.profile,
                     "model_id": model.id,
                     "provider_id": binding.provider_id,

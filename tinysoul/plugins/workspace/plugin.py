@@ -6,6 +6,7 @@ from functools import partial
 
 from tinysoul.infra.concurrency import CleanupDiagnostic, JoinedOperations
 from tinysoul.infra.model_services import ModelServices
+from tinysoul.llm.protocol.messages import ImagePart
 from tinysoul.infra.references import ReferenceResolver
 from tinysoul.kernel.action.config import ActionSettings
 from tinysoul.kernel.action.models import (
@@ -184,6 +185,14 @@ class WorkspacePlugin:
             )
 
         service = WorkspaceService(owner, queries=queries())
+
+        async def load_image(ref: str) -> ImagePart | None:
+            try:
+                image = await service.read_image(ref)
+            except WorkspaceError:
+                return None
+            return ImagePart(image.data, image.media_type, optional=True)
+
         runtime = WorkspaceRuntime(
             owner,
             context.services.get(RuntimeWatcher),
@@ -193,6 +202,7 @@ class WorkspacePlugin:
         def extend(
             kind: ProfileKind, profile: ProfileBuildContext
         ) -> PluginProfileExtension:
+            profile.context.bind_image_loader(load_image)
             archive = (
                 profile.bindings.get(WorkspaceProfileSource).archive
                 if kind is ProfileKind.MEMORY_REFLECTION

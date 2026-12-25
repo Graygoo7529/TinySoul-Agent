@@ -185,6 +185,7 @@ class Agent:
                 runtime = self._runtime
                 runtime.stop_accepting()
                 cancelled = isinstance(exc, asyncio.CancelledError)
+                error_type = None if cancelled else type(exc).__name__
 
                 async def close_failed_start() -> None:
                     try:
@@ -194,7 +195,7 @@ class Agent:
                                 if cancelled
                                 else RequestFailure.FAILED
                             ),
-                            error_type=None if cancelled else type(exc).__name__,
+                            error_type=error_type,
                         )
                     finally:
                         await runtime.close()
@@ -227,9 +228,16 @@ class Agent:
         return await self.commands.cancel_request(request_id)
 
     async def append_input(
-        self, request_id: str, text: str, *, input_id: str = ""
+        self,
+        request_id: str,
+        text: str,
+        *,
+        input_id: str = "",
+        attachments: tuple[str, ...] = (),
     ) -> InboxReceipt:
-        return await self.commands.append_input(request_id, text, input_id=input_id)
+        return await self.commands.append_input(
+            request_id, text, input_id=input_id, attachments=attachments
+        )
 
     async def grant_cycles(
         self, request_id: str, budget_request_id: str, count: int

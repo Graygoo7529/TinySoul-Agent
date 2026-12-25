@@ -12,7 +12,7 @@ subagent 把外部 ACP Agent 接入同一个 TinySoul Turn。SubagentEngine 拥�
 
 `connections` Working State 段只显示连接身份、目标、ready/busy/unavailable、cwd 引用和当前 Job 引用。Engine 发布连接变化，段在固定 Inbox 批次 prepare/install；协议回调不改 Context，关闭段也不关闭服务。待答和输出分别由 jobs 段与 Trace 承载。
 
-默认 cwd 为当天 Workspace 的独立连接目录，显式 cwd_ref 可选择已有目录。brief 与最多八个 Workspace 引用经 owner 有界解析，父 Context、Home、Memory 和 Session 不自动复制。输出写入 `workspace:jobs/<job_id>/output.txt`；失败和取消保留已有材料，不回滚真实 Workspace 修改。
+默认 cwd 为当天 Workspace 的独立连接目录，不能复用显式项目连接。显式 cwd_ref 可选择已有目录或 `workspace:app.project.md#root/repo`，单根可省片段；先解析，再按规范引用和真实路径共同判断复用。进程与 ACP session 使用相同 cwd。brief 与最多八个 Workspace 引用经 owner 有界解析，父 Context、Home、Memory 和 Session 不自动复制。输出写入 `workspace:jobs/<job_id>/output.txt`；失败和取消不回滚实际修改。
 
 ## 权限与完成
 

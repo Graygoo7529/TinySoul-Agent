@@ -9,11 +9,35 @@ from importlib.resources.abc import Traversable
 from pathlib import Path, PurePosixPath
 import shutil
 import tempfile
+import os
+from datetime import datetime
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from tinysoul.infra.config.sources.toml_file import ConfigFileToml
+from tinysoul.agent.config import AgentSettings
 
 from ..errors import ProjectInitializationError
 from ..endpoint.auth import generated_auth_text
 
 _INITIAL_PROJECT_DIRECTORIES = ("memory",)
+
+
+def detect_local_iana_timezone() -> str:
+    local = Path("/etc/localtime")
+    candidates = [os.environ.get("TZ", "")]
+    if local.is_symlink():
+        candidates.append(local.resolve().as_posix().partition("/zoneinfo/")[2])
+    zone = datetime.now().astimezone().tzinfo
+    if isinstance(zone, ZoneInfo) and zone.key:
+        candidates.append(zone.key)
+    for candidate in candidates:
+        if candidate:
+            try:
+                ZoneInfo(candidate)
+                return candidate
+            except (ZoneInfoNotFoundError, ValueError):
+                continue
+    return AgentSettings.timezone
 
 
 class ProjectConfigProfile(StrEnum):
@@ -124,6 +148,11 @@ class ProjectInitializer:
             prefix="init",
         )
         try:
+            config = ConfigFileToml(staging / "configs" / "agent.toml")
+            zone = detect_local_iana_timezone()
+            if zone != AgentSettings.timezone:
+                config.set_value("agent.timezone", zone)
+                config.save()
             (staging / ".auth").write_text(
                 generated_auth_text(), encoding="utf-8", newline="\n"
             )

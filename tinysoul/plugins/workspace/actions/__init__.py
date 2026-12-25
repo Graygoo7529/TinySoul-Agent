@@ -14,6 +14,7 @@ WORKSPACE_ACTIONS = (
     "workspace.search",
     "workspace.inspect",
     "workspace.create",
+    "workspace.pin",
     "workspace.edit",
     "workspace.append",
     "workspace.move",

@@ -14,6 +14,7 @@ from typing import Literal
 from uuid import uuid4
 
 from tinysoul.infra.concurrency import CleanupDiagnostic
+from tinysoul.infra.clock import CalendarClock, local_minute
 from tinysoul.infra.continuation import (
     MIN_CONTINUATION_PAGE_CHARS,
     ContinuationError,
@@ -27,6 +28,7 @@ from tinysoul.kernel.action.result import ActionResult
 from tinysoul.kernel.identity import TurnIdentity, TurnIdentityError
 from tinysoul.kernel.interaction import (
     InteractionNarrative,
+    attached_text,
     QuestionAnswer,
     QuestionContent,
     input_projection,
@@ -35,7 +37,7 @@ from tinysoul.kernel.retrieval.contracts import RefsSource, RetrievalRequest
 from tinysoul.kernel.retrieval.disclosure import DisclosurePage, InspectPage
 from tinysoul.kernel.retrieval.operations import SearchCorpus
 from tinysoul.llm.protocol.cache import PromptCache, PromptCacheBreakpoint
-from tinysoul.llm.protocol.messages import MessageStack
+from tinysoul.llm.protocol.messages import MessageStack, Message
 from tinysoul.llm.protocol.projection import message_projection
 from tinysoul.llm.protocol.tools import ToolCallRecord, ToolScope
 from tinysoul.prompts.kernel import context as prompt_text
@@ -58,6 +60,8 @@ from .background import (
     check_background_patches,
 )
 from .builtin.core import (
+    ImageLoader,
+    prepare_images,
     InputsSegment,
     PlanSegment,
     TraceSegment,
@@ -100,7 +104,7 @@ from .projection.composer import (
     estimate_chars,
     estimate_image_bytes,
 )
-from .prompts import TaskPrompt
+from .prompts import PromptBlock, TaskPrompt
 from .providers import SegmentSelectionView
 from .search import disclosure_corpus
 from .segments import RegisteredSegment, SegmentRegistry, TurnInfo, TurnSegments
@@ -126,9 +130,10 @@ class ContextTurnInput:
     input_id: str = field(default_factory=lambda: f"input_{uuid4().hex}")
     reply_to: str = ""
     answer: QuestionAnswer | None = None
+    attachments: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
-        if not isinstance(self.text, str) or not self.text:
+        if not isinstance(self.text, str) or not (self.text or self.attachments):
             raise ContextContractError("ContextTurnInput.text must be non-empty")
         if (
             isinstance(self.received_at, bool)
@@ -266,7 +271,10 @@ class ContextEngine:
         compression_trigger_ratio: float,
         compression_target_ratio: float,
         observations: ObservationEmitter | None = None,
+        clock: CalendarClock | None = None,
     ) -> None:
+        self._clock = clock
+        self._image_loader: ImageLoader | None = None
         self._config_window_limit = config_window_limit
         self._model_window_limit = model_window_limit
         self._window = min(
@@ -423,12 +431,31 @@ class ContextEngine:
         occurrence = tuple(item.input_id for item in self._inputs.all()).index(input_id)
         return self._trace.input_ref(occurrence)
 
-    def begin_turn(self, user_input: str, *, turn_id: str) -> str:
+    def bind_image_loader(self, loader: ImageLoader) -> None:
+        if self._turn_id or self._image_loader:
+            raise ContextContractError("Visual input owner already bound")
+        self._image_loader = loader
+
+    def _input_time(self, timestamp: float) -> str:
+        return local_minute(
+            timestamp,
+            self._clock.now().tzinfo if self._clock else None,
+            self._turn_id.partition("/")[0],
+        )
+
+    def begin_turn(
+        self,
+        user_input: str,
+        *,
+        turn_id: str,
+        received_at: float | None = None,
+        attachments: tuple[str, ...] = (),
+    ) -> str:
         if self._turn_id or self._segments is not None:
             raise ContextContractError(
                 "Previous Turn must be ended and its segments closed"
             )
-        if not user_input:
+        if not user_input and not attachments:
             raise ContextContractError("begin_turn requires non-empty user input")
         try:
             TurnIdentity.parse(turn_id)
@@ -438,10 +465,18 @@ class ContextEngine:
         self._plan_segment = PlanSegment()
         self._trace_segment = TraceSegment(
             self._compressor.new_trace(self._turn_id),
+            loader=self._image_loader,
+            limit=self._composer.budget.max_image_bytes,
             max_inspect_chars=self._max_trace_inspect_chars,
             input_projection=self._input_projection,
         )
-        self._inputs_segment = InputsSegment(user_input)
+        self._inputs_segment = InputsSegment(
+            user_input,
+            attachments=attachments,
+            received_at=received_at,
+            loader=self._image_loader,
+            limit=self._composer.budget.max_image_bytes,
+        )
         initial = self._inputs.all()[0]
         self._trace.record_fact(
             TraceFactKind.INPUT_INSTALLED, self._input_ref(initial.input_id)
@@ -449,7 +484,9 @@ class ContextEngine:
         self._trace.record_fact(
             TraceFactKind.INPUT_VISIBLE, self._input_ref(initial.input_id)
         )
-        self._trace.append_input(initial, initial=True)
+        self._trace.append_input(
+            initial, initial=True, when=self._input_time(initial.received_at)
+        )
         self._turn_registry = SegmentRegistry(
             (
                 *core_registrations(
@@ -477,6 +514,11 @@ class ContextEngine:
         await views.open()
         try:
             views.selection_view()  # Reject overlapping dynamic catalogs before publishing views.
+            refs = self._inputs.all()[0].attachments
+            limit = self._composer.budget.max_image_bytes
+            self._trace.attach_images(
+                refs, await prepare_images(refs, self._image_loader, limit), limit=limit
+            )
         except Exception:
             await views.close()
             raise
@@ -508,11 +550,29 @@ class ContextEngine:
                 boundaries.append(PromptCacheBreakpoint(slot, max(indices)))
         return PromptCache(key=self._turn_id, breakpoints=tuple(boundaries))
 
+    def images_fit(self, messages: tuple[Message, ...]) -> bool:
+        limit = self._composer.budget.max_image_bytes
+        return limit is None or estimate_image_bytes(messages) <= limit
+
     def compose(self, task_prompt: TaskPrompt) -> MessageStack:
         self._require_turn()
         if self._segments is None:
             raise ContextContractError(
                 "Context segments must be opened before composition"
+            )
+        if self._clock is not None:
+            now = self._clock.now()
+            block = PromptBlock.from_text(
+                "task_prompt:context:time",
+                prompt_text.current_time(
+                    now.isoformat(" ", timespec="minutes"),
+                    now.weekday(),
+                    str(now.tzinfo),
+                    str(self._search_day) if now.date() != self._search_day else "",
+                ),
+            )
+            task_prompt = replace(
+                task_prompt, input_blocks=(*task_prompt.input_blocks, block)
             )
         return replace(
             self._composer.compose(
@@ -748,7 +808,12 @@ class ContextEngine:
             self._trace.record_fact(
                 TraceFactKind.INPUT_VISIBLE, self._input_ref(item.input_id)
             )
-            self._trace.append_input(item)
+            self._trace.append_input(item, when=self._input_time(item.received_at))
+            self._trace.attach_images(
+                item.attachments,
+                item.images,
+                limit=self._composer.budget.max_image_bytes,
+            )
         return len(unmerged)
 
     def compress(self, *, required_tokens: int = 1) -> TraceCompactionReport:
@@ -900,10 +965,14 @@ class ContextEngine:
                 for fact in self._trace.actions()
                 if fact.result is not None and fact.result.result_id == item.reply_to
             )
-            return QuestionContent.from_json(question.payload).reply_projection(
-                item.answer
+            return (
+                QuestionContent.from_json(question.payload)
+                .reply_projection(item.answer)
+                .with_attachments(item.attachments)
             )
-        return input_projection(item.text, initial=index == 0)
+        return input_projection(
+            attached_text(item.text, item.attachments), initial=index == 0
+        )
 
     def _current_search_facts(self) -> tuple[DisclosureSearchEntry, ...]:
         # This is a pure current-fact read. It never seals, settles or renumbers
@@ -1245,6 +1314,7 @@ class ContextEngine:
             tuple(
                 ContextTurnInput(
                     text=item.text,
+                    attachments=item.attachments,
                     received_at=item.received_at,
                     input_id=item.input_id,
                     reply_to=item.reply_to,
@@ -1263,6 +1333,7 @@ class ContextEngine:
             inputs=tuple(
                 ContextTurnInput(
                     text=item.text,
+                    attachments=item.attachments,
                     received_at=item.received_at,
                     input_id=item.input_id,
                     reply_to=item.reply_to,
@@ -1282,6 +1353,8 @@ class ContextEngine:
             },
         )
         self._retained = self._capture_retained_snapshot()
+        self._trace.release_images()
+        self._inputs_segment = InputsSegment()
         self.bookmarks.clear()
         self._turn_id = ""
         return completion
@@ -1293,6 +1366,8 @@ class ContextEngine:
             return
         if self._segments is not None:
             self._retained = None
+        self._trace.release_images()
+        self._inputs_segment = InputsSegment()
         self.bookmarks.clear()
         self._turn_id = ""
 
@@ -1475,12 +1550,13 @@ class ContextEngineBuilder:
         self._registrations.append(registration)
         return self
 
-    def build(self) -> ContextEngine:
+    def build(self, *, clock: CalendarClock | None = None) -> ContextEngine:
         if self._compression_target_ratio >= self._compression_trigger_ratio:
             raise ContextContractError(
                 "Context compression target ratio must be below the trigger ratio"
             )
         return ContextEngine(
+            clock=clock,
             config_window_limit=self._config_window_limit,
             model_window_limit=self._model_window_limit,
             reserve=self._reserve,

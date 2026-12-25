@@ -41,3 +41,6 @@ enabled = true
 
 [capabilities.web.fetch_with_kimi]
 enabled = false
+[capabilities.web.download]
+enabled = true
+max_bytes = 5242880

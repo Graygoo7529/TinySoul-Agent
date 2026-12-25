@@ -46,6 +46,8 @@ class UserTurnEntry:
         turn_id: str,
         request_id: str = "",
         input_source: str = "",
+        attachments: tuple[str, ...] = (),
+        received_at: float | None = None,
         inbox: TurnInbox | None = None,
     ) -> TurnOutcome:
         return await self._runner.run(
@@ -55,5 +57,7 @@ class UserTurnEntry:
             turn_id=turn_id,
             request_id=request_id,
             input_source=input_source,
+            attachments=attachments,
+            received_at=received_at,
             inbox=inbox,
         )

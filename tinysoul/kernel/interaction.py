@@ -28,6 +28,13 @@ class InteractionNarrative:
     def text(self) -> str:
         return "\n".join(body for _, body in self.parts)
 
+    def with_attachments(self, refs: tuple[str, ...]) -> InteractionNarrative:
+        if not refs:
+            return self
+        return InteractionNarrative(
+            self.title, (*self.parts, (self.title, attached_text("", refs)))
+        )
+
 
 def _text(value: object, *, maximum: int, empty: bool = False) -> str:
     if (
@@ -184,6 +191,10 @@ class QuestionContent:
         )
 
 
+def attached_text(text: str, refs: tuple[str, ...]) -> str:
+    return prompt_text.attached(text, refs) if refs else text
+
+
 def input_narrative(text: str, *, initial: bool) -> str:
     return prompt_text.input_text(text=text, initial=initial)
 
@@ -210,8 +221,15 @@ class QuestionAnswer:
     text: str = ""
     option_id: str = ""
     comment: str = ""
+    attachments: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
+        if (
+            not isinstance(self.attachments, tuple)
+            or len(self.attachments) > 8
+            or any(not isinstance(r, str) or not r for r in self.attachments)
+        ):
+            raise QuestionError("Invalid answer attachments")
         if self.kind is AnswerKind.TEXT:
             _text(self.text, maximum=16384)
             if self.option_id or self.comment:
@@ -225,9 +243,13 @@ class QuestionAnswer:
             raise QuestionError("Answer kind must be typed")
 
     def to_json(self) -> JsonObject:
+        extra: JsonObject = (
+            {"attachments": list(self.attachments)} if self.attachments else {}
+        )
         if self.kind is AnswerKind.TEXT:
-            return {"kind": self.kind.value, "text": self.text}
+            return {"kind": self.kind.value, "text": self.text, **extra}
         return {
+            **extra,
             "kind": self.kind.value,
             "option_id": self.option_id,
             "comment": self.comment,
@@ -237,8 +259,17 @@ class QuestionAnswer:
     def from_json(cls, value: JsonValue) -> QuestionAnswer:
         if not isinstance(value, dict):
             raise QuestionError("Answer must be an object")
+        raw = value.get("attachments", [])
+        if not isinstance(raw, list) or any(not isinstance(r, str) for r in raw):
+            raise QuestionError("Answer attachments must be strings")
+        refs = tuple(r for r in raw if isinstance(r, str))
+        value = {k: v for k, v in value.items() if k != "attachments"}
         if value.get("kind") == "text" and not set(value) - {"kind", "text"}:
-            return cls(AnswerKind.TEXT, text=_text(value.get("text"), maximum=16384))
+            return cls(
+                AnswerKind.TEXT,
+                text=_text(value.get("text"), maximum=16384),
+                attachments=refs,
+            )
         if value.get("kind") == "choice" and not set(value) - {
             "kind",
             "option_id",
@@ -246,6 +277,7 @@ class QuestionAnswer:
         }:
             return cls(
                 AnswerKind.CHOICE,
+                attachments=refs,
                 option_id=_text(value.get("option_id"), maximum=128),
                 comment=_text(value.get("comment", ""), maximum=16384, empty=True),
             )

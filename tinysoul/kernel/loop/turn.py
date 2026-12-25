@@ -234,9 +234,12 @@ class TurnRunner:
                 reply_to = record.payload.get("reply_to", "")
                 if not isinstance(reply_to, str):
                     raise LoopInvariantError("Accepted reply has no question identity")
+                attachments = record.payload.get("attachments", [])
+                assert isinstance(attachments, list)
                 signals.append(
                     build_input_append_signal(
                         text,
+                        attachments=tuple(r for r in attachments if isinstance(r, str)),
                         scope=scope,
                         source="loop.inbox",
                         input_id=record.record_id,
@@ -315,6 +318,8 @@ class TurnRunner:
         turn_id: str,
         request_id: str = "",
         input_source: str = "",
+        received_at: float | None = None,
+        attachments: tuple[str, ...] = (),
         inbox: TurnInbox | None = None,
     ) -> TurnOutcome:
         if not isinstance(active_day, CalendarDay):
@@ -333,7 +338,12 @@ class TurnRunner:
         finish_failures: tuple[TurnFailure, ...] = ()
         try:
             try:
-                self._context.begin_turn(turn_input, turn_id=turn_id)
+                self._context.begin_turn(
+                    turn_input,
+                    turn_id=turn_id,
+                    received_at=received_at,
+                    attachments=attachments,
+                )
             except ContextError as exc:
                 raise self._context_bridge.from_context_error(exc) from exc
             turn_scope = scope.push(RunLevel.TURN, turn_id)

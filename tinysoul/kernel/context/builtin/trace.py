@@ -13,9 +13,15 @@ from tinysoul.infra.json import JsonObject, JsonValue, dumps_json, to_json_objec
 from tinysoul.kernel.action.call import ActionCall, ExecutionFact, ExecutionState
 from tinysoul.kernel.action.result import ActionResult
 from tinysoul.kernel.identity import TurnIdentity, TurnIdentityError
-from tinysoul.kernel.interaction import QuestionAnswer, QuestionContent, input_narrative
+from tinysoul.kernel.interaction import (
+    QuestionAnswer,
+    QuestionContent,
+    input_narrative,
+    attached_text,
+)
 from tinysoul.llm.protocol.messages import (
     AssistantMessage,
+    ImagePart,
     JsonPart,
     Message,
     TextPart,
@@ -41,6 +47,7 @@ class TraceKind(StrEnum):
     ACTION_RESULT = "action_result"
     PHASE_NOTE = "phase_note"
     INPUT = "input"
+    VISUAL = "visual"
 
 
 def phase_note_text(value: object) -> str:
@@ -340,10 +347,104 @@ class TurnTraceHeap:
         return f"{self.head_ref()}#input/{occurrence}"
 
     def mark_consumed(self, messages: tuple[Message, ...]) -> None:
-        """Release only overlays present in a completed decision model request."""
+        """Release after a completed decision, including explicit text fallback.
+
+        This unlocks reclamation, not proof of visual perception. A later task
+        can still use the original image until capacity actually requires it.
+        """
         for entry in self.hot_entries():
             if entry.visible_overlay is not None and entry.visible_overlay in messages:
                 self._protected_overlays.discard(entry.entry_id)
+
+    def attach_images(
+        self,
+        refs: tuple[str, ...],
+        images: tuple[ImagePart | None, ...],
+        *,
+        limit: int | None,
+    ) -> None:
+        """Attach to the just-prepared entry, reclaiming only unlocked older visuals."""
+        if not refs:
+            return
+        entry = self._entries[-1]
+        if entry.kind is TraceKind.VISUAL:
+            # Reopening the same unchanged selection refreshes the newest view,
+            # not a second copy of its pixels in the same prompt.
+            for index, old in enumerate(self._entries[:-1]):
+                if (
+                    old.kind is TraceKind.VISUAL
+                    and old.origin_refs == refs
+                    and old.visible_overlay
+                    and old.entry_id not in self._protected_overlays
+                    and tuple(
+                        p for p in old.visible_overlay.parts if isinstance(p, ImagePart)
+                    )
+                    == images
+                ):
+                    self._entries[index] = replace(old, visible_overlay=None)
+        parts: list[TextPart | ImagePart] = []
+        if entry.kind is TraceKind.INPUT:
+            parts.extend(p for p in entry.message.parts if isinstance(p, TextPart))
+        sizes = [
+            (
+                i,
+                sum(
+                    len(p.data)
+                    for p in old.visible_message.parts
+                    if isinstance(p, ImagePart)
+                ),
+            )
+            for i, old in enumerate(self._entries)
+            if old.visible_overlay
+        ]
+        used = sum(size for _, size in sizes)
+        available = iter(
+            (i, size)
+            for i, size in sizes
+            if size and self._entries[i].entry_id not in self._protected_overlays
+        )
+        for ref, image in zip(refs, images, strict=True):
+            if image and limit is not None:
+                while used + len(image.data) > limit:
+                    removal = next(available, None)
+                    if removal is None:
+                        image = None
+                        break
+                    index, freed = removal
+                    self._entries[index] = replace(
+                        self._entries[index], visible_overlay=None
+                    )
+                    used -= freed
+            if image:
+                if entry.kind is TraceKind.VISUAL:
+                    parts.append(TextPart(ref))
+                parts.append(image)
+                used += len(image.data)
+            else:
+                parts.append(TextPart(prompt_text.unavailable_image(ref)))
+        visible = UserMessage.from_parts(*parts, label=entry.message.label)
+        self._entries[-1] = replace(entry, visible_overlay=visible)
+        self._protected_overlays.add(entry.entry_id)
+
+    def release_images(self) -> None:
+        for i, entry in enumerate(self._entries):
+            if (
+                entry.kind in (TraceKind.INPUT, TraceKind.VISUAL)
+                and entry.visible_overlay
+            ):
+                self._entries[i] = replace(entry, visible_overlay=None)
+                self._protected_overlays.discard(entry.entry_id)
+
+    def append_visual(self, refs: tuple[str, ...], *, cycle_id: str) -> None:
+        self._append(
+            TraceKind.VISUAL,
+            UserMessage.from_text(
+                prompt_text.folded_visual(refs), label="trace_visual"
+            ),
+            cycle_id=cycle_id,
+            phase=CyclePhase.PHASE3,
+            origin_refs=refs,
+        )
 
     def register_action_calls(
         self, calls: tuple[ActionCall, ...], *, cycle_id: str
@@ -485,7 +586,9 @@ class TurnTraceHeap:
     ) -> TraceEntry:
         return self._append(TraceKind.DECISION, message, cycle_id=cycle_id, phase=phase)
 
-    def append_input(self, item: PendingInput, *, initial: bool = False) -> TraceEntry:
+    def append_input(
+        self, item: PendingInput, *, initial: bool = False, when: str = ""
+    ) -> TraceEntry:
         text = input_narrative(item.text, initial=initial)
         if item.reply_to and item.answer is not None:
             question = next(
@@ -502,6 +605,9 @@ class TurnTraceHeap:
                 text = QuestionContent.from_json(question.payload).reply_narrative(
                     item.answer
                 )
+        text = attached_text(text, item.attachments)
+        if when:
+            text = f"[{when}] {text}"
         return self._append(
             TraceKind.INPUT,
             UserMessage.from_text(text, label="trace_input"),
@@ -680,7 +786,12 @@ class TurnTraceHeap:
                 )
         return SealedTurnTrace(
             turn_id=self._turn_id,
-            entries=self.entries(),
+            entries=tuple(
+                replace(e, visible_overlay=None)
+                if e.kind in (TraceKind.INPUT, TraceKind.VISUAL)
+                else e
+                for e in self.entries()
+            ),
             actions=tuple(self._actions.values()),
             timeline=self.timeline(),
         )
@@ -870,8 +981,10 @@ class PendingInputs:
         reply_to: str = "",
         received_at: float | None = None,
         answer: QuestionAnswer | None = None,
+        attachments: tuple[str, ...] = (),
+        images: tuple[ImagePart | None, ...] = (),
     ) -> PendingInput:
-        if not text:
+        if not text and not attachments:
             raise ContextContractError("Pending input text must be non-empty")
         item = PendingInput(
             input_id=input_id or f"input_{uuid4().hex}",
@@ -880,6 +993,8 @@ class PendingInputs:
             merged=merged,
             reply_to=reply_to,
             answer=answer,
+            attachments=attachments,
+            images=images,
         )
         self._inputs.append(item)
         return item
@@ -895,7 +1010,7 @@ class PendingInputs:
                 f"Unknown pending input id: {sorted(unknown)[0]}"
             )
         self._inputs = [
-            replace(item, merged=True) if item.input_id in ids else item
+            replace(item, merged=True, images=()) if item.input_id in ids else item
             for item in self._inputs
         ]
 
@@ -904,7 +1019,9 @@ class PendingInputs:
 
     def render_messages(self) -> tuple[Message, ...]:
         return tuple(
-            UserMessage.from_text(item.text, label="user_input")
+            UserMessage.from_text(
+                attached_text(item.text, item.attachments), label="user_input"
+            )
             for item in self._inputs
             if item.merged
         )
@@ -920,11 +1037,13 @@ class PendingInput:
     merged: bool = False
     reply_to: str = ""
     answer: QuestionAnswer | None = None
+    attachments: tuple[str, ...] = ()
+    images: tuple[ImagePart | None, ...] = field(default=(), repr=False)
 
     def __post_init__(self) -> None:
         if not self.input_id:
             raise ContextInvariantError("PendingInput.input_id must be non-empty")
-        if not self.text:
+        if not self.text and not self.attachments:
             raise ContextInvariantError("PendingInput.text must be non-empty")
         if self.answer is not None and not isinstance(self.answer, QuestionAnswer):
             raise ContextInvariantError("PendingInput.answer must be typed")

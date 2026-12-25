@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from datetime import tzinfo
+from tinysoul.infra.clock import local_minute
+
 from tinysoul.kernel.retrieval.bookmarks import ModelRead
 
 from .background import background_action
@@ -127,6 +130,7 @@ class SessionView:
     _store: SessionStore = field(repr=False)
     annotations: SessionMap = field(default_factory=SessionMap)
     evidence: SessionEvidence | None = field(default=None, repr=False)
+    zone: tzinfo | None = None
     _records: dict[str, SessionTurnRecord] = field(
         default_factory=dict, repr=False, compare=False
     )
@@ -164,7 +168,9 @@ class SessionView:
                 "recorded_at": datetime.fromtimestamp(
                     record.recorded_at_ns / 1_000_000_000, tz=timezone.utc
                 ).isoformat(),
-                "initial_input_excerpt": record.inputs[0].text[:240],
+                "initial_input_excerpt": (
+                    record.inputs[0].text or ", ".join(record.inputs[0].attachments)
+                )[:240],
                 "output_excerpt": record.output.text[:240] if record.output else "",
                 "question_count": sum(
                     item.action == "core.ask" and item.result_id != ""
@@ -223,6 +229,9 @@ class SessionView:
                 ref,
                 {
                     **interaction_header(record),
+                    "local_time": local_minute(
+                        record.inputs[0].received_at, self.zone, record.day
+                    ),
                     "milestones": record.working.get("milestones", []),
                     "resource_refs": list(resource_refs(record)),
                     "interactions": [

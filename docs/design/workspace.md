@@ -12,7 +12,11 @@ Workspace 是当前 CalendarDay 的文件、目录、索引与 Trash owner。磁
 
 资源身份使用 `workspace:<relative-path>`。owner 拒绝绝对路径、越界、内部元数据目录以及 symlink/junction 跳转。`workspace:` 可作只读目录入口或目录搜索范围，不是文件或写入目标。
 
-Manifest schema v5 严格校验字段与版本。扫描受记录数量上限约束；未完整扫描时保留原 manifest，不能把未访问资源当作删除。目录展示 token 水位独立于扫描上限；模型可沿折叠目录或根继续 Inspect。不能解释的存储数据作为 owner 不变量失败报告，不自动清空或迁移。
+Manifest v6 保存活动日、显式 PIN 与派生资源索引。可读取 v5，活动根完整扫描后升级；归档不重写、不追认项目固定。扫描受记录数量上限约束；未完整扫描保留原 manifest，不把未访问资源当作删除。目录展示 token 水位独立于扫描上限，优先保留固定入口。不能解释的存储数据作为 owner 不变量失败报告，不自动清空。
+
+PIN 是跨日复制策略，不是第二个资源空间。显式固定随正式 move 移动，入 Trash 时解绑，同日恢复在额度内恢复原显式选择。取消手动固定不取消项目链接或父目录继承。忽略内部目录、jobs 和 connections；完整扫描清理已消失的显式目标。
+
+`*.project.md` 仍是普通 Markdown。可选 YAML 头声明标题、命名主机目录和直接固定目标；正文的本地 Markdown 链接及图片也参与一跳关联。引用目录保留后代，普通文档的出链不级联。坏头不使扫描失败，仍保留项目自身和可识别的正文入口。Working 展示标题与根名，不常驻物理路径。外部目录只用于显式进程 cwd，不挂载、不索引、不归档。
 
 同一 Engine 的短操作由可重入锁串行化，单文件内容使用原子替换。没有 digest/revision、read-set、mtime CAS 或提交前来源复验。外部进程共写时可能覆盖内容，owner 锁不构成跨进程锁或文件系统快照。调用方须明确创建/覆盖意图。
 
@@ -21,6 +25,7 @@ Manifest schema v5 严格校验字段与版本。扫描受记录数量上限约�
 | 行动 | 行为 |
 |---|---|
 | inspect/search | 根、目录和文档片段的分页披露；检索有界候选 |
+| pin | 设置或取消显式固定；create/compose 可随写入请求固定，固定失败不抹去已提交写入 |
 | create | 写入短 UTF-8 字面量，默认拒绝覆盖已有目标 |
 | edit/append | 唯一锚点替换或前后插入；末尾原样追加 |
 | move/mkdir | 移动文件/目录或创建目录，已有目标冲突不覆盖 |
@@ -49,7 +54,9 @@ compose 的固定引导、输出说明及资源包装由 `prompts/plugins/worksp
 
 WorkspaceReader 提供 owner 绑定的文本分页、全文可编辑读取和 blob 流式 Range。Text continuation 绑定实际文件 digest 以识别内容变化，但不形成 CAS；full 读取超过写入上限拒绝，归档视图 editable=false。Agent SDK 负责 generation/day lease，HTTP 不直接打开任意路径。
 
-`stat` 提供元数据；`workspace.inspect` 与 SDK Inspect 读取当前资源，没有内部模型调用。引用可指定行或 Markdown 标题；小文本完整返回，大文本按 continuation 续读，并报告实际行/字符覆盖。文本、目录与元数据复用语义披露页，max_chars 同时约束机器页面和模型文字，包含引用、说明及续页开销；长正文只切正文，目录返回直接子项。非文本明确只读取元数据，并提示可用的读取或转换方式。续页绑定选定内容，内容变化后旧令牌拒绝续读；这不锁定文件、不构成 CAS 或资源版本库。当前文本 Inspect 仍可能全文读取和扫描，返回页有界不代表内部内存有界。编码、图像真实格式、字节大小和模型图像能力在各自入口校验。
+`stat` 提供元数据；`workspace.inspect` 与 SDK Inspect 读取当前资源，没有内部模型调用。引用可指定行或 Markdown 标题；小文本完整返回，大文本按 continuation 续读，并报告实际行/字符覆盖。文本、目录与元数据复用语义披露页，max_chars 同时约束机器页面和模型文字，包含引用、说明及续页开销；长正文只切正文，目录返回直接子项。活动图片 Action 经实际格式、尺寸及内容校验后请求 Trace 视觉呈现；SDK 普通浏览与归档 Inspect 保持元数据读取。续页绑定选定内容，不锁定文件、不构成 CAS。当前文本 Inspect 仍可能全文读取和扫描。
+
+用户附图保存在 `workspace:inputs/`。发送引用可编辑文件时，Workspace 按内容生成可重复定位的独立副本，相同内容可复用，覆盖原件不影响已发送的引用。显式删除副本或主机直接改写仍可能使历史原图不可用；不建立文件版本库。
 
 search 明确区分文件、目录前缀和整个 Workspace。来源字符预算、共享候选快照预算、模型输入及页面预算各自归其 owner；实际文件读取经 joined owner 边界执行。原生 matcher 在原始正文逐行做 literal/regex 匹配，跨内容单元的文本不丢失，casefold 后的命中仍映射回原文行列。正则共享一次 0.2 秒匹配预算；超时或来源超预算返回 scope_required，不能当作零命中。SDK 与 Action 只使用同一 search 服务，不在 matcher 内按展示数量提前截掉候选。
 
@@ -60,6 +67,8 @@ Inspect 的实际正文页进入正式 ActionResult，并以可读文字进入�
 compose 由 `workspace.compose.generate` 绑定普通 LLM task profile。无片段为整文件创建/显式覆盖；有片段则目标必须存在。按同一标题/行规则取得切片，把相邻上下文标为只读，按剩余写入容量验证输出，拼回未涉及部分。生成期间不持锁，最终不比较来源版本。截断目标、无效定位、超限结果均不写入。提交后从已提交文本生成有界首屏，不再独立读盘确认。模型按写入范围或 `workspace.inspect(continuation=…)` 续读；选区改变则重新打开。折叠只保留写入、覆盖与来源。未知扩展名可返回本次生成摘录，不改变文件分类，也不签发无法兑现的文本书签。
 
 ## Turn、进程与日切
+
+已完成扫描的旧根整体移入 pending。按项目组优先、同级引用排序、再按显式文件或目录组分配跨日额度；共享文件只占一次。不能完整容纳的组跳过，原件仍在归档，新 Manifest 提供来源日与未结转入口。暂存目录属于本次 transition，在同一卷建好索引后原子发布。重启只重建该暂存或复用已发布根，不凭空白日标签清除未知文件。每日副本独立占用磁盘，额度限制一次结转而非全部历史。
 
 Turn preparation、必要查询以及受控进程结束后进行 reconcile。execution 经窄内部接口取得真实当天 cwd 和输出位置，默认每个 Job 独立目录；文件即时存在，collect 只读取输出。停止或取消不回滚已写文件，详见 [Execution 与 Job](execution.md)。
 

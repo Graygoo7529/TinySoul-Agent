@@ -93,6 +93,11 @@ def project_interactions(record: SessionTurnRecord) -> tuple[SessionInteraction,
             "title": session_input_title(record, index),
             "delivery": "visible" if visible else "installed",
         }
+        if item.attachments:
+            content["attachments"] = list(item.attachments)
+            content["attachment_locators"] = [
+                {"ref": r, "day": record.day} for r in item.attachments
+            ]
         if item.reply_to:
             content["reply_to"] = questions[item.reply_to]
             content["question_id"] = item.reply_to
@@ -227,6 +232,12 @@ def project_current_interactions(
             "text": item.text,
             "delivery": "visible" if ref in visible else "installed",
         }
+        if item.attachments:
+            content["attachments"] = list(item.attachments)
+            content["attachment_locators"] = [
+                {"ref": r, "day": facts.turn_id.partition("/")[0]}
+                for r in item.attachments
+            ]
         if item.reply_to:
             content["question_id"] = item.reply_to
         if item.answer:

@@ -14,7 +14,7 @@ JobBackend 的受理、poll、stop、execution close、describe 和 cleanup 统�
 
 每个解释器可配置 output_encoding，run/start 可按调用覆盖。Python/bash 默认 UTF-8，PowerShell/CMD 默认 platform（Windows OEM、其它平台 UTF-8）；选择 pwsh 时可显式配置 UTF-8。编码在配置／请求边界校验并规范化，仅影响 stdout/stderr 解码，不改写子程序行为、源码或 UTF-8 stdin。混用编码的输出需由命令统一或拆分调用，不自动猜测编码或重跑。
 
-进程直接操作当天 Workspace。默认 cwd 是该 Job 独立的 `workspace:jobs/<job_id>`；显式 `cwd_ref` 可以选择已有 Workspace 目录，`workspace:` 在此参数中表示当天根目录。Workspace owner 校验并解析物理位置，脚本源码读取为一次有界快照，随后放入 Job 目录运行。这个目录不是操作系统沙箱。文件写入即时生效；失败、停止或取消不回滚已写文件，也没有 apply/discard 提交路径。
+默认 cwd 是 Job 独立的 `workspace:jobs/<job_id>`；显式 `cwd_ref` 可选已有 Workspace 目录、当日根 `workspace:` 或 `workspace:app.project.md#root/repo` 的真实主机目录（单根可省片段）。Workspace 在启动时解析，脚本快照、日志仍落在当天 Job 目录。cwd 不是操作系统沙箱，文件写入即时生效；失败、停止或取消不回滚已写文件，也没有 apply/discard 步骤。
 
 Execution 将源码快照编码为所选解释器的工件字节，由 Workspace 原子写入。原始 Home/Workspace 文档保持原样；Job source 工件可能为非 UTF-8，读取该工件时应使用对应源码编码。无法编码的源码在进程启动前成为可修正失败。
 

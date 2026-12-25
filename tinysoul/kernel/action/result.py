@@ -280,6 +280,7 @@ class ActionResult:
     frame_data: JsonObject = field(default_factory=dict)
     trace_projection: ActionTraceProjection | None = None
     model_text: str | None = None
+    visual_refs: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.result_id:
@@ -317,6 +318,15 @@ class ActionResult:
             raise ActionInvariantError(
                 "Only successful ActionResults may carry a trace projection"
             )
+        if (
+            not isinstance(self.visual_refs, tuple)
+            or any(not isinstance(r, str) or not r for r in self.visual_refs)
+            or self.visual_refs
+            and self.status is not ActionResultStatus.SUCCESS
+        ):
+            raise ActionInvariantError(
+                "Only successful results can request visual references"
+            )
         object.__setattr__(
             self,
             "payload",
@@ -338,6 +348,7 @@ class ActionResult:
         frame_data: JsonObject | None = None,
         trace_projection: ActionTraceProjection | None = None,
         model_text: str | None = None,
+        visual_refs: tuple[str, ...] = (),
     ) -> "ActionResult":
         return cls(
             result_id=_result_id(),
@@ -353,6 +364,7 @@ class ActionResult:
             frame_data=frame_data or {},
             trace_projection=trace_projection,
             model_text=model_text,
+            visual_refs=visual_refs,
         )
 
     @classmethod

@@ -33,7 +33,7 @@ from ..errors import (
     WorkspaceIOError,
 )
 from ..storage.manifest import WorkspaceResourceKind, WorkspaceResourceRecord
-from .classification import image_data_matches
+from .classification import image_info
 from .models import (
     WorkspaceBlobRead,
     WorkspaceByteRead,
@@ -82,6 +82,25 @@ class WorkspaceReader:
         if record.kind is WorkspaceResourceKind.TEXT:
             page = self._inspect_text(record, ref, metadata)
             operation = "inspect"
+        elif (
+            record.kind is WorkspaceResourceKind.IMAGE
+            and not archived
+            and not marker
+            and isinstance(continuation, ModelRead)
+        ):
+            image = self.read_image(ref)
+            metadata.update(width=image.width, height=image.height, size=image.size)
+            receipt = prompt_text.image_receipt(
+                ref, image.media_type, image.width, image.height, image.size
+            )
+            page = DisclosurePage(
+                ref,
+                "image",
+                title=record.relative_path,
+                metadata=metadata,
+                content=(DisclosureUnit(ref, record.relative_path, receipt),),
+            )
+            operation = "inspect_image"
         else:
             if marker:
                 raise WorkspaceContractError(
@@ -276,11 +295,14 @@ class WorkspaceReader:
         )
         if read.kind is not WorkspaceResourceKind.IMAGE:
             raise WorkspaceContractError("Workspace resource is not an image")
-        if not image_data_matches(read.media_type, read.data):
+        media, width, height = image_info(read.data)
+        if media != read.media_type:
             raise WorkspaceImageValidationError(
                 "Workspace image bytes do not match its media type"
             )
-        return WorkspaceImageRead(read.ref, read.data, read.media_type, read.size)
+        return WorkspaceImageRead(
+            read.ref, read.data, read.media_type, read.size, width, height
+        )
 
     def read_document(self, ref: str, *, max_bytes: int) -> WorkspaceDocumentRead:
         read = self.read_bytes(ref, max_bytes=max_bytes)

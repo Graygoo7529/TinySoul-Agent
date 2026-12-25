@@ -12,6 +12,7 @@ from tinysoul.kernel.action.call import ExecutionState
 from tinysoul.kernel.context import ContextTurnFacts
 from tinysoul.kernel.interaction import (
     InteractionNarrative,
+    attached_text,
     QuestionContent,
     input_projection,
 )
@@ -88,6 +89,7 @@ def project_relations(record: SessionTurnRecord) -> tuple[JsonObject, ...]:
         if previous is not None:
             edge(previous, ref, SessionRelationKind.PRECEDES)
         previous = ref
+        references(ref, item.attachments)
         if item.reply_to:
             edge(ref, questions[item.reply_to], SessionRelationKind.REPLIES_TO)
     for index in range(len(record.notes)):
@@ -121,6 +123,7 @@ def resource_refs(record: SessionTurnRecord) -> tuple[str, ...]:
                 *record.background_refs,
                 *(record.output.references if record.output is not None else ()),
                 *(ref for action in record.actions for ref in action.references),
+                *(ref for item in record.inputs for ref in item.attachments),
             )
         )
     )
@@ -197,8 +200,10 @@ def session_input_projection(
             action for action in record.actions if action.result_id == item.reply_to
         )
         question = QuestionContent.from_json(action.result)
-        return question.reply_projection(item.answer)
-    return input_projection(item.text, initial=index == 0)
+        return question.reply_projection(item.answer).with_attachments(item.attachments)
+    return input_projection(
+        attached_text(item.text, item.attachments), initial=index == 0
+    )
 
 
 def session_input_narrative(record: SessionTurnRecord, index: int) -> str:
@@ -287,6 +292,11 @@ class SessionEvidence:
                     "ref": target,
                     "text": item.text,
                     "reply_to": item.reply_to,
+                    **(
+                        {"attachments": list(item.attachments)}
+                        if item.attachments
+                        else {}
+                    ),
                     "answer": item.answer.to_json() if item.answer else None,
                     "narrative": projection.text,
                     "title": projection.title,
@@ -314,10 +324,14 @@ class SessionEvidence:
             None,
         )
         if question is not None and item.answer is not None:
-            return QuestionContent.from_json(question.payload).reply_projection(
-                item.answer
+            return (
+                QuestionContent.from_json(question.payload)
+                .reply_projection(item.answer)
+                .with_attachments(item.attachments)
             )
-        return input_projection(item.text, initial=index == 0)
+        return input_projection(
+            attached_text(item.text, item.attachments), initial=index == 0
+        )
 
 
 def _require_turn_ref(ref: str) -> None:

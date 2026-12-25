@@ -30,6 +30,7 @@ _CHANGE_REQUEST_REASONS = frozenset(
         "source_bytes_limit_exceeded",
         "staged_result_bytes_limit_exceeded",
         "unsupported_content_type",
+        "extension_mismatch",
         "unsupported_url_scheme",
         "url_chars_limit_exceeded",
         "visit_depth_limit_exceeded",

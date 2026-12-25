@@ -1,6 +1,7 @@
 """Serialized Workspace mutations and explicit committed-side-effect failures."""
 
 from __future__ import annotations
+
 from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
@@ -20,6 +21,7 @@ from .manifest import (
     WorkspaceResourceKind,
 )
 from .reconcile import WorkspaceReconciler
+from .projects import pinnable
 from .trash import WorkspaceTrashItem, WorkspaceTrashStore
 
 
@@ -241,7 +243,15 @@ class WorkspaceMutations:
                 raise WorkspaceContractError(
                     "Workspace move source or target is invalid"
                 )
-            manifest = self._relocate(source, target, (ref, target_ref))
+            pins = tuple(
+                target_ref + r[len(ref) :] if r == ref or r.startswith(ref + "/") else r
+                for r in self._store.load().explicit_pins
+            )
+            if not all(map(pinnable, pins)):
+                raise WorkspaceContractError(
+                    "Cannot move pinned files into temporary storage"
+                )
+            manifest = self._relocate(source, target, (ref, target_ref), pins=pins)
             return next(
                 record for record in manifest.resources if record.ref == target_ref
             )
@@ -256,7 +266,12 @@ class WorkspaceMutations:
                 for record in current.resources
                 if record.ref.startswith(ref + "/")
             )
-            item = self._trash.move_in(path, original, children, day=current.day)
+            removed = tuple(
+                r for r in current.explicit_pins if r == ref or r.startswith(ref + "/")
+            )
+            item = self._trash.move_in(
+                path, original, children, day=current.day, explicit_pins=removed
+            )
             self._index_after((ref,))
             return item
 
@@ -293,6 +308,7 @@ class WorkspaceMutations:
                 self._trash.content_path(item),
                 target,
                 (item.original.ref,),
+                restore=item.explicit_pins,
             )
             return next(
                 record
@@ -305,13 +321,16 @@ class WorkspaceMutations:
         source: Path,
         target: Path,
         committed: tuple[str, ...],
+        *,
+        pins: tuple[str, ...] | None = None,
+        restore: tuple[str, ...] = (),
     ) -> WorkspaceManifest:
         try:
             target.parent.mkdir(parents=True, exist_ok=True)
             os.replace(source, target)
         except OSError as exc:
             raise WorkspaceIOError("Workspace resource cannot be moved") from exc
-        return self._index_after(committed)
+        return self._index_after(committed, pins=pins, restore=restore)
 
     def _editable_text(self, ref: str) -> str:
         path = self._discovery.path_for(ref)
@@ -339,9 +358,14 @@ class WorkspaceMutations:
     def _index_after(
         self,
         committed: tuple[str, ...],
+        *,
+        pins: tuple[str, ...] | None = None,
+        restore: tuple[str, ...] = (),
     ) -> WorkspaceManifest:
         try:
-            result = self._discovery.reconcile()
+            result = self._discovery.reconcile(
+                pins=pins, restore=restore, written=committed
+            )
             if not result.complete:
                 raise WorkspaceIOError("Workspace index discovery was incomplete")
             return result.manifest

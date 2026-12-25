@@ -1,22 +1,191 @@
 from __future__ import annotations
 import asyncio
+from io import BytesIO
+from datetime import timedelta
+from PIL import Image
+import httpx
 from pathlib import Path
 import pytest
 from tinysoul.agent import AgentServiceStaleError, UserTurnRequest
 from tinysoul.infra.config import ConfigError, ConfigMutation
 from tinysoul.kernel.loop.interaction.inbox import WaitReason
 from tinysoul.kernel.loop.outcomes import TurnOutcomeStatus
-from tinysoul.llm.protocol.messages import TextPart
+from tinysoul.llm.protocol.messages import TextPart, ImagePart
+from tinysoul.llm.adapter.history import tool_replay_plan
+from tinysoul.gateway.endpoint.http import create_endpoint_app
 from tinysoul.llm.protocol.responses import RawResponse, TaskResult
 from tinysoul.llm.protocol.tools import ToolCallRecord, ToolKind
 from tinysoul.plugins.workspace.services import WorkspaceService
 from tinysoul.runtime.sources import SourceState
 from tests.agent.support import (
+    _Clock,
     _LLM,
     _create,
 )
 
 pytestmark = pytest.mark.integration
+
+
+def _image(width: int = 3) -> bytes:
+    buf = BytesIO()
+    Image.new("RGB", (width, 2), "red").save(buf, format="PNG")
+    return buf.getvalue()
+
+
+async def test_queued_photo_uses_accepted_copy_across_midnight(tmp_path: Path) -> None:
+    llm, clock = _LLM(), _Clock()
+    llm.results.extend(_LLM().results)
+    llm.results.extend(_LLM().results)
+    agent = await _create(tmp_path, llm, clock=clock)
+    await agent.start()
+    try:
+        first = await agent.submit_turn(UserTurnRequest("wait"))
+        await asyncio.wait_for(llm.started.wait(), 5)
+        owner = agent.services.get(WorkspaceService)
+        upload = await owner.stage_input_image(_image(), filename="capture.jpg")
+        original = upload.records[0].ref
+        assert original.endswith(".png")
+        request = UserTurnRequest("", attachments=(original,))
+        pending = await agent.submit_turn(request)
+        assert pending.turn_id is None and pending.attachments != request.attachments
+        assert await agent.submit_turn(request) is pending
+        await owner.write_text(original, "changed", overwrite=True)
+        clock.value += timedelta(days=1)
+        llm.release.set()
+        assert (
+            await asyncio.wait_for(first.wait(), 10)
+        ).status is TurnOutcomeStatus.ANSWERED
+        result = await asyncio.wait_for(pending.wait(), 10)
+        assert result.status is TurnOutcomeStatus.ANSWERED
+        assert pending.active_day == clock.today()
+        assert (
+            await agent.services.get(WorkspaceService).read_image(
+                pending.attachments[0]
+            )
+        ).data == _image()
+        for call in llm.calls[3:6]:
+            assert [
+                (m.label, p.data)
+                for m in call.messages.messages
+                for p in m.parts
+                if isinstance(p, ImagePart)
+            ] == [("trace_input", _image())]
+        followup = await agent.submit_turn(UserTurnRequest("next"))
+        assert (
+            await asyncio.wait_for(followup.wait(), 10)
+        ).status is TurnOutcomeStatus.ANSWERED
+        assert pending.attachments[0] in str(llm.calls[6].messages.messages)
+        assert not any(
+            isinstance(p, ImagePart)
+            for m in llm.calls[6].messages.messages
+            for p in m.parts
+        )
+    finally:
+        await agent.shutdown()
+
+
+async def test_http_images_pin_and_tool_replay(tmp_path: Path) -> None:
+    llm = _LLM()
+    for calls in reversed(
+        (
+            (
+                ToolCallRecord(
+                    "domain",
+                    "select_action_domains",
+                    {"domains": ["workspace"]},
+                    ToolKind.CONTROL,
+                ),
+            ),
+            (
+                ToolCallRecord(
+                    "picture",
+                    "workspace.inspect",
+                    {"ref": "workspace:chart.png"},
+                    ToolKind.ACTION,
+                ),
+                ToolCallRecord(
+                    "note",
+                    "workspace.inspect",
+                    {"ref": "workspace:note.md"},
+                    ToolKind.ACTION,
+                ),
+            ),
+        )
+    ):
+        llm.results.appendleft(
+            TaskResult.success(
+                raw_response=RawResponse("", "fake", "fake", tool_calls=calls),
+                answer=None,
+                tool_calls=calls,
+            )
+        )
+    endpoints = []
+    agent = await _create(tmp_path, llm, endpoints=endpoints)
+    await agent.start()
+    try:
+        endpoint = endpoints[0]
+        app = create_endpoint_app(endpoint, endpoint.settings)
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="http://test",
+            headers={"Authorization": f"Bearer {'x' * 32}"},
+        ) as client:
+            headers = {"Content-Type": "application/octet-stream"}
+            response = await client.post(
+                "/v2/workspace/inputs?filename=s.png", content=_image(), headers=headers
+            )
+            assert response.status_code == 200, response.text
+            ref = response.json()["record"]["ref"]
+            assert (
+                await client.post(
+                    "/v2/workspace/inputs", content=_image()[:8], headers=headers
+                )
+            ).status_code == 400
+            pin = await client.post("/v2/workspace/pin", json={"refs": [ref]})
+            assert pin.json()["records"][0]["pin_sources"] == ["explicit"]
+            assert (
+                await client.post(
+                    "/v2/requests", json={"attachments": ["workspace:missing.png"]}
+                )
+            ).status_code == 400
+            await client.put(
+                "/v2/workspace/blob",
+                params={"ref": "workspace:chart.png"},
+                content=_image(4),
+                headers=headers,
+            )
+            await agent.services.get(WorkspaceService).write_text(
+                "workspace:note.md", "body"
+            )
+            created = await client.post(
+                "/v2/requests", json={"attachments": [ref], "command_id": "photo"}
+            )
+            assert created.status_code == 202, created.text
+            await asyncio.wait_for(llm.started.wait(), 5)
+            added = await client.post(
+                "/v2/requests/photo/input", json={"attachments": [ref]}
+            )
+            assert added.status_code == 200 and added.json()["accepted"], added.text
+            llm.release.set()
+            handle = agent.commands.request("photo")
+            assert handle is not None
+            outcome = await asyncio.wait_for(handle.wait(), 10)
+            assert outcome.status is TurnOutcomeStatus.ANSWERED, outcome
+            messages = llm.calls[2].messages.messages
+            replay = tool_replay_plan(messages)
+            assert len(replay.result_indices) == 2
+            visual = messages[max(replay.result_indices) + 1]
+            assert visual.label == "trace_visual"
+            assert [p.data for p in visual.parts if isinstance(p, ImagePart)] == [
+                _image(4)
+            ]
+            interactions = (await client.get("/v2/requests/photo/interactions")).json()
+            users = [i for i in interactions["items"] if i["role"].startswith("user.")]
+            assert len(users) == 2 and all(i["text"] == "" for i in users)
+            assert users[0]["attachment_locators"][0]["day"] == str(handle.active_day)
+            assert users[0]["attachments"] == list(handle.attachments)
+    finally:
+        await agent.shutdown()
 
 
 @pytest.mark.parametrize("origin", ("external", "sdk"))

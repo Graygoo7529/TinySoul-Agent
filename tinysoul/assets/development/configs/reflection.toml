@@ -1,5 +1,5 @@
 [reflection]
-timezone = "Asia/Shanghai"
+archived_trash_retention_days = 14
 archive_root = "archive"
 
 [reflection.home]

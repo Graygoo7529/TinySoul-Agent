@@ -110,7 +110,9 @@ class WorkspaceDailyLifecycle(Protocol):
     @property
     def active_day(self) -> CalendarDay | None: ...
 
-    def initialize_day(self, day: CalendarDay) -> object: ...
+    def initialize_day(
+        self, day: CalendarDay, *, carry_forward_from: Path | None = None
+    ) -> object: ...
 
     def archive_day(
         self,

@@ -10,6 +10,8 @@ from time import monotonic
 from typing import cast
 
 import httpx
+from io import BytesIO
+from PIL import Image
 import pytest
 
 from tests.support.catalog import builtin_action_catalog_root
@@ -65,6 +67,7 @@ from tinysoul.plugins.capabilities.web.backends.worker import (
 from tinysoul.plugins.capabilities.web.config import (
     KimiSearchSettings,
     KimiWebSettings,
+    WebDownloadSettings,
     WebFetchSettings,
     WebSettings,
     parse_web_settings,
@@ -756,6 +759,98 @@ async def test_fetch_cancellation_after_worker_prevents_workspace_commit(
     assert workspace.snapshot().resources == ()
 
 
+async def test_download_validates_container_and_commits_only_matching_image(
+    tmp_path: Path,
+) -> None:
+    buf = BytesIO()
+    Image.new("RGB", (4, 3)).save(buf, format="PNG")
+    data = buf.getvalue()
+
+    class Download(ControlledProcessRunner):
+        def run(
+            self, request: ProcessRequest, control: ActionExecutionControl
+        ) -> ProcessOutcome:
+            assert request.stdin_text is not None
+            spec = json.loads(request.stdin_text)
+            assert spec["operation"] == "download"
+            (Path(spec["output_path"]) / "download").write_bytes(data)
+            return ProcessOutcome(
+                status=ProcessStatus.COMPLETED,
+                exit_code=0,
+                stdout=json.dumps({"ok": True, "size": len(data)}),
+            )
+
+    workspace = _workspace(tmp_path)
+    service = WebCapabilityService(
+        workspace=WorkspaceService(workspace),
+        settings=WebSettings(),
+        runtime_env={},
+        staging=_staging(tmp_path),
+        process_runner=Download(),
+    )
+    from tinysoul.infra.concurrency import JoinedOperations
+
+    async def download(suffix: str):
+        return await service.download(
+            url="https://example.com/file",
+            target_ref="workspace:x." + suffix,
+            overwrite=False,
+            control=ActionExecutionControl(deadline=monotonic() + 30),
+            operations=JoinedOperations(),
+        )
+
+    with pytest.raises(WebProcessingError) as conflict:
+        await download("webp")
+    assert conflict.value.reason == "extension_mismatch"
+    assert not workspace.snapshot().resources
+    assert (await download("png"))["width"] == 4
+    assert workspace.read_image("workspace:x.png").data == data
+    data = b"<html>denied</html>"
+    with pytest.raises(WebProcessingError) as invalid:
+        await download("jpg")
+    assert invalid.value.reason == "unsupported_content_type"
+
+
+def test_image_network_uses_public_redirect_policy_and_bounded_body(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client = httpx.Client
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/redirect":
+            return httpx.Response(302, headers={"location": "https://127.0.0.1/x"})
+        return httpx.Response(
+            200,
+            headers={"content-type": "application/octet-stream"},
+            stream=httpx.ByteStream(b"png"),
+        )
+
+    monkeypatch.setattr(network, "httpx_sync_mounts", lambda policy: {})
+    monkeypatch.setattr(
+        network.httpx,
+        "Client",
+        lambda **kw: client(transport=httpx.MockTransport(respond), **kw),
+    )
+
+    def fetch(path: str, limit: int):
+        return network.fetch_public_image(
+            "https://example.org/" + path,
+            max_bytes=limit,
+            max_redirects=2,
+            timeout_seconds=5,
+            user_agent="test",
+            resolver=lambda *a, **kw: [(0, 0, 0, "", ("8.8.8.8", 443))],
+        )
+
+    assert fetch("direct", 3) == b"png"
+    with pytest.raises(WebProcessingError) as limit:
+        fetch("direct", 2)
+    assert limit.value.reason == "source_bytes_limit_exceeded"
+    with pytest.raises(WebProcessingError) as private:
+        fetch("redirect", 4)
+    assert private.value.reason == "private_network_target"
+
+
 def test_disabled_web_actions_are_absent_from_effective_catalog(
     tmp_path: Path,
 ) -> None:
@@ -764,6 +859,7 @@ def test_disabled_web_actions_are_absent_from_effective_catalog(
         shutil.copytree(package_catalog / "web", catalog_root / "web")
     settings = WebSettings(
         search_by_kimi=KimiSearchSettings(enabled=False),
+        download=WebDownloadSettings(enabled=False),
         fetch_with_defuddle=WebFetchSettings(enabled=False),
         fetch_with_trafilatura=WebFetchSettings(enabled=False),
     )
@@ -784,6 +880,30 @@ def test_enabled_web_registration_requires_prepared_service() -> None:
             settings=WebSettings(search_by_kimi=KimiSearchSettings(enabled=True)),
             service=None,
         )
+
+
+def test_download_can_be_the_only_web_action(tmp_path: Path) -> None:
+    settings = parse_web_settings(
+        {
+            "fetch_with_trafilatura": {"enabled": False},
+            "download": {"enabled": True, "max_bytes": 12345},
+        }
+    )
+    assert settings.download.max_bytes == 12345
+    service = WebCapabilityService(
+        workspace=WorkspaceService(_workspace(tmp_path)),
+        settings=settings,
+        runtime_env={},
+        staging=_staging(tmp_path),
+    )
+    with builtin_action_catalog_root() as root:
+        shutil.copytree(root / "web", tmp_path / "catalog/web")
+    engine = register_web_actions(
+        ActionEngineBuilder(ActionCatalogLoader().load(tmp_path / "catalog")),
+        settings=settings,
+        service=service,
+    ).build()
+    assert {name for _, name in engine.action_identifiers()} == {"web.download"}
 
 
 def test_web_configuration_bridge_projects_bounded_schema_diagnostics() -> None:

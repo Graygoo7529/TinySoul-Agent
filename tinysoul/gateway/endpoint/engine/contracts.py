@@ -179,7 +179,12 @@ class EndpointTurnCommands(Protocol):
     ) -> TurnHandle: ...
 
     async def append_input(
-        self, request_id: str, text: str, *, input_id: str = ""
+        self,
+        request_id: str,
+        text: str,
+        *,
+        input_id: str = "",
+        attachments: tuple[str, ...] = (),
     ) -> InboxReceipt: ...
 
     async def reply(

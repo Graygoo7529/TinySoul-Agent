@@ -17,6 +17,10 @@ class AgentSDKError(AgentError):
     """The embedding call cannot satisfy the Agent contract."""
 
 
+class AgentAttachmentError(AgentSDKError):
+    """The requested input cannot be prepared as bounded images."""
+
+
 class AgentQueueFullError(AgentSDKError):
     """The bounded root queue cannot accept another request."""
 

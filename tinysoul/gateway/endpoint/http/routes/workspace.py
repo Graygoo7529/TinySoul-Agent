@@ -27,10 +27,22 @@ from ..schemas.workspace import (
     WorkspaceDirectoryRequest,
     WorkspaceEditRequest,
     WorkspaceMoveRequest,
+    WorkspacePinRequest,
 )
 
 
 def register_workspace_routes(app: FastAPI, engine: EndpointEngine) -> None:
+    @app.post("/v2/workspace/inputs")
+    async def upload_input(
+        body: bytes = Body(media_type="application/octet-stream"),
+        filename: str = Query(default="", max_length=255),
+    ) -> JsonObject:
+        return await engine.workspace.upload_input(body, filename)
+
+    @app.post("/v2/workspace/pin")
+    async def pin(body: WorkspacePinRequest) -> JsonObject:
+        return await engine.workspace.pin(tuple(body.refs), body.pinned)
+
     @app.post("/v2/workspace/directory")
     async def workspace_directory(body: WorkspaceDirectoryRequest) -> JsonObject:
         return await engine.workspace.mkdir(body.ref)

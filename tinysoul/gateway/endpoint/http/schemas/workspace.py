@@ -7,6 +7,12 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from tinysoul.plugins.workspace import WorkspaceEditPosition
 
 
+class WorkspacePinRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    refs: list[str] = Field(min_length=1, max_length=32)
+    pinned: bool = Field(default=True, strict=True)
+
+
 class WorkspaceWriteRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 

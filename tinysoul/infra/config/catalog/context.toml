@@ -329,6 +329,15 @@ description = "Maximum bytes accepted for one Workspace image resource."
 value_kind = "integer"
 
 [[field]]
+path = "workspace.max_pinned_bytes"
+surface = "workspace"
+group = "workspace.storage"
+title = "Daily Carry Limit"
+description = "Maximum bytes copied to the new Workspace per rollover."
+value_kind = "integer"
+importance = "advanced"
+
+[[field]]
 path = "workspace.ignore_dirs"
 surface = "workspace"
 group = "workspace.storage"

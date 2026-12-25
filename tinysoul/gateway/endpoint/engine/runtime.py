@@ -94,15 +94,16 @@ class EndpointRuntimeEngine:
         instructions: str,
         metadata: JsonObject,
         command_id: str = "",
+        attachments: tuple[str, ...] = (),
     ) -> JsonObject:
         identity = command_id or f"command_{uuid4().hex}"
         request: UserTurnRequest | ReflectionRequest
         if kind == "user":
-            if not text.strip():
+            if not text.strip() and not attachments:
                 raise EndpointRequestError(
                     status_code=422,
                     code="turn.text_required",
-                    message="User Turn requires text.",
+                    message="User Turn requires text or images.",
                 )
             if target_day or instructions:
                 raise EndpointRequestError(
@@ -111,10 +112,14 @@ class EndpointRuntimeEngine:
                     message="User Turn accepts text, not Reflection fields.",
                 )
             request = UserTurnRequest(
-                text, source="endpoint", metadata=metadata, request_id=identity
+                text,
+                source="endpoint",
+                metadata=metadata,
+                request_id=identity,
+                attachments=attachments,
             )
         else:
-            if kind not in {"home", "memory"} or text:
+            if kind not in {"home", "memory"} or text or attachments:
                 raise EndpointRequestError(
                     status_code=422,
                     code="turn.fields_invalid",
@@ -151,10 +156,14 @@ class EndpointRuntimeEngine:
         return self._context.services.request_directory()
 
     async def append_input(
-        self, request_id: str, text: str, input_id: str
+        self,
+        request_id: str,
+        text: str,
+        input_id: str,
+        attachments: tuple[str, ...] = (),
     ) -> JsonObject:
         receipt = await self._context.commands.append_input(
-            request_id, text, input_id=input_id
+            request_id, text, input_id=input_id, attachments=attachments
         )
         return _receipt_json(receipt)
 

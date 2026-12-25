@@ -12,6 +12,15 @@ from tinysoul.infra.json import JsonObject, JsonTypeError, to_json_object
 from tinysoul.infra.time import CalendarDay, CalendarDayError
 from ..errors import WorkspaceContractError, WorkspaceIOError, WorkspaceInvariantError
 from ..refs import WorkspaceRef
+from .projects import WorkspaceProjectMetadata, pinnable
+
+
+def pin_refs(raw: object) -> tuple[str, ...]:
+    if not isinstance(raw, list) or any(
+        not isinstance(r, str) or not pinnable(r) for r in raw
+    ):
+        raise WorkspaceContractError("Invalid explicit pins")
+    return tuple(sorted(set(raw)))
 
 
 class WorkspaceResourceKind(StrEnum):
@@ -32,6 +41,12 @@ class WorkspaceResourceRecord:
     summary: str
     size: int
     mtime_ns: int
+    pin_sources: tuple[str, ...] = ()
+    project: WorkspaceProjectMetadata | None = None
+
+    @property
+    def pinned(self) -> bool:
+        return bool(self.pin_sources)
 
     def __post_init__(self) -> None:
         if WorkspaceRef.parse(self.ref).relative_path != self.relative_path:
@@ -40,6 +55,16 @@ class WorkspaceResourceRecord:
             )
         if not isinstance(self.kind, WorkspaceResourceKind):
             raise WorkspaceContractError("Workspace record kind is invalid")
+        if self.project is not None and (
+            self.kind is not WorkspaceResourceKind.TEXT
+            or not self.ref.lower().endswith(".project.md")
+            or not isinstance(self.project, WorkspaceProjectMetadata)
+        ):
+            raise WorkspaceContractError("Project metadata requires project Markdown")
+        if not isinstance(self.pin_sources, tuple) or (
+            self.pinned and not pinnable(self.ref)
+        ):
+            raise WorkspaceContractError("Invalid Workspace pin sources")
         for name in ("media_type", "summary"):
             if not isinstance(getattr(self, name), str) or not getattr(self, name):
                 raise WorkspaceContractError("Workspace record text is invalid")
@@ -61,6 +86,9 @@ class WorkspaceResourceRecord:
             "summary": self.summary,
             "size": self.size,
             "mtime_ns": self.mtime_ns,
+            "pinned": self.pinned,
+            "pin_sources": list(self.pin_sources),
+            "project": self.project.to_json() if self.project else None,
         }
 
     @classmethod
@@ -75,7 +103,23 @@ class WorkspaceResourceRecord:
             "size",
             "mtime_ns",
         }
-        if set(value) != expected:
+        raw = value.get("project")
+        sources = value.get("pin_sources", [])
+        if (
+            set(value)
+            not in (expected, expected | {"pinned", "pin_sources", "project"})
+            or (raw is not None and not isinstance(raw, dict))
+            or not isinstance(sources, list)
+            or any(
+                not isinstance(s, str)
+                or (
+                    s not in {"explicit", "inherited", "project"}
+                    and not (pinnable(s) and s.lower().endswith(".project.md"))
+                )
+                for s in sources
+            )
+            or value.get("pinned", False) is not bool(sources)
+        ):
             raise WorkspaceContractError(
                 "Workspace resource fields do not match the storage schema"
             )
@@ -92,6 +136,10 @@ class WorkspaceResourceRecord:
             summary=_text(value, "summary"),
             size=_integer(value, "size"),
             mtime_ns=_integer(value, "mtime_ns"),
+            pin_sources=tuple(s for s in sources if isinstance(s, str)),
+            project=WorkspaceProjectMetadata.from_json(raw)
+            if raw is not None
+            else None,
         )
 
 
@@ -99,11 +147,21 @@ class WorkspaceResourceRecord:
 class WorkspaceManifest:
     day: str = ""
     resources: tuple[WorkspaceResourceRecord, ...] = ()
-    schema_version: int = 5
+    schema_version: int = 6
+    explicit_pins: tuple[str, ...] = ()
+    skipped_pins: tuple[str, ...] = ()
+    carried_from: str = ""
 
     def __post_init__(self) -> None:
-        if type(self.schema_version) is not int or self.schema_version != 5:
-            raise WorkspaceContractError("Workspace manifest schema_version must be 5")
+        if type(self.schema_version) is not int or self.schema_version not in (5, 6):
+            raise WorkspaceContractError("Unsupported Workspace manifest version")
+        if self.explicit_pins != pin_refs(list(self.explicit_pins)):
+            raise WorkspaceContractError("Workspace pins must be ordered and unique")
+        if self.carried_from:
+            try:
+                CalendarDay.parse(self.carried_from)
+            except CalendarDayError as exc:
+                raise WorkspaceContractError("Invalid carry source day") from exc
         if not isinstance(self.day, str):
             raise WorkspaceContractError("Workspace day must be text")
         if self.day:
@@ -122,26 +180,50 @@ class WorkspaceManifest:
             )
 
     def to_json(self) -> JsonObject:
+        if self.schema_version == 5:
+            return {
+                "schema_version": 5,
+                "day": self.day,
+                "resources": [
+                    {
+                        k: v
+                        for k, v in item.to_json().items()
+                        if k not in {"pinned", "pin_sources", "project"}
+                    }
+                    for item in self.resources
+                ],
+            }
         return {
             "schema_version": self.schema_version,
             "day": self.day,
+            "explicit_pins": list(self.explicit_pins),
+            "skipped_pins": list(self.skipped_pins),
+            "carried_from": self.carried_from,
             "resources": [item.to_json() for item in self.resources],
         }
 
     @classmethod
     def from_json(cls, value: JsonObject) -> WorkspaceManifest:
-        if set(value) != {"schema_version", "day", "resources"}:
+        legacy = value.get("schema_version") == 5
+        fields = {"schema_version", "day", "resources"}
+        if not legacy:
+            fields.update(("explicit_pins", "skipped_pins", "carried_from"))
+        if set(value) != fields:
             raise WorkspaceContractError(
                 "Workspace manifest fields do not match the storage schema"
             )
         resources = value["resources"]
         if not isinstance(resources, list) or any(
-            not isinstance(item, dict) for item in resources
+            not isinstance(item, dict) or ("pinned" in item) == legacy
+            for item in resources
         ):
             raise WorkspaceContractError("Workspace manifest resources must be objects")
         return cls(
             day=_text(value, "day"),
             schema_version=_integer(value, "schema_version"),
+            explicit_pins=pin_refs(value.get("explicit_pins", [])),
+            skipped_pins=pin_refs(value.get("skipped_pins", [])),
+            carried_from="" if legacy else _text(value, "carried_from"),
             resources=tuple(
                 WorkspaceResourceRecord.from_json(item)
                 for item in resources

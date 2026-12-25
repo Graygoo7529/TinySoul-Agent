@@ -29,7 +29,7 @@ items = { type = "string" }
 description = "Arguments passed to the script interpreter; only use with source_ref."
 [tool.schema.properties.cwd_ref]
 type = "string"
-description = "Optional existing Workspace directory; omit to use the Job's default directory."
+description = "Workspace directory or workspace:<name>.project.md#root/<key>. Omit for the Job directory."
 
 [tool.schema.properties.output_encoding]
 type = "string"

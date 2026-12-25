@@ -154,6 +154,7 @@ class TraceAppend:
     action_result: ToolResultMessage | None = None
     canonical_action_result: ToolResultMessage | None = None
     origin_refs: tuple[str, ...] = ()
+    visual_refs: tuple[str, ...] = ()
     note: str | None = None
     admission_sequence: int | None = None
 
@@ -163,6 +164,7 @@ class TraceAppendKind(StrEnum):
 
     DECISION = "decision"
     ACTION_RESULT = "action_result"
+    VISUAL = "visual"
     PHASE_NOTE = "phase_note"
 
 
@@ -239,6 +241,21 @@ def build_trace_action_result_signal(
     return Signal(name=SIGNAL_TRACE_APPEND, source=source, scope=scope, payload=payload)
 
 
+def build_trace_visual_signal(
+    refs: tuple[str, ...], *, scope: RunScope, cycle_id: str
+) -> Signal:
+    return Signal(
+        name=SIGNAL_TRACE_APPEND,
+        scope=scope,
+        source="loop.phase3",
+        payload={
+            "kind": TraceAppendKind.VISUAL.value,
+            "cycle_id": cycle_id,
+            "visual_refs": list(refs),
+        },
+    )
+
+
 def build_trace_phase_note_signal(
     note: str,
     *,
@@ -266,6 +283,11 @@ def parse_trace_append_signal(signal: Signal) -> TraceAppend:
         raise ContextContractError(f"Unknown trace append kind: {kind_value}") from exc
     cycle_id = _optional_str(signal.payload, "cycle_id")
     phase = _optional_phase(signal.payload)
+    if kind is TraceAppendKind.VISUAL:
+        refs = _str_tuple(signal.payload, "visual_refs")
+        if not refs:
+            raise ContextContractError("Visuals require resource references")
+        return TraceAppend(kind=kind, cycle_id=cycle_id, visual_refs=refs)
     if kind is TraceAppendKind.DECISION:
         parts = _parts_from_json(signal.payload)
         if not parts:
@@ -398,9 +420,14 @@ class InputAppend:
     admission_sequence: int | None = None
     received_at: float | None = None
     answer: QuestionAnswer | None = None
+    attachments: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
-        if not self.text or not self.input_id or not isinstance(self.reply_to, str):
+        if (
+            not (self.text or self.attachments)
+            or not self.input_id
+            or not isinstance(self.reply_to, str)
+        ):
             raise ContextContractError("Input update requires text and stable identity")
 
 
@@ -414,8 +441,9 @@ def build_input_append_signal(
     admission_sequence: int | None = None,
     received_at: float | None = None,
     answer: QuestionAnswer | None = None,
+    attachments: tuple[str, ...] = (),
 ) -> Signal:
-    if not text:
+    if not text and not attachments:
         raise ContextContractError("Input append signal requires non-empty text")
     return Signal(
         name=SIGNAL_INPUT_APPEND,
@@ -428,6 +456,7 @@ def build_input_append_signal(
             "admission_sequence": admission_sequence,
             "received_at": received_at,
             "answer": answer.to_json() if answer is not None else None,
+            "attachments": list(attachments),
         },
     )
 
@@ -453,12 +482,15 @@ def parse_input_append_signal(signal: Signal) -> InputAppend:
     except QuestionError as exc:
         raise ContextContractError("Input answer is invalid") from exc
     return InputAppend(
-        _required_str(signal.payload, "text"),
+        _optional_str(signal.payload, "text"),
         _required_str(signal.payload, "input_id"),
         _optional_str(signal.payload, "reply_to"),
         sequence,
         received_at,
         answer,
+        _str_tuple(signal.payload, "attachments")
+        if "attachments" in signal.payload
+        else (),
     )
 
 

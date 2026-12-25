@@ -568,6 +568,14 @@ async def collect_contract_responses(root: Path) -> dict[str, JsonObject]:
             await post(job_path + "/stop", {})
             question, budget = handle.question, handle.budget_request
             assert question is not None and budget is not None
+            from io import BytesIO
+            from PIL import Image
+
+            buffer = BytesIO()
+            Image.new("RGB", (4, 5)).save(buffer, format="PNG")
+            attachment = await agent.services.get(WorkspaceService).stage_input_image(
+                buffer.getvalue()
+            )
             await post(
                 "/v2/requests/contract-turn/reply",
                 {
@@ -576,6 +584,7 @@ async def collect_contract_responses(root: Path) -> dict[str, JsonObject]:
                         "kind": "choice",
                         "option_id": "a",
                         "comment": "Proceed",
+                        "attachments": [attachment.records[0].ref],
                     },
                 },
             )
@@ -587,6 +596,14 @@ async def collect_contract_responses(root: Path) -> dict[str, JsonObject]:
             samples["turn-finished"] = await get("/v2/requests/contract-turn")
             assert samples["turn-finished"]["result"] == result.to_json()
             assert result.to_json()["status"] == "answered"
+            history = await get("/v2/requests/contract-turn/interactions")
+            reply = next(
+                i
+                for i in cast(list[JsonObject], history["items"])
+                if i["role"] == "user.reply"
+            )
+            assert reply["attachments"] and reply["question_id"] == question.question_id
+            assert "base64" not in json.dumps(history)
             samples["session-context-overview"] = await get("/v2/context/session")
             assert samples["session-context-overview"]["available"] is True
             assert samples["session-context-overview"]["state"] == "final"
@@ -718,3 +735,4 @@ async def test_real_owner_http_responses_match_handoff(tmp_path: Path) -> None:
         assert isinstance(question, dict) and isinstance(reply, dict)
         assert question["question_id"] == reply["question_id"]
         assert question["ref"] == reply["reply_to"]
+        assert reply["attachments"] and reply["attachment_locators"]

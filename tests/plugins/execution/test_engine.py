@@ -233,6 +233,35 @@ async def test_cmd_command_preserves_quoted_paths_and_explicit_output_encoding(t
 
 
 @pytest.mark.integration
+async def test_project_working_directory_keeps_job_material_in_workspace(
+    tmp_path: Path,
+) -> None:
+    engine, jobs, workspace, home = _owners(tmp_path)
+    external = tmp_path / "repo"
+    external.mkdir()
+    ref = "workspace:project.project.md"
+    workspace.write_text(ref, f"---\nroots:\n  repo: {external.as_posix()}\n---\n")
+    backend = await _start(
+        engine,
+        workspace,
+        home,
+        "from pathlib import Path\nPath('result.txt').write_text('here')\nprint('done')",
+        cwd_ref=ref,
+    )
+    try:
+        async with asyncio.timeout(10):
+            await engine.wait("2026-10-06/1000", backend.job_id)
+        assert (external / "result.txt").read_text() == "here"
+        assert not workspace.watches_path(external / "result.txt")
+        assert not (external / "jobs").exists()
+        folder = workspace.root / "jobs" / backend.job_id
+        assert (folder / "source.py").exists()
+        assert (folder / "logs/stdout.log").read_text().strip() == "done"
+    finally:
+        await jobs.cleanup_turn("2026-10-06/1000")
+
+
+@pytest.mark.integration
 async def test_real_workspace_effects_and_repeated_output_collection(
     tmp_path: Path,
 ) -> None:

@@ -230,6 +230,7 @@ def _turn_level(content: JsonObject, level: int) -> JsonObject:
             "kind": "session_turn",
             "ref": content["ref"],
             "day": content.get("day"),
+            "local_time": content.get("local_time", ""),
             "status": content.get("status"),
             "level": 2,
             "folded": True,
@@ -317,7 +318,9 @@ def render_background(content: JsonObject) -> str:
         return "\n".join(lines)
     lines = [
         prompt_text.turn_header(
-            day=str(content.get("day", "")),
+            day=" ".join(
+                str(content[key]) for key in ("day", "local_time") if content.get(key)
+            ),
             status=str(content.get("status", "")),
             ref=str(content["ref"]),
         )
@@ -358,7 +361,7 @@ def render_background(content: JsonObject) -> str:
             failure = item.get("failure")
             if isinstance(failure, dict):
                 body += "\n" + str(failure.get("feedback", failure.get("reason", "")))
-            refs = item.get("references", [])
+            refs = item.get("attachments", item.get("references", []))
             targets: list[str] = []
             if isinstance(refs, list):
                 for ref in refs:

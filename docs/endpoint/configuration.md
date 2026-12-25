@@ -193,3 +193,16 @@ disabled Provider 可以在没有凭据时长期保存。把 Provider 改为 ena
 3. 在空闲时按正常 apply/reload 流程激活 Catalog，并部署匹配版本的后端和客户端。已完成的 Session 记录不迁移；旧历史中的 token 不能在新一轮恢复原页。
 
 已有项目如需更新工具类型树和成文引导，应合并正式 Catalog 中各 `inspect`、`home.diff`、`core.answer`、`core.reason` 的定义；Search 类型树由后端结合有效 policy 编译。按需采纳 `home/skills_domain/core/DOMAIN.md`，不要用模板覆盖用户维护的 Home 或待审 overlay。客户端读取纯文档页用 `text`，读取结构化历史事实的解释用 `narrative`。
+
+## 应用日历、结转及图片
+
+已有项目在启动新版前，将 `[reflection]` 下的 `timezone` 原值移到 `[agent]` 并删除旧键（含覆盖项）。不要重置项目。新建项目采用可确认的本机 IANA 名，否则 `Asia/Shanghai`。`agent.timezone` 在行为设置中编辑，需激活，不能使业务日期退回；本机设备时区只是建议。旧日编号不改写。
+
+| 配置 | 模板默认 | 语义 |
+|---|---|---|
+| `reflection.archived_trash_retention_days` | 14 | 日切完成后清理相差至少 N 日的历史 Trash；0 禁用，不删除正式历史 |
+| `workspace.max_pinned_bytes` | 104857600 | 每次跨日复制预算；历史快照独立占用磁盘 |
+| `capabilities.web.download.enabled` | true | 允许通过 Web 下载公网图片 |
+| `capabilities.web.download.max_bytes` | 5242880 | 单次下载字节数，还受 Workspace 单图上限约束 |
+
+合并内置 Catalog 的 `workspace.pin`、`web.download`、相关域和 `workspace.create/compose/inspect`、`execution.run/start`、`subagent.connect`；按需合并 workspace、execution、web 域 Skill。配置启用不代替 Catalog 注册。图片单文件与总语境预算分别由 `workspace.max_image_bytes`、`context.max_image_bytes` 管理。

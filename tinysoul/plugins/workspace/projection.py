@@ -323,12 +323,15 @@ def directory_projection(
     """Prepare once from a single index. No file reads or persistent expansion state."""
     children: dict[str, list[WorkspaceResourceRecord]] = defaultdict(list)
     latest: dict[str, int] = {}
+    priority: set[str] = set()
     subtree_files: dict[str, int] = defaultdict(int)
     for item in sorted(
         manifest.resources, key=lambda r: r.relative_path.count("/"), reverse=True
     ):
         name = item.relative_path
         parent = name.rpartition("/")[0]
+        if item.pinned or name in priority:
+            priority.update((parent, name))
         children[parent].append(item)
         latest[name] = max(item.mtime_ns, latest.get(name, 0))
         latest[parent] = max(latest[name], latest.get(parent, 0))
@@ -337,7 +340,9 @@ def directory_projection(
         )
 
     def low(path: str) -> bool:
-        return path in {"jobs", "mcp", "connections"} or path.endswith(".assets")
+        return path in {"jobs", "mcp", "connections", "inputs"} or path.endswith(
+            ".assets"
+        )
 
     expanded: set[str] = set()
 
@@ -354,10 +359,21 @@ def directory_projection(
                 subtree_files[path],
                 bool(items) and path not in expanded,
             )
+        if item.project:
+            project = item.project
+            roots = ", ".join(r.key if r.exists else r.key + "?" for r in project.roots)
+            info = prompt_text.project_line(
+                " ".join(project.title.split())[:80], roots, project.diagnostic
+            )
+        if item.pinned and item.pin_sources != ("inherited",):
+            info = prompt_text.pinned_summary(info)
         return f"{'  ' * path.count('/')}- {ref} ({info})"
 
     header = prompt_text.directory_header(root)
-    roots = sorted(children[""], key=lambda r: (low(r.relative_path), r.ref))
+    roots = sorted(
+        children[""],
+        key=lambda r: (r.relative_path not in priority, low(r.relative_path), r.ref),
+    )
     if not roots:
         return DirectoryProjection(header + "\n" + prompt_text.EMPTY_DIRECTORY)
 
@@ -370,7 +386,14 @@ def directory_projection(
     if sum(cost(line(r)) for r in roots) > remaining:
         selected: set[str] = set()
         remaining -= cost(prompt_text.root_folded(root, len(roots)))
-        for item in sorted(roots, key=lambda r: (-latest[r.relative_path], r.ref)):
+        for item in sorted(
+            roots,
+            key=lambda r: (
+                r.relative_path not in priority,
+                -latest[r.relative_path],
+                r.ref,
+            ),
+        ):
             size = cost(line(item))
             if size <= remaining:
                 selected.add(item.ref)
@@ -382,9 +405,16 @@ def directory_projection(
     level = roots
     for _ in range(1, depth):
         following = []
-        for item in sorted(level, key=lambda r: (-latest[r.relative_path], r.ref)):
+        for item in sorted(
+            level,
+            key=lambda r: (
+                r.relative_path not in priority,
+                -latest[r.relative_path],
+                r.ref,
+            ),
+        ):
             path = item.relative_path
-            if low(path) or not children.get(path):
+            if (low(path) and path not in priority) or not children.get(path):
                 continue
             size = sum(cost(line(child)) for child in children[path])
             if size <= remaining:

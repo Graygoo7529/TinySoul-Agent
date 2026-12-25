@@ -79,7 +79,9 @@ class SessionPlugin:
         self, context: GenerationBuildContext
     ) -> PluginGeneration:
         try:
-            owner = SessionEngine(context.settings.get(SessionSettings))
+            owner = SessionEngine(
+                context.settings.get(SessionSettings), zone=context.clock.now().tzinfo
+            )
         except SessionError as exc:
             raise RuntimeSessionBridge().startup_failure(
                 message="Session could not be initialized.",

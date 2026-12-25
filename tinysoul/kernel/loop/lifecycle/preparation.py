@@ -27,7 +27,7 @@ class TurnPreparationRequest:
     scope: RunScope
 
     def __post_init__(self) -> None:
-        if not self.turn_id or not self.turn_input:
+        if not self.turn_id or not isinstance(self.turn_input, str):
             raise LoopContractError(
                 "TurnPreparationRequest requires turn_id and turn_input"
             )

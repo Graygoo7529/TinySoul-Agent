@@ -235,6 +235,8 @@ class TurnHandle:
         self.generation_id: str | None = None
         self.active_day: CalendarDay | None = None
         self.accepted_at = datetime.now(timezone.utc)
+        self.attachment_day: CalendarDay | None = None
+        self.attachments: tuple[str, ...] = ()
         self.started_at: datetime | None = None
         self.finished_at: datetime | None = None
 

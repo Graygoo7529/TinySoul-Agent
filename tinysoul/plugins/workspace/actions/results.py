@@ -19,6 +19,7 @@ def _success(
     *,
     trace_projection: ActionTraceProjection | None = None,
     model_text: str | None = None,
+    visual_refs: tuple[str, ...] = (),
 ) -> ActionResult:
     return ActionResult.success(
         call_id=execution.call.call_id,
@@ -30,6 +31,7 @@ def _success(
         payload=payload,
         trace_projection=trace_projection,
         model_text=model_text,
+        visual_refs=visual_refs,
     )
 
 

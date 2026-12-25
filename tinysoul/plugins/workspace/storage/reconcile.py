@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from pathlib import Path
@@ -11,7 +12,12 @@ from tinysoul.infra.filesystem import FilesystemBoundaryError, resolve_under_roo
 from tinysoul.prompts.plugins import workspace as prompt_text
 
 from ..config import WorkspaceSettings
-from ..errors import WorkspaceContractError, WorkspaceIOError, WorkspaceNotFoundError
+from ..errors import (
+    WorkspaceContractError,
+    WorkspaceIOError,
+    WorkspaceNotFoundError,
+    WorkspaceInvariantError,
+)
 from ..inspection.classification import WorkspaceResourceClassifier
 from ..refs import WorkspaceRef
 from .manifest import (
@@ -20,6 +26,112 @@ from .manifest import (
     WorkspaceResourceKind,
     WorkspaceResourceRecord,
 )
+from .projects import pinnable, read_project
+
+
+def derive_pins(
+    manifest: WorkspaceManifest, pins: tuple[str, ...]
+) -> WorkspaceManifest:
+    existing = {item.ref for item in manifest.resources}
+    explicit = existing.intersection(pins)
+    sources: dict[str, list[str]] = {ref: ["explicit"] for ref in explicit}
+    for item in manifest.resources:
+        if item.project:
+            sources.setdefault(item.ref, []).append("project")
+            for target in item.project.linked_refs:
+                if target in existing:
+                    sources.setdefault(target, []).append(item.ref)
+    records = []
+    # Parents precede descendants in canonical ref order.
+    for item in manifest.resources:
+        direct = sources.get(item.ref, [])
+        if not direct and item.ref.rpartition("/")[0] in sources:
+            sources[item.ref] = direct = ["inherited"]
+        records.append(replace(item, pin_sources=tuple(direct)))
+    return replace(
+        manifest,
+        schema_version=6,
+        explicit_pins=tuple(sorted(explicit)),
+        resources=tuple(records),
+    )
+
+
+def pinned_bytes(manifest: WorkspaceManifest) -> int:
+    return sum(r.size for r in manifest.resources if r.pinned)
+
+
+def carry_forward(settings: WorkspaceSettings, source: Path, day: str) -> None:
+    """The pending archive owns this staging tree until its atomic publication."""
+    old = WorkspaceManifestStore(
+        source / ".tinysoul" / "workspace_manifest.json"
+    ).load()
+    if not old.day or settings.root.exists():
+        raise WorkspaceInvariantError("Cannot replace an unrecognized active Workspace")
+    # Belongs to this journal, on the same volume as the archived root.
+    stage = source.parent / "next-workspace"
+    if stage.is_symlink() or stage.is_junction():
+        raise WorkspaceInvariantError("Invalid carry directory")
+    if stage.exists():
+        shutil.rmtree(stage)
+    stage.mkdir()
+    target = replace(settings, root=stage, manifest_path=Path(), trash_root=Path())
+    store = WorkspaceManifestStore(target.manifest_path)
+    original = replace(settings, root=source, manifest_path=Path(), trash_root=Path())
+    reader = WorkspaceReconciler(
+        settings=original, manifest_store=WorkspaceManifestStore(original.manifest_path)
+    )
+    # Explicit directories and each project's direct targets form indivisible
+    # groups. An overlapping file only consumes the remaining allowance once.
+    records = {r.ref: r for r in old.resources if r.pinned and pinnable(r.ref)}
+    projects = {r.ref: r.project for r in records.values() if r.project}
+    groups = dict.fromkeys((*sorted(projects), *old.explicit_pins))
+    selected: set[str] = set()
+    skipped = []
+    remaining = settings.max_pinned_bytes
+    for ref in groups:
+        project = projects.get(ref)
+        roots = {ref, *(project.linked_refs if project else ())}
+        prefixes = tuple(
+            r + "/"
+            for r in roots
+            if r in records and records[r].kind is WorkspaceResourceKind.DIRECTORY
+        )
+        members = {r for r in roots if r in records}
+        if prefixes:
+            members.update(r for r in records if r.startswith(prefixes))
+        added = members - selected
+        cost = sum(records[r].size for r in added)
+        if cost > remaining:
+            skipped.append(ref)
+            continue
+        remaining -= cost
+        selected.update(added)
+    for ref in sorted(selected):
+        record = records[ref]
+        path = reader.path_for(ref)
+        dest = stage / record.relative_path
+        if record.kind is WorkspaceResourceKind.DIRECTORY:
+            dest.mkdir(parents=True, exist_ok=True)
+        else:
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, dest)
+    store.save(
+        WorkspaceManifest(
+            day=day,
+            carried_from=old.day,
+            explicit_pins=tuple(
+                r for r in old.explicit_pins if r in selected and r not in skipped
+            ),
+            skipped_pins=tuple(sorted(skipped)),
+        )
+    )
+    prepared = WorkspaceReconciler(settings=target, manifest_store=store).reconcile()
+    if (
+        not prepared.complete
+        or pinned_bytes(prepared.manifest) > settings.max_pinned_bytes
+    ):
+        raise WorkspaceInvariantError("Incomplete carry directory")
+    os.replace(stage, settings.root)
 
 
 class WorkspaceDiscoverySkipKind(StrEnum):
@@ -179,12 +291,19 @@ class WorkspaceReconciler:
             mtime_ns=stat.st_mtime_ns,
         )
 
-    def reconcile(self) -> WorkspaceReconcileResult:
+    def reconcile(
+        self,
+        *,
+        pins: tuple[str, ...] | None = None,
+        restore: tuple[str, ...] = (),
+        written: tuple[str, ...] = (),
+    ) -> WorkspaceReconcileResult:
         try:
             self._settings.root.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
             raise WorkspaceIOError("Workspace root cannot be prepared") from exc
         current = self._store.load()
+        previous = {r.ref: r for r in current.resources}
         root = self._settings.root.resolve()
         resources: list[WorkspaceResourceRecord] = []
         skipped: list[WorkspaceDiscoverySkip] = []
@@ -224,14 +343,37 @@ class WorkspaceReconciler:
                     limit_reached = True
                     break
                 try:
-                    resources.append(self.inspect_record(path))
+                    record = self.inspect_record(path)
+                    if (
+                        record.kind is WorkspaceResourceKind.TEXT
+                        and record.ref.lower().endswith(".project.md")
+                        and pinnable(record.ref)
+                    ):
+                        old = previous.get(record.ref)
+                        if (
+                            old
+                            and old.project
+                            and record.ref not in written
+                            and (old.mtime_ns, old.size)
+                            == (record.mtime_ns, record.size)
+                        ):
+                            project = replace(
+                                old.project,
+                                roots=tuple(r.refresh() for r in old.project.roots),
+                            )
+                        else:
+                            project = read_project(
+                                path, record.ref, self._settings.max_write_chars
+                            )
+                        record = replace(record, project=project)
+                    resources.append(record)
                 except WorkspaceContractError:
                     skipped.append(
                         WorkspaceDiscoverySkip(
                             WorkspaceDiscoverySkipKind.CONTRACT, relative
                         )
                     )
-                except WorkspaceIOError:
+                except (WorkspaceIOError, OSError):
                     skipped.append(
                         WorkspaceDiscoverySkip(
                             WorkspaceDiscoverySkipKind.IO_ERROR, relative
@@ -244,7 +386,17 @@ class WorkspaceReconciler:
         complete = not limit_reached and not any(
             item.kind is not WorkspaceDiscoverySkipKind.UNSAFE_PATH for item in skipped
         )
-        manifest = replace(current, resources=ordered) if complete else current
+        manifest = current
+        if complete:
+            manifest = derive_pins(
+                replace(current, resources=ordered),
+                current.explicit_pins if pins is None else pins,
+            )
+            if restore:
+                restored = derive_pins(manifest, (*manifest.explicit_pins, *restore))
+                if pinned_bytes(restored) <= self._settings.max_pinned_bytes:
+                    manifest = restored
+            ordered = manifest.resources
         changed = manifest != current
         if changed:
             self._store.save(manifest)

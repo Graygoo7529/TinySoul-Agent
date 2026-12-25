@@ -364,6 +364,75 @@ async def test_background_batch_retry_keeps_new_input_outside_prepared_batch() -
     ]
 
 
+async def test_clock_tail_and_visible_images_across_midnight() -> None:
+    from tinysoul.kernel.context.signals import build_trace_visual_signal
+    from tinysoul.llm.protocol.messages import ImagePart, UserMessage
+    from tests.agent.support import _Clock
+    from datetime import timedelta
+
+    clock = _Clock()
+    clock.value = clock.value.replace(hour=23, minute=59)
+    day = clock.value.date()
+    engine = (
+        ContextEngineBuilder(system_text="test")
+        .with_max_image_bytes(5)
+        .build(clock=clock)
+    )
+
+    async def load(ref: str) -> ImagePart:
+        return ImagePart(ref.encode(), "image/png", optional=True)
+
+    engine.bind_image_loader(load)
+    identity = engine.begin_turn(
+        "",
+        turn_id=f"{day}/1",
+        received_at=clock.value.timestamp(),
+        attachments=("old",),
+    )
+    await engine.open_segments(day)
+    prompt = _prompt("guide")
+    first = engine.compose(prompt)
+    clock.value += timedelta(minutes=2)
+    next_stack = engine.compose(prompt)
+    assert first != next_stack and engine.prompt_cache(first) == engine.prompt_cache(
+        next_stack
+    )
+    last = engine.prompt_cache(first).breakpoints[-1].message_index + 1
+    assert first.messages[:last] == next_stack.messages[:last]
+    assert "23:59" in str(first.messages[:last])
+    assert str(day) in str(next_stack.messages[last:]) and "00:01" in str(
+        next_stack.messages[last:]
+    )
+    engine.mark_model_consumed(first)
+    bus = SignalBus()
+    bus.emit(
+        build_trace_visual_signal(
+            ("new", "extra"), scope=_scope(identity), cycle_id="cycle"
+        )
+    )
+    await engine.consume_signals(bus)
+    current = engine.compose(prompt)
+    assert [
+        part.data
+        for m in current.messages
+        for part in m.parts
+        if isinstance(part, ImagePart)
+    ] == [b"new"]
+    local = PromptBlock(
+        "local", UserMessage.from_parts(ImagePart(b"local", "image/png"))
+    )
+    nested = engine.compose(TaskPrompt(prompt.guide_blocks, (local,)))
+    assert [
+        part.data
+        for m in nested.messages
+        for part in m.parts
+        if isinstance(part, ImagePart)
+    ] == [b"local"]
+    assert engine.compose(prompt) == current
+    assert all(not entry.visible_overlay for entry in engine.end_turn().trace.entries)
+    await engine.close_segments()
+
+
 async def test_turn_lifecycle_and_compose() -> None:
     engine = _engine()
     with pytest.raises(ContextContractError):

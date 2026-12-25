@@ -10,7 +10,13 @@ from tinysoul.infra.json import JsonValue
 from tinysoul.kernel.interaction import AnswerKind, QuestionAnswer
 
 
-class TurnCreateRequest(BaseModel):
+class _WithAttachments(BaseModel):
+    attachments: list[Annotated[str, Field(min_length=1)]] = Field(
+        default_factory=list, max_length=8
+    )
+
+
+class TurnCreateRequest(_WithAttachments):
     model_config = ConfigDict(extra="forbid")
 
     kind: Literal["user", "home", "memory"] = "user"
@@ -21,14 +27,14 @@ class TurnCreateRequest(BaseModel):
     command_id: str = Field(default="", max_length=128)
 
 
-class TurnInputRequest(BaseModel):
+class TurnInputRequest(_WithAttachments):
     model_config = ConfigDict(extra="forbid")
 
-    text: str = Field(min_length=1)
+    text: str = Field(default="", max_length=16384)
     input_id: str = Field(default="", max_length=128)
 
 
-class ChoiceAnswerRequest(BaseModel):
+class ChoiceAnswerRequest(_WithAttachments):
     model_config = ConfigDict(extra="forbid")
     kind: Literal["choice"]
     option_id: str = Field(min_length=1, max_length=128)
@@ -36,17 +42,22 @@ class ChoiceAnswerRequest(BaseModel):
 
     def to_answer(self) -> QuestionAnswer:
         return QuestionAnswer(
-            AnswerKind.CHOICE, option_id=self.option_id, comment=self.comment
+            AnswerKind.CHOICE,
+            option_id=self.option_id,
+            comment=self.comment,
+            attachments=tuple(self.attachments),
         )
 
 
-class TextAnswerRequest(BaseModel):
+class TextAnswerRequest(_WithAttachments):
     model_config = ConfigDict(extra="forbid")
     kind: Literal["text"]
     text: str = Field(min_length=1, max_length=16384)
 
     def to_answer(self) -> QuestionAnswer:
-        return QuestionAnswer(AnswerKind.TEXT, text=self.text)
+        return QuestionAnswer(
+            AnswerKind.TEXT, text=self.text, attachments=tuple(self.attachments)
+        )
 
 
 class TurnReplyRequest(BaseModel):

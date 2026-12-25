@@ -81,6 +81,9 @@ class ActionTaskFactory:
         self._models = models
         self._action_skills = action_skills or EmptyActionSkillProvider()
 
+    def images_fit(self, blocks: tuple[PromptBlock, ...]) -> bool:
+        return self._context.images_fit(tuple(block.message for block in blocks))
+
     async def selection_input(
         self,
         execution: ActionExecution,
@@ -255,7 +258,13 @@ class ActionTaskOutput:
             reason=reason,
             scope=failure.scope.value if failure else "llm.task",
             disposition=ActionFailureDisposition.CHANGE_REQUEST
-            if reason in {"output_limit_reached", "content_filtered", "input_capacity"}
+            if reason
+            in {
+                "output_limit_reached",
+                "content_filtered",
+                "input_capacity",
+                "input_capability",
+            }
             else ActionFailureDisposition.RETRY_SAME,
             constraint=failure.constraint if failure else None,
             frame_data=failure.frame_data if failure else None,

@@ -246,6 +246,54 @@ async def test_json_object_contract_does_not_require_native_json_capability() ->
     assert _json_output(result) == {"model": "a"}
 
 
+@pytest.mark.parametrize("mode", ("text", "mixed", "fallback", "required"))
+async def test_optional_trace_image_routing_preserves_explicit_contract(
+    mode: str,
+) -> None:
+    from tinysoul.llm.protocol.requests import ResponseReceipt
+    from tinysoul.llm.protocol.messages import TextPart
+
+    provider = FakeProvider(
+        "fake", failures={"vision": 100} if mode == "fallback" else {}
+    )
+    base = _models("text", "vision")
+    vision = replace(
+        base.get("vision"),
+        capabilities=base.get("vision").capabilities | {ModelCapability.IMAGE_INPUT},
+    )
+    chain = ("text", "vision") if mode in ("mixed", "fallback") else ("text",)
+    runner = LLMTaskRunner(
+        models=ModelRegistry([base.get("text"), vision]),
+        providers=ProviderRegistry([provider]),
+        tasks=_tasks(ModelChain("framework", chain)),
+    )
+    receipt = ResponseReceipt()
+    stack = MessageStack.of(
+        UserMessage.from_parts(ImagePart(b"pixels", "image/png", optional=True))
+    )
+    call = TaskCall(profile="framework", messages=stack, receipt=receipt)
+    if mode == "required":
+        with pytest.raises(RuntimeException):
+            await runner.run(
+                replace(
+                    call,
+                    settings=CallSettings(
+                        required_capabilities=frozenset({ModelCapability.IMAGE_INPUT})
+                    ),
+                )
+            )
+        assert not provider.calls
+        return
+    await runner.run(call)
+    assert provider.calls[0] == ("text" if mode == "text" else "vision")
+    assert receipt.received and receipt.images_sent == (mode == "mixed")
+    assert isinstance(
+        provider.requests[-1].messages.messages[0].parts[0],
+        ImagePart if mode == "mixed" else TextPart,
+    )
+    assert isinstance(stack.messages[0].parts[0], ImagePart)
+
+
 async def test_runner_rejects_missing_image_capability() -> None:
     provider = FakeProvider(provider_id="fake")
     runner = LLMTaskRunner(
@@ -264,6 +312,11 @@ async def test_runner_rejects_missing_image_capability() -> None:
     assert exc_info.value.payload["kind"] == LLMFailureKind.MODEL_CHAIN_EXHAUSTED
     assert exc_info.value.payload["last_error_type"] == "ModelCapabilityError"
     assert exc_info.value.payload["missing_capabilities"] == ["image_input"]
+    local = await runner.run(
+        TaskCall(profile="framework", messages=stack, consumer="compose")
+    )
+    assert local.failure and local.failure.reason == TaskFailureReason.INPUT_CAPABILITY
+    assert not provider.calls
 
 
 async def test_runner_skips_model_missing_call_capability() -> None:

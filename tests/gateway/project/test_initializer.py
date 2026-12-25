@@ -20,6 +20,7 @@ from tinysoul.gateway.project.initializer import (
     ProjectConfigProfile,
     ProjectInitializer,
     ProjectResetter,
+    detect_local_iana_timezone,
 )
 from tinysoul.gateway.project.instance import ProjectInstanceLease
 from tinysoul.infra.config import parse_dotenv
@@ -29,7 +30,10 @@ from tinysoul.infra.config import parse_dotenv
 def test_cli_init_preserves_packaged_resources_and_valid_configuration(
     tmp_path: Path,
     profile: ProjectConfigProfile,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    monkeypatch.setenv("TZ", "Europe/Berlin")
+    assert detect_local_iana_timezone() == "Europe/Berlin"
     root = tmp_path / "project"
     assert cli.main(["init", str(root), "--config-profile", profile.value]) == 0
     assets = files("tinysoul.assets")
@@ -41,6 +45,10 @@ def test_cli_init_preserves_packaged_resources_and_valid_configuration(
     auth = actual.pop(".auth")
     assert auth.startswith(b"token=")
     assert len(auth.rstrip().split(b"=", 1)[1]) >= 32
+    agent = tomllib.loads(actual.pop("configs/agent.toml").decode())
+    template = tomllib.loads(expected.pop("configs/agent.toml").decode())
+    template["agent"]["timezone"] = detect_local_iana_timezone()
+    assert agent == template
     assert actual == expected
     assert (root / "memory").is_dir()
     environment = ConfigEnvironment.from_project_root(root, env={})

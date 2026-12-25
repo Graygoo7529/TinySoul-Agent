@@ -12,6 +12,8 @@ AgentBuilder 在候选编译时通过 Infra 解析根出站网络，装配 LLM/M
 
 ## 装配、服务与生命周期
 
+`agent.timezone` 决定全应用 IANA 日历。每个 generation 共享同一 CalendarClock（允许宿主显式注入），日协调、Reflection 定时与模型时间投影不各自猜测设备时区。时区更改须激活；新当地日期不得早于已有活动日。用户受理时刻与正式 Turn 开始时刻分开，前者定位首次输入，后者所在的活动日决定 Turn 身份。
+
 AgentBuilder 收集静态组成定义；同步 `build()` 返回不可变 AgentAssembly，不创建 Engine、来源或根调度器。Agent.assemble 将定义物化为 AgentRuntime，AgentRuntime 保存根调度器、命令门面、配置控制器和当前 AgentGeneration。User、Home Reflection、Memory Reflection 分别解析 PluginProfileExtension，先校验服务身份、依赖和段路由，再激活段与 Action 贡献；PluginGeneration 持有代级 owner、来源和永久 close。TurnProfile 绑定独立 Context、Action surface、准备/完成管线和类型化服务表。
 
 Agent.create 从项目根装配并委托 Agent.assemble；Agent.assemble 接受静态 AgentAssembly，供嵌入方通过 Builder 注入 provider、时钟、来源或显式 AgentPlugin。create 不启动来源，start 等待确定性日切与服务激活后才返回。SDK 的 submit、append、reply、cancel、grant 与 publish 经 AgentCommands 进入唯一调度器或指定 Inbox。状态查询为内存快照，TurnHandle 等待 owner 的 TurnOutcome/ReflectionOutcome；等待者取消不取消已受理 work。外部 ACP/MCP 能力同样由当前世代装配，旧 facade 失效后由调用者重新获取。
@@ -33,6 +35,8 @@ start/shutdown/restart 由各自拥有的任务串行衔接，并发等待者加
 Agent.wait_for_exit 等待根调度运行最终退出，跨越 generation restart；正常退出返回现有 AgentRunResult，运行失败传播原有异常。单个等待者取消只解除自身等待，显式 shutdown 使尚未完成的退出等待收到 CancelledError，已完成结果仍保留。此接口不消费 Signal，也不代替释放世代资源的 shutdown；返回结果属于最终结束的根调度运行，不累计各次重启。restart 失败由发起方接收，宿主等待保持有效，允许显式重新启动。CLI 的信号处理每次获取当前 commands，重建时重新加载配置与输入来源；Endpoint server 与事件缓冲保持进程级稳定。
 
 ## 输入、事件与容量
+
+对话只传 Workspace 图片引用。Agent 在受理前通过 Workspace 准备独立输入副本并检查单图和整批预算；相同根请求重投复用原句柄。排队跨日先从来源日归档准备副本，再分配新日身份，不能以当天同名原件替代。副本不可用时只结清该请求。追加图片和问题回复属于已启动 Turn，不能绕过选项约束。上传或准备文件本身不会产生用户消息。
 
 User Session 插件同时取得只读服务和窄 SessionOrganizeService，后者仅供 core.session.organize 及段刷新；SDK SessionService 和 Reflection 继续只读。整理提交不增加根 work、隐藏模型任务或另一条完成管线，当前 Turn 仍由唯一 recorder 在收尾保存。
 

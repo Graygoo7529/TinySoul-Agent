@@ -20,6 +20,10 @@ type = "string"
 [tool.schema.properties.overwrite]
 type = "boolean"
 
+[tool.schema.properties.pin]
+type = "boolean"
+description = "Keep across days."
+
 [semantic]
 use_when = [
     "Create a new file with complete UTF-8 content",

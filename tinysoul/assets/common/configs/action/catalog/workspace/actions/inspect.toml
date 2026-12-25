@@ -2,7 +2,7 @@ name = "workspace.inspect"
 domain = "workspace"
 
 [tool]
-description = "Inspect a known Workspace reference: read a bounded text page or section, list a directory's direct children, or identify a non-text resource. No internal model call."
+description = "Read a text page or section, list direct children, view an image or identify another file by Workspace reference."
 
 [tool.schema]
 type = "object"

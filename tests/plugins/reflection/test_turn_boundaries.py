@@ -178,6 +178,8 @@ class _UserTurn:
         scope,
         request_id,
         input_source,
+        received_at,
+        attachments,
         inbox=None,
     ):
         del turn_input, scope, request_id, input_source

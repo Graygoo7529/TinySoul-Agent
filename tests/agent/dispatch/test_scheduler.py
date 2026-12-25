@@ -6,7 +6,7 @@ from threading import Event
 import pytest
 
 from tinysoul.agent.dispatch.scheduler import RootScheduler
-from tinysoul.agent.requests import AgentRequest, ExitRequest, UserTurnRequest
+from tinysoul.agent.requests import ExitRequest, UserTurnRequest
 from tinysoul.kernel.loop import TurnOutcomeStatus
 from tinysoul.kernel.loop.trap_handlers import EndFrameTrapHandler
 from tinysoul.kernel.loop.turn import TurnOutcome
@@ -248,6 +248,8 @@ class _UserTurn:
         scope,
         request_id,
         input_source,
+        received_at,
+        attachments,
         inbox=None,
     ):
         del scope, request_id, input_source

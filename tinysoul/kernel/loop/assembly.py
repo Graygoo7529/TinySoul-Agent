@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tinysoul.infra.clock import CalendarClock
+
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -82,6 +84,8 @@ def build_turn_context(
     settings: ContextSettings,
     observations: ObservationEmitter,
     preferred_window: int | None = None,
+    *,
+    clock: CalendarClock | None = None,
 ) -> ContextEngine:
     """Build core views before domain declarations are resolved."""
     bridge = RuntimeContextBridge()
@@ -89,7 +93,7 @@ def build_turn_context(
         return (
             ContextEngineBuilder.from_settings(settings, preferred_window)
             .with_observations(observations)
-            .build()
+            .build(clock=clock)
         )
     except ConfigError as exc:
         raise bridge.from_config_error(exc) from exc

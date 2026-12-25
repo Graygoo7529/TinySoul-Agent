@@ -6,7 +6,7 @@ description = "User Turn limits and Action defaults."
 [[surface]]
 id = "reflection"
 title = "Reflection"
-description = "Business timezone, scheduled reflection, archive, and Reflection Turn behavior."
+description = "Scheduled reflection, archive, and Reflection Turn behavior."
 
 [[surface]]
 id = "infrastructure"
@@ -17,6 +17,12 @@ description = "External foundational services, project configuration sources, an
 id = "model_services"
 title = "Specialized Models"
 description = "Embedding and decision model providers, models, and logical uses."
+
+[[field_group]]
+id = "agent.clock"
+surface = "behavior"
+title = "Time & Calendar Day"
+description = "Application clock shared by all Turns."
 
 [[field_group]]
 id = "behavior.user_turn"
@@ -84,12 +90,21 @@ description = "Maximum complete Agent Cycles allowed in one User Turn."
 value_kind = "integer"
 
 [[field]]
-path = "reflection.timezone"
-surface = "reflection"
-group = "reflection.active_day"
+path = "agent.timezone"
+surface = "behavior"
+group = "agent.clock"
 title = "Business Timezone"
 description = "IANA timezone used to determine business days and reflection schedule time."
 value_kind = "string"
+
+[[field]]
+path = "reflection.archived_trash_retention_days"
+surface = "reflection"
+group = "reflection.active_day"
+title = "Archived Trash Retention"
+description = "Clear archived Trash after this many calendar days; zero disables cleanup."
+value_kind = "integer"
+importance = "advanced"
 
 [[field]]
 path = "reflection.archive_root"

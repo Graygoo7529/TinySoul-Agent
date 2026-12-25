@@ -17,6 +17,7 @@ from tests.agent.composition.support import (
 pytestmark = pytest.mark.integration
 
 _DISABLED_CAPABILITIES: dict[str, object] = {
+    "capabilities.web.download.enabled": False,
     "capabilities.resource.convert_with_markitdown.enabled": False,
     "capabilities.resource.convert_with_pypdf.enabled": False,
     "capabilities.web.search_by_kimi.enabled": False,
@@ -35,15 +36,7 @@ async def test_agent_builder_cleans_project_capability_staging_on_startup(
     stale.write_text("stale", encoding="utf-8")
     config = _test_config(
         tmp_path,
-        overrides={
-            "capabilities.resource.convert_with_markitdown.enabled": False,
-            "capabilities.resource.convert_with_pypdf.enabled": False,
-            "capabilities.web.search_by_kimi.enabled": False,
-            "capabilities.web.discover_pages.enabled": False,
-            "capabilities.web.fetch_with_defuddle.enabled": False,
-            "capabilities.web.fetch_with_kimi.enabled": False,
-            "capabilities.web.fetch_with_trafilatura.enabled": False,
-        },
+        overrides=_DISABLED_CAPABILITIES,
     )
 
     (

@@ -31,11 +31,16 @@ class FetchedPage:
 
 
 @dataclass(frozen=True)
-class _FetchedText:
+class _FetchedBody:
     final_url: str
-    text: str
+    body: bytes
+    encoding: str
     content_type: str
     status_code: int
+
+    @property
+    def text(self) -> str:
+        return self.body.decode(self.encoding, errors="replace")
 
 
 AddressResolver = Callable[..., object]
@@ -53,7 +58,7 @@ def fetch_public_page(
 ) -> FetchedPage:
     """Fetch one public HTTPS page with bounded body and explicit redirects."""
 
-    fetched = _fetch_public_text(
+    fetched = _fetch_public_body(
         url,
         max_bytes=max_bytes,
         timeout_seconds=timeout_seconds,
@@ -85,7 +90,7 @@ def fetch_public_robots(
 
     page = urlsplit(normalize_https_url(page_url))
     robots_url = urlunsplit(("https", page.netloc, "/robots.txt", "", ""))
-    fetched = _fetch_public_text(
+    fetched = _fetch_public_body(
         robots_url,
         max_bytes=max_bytes,
         timeout_seconds=timeout_seconds,
@@ -99,7 +104,37 @@ def fetch_public_robots(
     return fetched.text
 
 
-def _fetch_public_text(
+def fetch_public_image(
+    url: str,
+    *,
+    max_bytes: int,
+    timeout_seconds: int,
+    max_redirects: int,
+    user_agent: str,
+    network: ResolvedNetwork = ResolvedNetwork(),
+    resolver: AddressResolver = socket.getaddrinfo,
+) -> bytes:
+    return _fetch_public_body(
+        url,
+        max_bytes=max_bytes,
+        timeout_seconds=timeout_seconds,
+        max_redirects=max_redirects,
+        user_agent=user_agent,
+        network=network,
+        resolver=resolver,
+        allowed_content_types=frozenset(
+            {
+                "image/png",
+                "image/jpeg",
+                "image/gif",
+                "image/webp",
+                "application/octet-stream",
+            }
+        ),
+    ).body
+
+
+def _fetch_public_body(
     url: str,
     *,
     max_bytes: int,
@@ -110,10 +145,10 @@ def _fetch_public_text(
     resolver: AddressResolver = socket.getaddrinfo,
     allowed_content_types: frozenset[str],
     empty_statuses: frozenset[int] = frozenset(),
-) -> _FetchedText:
+) -> _FetchedBody:
     current = url
     headers = {
-        "Accept": "text/html,application/xhtml+xml,text/plain;q=0.8",
+        "Accept": ", ".join(sorted(allowed_content_types)),
         "User-Agent": user_agent,
     }
     try:
@@ -142,11 +177,13 @@ def _fetch_public_text(
                                 reason="redirect_limit_exceeded",
                             )
                         current = urljoin(str(response.url), location)
+                        client.cookies.clear()
                         continue
                     if response.status_code in empty_statuses:
-                        return _FetchedText(
+                        return _FetchedBody(
                             final_url=normalize_https_url(str(response.url)),
-                            text="",
+                            body=b"",
+                            encoding="utf-8",
                             content_type=_content_type(
                                 response.headers.get("content-type", "")
                             ),
@@ -182,18 +219,18 @@ def _fetch_public_text(
                             )
                     body = bytearray()
                     for chunk in response.iter_bytes():
-                        body.extend(chunk)
-                        if len(body) > max_bytes:
+                        if len(body) + len(chunk) > max_bytes:
                             raise WebProcessingError(
                                 prompt_text.page_too_large(limit=max_bytes),
                                 reason="source_bytes_limit_exceeded",
                             )
+                        body.extend(chunk)
                     final_url = normalize_https_url(str(response.url))
                     encoding = response.encoding or "utf-8"
-                    text = bytes(body).decode(encoding, errors="replace")
-                    return _FetchedText(
+                    return _FetchedBody(
                         final_url=final_url,
-                        text=text,
+                        body=bytes(body),
+                        encoding=encoding,
                         content_type=content_type,
                         status_code=response.status_code,
                     )

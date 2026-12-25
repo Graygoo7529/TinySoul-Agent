@@ -1,6 +1,8 @@
 """Build the complete Reflection branch from typed owner facades."""
 
 from __future__ import annotations
+
+from tinysoul.infra.clock import CalendarClock
 from dataclasses import dataclass
 
 from tinysoul.kernel.action import ActionEngine, LoadedActionCatalog
@@ -55,6 +57,7 @@ class ReflectionBuilder:
         self,
         *,
         context_settings: ContextSettings,
+        clock: CalendarClock | None = None,
         preferred_window: int | None = None,
         loop_settings: LoopSettings,
         settings: ReflectionSettings,
@@ -71,6 +74,7 @@ class ReflectionBuilder:
         memory_controller: MemoryWriteSession,
     ) -> None:
         self._preferred_window = preferred_window
+        self._clock = clock
         self._context_settings = context_settings
         self._loop_settings = loop_settings
         self._settings = settings
@@ -89,10 +93,16 @@ class ReflectionBuilder:
     def build(self) -> ReflectionAssembly:
         target_context = MemoryReflectionContext()
         home_context = build_turn_context(
-            self._context_settings, self._observations, self._preferred_window
+            self._context_settings,
+            self._observations,
+            self._preferred_window,
+            clock=self._clock,
         )
         memory_context = build_turn_context(
-            self._context_settings, self._observations, self._preferred_window
+            self._context_settings,
+            self._observations,
+            self._preferred_window,
+            clock=self._clock,
         )
         home_action, home_jobs, home_services = build_reflection_action(
             kind=ProfileKind.HOME_REFLECTION,

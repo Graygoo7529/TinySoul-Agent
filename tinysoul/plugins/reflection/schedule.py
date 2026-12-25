@@ -93,7 +93,7 @@ class ReflectionSchedule:
         )
         if candidate <= now:
             candidate += timedelta(days=1)
-        return max(0.05, (candidate - now).total_seconds())
+        return max(0.05, candidate.timestamp() - now.timestamp())
 
 
 def _require_aware(value: datetime) -> None:

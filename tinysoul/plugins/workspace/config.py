@@ -86,6 +86,7 @@ class WorkspaceSettings:
     max_inspect_chars: int = DEFAULT_MAX_INSPECT_CHARS
     max_write_chars: int = DEFAULT_MAX_WRITE_CHARS
     max_image_bytes: int = DEFAULT_MAX_IMAGE_BYTES
+    max_pinned_bytes: int = 100 * 1024 * 1024
     ignore_dirs: tuple[str, ...] = DEFAULT_IGNORE_DIRS
     watch: WorkspaceWatchSettings = field(default_factory=WorkspaceWatchSettings)
     search: WorkspaceSearchSettings = field(default_factory=WorkspaceSearchSettings)
@@ -150,6 +151,7 @@ class WorkspaceSettings:
             "max_context_tokens",
             "default_expand_depth",
             "max_image_bytes",
+            "max_pinned_bytes",
         ):
             _require_positive(getattr(self, key), key=f"workspace.{key}")
         if self.max_create_chars > self.max_write_chars:
@@ -218,6 +220,7 @@ def parse_workspace_settings(
             "max_inspect_chars",
             "max_write_chars",
             "max_image_bytes",
+            "max_pinned_bytes",
             "ignore_dirs",
             "search",
             "compose",
@@ -233,6 +236,9 @@ def parse_workspace_settings(
     )
     return WorkspaceSettings(
         root=root,
+        max_pinned_bytes=_optional_int(
+            tree, "max_pinned_bytes", default=WorkspaceSettings.max_pinned_bytes
+        ),
         max_context_tokens=_optional_int(
             tree, "max_context_tokens", default=DEFAULT_MAX_CONTEXT_TOKENS
         ),

@@ -38,6 +38,7 @@ def register_turn_routes(app: FastAPI, engine: EndpointEngine) -> None:
         return await engine.runtime.create_request(
             kind=body.kind,
             text=body.text,
+            attachments=tuple(body.attachments),
             target_day=body.target_day,
             instructions=body.instructions,
             metadata=to_json_object(body.metadata),
@@ -59,7 +60,9 @@ def register_turn_routes(app: FastAPI, engine: EndpointEngine) -> None:
         response_model_exclude_unset=True,
     )
     async def append_input(request_id: str, body: TurnInputRequest) -> JsonObject:
-        return await engine.runtime.append_input(request_id, body.text, body.input_id)
+        return await engine.runtime.append_input(
+            request_id, body.text, body.input_id, tuple(body.attachments)
+        )
 
     @app.post(
         "/v2/requests/{request_id}/reply",

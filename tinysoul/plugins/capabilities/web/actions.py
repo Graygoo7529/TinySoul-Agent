@@ -47,6 +47,7 @@ WEB_DISCOVER_PAGES_ACTION = "web.discover_pages"
 WEB_FETCH_DEFUDDLE_ACTION = "web.fetch_with_defuddle"
 WEB_FETCH_TRAFILATURA_ACTION = "web.fetch_with_trafilatura"
 WEB_FETCH_KIMI_ACTION = "web.fetch_with_kimi"
+WEB_DOWNLOAD_ACTION = "web.download"
 
 
 @dataclass(frozen=True)
@@ -199,7 +200,7 @@ class WebFetchExecutor(ActionExecutor):
     def __init__(
         self,
         *,
-        extractor: WebExtractor,
+        extractor: WebExtractor | None,
         service: WebCapabilityService,
     ) -> None:
         self._extractor = extractor
@@ -214,6 +215,21 @@ class WebFetchExecutor(ActionExecutor):
         if isinstance(params, ActionResult):
             return params
         try:
+            if self._extractor is None:
+                payload = await self._service.download(
+                    url=params.url,
+                    target_ref=params.target_ref,
+                    overwrite=params.overwrite,
+                    control=context.control,
+                    operations=context.owner_operations,
+                )
+                return _success(
+                    execution,
+                    payload,
+                    model_text=prompt_text.image_saved(
+                        params.target_ref, str(payload["width"]), str(payload["height"])
+                    ),
+                )
             result = await self._service.fetch(
                 extractor=self._extractor,
                 url=params.url,
@@ -230,6 +246,7 @@ class WebFetchExecutor(ActionExecutor):
                 exc.feedback,
                 reason=exc.reason,
                 frame_data=exc.payload,
+                constraint=exc.constraint,
             )
         except WebWorkerProtocolError:
             return _failed(
@@ -252,7 +269,10 @@ class WebFetchExecutor(ActionExecutor):
             )
         except WorkspaceError as exc:
             raise RuntimeWorkspaceBridge().from_workspace_error(exc) from exc
-        return _success(execution, _fetch_payload(result))
+        payload = _fetch_payload(result)
+        if result.remote_image_count and self._service.download_enabled:
+            payload["hint"] = prompt_text.DOWNLOAD_HINT
+        return _success(execution, payload)
 
 
 class WebDiscoveryExecutor(ActionExecutor):
@@ -330,6 +350,8 @@ def register_web_actions(
     defuddle_enabled = settings.fetch_with_defuddle.enabled
     trafilatura_enabled = settings.fetch_with_trafilatura.enabled
     kimi_fetch_enabled = settings.fetch_with_kimi.enabled
+    if not settings.download.enabled:
+        builder.mark_actions_unsupported(WEB_DOWNLOAD_ACTION)
     if not kimi_fetch_enabled:
         builder.mark_actions_unsupported(WEB_FETCH_KIMI_ACTION)
     if not search_enabled:
@@ -346,10 +368,15 @@ def register_web_actions(
         and not defuddle_enabled
         and not trafilatura_enabled
         and not kimi_fetch_enabled
+        and not settings.download.enabled
     ):
         return builder
     if service is None:
         raise ActionContractError("Enabled Web actions require a prepared service")
+    if settings.download.enabled:
+        builder.register_executor(
+            WEB_DOWNLOAD_ACTION, WebFetchExecutor(extractor=None, service=service)
+        )
     if search_enabled:
         builder.register_executor(
             WEB_SEARCH_KIMI_ACTION,

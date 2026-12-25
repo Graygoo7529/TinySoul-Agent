@@ -29,6 +29,11 @@ from tinysoul.plugins.workspace import (
     WorkspaceRef,
 )
 from tinysoul.plugins.workspace.services import WorkspaceService
+from tinysoul.plugins.workspace.inspection.classification import (
+    image_info,
+    IMAGE_MEDIA_TYPES,
+)
+from tinysoul.plugins.workspace.errors import WorkspaceImageValidationError
 from tinysoul.plugins.workspace.events import WORKSPACE_ACTION
 from tinysoul.prompts.plugins.capabilities import web as prompt_text
 
@@ -107,6 +112,10 @@ class WebCapabilityService:
         self._defuddle_executable = (
             shutil.which("defuddle", path=self._runtime_env.get("PATH")) or "defuddle"
         )
+
+    @property
+    def download_enabled(self) -> bool:
+        return self._settings.download.enabled
 
     async def search_by_kimi(
         self,
@@ -211,6 +220,79 @@ class WebCapabilityService:
             manifest=committed.manifest,
             record=committed.records[0],
         )
+
+    async def download(
+        self,
+        *,
+        url: str,
+        target_ref: str,
+        overwrite: bool,
+        control: ActionExecutionControl,
+        operations: JoinedOperations,
+    ) -> JsonObject:
+        target = WorkspaceRef.parse(target_ref)
+        suffix = target.path.suffix.lower()
+        if not self.download_enabled:
+            raise WebContractError("Web image downloads are disabled")
+        if suffix not in IMAGE_MEDIA_TYPES or "#" in target_ref:
+            raise WebProcessingError(
+                prompt_text.IMAGE_TARGET, reason="invalid_target_ref"
+            )
+        workspace = self._workspace.using(operations)
+        limit = min(self._settings.download.max_bytes, workspace.max_image_bytes)
+        _require_active(control)
+        async with self._staging.allocate_async("web", operations) as stage:
+            request: JsonObject = {
+                "operation": "download",
+                "url": url,
+                "output_path": str(stage),
+                "max_source_bytes": limit,
+                "request_timeout_seconds": self._settings.request_timeout_seconds,
+                "max_redirects": self._settings.max_redirects,
+                "user_agent": self._settings.user_agent,
+            }
+            response = await operations.run(
+                lambda: self._run_worker(request, control=control, stdout_limit=4096)
+            )
+
+            def read() -> tuple[bytes, str, int, int]:
+                try:
+                    with (stage / "download").open("rb") as stream:
+                        data = stream.read(limit + 1)
+                except OSError as exc:
+                    raise WebWorkerProtocolError("Unreadable image") from exc
+                if len(data) > limit or len(data) != _required_non_negative_int(
+                    response, "size"
+                ):
+                    raise WebWorkerProtocolError("Image length mismatch")
+                try:
+                    return data, *image_info(data)
+                except WorkspaceImageValidationError as exc:
+                    raise WebProcessingError(
+                        prompt_text.INVALID_IMAGE, reason="unsupported_content_type"
+                    ) from exc
+
+            data, media, width, height = await operations.run(read)
+            if IMAGE_MEDIA_TYPES[suffix] != media:
+                ext = next(s for s, mime in IMAGE_MEDIA_TYPES.items() if mime == media)
+                raise WebProcessingError(
+                    prompt_text.image_mismatch(media, ext),
+                    reason="extension_mismatch",
+                    constraint={"detected_media_type": media, "suffix": ext},
+                )
+            _require_active(control)
+            await workspace.write_bundle(
+                (WorkspaceBundleWrite(target_ref, data, overwrite),),
+                event_source=WORKSPACE_ACTION,
+            )
+            return {
+                "target_ref": target_ref,
+                "kind": "image",
+                "media_type": media,
+                "width": width,
+                "height": height,
+                "size": len(data),
+            }
 
     async def fetch(
         self,

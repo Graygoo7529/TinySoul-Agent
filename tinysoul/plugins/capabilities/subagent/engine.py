@@ -155,12 +155,28 @@ class SubagentEngine:
                     SubagentFailure.UNAVAILABLE,
                     prompt_text.CONFIGURED_AGENT_TARGET_IS_UNAVAILABLE,
                 )
+            operations = JoinedOperations()
+            identity = f"connection_{uuid4().hex}"
+            requested = (
+                await operations.run(
+                    lambda: self._workspace.prepare_external_cwd(
+                        identity, cwd_ref=cwd_ref
+                    )
+                )
+                if cwd_ref
+                else None
+            )
+            operations.check_cancelled()
             for item in self._connections.values():
                 if (
                     item.owner_turn is None
                     and item.target == target
                     and item.profile == profile
-                    and (not cwd_ref or item.cwd_ref == cwd_ref)
+                    and (
+                        requested == (item.cwd, item.cwd_ref)
+                        if requested is not None
+                        else item.cwd_ref == f"workspace:connections/{item.identity}"
+                    )
                     and not item.client.closed
                 ):
                     try:
@@ -178,21 +194,19 @@ class SubagentEngine:
                         "agent_id": agent_id,
                         "cwd_ref": item.cwd_ref,
                     }
-            for identity, item in tuple(self._connections.items()):
+            for idle_id, item in tuple(self._connections.items()):
                 if item.client.closed or (
                     len(self._connections) >= self.settings.max_connections
                     and item.owner_turn is None
                 ):
                     await item.client.close()
-                    del self._connections[identity]
+                    del self._connections[idle_id]
             if len(self._connections) >= self.settings.max_connections:
                 raise SubagentRequestError(
                     SubagentFailure.BUSY,
                     prompt_text.CONNECTION_CAPACITY_EXCEEDED,
                 )
-            identity = f"connection_{uuid4().hex}"
-            operations = JoinedOperations()
-            cwd, ref = await operations.run(
+            cwd, ref = requested or await operations.run(
                 lambda: self._workspace.prepare_external_cwd(identity, cwd_ref=cwd_ref)
             )
             operations.check_cancelled()

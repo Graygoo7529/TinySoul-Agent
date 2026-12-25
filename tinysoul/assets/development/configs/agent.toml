@@ -1,2 +1,3 @@
 [agent]
+timezone = "Asia/Shanghai"
 retained_outcomes = 32

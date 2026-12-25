@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from tinysoul.agent.errors import AgentAttachmentError
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
@@ -130,6 +132,8 @@ def create_endpoint_app(
         code = "agent.command_rejected"
         status = 409
         details: JsonObject = {"error_type": type(error).__name__}
+        if isinstance(error, AgentAttachmentError):
+            return error_response(400, "turn.invalid_attachments", str(error))
         if isinstance(error, AgentGenerationMismatchError):
             code = "runtime.generation_mismatch"
             details["active_generation_id"] = error.active_generation_id

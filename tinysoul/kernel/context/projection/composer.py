@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from tinysoul.infra.json import JsonObject, dumps_json, to_json_object
+from tinysoul.prompts.kernel import context as prompt_text
 from tinysoul.llm.protocol.messages import (
     AssistantMessage,
     ImagePart,
@@ -92,6 +93,39 @@ class MessageStackComposer:
         )
         section_messages = {item.descriptor.id: item.messages for item in ordered}
         section_messages["task_prompt"] = task_prompt.render_messages()
+        # Task-local references take precedence over optional Trace pixels.
+        # This is a temporary projection: no segment or protection is mutated.
+        if "trace" in section_messages and estimate_image_bytes(
+            section_messages["task_prompt"]
+        ):
+            local = section_messages["task_prompt"]
+            limit = self._budget.max_image_bytes
+            used = estimate_image_bytes(local)
+            required = {
+                part.data
+                for message in local
+                for part in message.parts
+                if isinstance(part, ImagePart)
+            }
+
+            def project(message: Message) -> Message:
+                nonlocal used
+                parts = []
+                for part in message.parts:
+                    if isinstance(part, ImagePart) and part.optional:
+                        if part.data in required:
+                            parts.append(TextPart(prompt_text.IMAGE_IN_TASK))
+                            continue
+                        if limit is not None and used + len(part.data) > limit:
+                            parts.append(TextPart(prompt_text.IMAGE_OUTSIDE_BUDGET))
+                            continue
+                        used += len(part.data)
+                    parts.append(part)
+                return replace(message, parts=tuple(parts))
+
+            section_messages["trace"] = tuple(
+                reversed([project(m) for m in reversed(section_messages["trace"])])
+            )
         messages = tuple(
             message for section in section_messages.values() for message in section
         )

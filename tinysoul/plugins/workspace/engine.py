@@ -6,12 +6,14 @@ from tinysoul.kernel.retrieval.bookmarks import ModelRead
 
 import os
 import re
+from hashlib import sha256
 from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
 from threading import RLock
+from uuid import uuid4
 
 from tinysoul.infra.continuation import OpaqueContinuationCodec
 from tinysoul.infra.filesystem import atomic_write_bytes, read_text_prefix
@@ -63,6 +65,7 @@ from .errors import (
     WorkspaceInvariantError,
     WorkspaceIOError,
     WorkspaceNotFoundError,
+    WorkspacePinQuotaError,
     WorkspaceReconciliationError,
 )
 from .inspection.models import (
@@ -76,6 +79,7 @@ from .inspection.models import (
     WorkspaceTextRead,
 )
 from .inspection.reader import WorkspaceReader
+from .inspection.classification import image_info, IMAGE_MEDIA_TYPES
 from .refs import WorkspaceRef, parse_archive_resource
 from .storage.manifest import (
     WorkspaceManifest,
@@ -84,7 +88,14 @@ from .storage.manifest import (
     WorkspaceResourceRecord,
 )
 from .storage.mutations import WorkspaceMutations, WorkspaceTextEdit
-from .storage.reconcile import WorkspaceReconciler, WorkspaceReconcileResult
+from .storage.reconcile import (
+    WorkspaceReconciler,
+    WorkspaceReconcileResult,
+    carry_forward,
+    derive_pins,
+    pinned_bytes,
+)
+from .storage.projects import pinnable, read_project
 from .storage.trash import WorkspaceTrashItem, WorkspaceTrashStore
 
 WORKSPACE_SEARCH_FILTERS = AttributeFilters(
@@ -95,6 +106,7 @@ WORKSPACE_SEARCH_FILTERS = AttributeFilters(
     )
 )
 from .events import (
+    WORKSPACE_ACTION,
     WORKSPACE_OWNER,
     WORKSPACE_WATCH,
     WorkspaceChange,
@@ -272,7 +284,9 @@ class WorkspaceEngine:
             settings=settings, manifest_store=manifest_store
         )
         self._reader = WorkspaceReader(
-            settings=settings, stat=self.stat, path_for=self.path_for
+            settings=settings,
+            stat=lambda ref: self._reconciler.inspect_record(self.path_for(ref)),
+            path_for=self.path_for,
         )
         self._mutations = WorkspaceMutations(
             settings=settings,
@@ -296,13 +310,20 @@ class WorkspaceEngine:
             day = self._manifest_store.load().day
             return CalendarDay.parse(day) if day else None
 
-    def initialize_day(self, day: CalendarDay) -> WorkspaceReconcileResult:
+    def initialize_day(
+        self, day: CalendarDay, *, carry_forward_from: Path | None = None
+    ) -> WorkspaceReconcileResult:
         """Bind a valid unassigned active root to one explicit calendar day."""
 
         with self._lock:
             before = self._manifest_store.load()
             if not isinstance(day, CalendarDay):
                 raise WorkspaceContractError("Workspace day must be a CalendarDay")
+            if carry_forward_from is not None and not before.day:
+                try:
+                    carry_forward(self._settings, carry_forward_from, str(day))
+                except OSError as exc:
+                    raise WorkspaceIOError("Workspace carry failed") from exc
             manifest = self._manifest_store.load()
             if manifest.day and manifest.day != str(day):
                 raise WorkspaceInvariantError(
@@ -385,7 +406,61 @@ class WorkspaceEngine:
 
     def stat(self, ref: str) -> WorkspaceResourceRecord:
         with self._lock:
-            return self._reconciler.inspect_record(self.path_for(ref))
+            raw = self._reconciler.inspect_record(self.path_for(ref))
+            return next(
+                (
+                    r
+                    for r in self._manifest_store.load().resources
+                    if r.ref == raw.ref
+                    and r.mtime_ns == raw.mtime_ns
+                    and r.size == raw.size
+                ),
+                raw,
+            )
+
+    def pin(
+        self,
+        refs: Sequence[str],
+        *,
+        pinned: bool = True,
+        event_source: str = WORKSPACE_OWNER,
+    ) -> WorkspaceBundleResult:
+        if (
+            isinstance(refs, str)
+            or not 1 <= len(refs) <= 32
+            or type(pinned) is not bool
+            or not all(isinstance(r, str) and pinnable(r) for r in refs)
+        ):
+            raise WorkspaceContractError(
+                "Invalid pin selection", feedback=prompt_text.INVALID_PIN
+            )
+
+        def commit() -> WorkspaceBundleResult:
+            scan = self._reconciler.reconcile()
+            if not scan.complete:
+                raise WorkspaceReconciliationError("Pin requires complete discovery")
+            current = scan.manifest
+            wanted = set(refs)
+            if wanted - {r.ref for r in current.resources}:
+                raise WorkspaceNotFoundError(
+                    "Pin target missing", feedback=prompt_text.RESOURCE_NOT_FOUND
+                )
+            explicit = set(current.explicit_pins)
+            updated = derive_pins(
+                current, tuple(explicit | wanted if pinned else explicit - wanted)
+            )
+            if pinned and pinned_bytes(updated) > self._settings.max_pinned_bytes:
+                raise WorkspacePinQuotaError(
+                    "Carry limit exceeded", feedback=prompt_text.PIN_QUOTA
+                )
+            if updated != current:
+                self._manifest_store.save(updated)
+            by_ref = {r.ref: r for r in updated.resources}
+            return WorkspaceBundleResult(
+                updated, tuple(by_ref[r] for r in dict.fromkeys(refs))
+            )
+
+        return self._change(WorkspaceChangeOperation.PIN, commit, source=event_source)
 
     def inspect(
         self, ref: str, *, continuation: str | ModelRead | None = None, max_chars: int | None = None
@@ -423,6 +498,45 @@ class WorkspaceEngine:
         with self._lock:
             return self.path_for(ref).exists()
 
+    def resolve_working_directory(self, ref: str) -> tuple[Path, str]:
+        with self._lock:
+            if ref == "workspace:":
+                return self.root, ref
+            resource, marker, fragment = ref.partition("#")
+            path = self.path_for(resource)
+            if not marker and path.is_dir():
+                return path, ref
+            if not (
+                pinnable(resource)
+                and resource.lower().endswith(".project.md")
+                and path.is_file()
+            ):
+                raise WorkspaceContractError(
+                    "Directory required",
+                    feedback=prompt_text.EXECUTION_DIRECTORY_REQUIRED,
+                )
+            try:
+                project = read_project(path, resource, self.settings.max_write_chars)
+            except OSError as exc:
+                raise WorkspaceIOError("Cannot read project") from exc
+            if project.diagnostic:
+                raise WorkspaceContractError(
+                    "Invalid project", feedback=project.diagnostic
+                )
+            for root in project.roots:
+                if (
+                    not marker and len(project.roots) == 1
+                ) or fragment == f"root/{root.key}":
+                    if root.exists:
+                        return Path(root.path).resolve(), f"{resource}#root/{root.key}"
+                    raise WorkspaceContractError(
+                        "Missing project directory",
+                        feedback=prompt_text.PROJECT_MISSING,
+                    )
+            raise WorkspaceContractError(
+                "Unknown root", feedback=prompt_text.PROJECT_ROOT
+            )
+
     def prepare_external_cwd(
         self, connection_id: str, *, cwd_ref: str = ""
     ) -> tuple[Path, str]:
@@ -431,17 +545,9 @@ class WorkspaceEngine:
             raise WorkspaceContractError("External connection identity is invalid")
         ref = cwd_ref or f"workspace:connections/{connection_id}"
         with self._lock:
-            if ref == "workspace:":
-                return self._settings.root, ref
-            path = self.path_for(ref)
-            if cwd_ref:
-                if not path.is_dir():
-                    raise WorkspaceContractError(
-                        "External Agent cwd must be an existing directory"
-                    )
-            else:
+            if not cwd_ref:
                 self.mkdir(ref)
-            return path, ref
+            return self.resolve_working_directory(ref)
 
     def prepare_execution(
         self,
@@ -467,33 +573,11 @@ class WorkspaceEngine:
         with self._lock:
             prefix = f"workspace:jobs/{job_id}"
             job_root = self.path_for(prefix)
-            cwd = (
-                (
-                    self._settings.root
-                    if cwd_ref == "workspace:"
-                    else self.path_for(cwd_ref)
-                )
+            cwd, canonical = (
+                self.resolve_working_directory(cwd_ref)
                 if cwd_ref
-                else job_root
+                else (job_root, prefix)
             )
-            for target in (job_root, cwd):
-                relative = target.relative_to(self._settings.root)
-                current = self._settings.root
-                for part in relative.parts:
-                    current = current / part
-                    if (
-                        part == ".tinysoul"
-                        or current.is_symlink()
-                        or current.is_junction()
-                    ):
-                        raise WorkspaceContractError(
-                            "Execution path crosses an internal or redirected directory"
-                        )
-            if cwd_ref and not cwd.is_dir():
-                raise WorkspaceContractError(
-                    "Execution cwd must be an existing Workspace directory",
-                    feedback=prompt_text.EXECUTION_DIRECTORY_REQUIRED,
-                )
             script_path: Path | None = None
             try:
                 job_root.mkdir(parents=True, exist_ok=False)
@@ -512,6 +596,7 @@ class WorkspaceEngine:
                     prefix,
                     f"{prefix}/logs/stdout.log",
                     f"{prefix}/logs/stderr.log",
+                    *((canonical,) if "#root/" in canonical else ()),
                 ),
                 result_refs=(
                     f"{prefix}/logs/stdout.log",
@@ -609,6 +694,67 @@ class WorkspaceEngine:
     def open_blob(self, ref: str) -> WorkspaceBlobRead:
         with self._lock:
             return self._reader.open_blob(ref)
+
+    def stage_input_image(
+        self, data: bytes, *, filename: str = ""
+    ) -> WorkspaceBundleResult:
+        if not 0 < len(data) <= self.settings.max_image_bytes:
+            raise WorkspaceContractError(
+                "Invalid image size", feedback=prompt_text.INPUT_IMAGE_SIZE
+            )
+        media, _, _ = image_info(data)
+        suffix = next(s for s, m in IMAGE_MEDIA_TYPES.items() if m == media)
+        stem = re.sub(r"[^\w-]+", "-", Path(filename).stem)[:40].strip("-")
+        ref = f"workspace:inputs/{uuid4().hex[:12]}{'-' + stem if stem else ''}{suffix}"
+        return self.write_bundle((WorkspaceBundleWrite(ref, data),))
+
+    def snapshot_images(
+        self,
+        refs: tuple[str, ...],
+        *,
+        limit: int | None,
+        archive: WorkspaceArchiveView | None = None,
+    ) -> tuple[str, ...]:
+        """Freeze attachments under repeatable names, independent of editable originals."""
+        if (
+            not isinstance(refs, tuple)
+            or not 1 <= len(refs) <= 8
+            or any(not isinstance(ref, str) for ref in refs)
+            or len(set(refs)) != len(refs)
+        ):
+            raise WorkspaceContractError("Expected 1–8 distinct images")
+        with self._lock:
+            reader = archive.reader() if archive else self._reader
+            writes: dict[str, WorkspaceBundleWrite] = {}
+            result = []
+            total = 0
+            for ref in refs:
+                if "#" in ref:
+                    raise WorkspaceContractError("Attachments require complete images")
+                image = reader.read_image(ref, max_bytes=self.settings.max_image_bytes)
+                total += image.size
+                if limit is not None and total > limit:
+                    raise WorkspaceContractError(
+                        "Combined image budget exceeded",
+                        feedback=prompt_text.selection_limit(total, limit),
+                    )
+                suffix = next(
+                    s for s, m in IMAGE_MEDIA_TYPES.items() if m == image.media_type
+                )
+                target = f"workspace:inputs/sent-{sha256(image.data).hexdigest()[:32]}{suffix}"
+                if archive and target != ref:
+                    raise WorkspaceContractError("Archived attachment changed")
+                if target in result:
+                    continue
+                result.append(target)
+                if self.path_for(target).exists():
+                    if self.read_bytes(target, max_bytes=image.size).data != image.data:
+                        raise WorkspaceContractError("Attachment destination conflicts")
+                else:
+                    writes[target] = WorkspaceBundleWrite(target, image.data)
+            if writes:
+                self.write_bundle(tuple(writes.values()), event_source=WORKSPACE_ACTION)
+            return tuple(result)
 
     def read_image(
         self, ref: str, *, max_bytes: int | None = None
@@ -815,7 +961,7 @@ class WorkspaceEngine:
                 evidence: list[SearchEvidence] = []
                 if anchor is not None:
                     lines = text.splitlines(keepends=True)
-                    for reference in markdown_references(text):
+                    for reference in markdown_references(text, images=True):
                         try:
                             target = references.resolve(
                                 relative_reference(

@@ -1,5 +1,9 @@
 # 浏览、定位与运行读取
 
+请求交互和历史交互的 `user.input / user.append / user.reply` 可含 `attachments: string[]` 和 `attachment_locators: {ref,day}[]`。排队首条在 `queued_request` 给出来源日，已受理未安装的追加/回复见 `pending_items[].payload.attachments`。按 locator 请求认证 `/v2/workspace/blob?ref=...&day=...`；不回退今日。历史输入叶保留副本引用。
+
+当前 `workspace.inspect` 图片结果沿用披露页 `view=image`，附 `media_type, width, height, size`；折叠回忆仍有 `inspected, coverage, item_count, partial_count, has_more`。`web.download` 结果给出 `target_ref, kind, media_type, width, height, size`，本身不表示模型查看过。`workspace.pin` 返回请求状态与 `records[{ref,pinned,pin_sources}]`。模型请求中的 `type=image` 只有类型、大小和摘要，文本降级请求不带图片。
+
 ## Current v2 contract notes
 
 `segments[].root_refs` contains owner navigation identities that can be sent

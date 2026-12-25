@@ -72,6 +72,50 @@ async def _prompt_ready(engine: SubagentEngine, identity: str, prompt: str) -> N
 
 
 @pytest.mark.integration
+async def test_project_cwd_reuse_follows_actual_root(tmp_path: Path) -> None:
+    owner = WorkspaceEngineBuilder(WorkspaceSettings(root=tmp_path / "work")).build()
+    project = "workspace:app.project.md"
+    key = project + "#root/repo"
+    engine = SubagentEngine(
+        SubagentSettings(
+            agents=(
+                AgentTarget(
+                    "local",
+                    enabled=True,
+                    command=sys.executable,
+                    args=(str(Path(__file__).with_name("fixture_agent.py")),),
+                ),
+            )
+        ),
+        jobs=JobRegistry(),
+        workspace=owner,
+        environment={},
+    )
+    try:
+        for name in ("a", "b"):
+            root = tmp_path / name
+            root.mkdir()
+            owner.write_text(
+                project,
+                f"---\nroots:\n  repo: {root.as_posix()}\n---\n# App",
+                overwrite=True,
+            )
+            assert owner.resolve_working_directory(project) == (root.resolve(), key)
+            result = await engine.connect(name, "user", "local", project)
+            assert result["cwd_ref"] == key
+            if name == "a":
+                first = result
+            else:
+                assert result["connection_id"] != first["connection_id"]
+            await engine.close_turn(name)
+        isolated = await engine.connect("c", "user", "local")
+        assert str(isolated["cwd_ref"]).startswith("workspace:connections/")
+        await engine.close_turn("c")
+    finally:
+        await engine.close()
+
+
+@pytest.mark.integration
 async def test_real_acp_permission_same_turn_reuse_and_new_turn_isolation(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

@@ -103,7 +103,9 @@ class ReferenceResolver:
         return self._ports[scheme](resource, unquote(fragment), source_day)
 
 
-def markdown_references(text: str) -> tuple[MarkdownReference, ...]:
+def markdown_references(
+    text: str, *, images: bool = False
+) -> tuple[MarkdownReference, ...]:
     """CommonMark inline and reference links; code spans/fences are not links."""
     parser = MarkdownIt("commonmark")
     result: list[MarkdownReference] = []
@@ -115,14 +117,18 @@ def markdown_references(text: str) -> tuple[MarkdownReference, ...]:
         for index, child in enumerate(children):
             if child.type == "softbreak" or child.type == "hardbreak":
                 line += 1
-            if child.type != "link_open":
+            image = images and child.type == "image"
+            if child.type != "link_open" and not image:
                 continue
-            target = child.attrGet("href")
+            target = child.attrGet("src" if image else "href")
             if (
                 not isinstance(target, str)
                 or not target
                 or urlsplit(target).scheme in {"http", "https", "mailto", "data"}
             ):
+                continue
+            if image:
+                result.append(MarkdownReference(unquote(target), line, child.content))
                 continue
             label = []
             for following in children[index + 1 :]:

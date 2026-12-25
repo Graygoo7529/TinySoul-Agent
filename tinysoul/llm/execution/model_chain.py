@@ -186,6 +186,7 @@ class ModelChainRunner:
         attempt: Callable[[str], Awaitable[T]],
         *,
         classify_error: Callable[[Exception], ChainErrorDisposition],
+        deferred: frozenset[str] = frozenset(),
     ) -> T:
         start_index = self._state.current_index(chain, now=self._clock.now())
         cycles = 0
@@ -200,6 +201,15 @@ class ModelChainRunner:
             cycles += 1
             retry_next_cycle = False
             order = self._planner.model_order(chain, start_index=start_index)
+            if deferred:
+                # Keep route preferences within a capability tier; don't change
+                # the shared indices by constructing a differently ordered chain.
+                order = tuple(
+                    sorted(
+                        (*order, *chain.model_ids[:start_index]),
+                        key=deferred.__contains__,
+                    )
+                )
             for model_id in order:
                 if model_id in blocked_models:
                     continue

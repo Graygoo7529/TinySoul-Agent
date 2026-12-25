@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import tzinfo
+
 from tinysoul.kernel.retrieval.bookmarks import ModelRead
 
 from dataclasses import dataclass
@@ -90,7 +92,9 @@ class SessionEngine:
         settings: SessionSettings,
         *,
         store: SessionStore | None = None,
+        zone: tzinfo | None = None,
     ) -> None:
+        self._zone = zone
         self._settings = settings
         self._lock = RLock()
         self._store = store or SessionStore(root=settings.root)
@@ -222,6 +226,7 @@ class SessionEngine:
             self._settings,
             SessionStore(root=root),
             annotations=AnnotationStore(root).load(),
+            zone=self._zone,
         )
 
     def snapshot_view(self, day: CalendarDay) -> SessionView:
@@ -235,6 +240,7 @@ class SessionEngine:
                 self._settings,
                 self._store,
                 annotations=self._map,
+                zone=self._zone,
             )
 
     def read_view(self, day: CalendarDay) -> SessionView:
@@ -246,6 +252,7 @@ class SessionEngine:
                 self._settings,
                 self._store,
                 annotations=self._map,
+                zone=self._zone,
             )
 
     def annotation_snapshot(self) -> SessionMap:

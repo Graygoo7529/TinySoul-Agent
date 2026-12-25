@@ -118,6 +118,7 @@ class TaskFailureReason(StrEnum):
     CONTENT_FILTERED = "content_filtered"
     INCOMPLETE_RESPONSE = "incomplete_response"
     INPUT_CAPACITY = "input_capacity"
+    INPUT_CAPABILITY = "input_capability"
 
 
 class TaskFailureScope(StrEnum):
