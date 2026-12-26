@@ -605,6 +605,7 @@ class AgentBuilder:
             archive = DailyLifecycleCoordinator(
                 session=session,
                 archive_root=reflection_settings.archive_root,
+                archive_access_days=reflection_settings.archive_access_days,
                 archived_trash_retention_days=reflection_settings.archived_trash_retention_days,
                 workspace=workspace,
                 memory=memory,

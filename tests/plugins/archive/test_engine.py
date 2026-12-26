@@ -110,6 +110,31 @@ def test_pinned_project_stays_in_place_with_historical_metadata(
     assert not (view.root / "notes/plan.md").exists()
 
 
+def test_archive_access_expires_by_source_day_without_removing_evidence(tmp_path):
+    session, workspace, _, _ = _daily_system(tmp_path)
+    coordinator = DailyLifecycleCoordinator(
+        archive_root=tmp_path / "archive",
+        session=session,
+        workspace=workspace,
+        memory=_memory(tmp_path, session),
+        archive_access_days=1,
+        archived_trash_retention_days=0,
+    )
+    coordinator.ensure_active_day(OLD_DAY, now=ROLLOVER_TIME)
+    workspace.write_text("workspace:original.md", "original")
+    archive = coordinator.ensure_active_day(NEW_DAY, now=ROLLOVER_TIME).archives[0]
+    assert coordinator.archived_days() == (OLD_DAY,)
+    assert coordinator.archive_for(OLD_DAY) == archive
+
+    coordinator.ensure_active_day(THIRD_DAY, now=SECOND_ROLLOVER_TIME)
+    assert coordinator.archived_days() == (NEW_DAY,)
+    assert coordinator.archived_days(before=NEW_DAY, limit=1) == ()
+    assert coordinator.archive_for(OLD_DAY) is None
+    assert coordinator.session_archive_for(OLD_DAY) is None
+    assert (archive.workspace_root / "original.md").read_text() == "original"
+    assert archive.session_root.is_dir()
+
+
 def test_growing_pinned_directory_stays_and_only_trash_expires(
     tmp_path: Path,
 ) -> None:

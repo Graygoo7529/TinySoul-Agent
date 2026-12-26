@@ -198,6 +198,66 @@ async def test_http_retained_content_and_dated_image_survive_rollover(
         await agent.shutdown()
 
 
+async def test_expired_day_cannot_be_reopened_by_ref_until_window_is_extended(
+    tmp_path: Path,
+) -> None:
+    llm, clock = _LLM(), _Clock()
+    llm.release.set()
+    endpoints = []
+    agent = await _create(tmp_path, llm, endpoints=endpoints, clock=clock)
+    await agent.start()
+
+    async def set_window(days: int) -> None:
+        await agent.patch_config((
+            ConfigMutation(
+                source_id="project:configs/reflection.toml",
+                path="reflection.archive_access_days",
+                op="set",
+                value=days,
+            ),
+        ))
+        await agent.reload_config()
+
+    try:
+        prior = str(clock.today())
+        await agent.services.get(WorkspaceService).write_text("workspace:plan.md", "old")
+        await (await agent.submit_turn(UserTurnRequest("keep this discussion"))).wait()
+        clock.value += timedelta(days=2)
+        llm.results.extend(_LLM().results)
+        await (await agent.submit_turn(UserTurnRequest("continue"))).wait()
+        await agent.services.get(WorkspaceService).write_text("workspace:plan.md", "new")
+        await set_window(1)
+        endpoint = endpoints[0]
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=create_endpoint_app(endpoint, endpoint.settings)),
+            base_url="http://test",
+            headers={"Authorization": f"Bearer {'x' * 32}"},
+        ) as client:
+            selection = {"ref": "workspace:plan.md", "day": prior}
+            copy = {
+                "source_ref": f"workspace_archive:{prior}/plan.md",
+                "target_ref": "workspace:recovered.md",
+            }
+            days = (await client.get("/v2/days")).json()["items"]
+            assert days == [{"day": str(clock.today()), "active": True}]
+            for url, params in (
+                ("/v2/session/turns", {"day": prior}),
+                ("/v2/workspace/resource", selection),
+            ):
+                assert (await client.get(url, params=params)).status_code == 404
+            assert (await client.post("/v2/workspace/copy", json=copy)).status_code == 404
+
+            await set_window(0)
+            history = await client.get("/v2/session/turns", params={"day": prior})
+            assert history.status_code == 200 and history.json()["items"]
+            assert (await client.post("/v2/workspace/copy", json=copy)).status_code == 200
+            service = agent.services.get(WorkspaceService)
+            assert (await service.read_text("workspace:recovered.md")).text == "old"
+            assert (await service.read_text("workspace:plan.md")).text == "new"
+    finally:
+        await agent.shutdown()
+
+
 async def test_user_revisits_only_selected_archived_pixels_and_copies_file(tmp_path: Path) -> None:
     llm, clock = _LLM(), _Clock()
     llm.release.set()

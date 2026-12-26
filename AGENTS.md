@@ -66,7 +66,7 @@ Session 的语义地图与交互正文共用 token 预算。新 Cycle 前按段�
 - `home:mount/domain/<domain>`、`home:mount/action/<domain>/<action>`：仅用于对应任务的局部 Skill mount。
 - `memory:daily/YYYY-MM-DD`、`memory:entity/<name>`、`memory:concept/<name>`、`memory:fact/<cite>`、`memory:note/<cite>`：五类持久 Markdown。`memory:current/latest/target` 是 Context 内动态引用。
 - `workspace:<relative-path>`：当日工作区资源；可追加行范围或标题片段。Session/Trace 引用定位原始交互或语义解释；归档资源保持原日身份。
-- `workspace_archive:YYYY-MM-DD[/path]`、`session:history/YYYY-MM-DD`：User 通过 `core.context.inspect` 按日查阅已完成归档，不扩展默认 Background、Search 或 Organize 范围。Memory Reflection 仍限目标日，Home Reflection 不绑定历史。归档不接受写入。
+- `workspace_archive:YYYY-MM-DD[/path]`、`session:history/YYYY-MM-DD`：User 通过 `core.context.inspect` 按日查阅期限内的已完成归档，不扩展默认 Background、Search 或 Organize 范围。Memory Reflection 仍限目标日，Home Reflection 不绑定历史。归档不接受写入。日切必须可靠，历史重访尽力而为；记忆中的来源引用不保证原件永久可查。
 - `turn:trace/YYYY-MM-DD/<sequence>`、`session:turn/YYYY-MM-DD/<sequence>` 共用正式 Turn 身份。Agent 取得活动日 lease 后分配日内序号，User/Reflection 共用序列；`request_id` 独立负责接受、排队与控制，未启动请求可以没有 Turn 身份。Trace entry/node 与 Session node/edge 分别在所属 Turn/日内编号。
 
 标题、摘要或实际命中摘录与引用一起呈现、一起折叠。Inspect 是各 owner 共用的读取抽象，不建立万能工具门面。`result_handle` 是搜索结果集合的临时句柄，continuation 是续页令牌，二者不冒充持久内容引用。Session 资源出现位置的 `ref` 与所指资源的 `target_ref` 分开。

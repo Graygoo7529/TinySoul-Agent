@@ -98,6 +98,15 @@ description = "IANA timezone used to determine business days and reflection sche
 value_kind = "string"
 
 [[field]]
+path = "reflection.archive_access_days"
+surface = "reflection"
+group = "reflection.active_day"
+title = "Archive Access Window"
+description = "Allow lookup of the previous N calendar days. Zero removes the age limit. Expiry does not delete archived files."
+value_kind = "integer"
+importance = "advanced"
+
+[[field]]
 path = "reflection.archived_trash_retention_days"
 surface = "reflection"
 group = "reflection.active_day"

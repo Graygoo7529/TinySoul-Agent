@@ -10,6 +10,7 @@ from typing import cast
 
 from tinysoul.infra.config import ConfigError, reject_unknown_keys
 from tinysoul.kernel.loop.config import TurnSettings, parse_turn_settings
+from tinysoul.plugins.archive import DEFAULT_ARCHIVE_ACCESS_DAYS
 
 
 @dataclass(frozen=True)
@@ -41,6 +42,7 @@ class ReflectionScheduleSettings:
 
 @dataclass(frozen=True)
 class ReflectionSettings:
+    archive_access_days: int = DEFAULT_ARCHIVE_ACCESS_DAYS
     archived_trash_retention_days: int = 14
     archive_root: Path = Path("archive")
     home: TurnSettings = field(default_factory=TurnSettings)
@@ -50,12 +52,15 @@ class ReflectionSettings:
     )
 
     def __post_init__(self) -> None:
-        days = self.archived_trash_retention_days
-        if type(days) is not int or days < 0:
-            raise ConfigError(
-                "Expected non-negative retention in days",
-                key="reflection.archived_trash_retention_days",
-            )
+        for name, days in (
+            ("archive_access_days", self.archive_access_days),
+            ("archived_trash_retention_days", self.archived_trash_retention_days),
+        ):
+            if type(days) is not int or days < 0:
+                raise ConfigError(
+                    "Expected a non-negative number of calendar days",
+                    key=f"reflection.{name}",
+                )
         if not isinstance(self.archive_root, Path):
             raise ConfigError(
                 "Reflection archive_root must be a path",
@@ -84,17 +89,23 @@ def parse_reflection_settings(
 ) -> ReflectionSettings:
     reject_unknown_keys(
         tree,
-        {"archived_trash_retention_days", "archive_root", "home", "memory", "schedule"},
+        {
+            "archive_access_days",
+            "archived_trash_retention_days",
+            "archive_root",
+            "home",
+            "memory",
+            "schedule",
+        },
         key="reflection",
     )
-    days = tree.get(
-        "archived_trash_retention_days",
-        ReflectionSettings.archived_trash_retention_days,
-    )
-    if type(days) is not int:
-        raise ConfigError(
-            "Expected integer", key="reflection.archived_trash_retention_days"
-        )
+
+    def days(name: str, default: int) -> int:
+        value = tree.get(name, default)
+        if type(value) is not int:
+            raise ConfigError("Expected integer", key=f"reflection.{name}")
+        return value
+
     archive_value = tree.get("archive_root", "archive")
     if not isinstance(archive_value, str) or not archive_value:
         raise ConfigError(
@@ -107,7 +118,13 @@ def parse_reflection_settings(
     if not archive_root.is_absolute():
         archive_root = (project_root or Path.cwd()) / archive_root
     return ReflectionSettings(
-        archived_trash_retention_days=days,
+        archive_access_days=days(
+            "archive_access_days", ReflectionSettings.archive_access_days
+        ),
+        archived_trash_retention_days=days(
+            "archived_trash_retention_days",
+            ReflectionSettings.archived_trash_retention_days,
+        ),
         archive_root=archive_root,
         home=parse_turn_settings(tree.get("home"), key="reflection.home"),
         memory=parse_turn_settings(tree.get("memory"), key="reflection.memory"),

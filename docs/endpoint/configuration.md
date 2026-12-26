@@ -200,9 +200,12 @@ disabled Provider 可以在没有凭据时长期保存。把 Provider 改为 ena
 
 | 配置 | 模板默认 | 语义 |
 |---|---|---|
+| `reflection.archive_access_days` | 90 | 允许查阅活动日之前的 N 个日历日，含第 N 日；0 不限期。过期只限制访问，不删除数据 |
 | `reflection.archived_trash_retention_days` | 14 | 日切完成后清理相差至少 N 日的历史 Trash；0 禁用，不删除正式历史 |
 | `capabilities.web.download.enabled` | true | 允许通过 Web 下载公网图片 |
 | `capabilities.web.download.max_bytes` | 5242880 | 单次下载字节数，还受 Workspace 单图上限约束 |
+
+两项归档天数均为非负整数，位于 `configs/reflection.toml` 的 `[reflection]` 下。已有项目未指定 `archive_access_days` 时也使用 90 天。按既有 apply/reload 流程生效。缩短期限后，历史列表、直接读取和复制按同一范围收窄；延长期限可重新查阅仍存在的归档，不恢复已清理的 Trash。
 
 合并内置 Catalog 的 `workspace.pin`、`workspace.copy`、`web.download`、相关域和 `workspace.create/compose/inspect/move`、`core.context.inspect`、`execution.run/start`、`subagent.connect`；按需合并 workspace、execution、web 域 Skill。配置启用不代替 Catalog 注册。图片单文件与总语境预算分别由 `workspace.max_image_bytes`、`context.max_image_bytes` 管理。
 

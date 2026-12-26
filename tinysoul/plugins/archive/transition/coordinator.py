@@ -42,6 +42,8 @@ from .contracts import (
     ActiveMemoryDailyLifecycle,
 )
 
+DEFAULT_ARCHIVE_ACCESS_DAYS = 90
+
 
 class DailyLifecycleCoordinator:
     """Archive Session and Workspace facts before opening the next day."""
@@ -53,11 +55,15 @@ class DailyLifecycleCoordinator:
         session: SessionDailyLifecycle,
         workspace: WorkspaceDailyLifecycle,
         memory: ActiveMemoryDailyLifecycle,
+        archive_access_days: int = DEFAULT_ARCHIVE_ACCESS_DAYS,
         archived_trash_retention_days: int = 14,
         observations: ObservationEmitter | None = None,
     ) -> None:
+        if type(archive_access_days) is not int or archive_access_days < 0:
+            raise ArchiveContractError("Archive access days must be a non-negative integer")
         self._archive_root = archive_root
-        self._retention = archived_trash_retention_days
+        self._access_days = archive_access_days
+        self._trash_retention_days = archived_trash_retention_days
         self._catalog = ArchiveCatalog(archive_root)
         self._session = session
         self._workspace = workspace
@@ -296,12 +302,20 @@ class DailyLifecycleCoordinator:
             ),
         )
 
+    def _readable_day(self, day: CalendarDay, active: CalendarDay | None) -> bool:
+        """Use the leased calendar, not elapsed hours or the archive's write time."""
+        if active is None or day >= active:
+            return False
+        return self._access_days == 0 or (active.value - day.value).days <= self._access_days
+
     def archive_for(self, day: CalendarDay) -> ArchiveProjection | None:
         """Resolve one finalized archive through the durable date index."""
 
         with self._lock.read_locked():
             if not isinstance(day, CalendarDay):
                 raise ArchiveContractError("Archive day must be a CalendarDay")
+            if not self._readable_day(day, self._session.active_day):
+                return None
             archive_name = self._catalog.load().get(day)
             if archive_name is None:
                 return None
@@ -327,10 +341,11 @@ class DailyLifecycleCoordinator:
                 "Archive date page limit must be between 1 and 256"
             )
         with self._lock.read_locked():
+            active = self._session.active_day
             return tuple(
                 day
                 for day in sorted(self._catalog.load(), reverse=True)
-                if before is None or day < before
+                if (before is None or day < before) and self._readable_day(day, active)
             )[:limit]
 
     def session_archive_for(self, day: CalendarDay) -> Path | None:
@@ -526,7 +541,7 @@ class DailyLifecycleCoordinator:
             raise ArchiveInvariantError(
                 f"Failed to finalize Daily archive: {exc}"
             ) from exc
-        if self._retention:
+        if self._trash_retention_days:
             self._expire_trash(to_day)
         return archive
 
@@ -538,7 +553,7 @@ class DailyLifecycleCoordinator:
             entries = {}
         failed = int(not entries)
         for archived, name in entries.items():
-            if (day.value - archived.value).days < self._retention:
+            if (day.value - archived.value).days < self._trash_retention_days:
                 continue
             folder = self._archive_root / name
             trash = folder / "trash"

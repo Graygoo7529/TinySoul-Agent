@@ -19,9 +19,15 @@ def test_clock_is_not_a_reflection_setting() -> None:
     for value in ("bad zone", "../localtime", "", False):
         with pytest.raises(ConfigError):
             parse_agent_settings({"timezone": value})
-    for days in (-1, False):
-        with pytest.raises(ConfigError):
-            parse_reflection_settings({"archived_trash_retention_days": days})
+
+
+@pytest.mark.parametrize("key", ["archive_access_days", "archived_trash_retention_days"])
+def test_archive_day_limits_require_non_negative_integers(key: str) -> None:
+    for days in (-1, False, 0.5, "90"):
+        with pytest.raises(ConfigError) as error:
+            parse_reflection_settings({key: days})
+        assert error.value.key == f"reflection.{key}"
+    assert getattr(parse_reflection_settings({key: 0}), key) == 0
 
 
 @pytest.mark.parametrize("month,day,hours", [(3, 8, 23), (11, 1, 25)])

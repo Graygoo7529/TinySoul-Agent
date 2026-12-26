@@ -16,7 +16,11 @@ ReflectionScheduler 属于 Reflection 插件，使用注入的通用 DeadlineTim
 
 Reflection 只定义本地触发时刻，时区来自应用时钟。按本地日期选择下一次触发目标，用两端时间戳之差等待，避免夏令时把实际间隔固定为 24 小时。
 
-Archive 保存发生过的事，不负责备份仍在演进的所有资料。旧日 Workspace 冻结完整索引，普通资源和日级输入进入归档，PIN 资料原地保留。归档完成后按 `reflection.archived_trash_retention_days` 清理到期日期的回收站内容，0 禁用。清理失败只报告诊断，不回滚日切；不清理 Session 或正式文件。
+日切必须可靠完成，历史重访则是尽力而为的。旧日 Workspace 冻结完整索引，普通资源和日级输入进入归档，PIN 资料原地保留。归档不承诺永久可读，也不承担版本备份。
+
+`reflection.archive_access_days` 默认允许查阅活动日之前的 90 个日历日，`0` 表示不限制天数。以来源日与活动日的日期差计算，不按归档目录的创建时间、实际经过的小时数或已有档案数量计算。窗口随活动日推进，跨午夜的 Turn 在持有原日 lease 期间不会突然失去来源。过期日不参加目录分页，也不能通过已知引用直接读取或复制。此规则只限制访问，不删除目录、Session、工作文件或持久 Memory；放宽期限后仍在磁盘上的完整归档可再次查阅。
+
+`reflection.archived_trash_retention_days` 独立控制回收站清理，默认 14 天，`0` 禁用清理。归档完成后清理到期日期的 Trash 内容，失败只报告诊断，不回滚日切。扩大查阅期限不能恢复已清理的 Trash。
 
 DailyLifecycleCoordinator 的 read/write lease 协调活动访问和排他日切。先准备 Workspace 的冻结清单，再由 Memory owner 校验活动记忆，Session 连同 Memory.md 归档，随后 Workspace 依冻结清单移动普通子树与 Trash。初始化顺序为 Session root、空活动 Memory.md、Workspace 新日索引。Home overlay 与持久 memory 跨日保留。
 
