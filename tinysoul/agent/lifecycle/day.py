@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import AsyncGenerator
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from datetime import datetime
 import json
 from pathlib import Path
 from typing import Protocol
@@ -97,6 +98,19 @@ class AgentDayCoordinator:
     def bind_sources(self, sources: GenerationSources) -> None:
         self._sources = sources
 
+    async def resume_after_rejected_activation(self) -> None:
+        """Never rebind a watcher over a candidate's half-moved Workspace."""
+        day = self._active_day
+        if day is None or self._sources is None:
+            return
+        async with self._lock.write_locked():
+            self._active_day = None
+            operations = JoinedOperations()
+            if await operations.run(lambda: self._archive.can_resume(day)):
+                self._active_day = day
+                await self._sources.resume()
+            operations.check_cancelled()
+
     def archive_for(self, day: CalendarDay) -> ArchiveProjection | None:
         return self._archive.archive_for(day)
 
@@ -122,7 +136,9 @@ class AgentDayCoordinator:
         return CalendarDay(self._clock.now().date())
 
     async def preflight(self, *, scope: RunScope) -> DailyTransitionOutcome:
-        changing = self._active_day != self.current_day()
+        # Source suspension and rollover must use the same clock sample.
+        now = self._clock.now()
+        changing = self._active_day != CalendarDay(now.date())
         if changing and self._sources is not None:
             await self._sources.pause()
         try:
@@ -131,20 +147,21 @@ class AgentDayCoordinator:
                 for release in self._release_day:
                     await operations.run_async(release)
                 operations.check_cancelled()
-            return await self._preflight(scope=scope)
+            async with self._lock.write_locked():
+                operation = JoinedOperations()
+                if changing:
+                    # A failed transition can leave split roots. Keep services
+                    # closed until recovery publishes a coherent day.
+                    self._active_day = None
+                transition = await operation.run(lambda: self._prepare(scope, now))
+                self._active_day = transition.active_day
+                operation.check_cancelled()
+                return transition
         finally:
-            if changing and self._sources is not None:
+            if changing and self._sources is not None and self._active_day is not None:
                 await self._sources.resume()
 
-    async def _preflight(self, *, scope: RunScope) -> DailyTransitionOutcome:
-        async with self._lock.write_locked():
-            operation = JoinedOperations()
-            transition = await operation.run(lambda: self._prepare(scope))
-            self._active_day = transition.active_day
-            operation.check_cancelled()
-            return transition
-
-    def _prepare(self, scope: RunScope) -> DailyTransitionOutcome:
+    def _prepare(self, scope: RunScope, now: datetime) -> DailyTransitionOutcome:
         try:
             self._memory.rebuild_catalog()
         except MemoryError as exc:
@@ -153,7 +170,6 @@ class AgentDayCoordinator:
                 payload={"error_type": type(exc).__name__},
             ) from exc
         try:
-            now = self._clock.now()
             return self._archive.ensure_active_day(
                 CalendarDay(now.date()), now=now, scope=scope
             )

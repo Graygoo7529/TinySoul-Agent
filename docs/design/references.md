@@ -143,7 +143,7 @@ scope 中的 all/trace/session 等选择器，以及 question_id/job_id/call_id 
 
 `workspace:` 可传给 `workspace.inspect` 浏览活动根目录，也可作为 Execution/ACP 的 cwd；它不是可写文件。全工作区 Search 仍可使用 `kind=workspace` 范围。
 
-归档 ref 的日期是**目标日**，不是提到它的 Turn 的执行日。反链将它与来源日相同的 `workspace:` 资源比对；宿主将它定位为 `kind=workspace`、带目标日和原片段的 locator。解析身份不证明文件存在，也不授予读取权限。模型继续拿原归档 ref 向 `core.context.inspect` 续读；没有绑定该日视图就不能读它。
+归档 ref 的日期是**目标日**，不是提到它的 Turn 的执行日。反链将它与来源日相同的 `workspace:` 资源比对；宿主将它定位为 `kind=workspace`、带目标日和原片段的 locator。解析身份不证明文件存在、存有正文或授予读取权限。模型在该日已绑定时用 `core.context.inspect` 打开，续页只交该动作的书签。持续文件只留日末记录时给出的同路径 `workspace:` 是现状线索，不是历史正文、重定向或新增反链。
 
 ## continuation 的共同语义
 

@@ -95,6 +95,7 @@ class EndpointRuntimeEngine:
         metadata: JsonObject,
         command_id: str = "",
         attachments: tuple[str, ...] = (),
+        attachment_day: str | None = None,
     ) -> JsonObject:
         identity = command_id or f"command_{uuid4().hex}"
         request: UserTurnRequest | ReflectionRequest
@@ -117,9 +118,15 @@ class EndpointRuntimeEngine:
                 metadata=metadata,
                 request_id=identity,
                 attachments=attachments,
+                attachment_day=_attachment_day(attachment_day, attachments),
             )
         else:
-            if kind not in {"home", "memory"} or text or attachments:
+            if (
+                kind not in {"home", "memory"}
+                or text
+                or attachments
+                or attachment_day is not None
+            ):
                 raise EndpointRequestError(
                     status_code=422,
                     code="turn.fields_invalid",
@@ -161,17 +168,29 @@ class EndpointRuntimeEngine:
         text: str,
         input_id: str,
         attachments: tuple[str, ...] = (),
+        attachment_day: str | None = None,
     ) -> JsonObject:
         receipt = await self._context.commands.append_input(
-            request_id, text, input_id=input_id, attachments=attachments
+            request_id,
+            text,
+            input_id=input_id,
+            attachments=attachments,
+            attachment_day=_attachment_day(attachment_day, attachments),
         )
         return _receipt_json(receipt)
 
     async def reply(
-        self, request_id: str, question_id: str, answer: QuestionAnswer
+        self,
+        request_id: str,
+        question_id: str,
+        answer: QuestionAnswer,
+        attachment_day: str | None = None,
     ) -> JsonObject:
         receipt = await self._context.commands.reply(
-            request_id, question_id, answer
+            request_id,
+            question_id,
+            answer,
+            attachment_day=_attachment_day(attachment_day, answer.attachments),
         )
         return _receipt_json(receipt)
 
@@ -215,6 +234,18 @@ def _effort_error(error: EffortOverrideError) -> EndpointRequestError:
         details={"reason": error.reason.value, "profile": error.profile,
                  **({"model_id": error.model_id} if error.model_id is not None else {})},
     )
+
+
+def _attachment_day(day: str | None, refs: tuple[str, ...]) -> CalendarDay | None:
+    if day is None:
+        return None
+    if not refs:
+        raise EndpointRequestError(
+            status_code=422,
+            code="turn.fields_invalid",
+            message="Attachment day requires images.",
+        )
+    return CalendarDay.parse(day)
 
 
 def _parse_target_day(kind: str, target_day: str) -> CalendarDay | None:

@@ -19,7 +19,12 @@ from tinysoul.runtime.sources import SourceStatus
 
 from .dispatch.router import EventRouter
 from .dispatch.scheduler import RootScheduler
-from .errors import AgentAttachmentError, AgentClosedError, AgentSDKError
+from .errors import (
+    AgentAttachmentDayError,
+    AgentAttachmentError,
+    AgentClosedError,
+    AgentSDKError,
+)
 from .handles import TurnHandle
 from .requests import ExitRequest, UserTurnRequest
 
@@ -61,7 +66,9 @@ class AgentCommands:
             and isinstance(request, UserTurnRequest)
             and request.attachments
         ):
-            snapshot = await self._scheduler.snapshot_images(request.attachments)
+            snapshot = await self._scheduler.snapshot_images(
+                request.attachments, expected_day=request.attachment_day
+            )
             existing = self.request(request.request_id)
         handle = self._scheduler.submit_turn(request)
         if existing is None and snapshot:
@@ -119,6 +126,26 @@ class AgentCommands:
     def request_exit(self, request: ExitRequest) -> None:
         self._scheduler.request_exit(request)
 
+    async def _turn_images(
+        self, handle: TurnHandle, refs: tuple[str, ...], expected: CalendarDay | None
+    ) -> tuple[str, ...]:
+        if not refs:
+            if expected is not None:
+                raise AgentAttachmentError("Attachment day requires images")
+            return ()
+        if handle.active_day is None:
+            raise AgentAttachmentError(
+                "Wait for the Turn to start before adding images"
+            )
+        if expected is not None and expected != handle.active_day:
+            raise AgentAttachmentDayError(
+                "Turn day changed. Check the selected images."
+            )
+        _, images = await self._scheduler.snapshot_images(
+            refs, expected_day=handle.active_day
+        )
+        return images
+
     async def append_input(
         self,
         request_id: str,
@@ -126,18 +153,12 @@ class AgentCommands:
         *,
         input_id: str = "",
         attachments: tuple[str, ...] = (),
+        attachment_day: CalendarDay | None = None,
     ) -> InboxReceipt:
         if not isinstance(text, str) or not (text.strip() or attachments):
             raise AgentSDKError("Appended input must be non-empty")
         handle = self._open_turn(request_id)
-        if attachments:
-            if not handle.active_day:
-                raise AgentAttachmentError(
-                    "Wait for the Turn to start before adding images"
-                )
-            day, attachments = await self._scheduler.snapshot_images(attachments)
-            if day != handle.active_day:
-                raise AgentAttachmentError("Turn day changed")
+        attachments = await self._turn_images(handle, attachments, attachment_day)
         return await handle.inbox.accept(
             InboxRecord(
                 kind=InboxKind.INPUT,
@@ -157,13 +178,16 @@ class AgentCommands:
         )
 
     async def reply(
-        self, request_id: str, question_id: str, answer: QuestionAnswer
+        self,
+        request_id: str,
+        question_id: str,
+        answer: QuestionAnswer,
+        *,
+        attachment_day: CalendarDay | None = None,
     ) -> InboxReceipt:
         handle = self._open_turn(request_id)
-        if answer.attachments:
-            day, refs = await self._scheduler.snapshot_images(answer.attachments)
-            if day != handle.active_day:
-                raise AgentAttachmentError("Turn day changed")
+        refs = await self._turn_images(handle, answer.attachments, attachment_day)
+        if refs:
             answer = replace(answer, attachments=refs)
         return await handle.inbox.reply(question_id, answer)
 

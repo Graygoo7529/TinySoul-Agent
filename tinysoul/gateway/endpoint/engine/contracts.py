@@ -185,10 +185,16 @@ class EndpointTurnCommands(Protocol):
         *,
         input_id: str = "",
         attachments: tuple[str, ...] = (),
+        attachment_day: CalendarDay | None = None,
     ) -> InboxReceipt: ...
 
     async def reply(
-        self, request_id: str, question_id: str, answer: QuestionAnswer
+        self,
+        request_id: str,
+        question_id: str,
+        answer: QuestionAnswer,
+        *,
+        attachment_day: CalendarDay | None = None,
     ) -> InboxReceipt: ...
 
     async def grant_cycles(

@@ -1,9 +1,9 @@
 # Workspace 持续资源与轻量日切归档后端执行计划
 
-- 日期：2026-12-25；状态：`pending`（设计与代码路径已核对，尚未实施、迁移或验收）。
-- 基线：`8d12efd9`。接续[已完成的时区、PIN、项目与多模态计划](done/20261225-done-应用时区、工作区PIN与项目资源及多模态图片后端执行计划.md#实施核对)，不改写其历史结论。[前端对接计划](20261225%20应用时区、工作区PIN与项目资源及多模态图片前端执行计划.md)独立实施。
-- 范围：后端、配置及资产、测试、设计与 Endpoint 文档。本文中的 v7、日切 journal v2、字段、错误码和交互均为**目标契约**；当前发布行为仍见 [Workspace](../design/workspace.md)、[Reflection](../design/reflection.md)、[Endpoint](../endpoint/workspace.md)。
-- 依据：[协作规约](../../AGENTS.md)、[Agent](../design/agent.md)、[引用](../design/references.md)、[Session](../design/session.md)、[Context](../design/context.md)、[运行时输入](../endpoint/runtime.md)、[历史检查](../endpoint/inspection.md)。
+- 日期：2026-12-25；状态：`done`。后端实施与本地验收见[实施核对](#9-实施核对)；不表示已部署或已迁移用户项目。
+- 代码基线：`8d12efd9`，计划基线：`4fa4ef49`。接续[已完成的时区、PIN、项目与多模态计划](20261225-done-应用时区、工作区PIN与项目资源及多模态图片后端执行计划.md#实施核对)。[前端对接计划](../20261225%20应用时区、工作区PIN与项目资源及多模态图片前端执行计划.md)独立实施。
+- 范围：后端、配置及资产、测试、设计与 Endpoint 文档。已实现 v7 清单与 v2 日切 journal；现行语义见 [Workspace](../../design/workspace.md)、[Reflection](../../design/reflection.md)、[Endpoint](../../endpoint/workspace.md)。
+- 依据：[协作规约](../../../AGENTS.md)、[Agent](../../design/agent.md)、[引用](../../design/references.md)、[Session](../../design/session.md)、[Context](../../design/context.md)、[运行时输入](../../endpoint/runtime.md)、[历史检查](../../endpoint/inspection.md)。
 
 ## 1. 要解决的问题与决策
 
@@ -11,18 +11,18 @@
 
 | 决策 | 目标与理由 | 状态 |
 | --- | --- | --- |
-| D1 持续保留 | 只实施 A。C 是用现有写入能力产出一份独立普通文件的用法，不是第二种存储模式；二者的底层复杂度相同。 | `pending`，方向已对齐 |
-| D2 历史与现状 | 冻结旧日清单，区分有正文与仅有记录。Memory Reflection 可显式读当前同路径以补充现状，绝不把它当作旧日证据。 | `pending`，方向已对齐 |
-| D3 删除复制额度 | 取消 `max_pinned_bytes`、分组选择与跳过，不再根据文件长大决定是否保留。发现、文本、图片、语境预算不变。 | `pending`，方向已对齐 |
-| D4 输入文件 | 建议将现有 `workspace:inputs/` 整体定为由 Workspace 管理的日级输入目录。上传可直接复用，选择普通图才准备独立内容；不按文件名或 Session 回扫决定归档。 | `pending`，实施前确认旧项目影响 |
+| D1 持续保留 | 只实施 A。C 是用现有写入能力产出一份独立普通文件的用法，不是第二种存储模式；二者的底层复杂度相同。 | `done` |
+| D2 历史与现状 | 冻结旧日清单，区分有正文与仅有记录。Memory Reflection 可显式读当前同路径以补充现状，不能把它当作旧日证据。 | `done` |
+| D3 删除复制额度 | 取消 `max_pinned_bytes`、分组选择与跳过，不再根据文件长大决定是否保留。发现、文本、图片、语境预算不变。 | `done` |
+| D4 输入文件 | `workspace:inputs/` 是由 Workspace 管理的日级输入目录。上传可直接复用，选择普通图才准备独立内容；不按文件名或 Session 回扫决定归档。采用活动日日期前缀，不依赖尚未分配的 Turn 编号。 | `done` |
 
-### 1.1 现状证据与改动动机
+### 1.1 改动前的证据与对应实现
 
-- [WorkspaceEngine.archive_day](../../tinysoul/plugins/workspace/engine.py#L351) 移走 Trash 和**整个根**；[carry_forward](../../tinysoul/plugins/workspace/storage/reconcile.py#L63) 在 pending 内选择组、逐文件 `copy2`、建索引并替换新根。当前恢复时可以丢弃 `next-workspace`，因为归档中另有完整原件。只把复制改成移动会让重试删除唯一副本。
-- [DailyLifecycleCoordinator](../../tinysoul/plugins/archive/transition/coordinator.py#L407) 以旧根消失判断部分完成，随后传入 `carry_forward_from`；原地保留后两条假设都不成立。同日 `_claim_active_day()` 已初始化，外层同日分支还会重复初始化。
-- [项目解析](../../tinysoul/plugins/workspace/storage/projects.py#L127) 只保留前 64 个去重目标；[派生 PIN](../../tinysoul/plugins/workspace/storage/reconcile.py#L32) 只作用于存在目标。截断、链接失效与项目头损坏现在不能完整区分。
-- [旧日视图](../../tinysoul/plugins/workspace/engine.py#L166) 按历史清单查记录，但文本记录随后会直接读盘；[归档段](../../tinysoul/plugins/workspace/projection.py#L202) 和当前工作台共用目录投影。只省掉文件、不改读取和投影，会把设计内的正文缺席误报为 I/O 故障，还会重复展开固定项。
-- [上传与输入副本](../../tinysoul/plugins/workspace/engine.py#L698) 分别写普通上传文件和内容命名副本；[排队恢复](../../tinysoul/agent/dispatch/scheduler.py#L565) 必须在分配 Turn 前从来源日读取。已排队请求还没有完成的 Session 记录，仅按历史 Session 找图会漏掉它。
+- 旧实现移动整个根、逐件 `copy2` 并重建 `next-workspace`，重试可删除暂存。不能直接把复制改成移动，否则重试可能删除唯一副本。已由 [WorkspaceRollover](../../../tinysoul/plugins/workspace/storage/rollover.py#L42) 取代。
+- 旧协调器以活动根消失判断完成并传入 `carry_forward_from`，同日还会重复初始化。已改为[按冻结清单分步恢复](../../../tinysoul/plugins/archive/transition/coordinator.py#L451)。
+- 直接关联上限 64，旧实现未报告省略项或失效项。现由[项目解析](../../../tinysoul/plugins/workspace/storage/projects.py#L146)和[派生 PIN](../../../tinysoul/plugins/workspace/storage/reconcile.py#L33)分别解释。
+- 已在[旧日视图](../../../tinysoul/plugins/workspace/engine.py#L164)及[归档段](../../../tinysoul/plugins/workspace/projection.py#L202)区分旧日可读文件与仅有记录的文件，避免误报 I/O 故障或两段重复展开。
+- 原上传文件和发送副本分别落盘，现[复用受管输入](../../../tinysoul/plugins/workspace/engine.py#L720)。[排队恢复](../../../tinysoul/agent/dispatch/scheduler.py#L558)须在分配 Turn 前从来源日读取，此时尚无完成的 Session 记录。
 - 讨论中在临时目录对**现状**做过的复现：不变文件两次日切后三份；固定 `inputs/` 同时固定上传与发送副本；项目 65 个实际目标仅前 64 个固定且无诊断；项目超额但父目录另被选中时，项目文件仍结转、关联文件却未结转。上述是动机，不是本计划通过的证据。
 
 ### 1.2 使用示例与非目标
@@ -41,7 +41,7 @@
 
 ## 2. P1 资源规则与存储边界
 
-状态：`pending`。先实现可独立测试的分类、编解码和只读解释；在 P2–P4 贯通前不启用新日切写入。
+状态：`done`。分类、编解码、只读解释与 P2–P4 共同交付。
 
 ### 2.1 Workspace 是唯一分类者
 
@@ -89,7 +89,7 @@
 
 ## 3. P2 原地日切与中断恢复
 
-状态：`pending`。本次风险最高的部分。保持 [Agent 日协调](../../tinysoul/agent/lifecycle/day.py)、[Archive 生命周期协议](../../tinysoul/plugins/archive/transition/contracts.py)、[journal](../../tinysoul/plugins/archive/transition/journal.py) 的职责分界。
+状态：`done`。保持 [Agent 日协调](../../../tinysoul/agent/lifecycle/day.py)、[Archive 生命周期协议](../../../tinysoul/plugins/archive/transition/contracts.py)、[journal](../../../tinysoul/plugins/archive/transition/journal.py) 的职责分界。
 
 ### 3.1 冻结一次，按清单移动
 
@@ -138,7 +138,7 @@ flowchart TD
 
 ## 4. P3 让 Memory Reflection 读对资料
 
-状态：`pending`。复用 [Memory 目标绑定](../../tinysoul/plugins/reflection/memory/task.py#L156)、[Workspace Profile 装配](../../tinysoul/plugins/workspace/plugin.py#L198) 和 [Inspect 披露页](../../tinysoul/kernel/retrieval/disclosure.py#L183)。**两个入口各回答一个问题，无隐式跳转。**
+状态：`done`。复用 [Memory 目标绑定](../../../tinysoul/plugins/reflection/memory/task.py#L156)、[Workspace Profile 装配](../../../tinysoul/plugins/workspace/plugin.py#L198) 和 [Inspect 披露页](../../../tinysoul/kernel/retrieval/disclosure.py#L183)。**两个入口各回答一个问题，无隐式跳转。**
 
 | 想知道什么 | 从哪里读 | 允许得出的结论 |
 | --- | --- | --- |
@@ -182,7 +182,7 @@ workspace:notes/plan.md
 
 ## 5. P4 输入图片只保存必要的内容
 
-状态：`pending`，D4 为推荐选型。**按目录职责决定生命周期，按交互事实决定是否发送。** 不在归档算法里增加“被 Session 引用的 PIN 图片”分支。
+状态：`done`。**按目录职责决定生命周期，按交互事实决定是否发送。** 不在归档算法里增加“被 Session 引用的 PIN 图片”分支。
 
 ### 5.1 为什么沿用 Workspace
 
@@ -194,7 +194,7 @@ workspace:notes/plan.md
 
 | 来源 | 准备 | 正式提交与日切 |
 | --- | --- | --- |
-| 本地选择、拖拽、粘贴 | 本地预览；发送时才 `POST /v2/workspace/inputs`，校验真实格式、像素、字节，以既有内容命名规则在当日 `inputs/` 原子保存或复用 | `snapshot_images` 验证匹配后直接复用同一文件，不再另写上传原件 |
+| 本地选择、拖拽、粘贴 | 前端计划本地预览、发送时才 `POST /v2/workspace/inputs`。后端校验真实格式、像素、字节，以 `YYYYMMDD-<内容标识>.<实际扩展名>` 在当日 `inputs/` 原子保存或复用 | `snapshot_images` 验证匹配后直接复用同一文件，不再另写上传原件 |
 | 已有普通文件（含固定图） | 不重复上传，只传所选活动日引用 | 受理时读一次当前内容、整组预检、按同一规则在 `inputs/` 保存独立输入。之后覆盖、移动或取消固定原图不改变该输入 |
 | 已准备的日级输入 | 使用正式返回的 ref，不信文件名 | 同日内容相同可复用；重复引用仍按输入协议拒绝，返回正式顺序，不依赖客户端计算摘要 |
 | 受理后排队跨日 | Handle 保留受理来源日和正式 refs | 从来源日归档校验并准备到实际 Turn 日，目标相同则复用，冲突或不可用只失败该请求。正式交互定位到实际 Turn 日 |
@@ -202,12 +202,12 @@ workspace:notes/plan.md
 1. 复用 `stage_input_image`、`snapshot_images`、`image_info`、有界读取与单文件原子写入。将“规范目标 + 内容一致性 + 复用”收敛到一个 Workspace 内部实现。文件名只用于定位/显示，不判定是否发送。专用准备产生的目标重读校验实际类型、大小和内容身份；冲突不覆盖。旧普通上传作为来源时仍按内容准备独立目标。SDK/上传响应仍为原有类型和 `{record, manifest}`，`filename` 可作提示，不是持久身份。不要把大块字节写入 Session、Trace 回忆、日志或 Observation。
 2. 在 Workspace 公共变更边界统一拒绝对 `inputs` 及子项的普通创建、覆盖、编辑、追加、批量写删、mkdir、移入移出、Trash/restore 与 PIN；专用准备复用内部提交点，不给调用者任意绕过参数。检查 Web/Resource/Compose 的实际写路径、路径大小写与目录操作。项目正文引用只作普通线索不获得 PIN，显式 `pins` 中的非法目标按项目头规则解释，不能覆盖日级约束。受信主机和直接执行仍可改盘，不承诺防篡改或跨进程锁。
 3. 上传不是交互。先校验张数、引用与整组字节，再提交必要输入副本；格式或预算拒绝不产生半条消息或部分新发送副本。已单独上传的候选可能因取消、拒绝、断线留在当日目录并随日归档，不能声称已发送，也不能在其他请求可能复用时自动删除。磁盘故障沿用单文件原子性和部分提交诊断。不增加草稿数据库、后台 GC 或每日反复复制。
-4. 防止**受理前**换日串图：建议在创建、追加和回复命令顶层增加可选 `attachment_day: "YYYY-MM-DD"`，与 `attachments` 同批，仅有图可用（回复的图片仍在 `answer.attachments`）。前端从实际 Manifest 取日，不用设备日期；同一批必须同源日。通过 Endpoint → Agent 命令参数传到 `RootScheduler.snapshot_images`，在**同一个活动日 lease 内、读盘前**校验；不符返回 409 `turn.attachment_day_mismatch`、不启动、不提交。SDK 用 `CalendarDay`；旧调用省略沿用受理时活动日。只作命令前置条件，不进入 `QuestionAnswer` 的持久事实、模型提示或新服务。相同根命令重投先按已有 request 身份返回句柄，不重读今天的图。
+4. 防止**受理前**换日串图：创建、追加和回复命令顶层可选 `attachment_day: "YYYY-MM-DD"`，与 `attachments` 同批，仅有图可用（回复的图片仍在 `answer.attachments`）。前端从实际 Manifest 取日，不用设备日期；同一批必须同源日。通过 Endpoint → Agent 命令参数传到 `RootScheduler.snapshot_images`，在**同一个活动日 lease 内、读盘前**校验；不符返回 409 `turn.attachment_day_mismatch`、不启动、不提交。SDK 用 `CalendarDay`；旧调用省略沿用受理时活动日。只作命令前置条件，不进入 `QuestionAnswer` 的持久事实、模型提示或新服务。相同根命令重投先按已有 request 身份返回句柄，不重读今天的图。
 5. 区分**已受理后**换日：不再用上述前置条件拒绝队列中的旧日请求。保留 `attachment_unavailable`、`turn.invalid_attachments`、问答约束、追加要求已有活动日和图片预算。`queued_request.day` 是来源日；已安装 `attachment_locators` 是正式读图依据。不同日因真实 Turn 需要准备的一份副本与对所有固定文件每天复制不同。
 
 ## 6. P5 项目诊断、语境与开销
 
-状态：`pending`。与持续资源直接相关的改进随主线实施，其余单列。
+状态：`done`。与持续资源直接相关的改进已完成，其余单列。
 
 - **关联诊断**：沿用 CommonMark 与 YAML，去片段、去自身、按首次出现去重后保留前 64 个合格直接目标，额外计数 `omitted_count`；`unresolved_refs` 仅取 `linked_refs` 中本次完整清单未命中的项，最长 64。文件新增/删除、移动、恢复时即使项目正文缓存命中也重算存在性。目标缺失不授予 PIN；同路径重新出现则按链接重新派生，不冒充身份追踪。坏头及过长文档沿用既有诊断，不把断链或截断写进使 `resolve_working_directory` 失败的 `project.diagnostic`。不回写 Markdown 或沿普通文档继续递归。
 - **有界可见性**：Working 优先项目与必要入口，大量继承后代不因固定提权到逐项常驻；目录摘要和 `workspace.inspect` 仍能到达全量。异常时才显示“有 2 个未解析链接 / 另 1 个未纳入”等短线索，具体列表由详情承载。保留当前页面预算、折叠统计、`workspace:` 根分页和地址解释，不新增热度数据库或自动聚焦动作。
@@ -216,13 +216,13 @@ workspace:notes/plan.md
 
 ## 7. P6 迁移、风险与对接
 
-状态：`pending`。目标契约先实现读端再启用写端，同一发布交付，禁止半套协议上线。
+状态：`done`。读写端及迁移前置检查一并交付。真实用户数据未被本次验证触碰。
 
 ### 7.1 已有项目升级
 
 1. 停止旧实例前让正在执行的 Turn 正常结束，确认旧版没有未完成日切。离线备份配置、`runtime/` 和 `archive/`，记录实际根位置，不重置 Home 或清空旧根。新版本读已完成的 v1 journal；若检测到**未完成的 v1 pending**，在任何 v7 写入或移动前停止并提示用原版及原配置恢复后再升级。不能把 v1 暂存当 v2 计划，也不为正常路径永久保留旧复制执行器。
 2. 检查旧活动 `inputs/`、指向它的显式/项目 PIN、含项目文档的占用、可恢复 Trash 及 `ignore_dirs`。有持续使用或可编辑的资料时，用旧版将其**另存**到普通路径、更新项目链接并解除原关联；目录中误放的 `.project.md` 需迁至普通路径，保留旧交互图片原件；必要时先恢复待处理 Trash。冲突不静默降级：升级预检按旧版规则识别有效/声明的固定来源及不兼容用途，给出有限 ref 和修复指引，在修改旧索引前停止。普通旧上传及 `sent-*` 继续按原 ref 可读、当日归档，不能按名称删除、改名或追认成新发送事实。
-3. 删除已存在配置里的 `workspace.max_pinned_bytes`，同步配置资产、Catalog 及 Skill 差异。严格未知键校验保留，不暗中重写用户配置。更新应用级时区等沿用[已有迁移](../endpoint/configuration.md#应用日历结转及图片)，不整体覆盖用户 Home。
+3. 删除已存在配置里的 `workspace.max_pinned_bytes`，同步配置资产、Catalog 及 Skill 差异。严格未知键校验保留，不暗中重写用户配置。更新应用级时区等沿用[已有迁移](../../endpoint/configuration.md#应用日历结转及图片)，不整体覆盖用户 Home。
 4. v5/v6 活动根经完整发现、冲突检查后才升 v7，保留既有合法显式选择、实际在盘文件和有效 Trash；不补拷历史 `skipped_pins`，已跳过项按原来源日回看。旧归档及旧 Trash 可读，不重写、不重新派生、不探测旧项目根。新增 `inputs` 禁写规则也不能使旧记录的解析器拒读。对旧自定义存储布局无法安全处理时，在修改前明确拒绝，不猜路径。
 5. 先在备份副本演练活动 v6、旧归档、恢复和跨日，再使用真实项目。v7 写入后不可直接用旧版打开；回退需停机恢复成套备份和对应版本，先另存升级后新产生的资料。已省略的日末正文无法从当前文件还原；不承诺旧归档自动瘦身。
 
@@ -245,7 +245,7 @@ workspace:notes/plan.md
 
 ## 8. P7 验证矩阵与交付
 
-以下均为 `pending`。先用旧实现复现，替换过时的复制预算测试，不降低其他行为断言。重点断言文件实体、实际送入请求的内容、错误类型和状态边界，不锁定可编辑文案。
+状态：`done`。以下是验收矩阵，实测结果与范围见第九节。重点断言文件实体、实际送入请求的内容、错误类型和状态边界，不锁定可编辑文案。
 
 | 验收位置 | 必须验证的结果 |
 | --- | --- |
@@ -264,9 +264,9 @@ workspace:notes/plan.md
 
 ### 8.2 执行顺序与门禁
 
-- [ ] P1 分类、旧格式和新投影；P2 恢复协议与原地分树；P3 历史阅读；P4 输入与受理；P5 诊断和语境。先写拒绝/回归用例，按依赖组合，不单独发布缺少读端、输入保护或迁移预检的日切写端。
-- [ ] P6 验证旧项目副本升级与回退，核对设计、Endpoint、配置、资产、前端夹具清单。若接口与计划不符，停下对齐，不把计划当成已发布契约。
-- [ ] P7 按下列命令验证，确认聚焦测试实际选中；补记实物验收、未验证平台与依赖、文件清单和建议提交文本。
+- [x] P1 分类、旧格式和新投影；P2 恢复协议与原地分树；P3 历史阅读；P4 输入与受理；P5 诊断和语境。读写端、输入保护及迁移预检共同交付。
+- [x] P6 验证旧项目副本升级与回退，核对设计、Endpoint、配置、资产及前端夹具清单。
+- [x] P7 按下列命令验证，确认聚焦测试实际选中；补记实物验收、未验证平台与依赖、文件清单和建议提交文本。
 
 ```text
 uv run --locked --extra dev python scripts/test.py --suite full tests/plugins/workspace tests/plugins/archive tests/plugins/reflection tests/agent/test_reflection.py tests/agent/lifecycle tests/gateway/endpoint tests/gateway/project
@@ -276,4 +276,41 @@ uv run --locked --extra dev ty check
 git diff --check
 ```
 
-- [ ] 逐条核对实现、文档与证据后才标 `done` 并移入 `docs/analysis/done/`，同步双向链接。前端由独立计划验收，后端门禁不能代替浏览器验证。
+- [x] 逐条核对实现、文档与证据后标 `done` 并移入 `docs/analysis/done/`，同步双向链接。前端由独立计划验收，后端门禁不能代替浏览器验证。
+
+## 9. 实施核对
+
+| 阶段 | 实施与实际验证 |
+| --- | --- |
+| P1 | [Manifest](../../../tinysoul/plugins/workspace/storage/manifest.py#L206) 区分存储与两类展示。旧 v6 只读固定正文、新旧活动索引、重叠来源、目录继承、移动/恢复、无效批次与旧配置拒绝均有回归。复制预算、暂存重建及跳过事件已移除，旧字段只用于历史解码和原版本输出。 |
+| P2 | 新增单个 `storage/rollover.py`，用日末清单确定最大移动单元，journal v2 校验步骤前缀与布局。覆盖[分树中断和重建 owner](../../../tests/plugins/archive/test_engine.py#L146)、各持久化步骤前后、跨卷模拟、同大小同时间项目改写、忽略后代、旧 pending 拒绝。配置激活失败后也检查原日是否可安全恢复监听。 |
+| P3 | 脚本模型驱动真实 [Memory Reflection](../../../tests/agent/test_reflection.py#L271)：旧日 metadata 与回忆不含新正文，显式现状读取才收到 B；旧日普通报告仍可分页、反链不串日。[HTTP](../../../tests/agent/lifecycle/test_workspace_sources.py#L98) 验证仅有记录 409、未知记录 404、历史输入 Range 206 及原图一致。 |
+| P4 | 活动日而非设备日作为名称前缀，同日相同图片复用；跨日先校验原日字节，再传递新日 ref。上传、纯图、追加、选择回复、受理前日期冲突、排队后覆盖原件、来源被篡改只失败本请求、普通写删拒绝和工具回放均已覆盖。没有把新前置条件写入 Session。 |
+| P5 | 65 项、断链及重现、有效工程根、目录折叠与回忆均已验证。移除同日重复初始化；扫描从已解析的根按目录剪枝，不再为每个文件反复解析整个父链。没有为此放宽直接引用或重定向限制。 |
+| P6 | 从 `4fa4ef49` 导出旧包在临时项目生成真实 v6 数据。旧键被拒绝；旧 `inputs/` 固定冲突时索引字节不变。用原版解除后升级 v7，项目、笔记留下，报告与旧上传、发送副本归档。将成套备份复制到另一临时根，原版重新打开并验证原固定选择。已同步[迁移说明](../../endpoint/configuration.md#workspace-持续保留升级)与前端计划。 |
+| P7 | 聚焦 Full 303 通过；补充拒绝激活与篡改输入用例后最终 Fast 1530 通过、172 未选中；最终全仓 Full 1699 通过、3 未选中。`ty check`、变更 Python 的 Ruff F401/F821/F541、`git diff --check` 通过。 |
+
+### 实物验证与边界
+
+- Windows、本地临时项目，连续 30 次真实 owner 日切：项目、笔记、固定图片三项文件身份不变。旧日 Workspace 除索引外只存第一天的普通报告和实际发送的一份图片，固定正文归档为 0。不是“归档总占用为 0”。
+- 独立子进程在移动首个文件后直接退出；重启拒绝更改发现布局及同名目标，确认两侧内容未覆盖，移开冲突后恢复发布，一份归档、无遗留 pending。另验证缺件、损坏步骤、缺 journal、模拟 junction 停止以及 Trash 清理关闭。未进行物理断电或真实异卷破坏实验。
+- 同一主机单次采样，0 / 300 / 4900 个固定小文件；同日协调器完整发现 1 次，换日 3 次（认领、冻结、新日），普通资料目录整棵移动。优化逐项重复解析前后，4900 项同日约 14.0 → 0.60 秒，换日约 44.3 → 2.77 秒。样本仅比较本次实现内部优化前后，非跨平台保证，不作 CI 阈值。
+- 未运行外部付费模型、公网、用户真实项目迁移或前端浏览器验收；模型测试验证消息、工具及来源边界，不证明每个模型都能正确撰写历史结论。Trash 全历史遍历优化仍是独立后续。
+
+### 实际改动文件清单
+
+除本计划的迁移和前端计划修订，下列路径相对仓库根。花括号表示同一目录下的实际文件。
+
+- `AGENTS.md`
+- `docs/design/{agent,context,memory,references,reflection,session,workspace}.md`
+- `docs/endpoint/{configuration,inspection,runtime,workspace}.md`、`docs/endpoint/contracts/README.md`、`docs/endpoint/contracts/examples/question-reply.json`
+- `tinysoul/agent/{commands,errors,requests,sdk,services}.py`、`tinysoul/agent/{composition/builder,dispatch/scheduler,lifecycle/day}.py`
+- `tinysoul/assets/common/configs/action/catalog/workspace/actions/pin.toml`、`tinysoul/assets/common/home/skills_domain/workspace/DOMAIN.md`、`tinysoul/assets/{development,standard}/configs/workspace.toml`、`tinysoul/infra/config/catalog/context.toml`
+- `tinysoul/gateway/endpoint/engine/{contracts,runtime,workspace}.py`、`tinysoul/gateway/endpoint/http/{app,routes/turns,schemas/turns}.py`
+- `tinysoul/plugins/archive/{errors,runtime_bridge}.py`、`tinysoul/plugins/archive/transition/{contracts,coordinator,journal}.py`
+- `tinysoul/plugins/workspace/{actions/operations,config,engine,errors,inspection/reader,observation,projection}.py`、`tinysoul/plugins/workspace/storage/{manifest,mutations,projects,reconcile,rollover}.py`
+- `tinysoul/prompts/plugins/{reflection,workspace}.py`
+- `tests/agent/{lifecycle/test_workspace_sources,test_reflection}.py`、`tests/gateway/endpoint/{test_contracts,test_endpoint_api}.py`
+- `tests/plugins/archive/test_engine.py`、`tests/plugins/workspace/{storage/test_manifest,test_projection,test_workspace_engine}.py`
+
+建议提交：`feat: retain pinned workspace files in place and archive dated conversation inputs`

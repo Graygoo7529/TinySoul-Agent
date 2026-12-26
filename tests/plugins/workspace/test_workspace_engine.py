@@ -52,6 +52,7 @@ from tinysoul.llm.protocol.responses import (
     TextAnswer,
 )
 from tinysoul.plugins.workspace import (
+    WorkspaceBundleWrite,
     WorkspaceComposeSettings,
     WorkspaceContractError,
     WorkspaceEngineBuilder,
@@ -762,12 +763,10 @@ def _executor(engine: WorkspaceEngine) -> WorkspaceExecutor:
     )
 
 
-async def test_pin_action_preserves_committed_create_on_quota_failure(
+async def test_pin_action_preserves_committed_create_for_daily_path(
     tmp_path: Path,
 ) -> None:
-    owner = WorkspaceEngineBuilder(
-        WorkspaceSettings(root=tmp_path, max_pinned_bytes=4)
-    ).build()
+    owner = WorkspaceEngineBuilder(WorkspaceSettings(root=tmp_path)).build()
     executor = _executor(owner)
     call = ActionExecutionContext()
     small = await executor.execute(
@@ -786,7 +785,7 @@ async def test_pin_action_preserves_committed_create_on_quota_failure(
         _execution(
             "workspace.create",
             {
-                "target_ref": "workspace:large.md",
+                "target_ref": "workspace:jobs/large.md",
                 "text": "12345",
                 "pin": True,
             },
@@ -794,14 +793,14 @@ async def test_pin_action_preserves_committed_create_on_quota_failure(
         call,
     )
     assert large.payload["pin_applied"] is False
-    assert owner.read_text("workspace:large.md").text == "12345"
+    assert owner.read_text("workspace:jobs/large.md").text == "12345"
     error = await executor.execute(
         _execution(
-            "workspace.pin", {"refs": ["workspace:note.md", "workspace:large.md"]}
+            "workspace.pin", {"refs": ["workspace:note.md", "workspace:jobs/large.md"]}
         ),
         call,
     )
-    assert error.failure and error.failure.reason == "quota_exceeded"
+    assert error.failure and error.failure.reason == "invalid_request"
     assert owner.snapshot().explicit_pins == ("workspace:note.md",)
 
 
@@ -809,6 +808,7 @@ def test_attachment_admission_checks_whole_selection_before_saving(
     tmp_path: Path,
 ) -> None:
     owner = WorkspaceEngineBuilder(WorkspaceSettings(root=tmp_path)).build()
+    owner.initialize_day(CalendarDay.parse("2026-12-25"))
     for index in range(3):
         Image.new("RGB", (8, 8), (index, 0, 0)).save(tmp_path / f"{index}.png")
     refs = tuple(f"workspace:{n}.png" for n in range(3))
@@ -817,6 +817,55 @@ def test_attachment_admission_checks_whole_selection_before_saving(
         owner.snapshot_images(refs, limit=limit)
     assert not (tmp_path / "inputs").exists()
     assert len(owner.snapshot_images(refs[:2], limit=limit)) == 2
+
+
+@pytest.mark.parametrize(
+    "settings", [{"max_pinned_bytes": 1}, {"ignore_dirs": ["inputs"]}]
+)
+def test_workspace_rejects_removed_budget_and_ignored_inputs(tmp_path, settings):
+    with pytest.raises(ConfigError):
+        parse_workspace_settings(settings, project_root=tmp_path)
+
+
+def test_input_namespace_is_daily_and_read_only_for_public_mutations(
+    tmp_path: Path,
+) -> None:
+    owner = WorkspaceEngineBuilder(WorkspaceSettings(root=tmp_path)).build()
+    owner.initialize_day(DAY)
+    path = tmp_path / "ordinary.png"
+    Image.new("RGB", (2, 2)).save(path)
+    data = path.read_bytes()
+    image = owner.stage_input_image(data, filename="screenshot.jpeg").records[0]
+    assert image.ref.startswith("workspace:inputs/20260712-") and image.ref.endswith(
+        ".png"
+    )
+    assert owner.snapshot_images(("workspace:ordinary.png", image.ref), limit=None) == (
+        image.ref,
+    )
+    owner.write_text("workspace:app.project.md", f"![Input]({image.ref})")
+    assert not owner.stat(image.ref).pinned
+    for operation in (
+        lambda: owner.pin((image.ref,)),
+        lambda: owner.pin(("workspace:inputs",)),
+        lambda: owner.mkdir("workspace:INPUTS/sub"),
+        lambda: owner.write_text(image.ref, "replacement", overwrite=True),
+        lambda: owner.write_bundle((WorkspaceBundleWrite("workspace:inputs/x", data),)),
+        lambda: owner.write_bundle(
+            (WorkspaceBundleWrite("workspace:x", data),), delete_refs=(image.ref,)
+        ),
+        lambda: owner.move(image.ref, "workspace:x"),
+        lambda: owner.move("workspace:ordinary.png", "workspace:inputs/x"),
+        lambda: owner.trash_resource("workspace:inputs"),
+        lambda: owner.trash_resource(image.ref),
+    ):
+        with pytest.raises(WorkspaceContractError):
+            operation()
+    assert not (tmp_path / "x").exists()
+    assert owner.read_image(image.ref).data == data
+    assert not owner.write_text("workspace:inputs2/test.md", "ordinary").pinned
+    Image.new("RGB", (3, 3)).save(owner.path_for(image.ref))
+    with pytest.raises(WorkspaceContractError):
+        owner.snapshot_images((image.ref,), limit=None)
 
 
 @pytest.mark.parametrize("overwrite", [False, True])

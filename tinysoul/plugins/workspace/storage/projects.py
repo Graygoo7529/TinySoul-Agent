@@ -19,12 +19,18 @@ from ..errors import WorkspaceContractError
 from ..refs import WorkspaceRef
 
 
-def pinnable(ref: str) -> bool:
+def is_input(ref: str) -> bool:
+    return WorkspaceRef.parse(ref).path.parts[0].lower() == "inputs"
+
+
+def pinnable(ref: str, *, legacy: bool = False) -> bool:
     if "#" in ref:
         return False
     try:
         parts = WorkspaceRef.parse(ref).path.parts
     except WorkspaceContractError:
+        return False
+    if not legacy and parts[0].lower() == "inputs":
         return False
     return parts[0].lower() not in {"jobs", "connections"} and all(
         part.lower() != ".tinysoul" for part in parts
@@ -58,12 +64,14 @@ class WorkspaceProjectMetadata:
     roots: tuple[WorkspaceExternalRoot, ...]
     linked_refs: tuple[str, ...]
     diagnostic: str = ""
+    unresolved_refs: tuple[str, ...] = ()
+    omitted_count: int = 0
 
     @property
     def status(self) -> str:
         return "invalid_frontmatter" if self.diagnostic else "valid"
 
-    def to_json(self) -> JsonObject:
+    def to_json(self, *, legacy: bool = False) -> JsonObject:
         return {
             "title": self.title,
             "status": self.status,
@@ -73,20 +81,38 @@ class WorkspaceProjectMetadata:
                 for root in self.roots
             ],
             "linked_refs": list(self.linked_refs),
+            **(
+                {}
+                if legacy
+                else {
+                    "unresolved_refs": list(self.unresolved_refs),
+                    "omitted_count": self.omitted_count,
+                }
+            ),
         }
 
     @classmethod
-    def from_json(cls, value: JsonObject) -> WorkspaceProjectMetadata:
+    def from_json(cls, value: JsonObject, *, legacy: bool) -> WorkspaceProjectMetadata:
         title, diagnostic = value.get("title"), value.get("diagnostic")
         raw, refs = value.get("roots"), value.get("linked_refs")
+        unresolved = value.get("unresolved_refs", [])
+        omitted = value.get("omitted_count", 0)
+        fields = {"title", "status", "diagnostic", "roots", "linked_refs"}
+        if not legacy:
+            fields.update(("unresolved_refs", "omitted_count"))
         if (
-            not isinstance(title, str)
+            set(value) != fields
+            or not isinstance(title, str)
             or not title
             or not isinstance(diagnostic, str)
             or not isinstance(raw, list)
             or len(raw) > 16
             or not isinstance(refs, list)
             or len(refs) > 64
+            or not isinstance(unresolved, list)
+            or not all(isinstance(r, str) and r in refs for r in unresolved)
+            or type(omitted) is not int
+            or omitted < 0
         ):
             raise WorkspaceContractError("Invalid project metadata")
         roots = []
@@ -101,10 +127,14 @@ class WorkspaceProjectMetadata:
             ):
                 raise WorkspaceContractError("Invalid project root fields")
             roots.append(WorkspaceExternalRoot(key, path, exists))
-        links = tuple(ref for ref in refs if isinstance(ref, str) and pinnable(ref))
-        project = cls(title, tuple(roots), links, diagnostic)
+        links = tuple(
+            ref for ref in refs if isinstance(ref, str) and pinnable(ref, legacy=legacy)
+        )
+        missing = tuple(r for r in links if r in unresolved)
+        project = cls(title, tuple(roots), links, diagnostic, missing, omitted)
         if (
             len(links) != len(refs)
+            or list(missing) != unresolved
             or project.status != value.get("status")
             or len(set(links)) != len(links)
             or len({root.key for root in roots}) != len(roots)
@@ -113,7 +143,9 @@ class WorkspaceProjectMetadata:
         return project
 
 
-def read_project(path: Path, ref: str, limit: int) -> WorkspaceProjectMetadata:
+def read_project(
+    path: Path, ref: str, limit: int, *, legacy: bool = False
+) -> WorkspaceProjectMetadata:
     fallback = path.name[: -len(".project.md")] or path.name
     try:
         with path.open(encoding="utf-8-sig") as stream:
@@ -161,7 +193,7 @@ def read_project(path: Path, ref: str, limit: int) -> WorkspaceProjectMetadata:
                 WorkspaceExternalRoot(key, Path(value).as_posix(), False).refresh()
             )
         for pin in pins:
-            if not isinstance(pin, str) or not pinnable(pin):
+            if not isinstance(pin, str) or not pinnable(pin, legacy=legacy):
                 raise WorkspaceContractError("Invalid project pin")
             links.append(pin)
         title = name.strip()
@@ -178,11 +210,13 @@ def read_project(path: Path, ref: str, limit: int) -> WorkspaceProjectMetadata:
         except ReferenceError:
             continue
         resource = target.partition("#")[0]
-        if pinnable(resource):
+        if pinnable(resource, legacy=legacy):
             links.append(resource)
+    unique = tuple(dict.fromkeys(r for r in links if r != ref))
     return WorkspaceProjectMetadata(
         title,
         tuple(roots),
-        tuple(dict.fromkeys(r for r in links if r != ref))[:64],
+        unique[:64],
         diagnostic,
+        omitted_count=max(0, len(unique) - 64),
     )

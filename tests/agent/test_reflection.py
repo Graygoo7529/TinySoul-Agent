@@ -273,6 +273,8 @@ async def test_reflection_reads_archived_pages_and_searches_the_target_day(tmp_p
     target = clock.today()
     ref = f"workspace_archive:{target}/report.md"
     local = "workspace:report.md"
+    plan = "workspace:plan.md"
+    prior_plan = f"workspace_archive:{target}/plan.md"
     text = "# Prior report\n" + "Yesterday's findings.\n" * 1000 + "FINAL: archived."
 
     def cycle(name: str, params: JsonObject) -> list[TaskResult]:
@@ -321,6 +323,10 @@ async def test_reflection_reads_archived_pages_and_searches_the_target_day(tmp_p
                         )
                     )
                 else:
+                    self.results.extend(
+                        cycle("core.context.inspect", {"ref": prior_plan})
+                    )
+                    self.results.extend(cycle("workspace.inspect", {"ref": plan}))
                     for anchor in (ref, local):
                         self.results.extend(
                             cycle(
@@ -349,9 +355,11 @@ async def test_reflection_reads_archived_pages_and_searches_the_target_day(tmp_p
     await agent.start()
     try:
         await agent.services.get(WorkspaceService).write_text(local, text)
+        await agent.services.get(WorkspaceService).write_text(plan, "proposal A")
+        await agent.services.get(WorkspaceService).pin((plan,))
         llm.results.extendleft(reversed(cycle("core.context.inspect", {"ref": ref})))
         user = await agent.submit_turn(
-            UserTurnRequest("Check the [report](workspace:report.md)")
+            UserTurnRequest("Decided A. Check the [report](workspace:report.md)")
         )
         prior = (await user.wait()).outcome
         assert isinstance(prior, TurnOutcome) and prior.context_completion is not None
@@ -366,7 +374,11 @@ async def test_reflection_reads_archived_pages_and_searches_the_target_day(tmp_p
         await agent.services.get(WorkspaceService).write_text(
             local, "Today's different report."
         )
+        await agent.services.get(WorkspaceService).write_text(
+            plan, "new-only proposal B", overwrite=True
+        )
 
+        start = len(llm.calls)
         llm.results.extend(cycle("core.context.inspect", {"ref": ref}))
         handle = await agent.submit_turn(
             ReflectionRequest(
@@ -384,8 +396,27 @@ async def test_reflection_reads_archived_pages_and_searches_the_target_day(tmp_p
             and turn.context_completion
         )
         actions = [a.result for a in turn.context_completion.trace.actions if a.result]
+        historical = next(a for a in actions if a.payload.get("ref") == prior_plan)
+        assert historical.payload["view"] == "metadata"
+        assert historical.payload["body_status"] == "not_archived"
+        assert (
+            historical.trace_projection
+            and historical.trace_projection.origin_refs == (prior_plan,)
+        )
+        assert historical.trace_projection.canonical_payload["view"] == "metadata"
+        assert "new-only proposal B" not in str(historical.trace_projection)
+        requests = [str(call.messages.messages) for call in llm.calls[start:]]
+        assert any(
+            prior_plan in message and "new-only proposal B" not in message
+            for message in requests
+        )
+        assert any("new-only proposal B" in message for message in requests)
         chunks = []
-        for page in (r for r in actions if r.action_name == "core.context.inspect"):
+        for page in (
+            r
+            for r in actions
+            if r.action_name == "core.context.inspect" and r.payload["ref"] == ref
+        ):
             assert page.trace_projection and page.trace_projection.origin_refs == (ref,)
             assert page.trace_projection.canonical_payload["ref"] == ref
             items = page.payload["items"]

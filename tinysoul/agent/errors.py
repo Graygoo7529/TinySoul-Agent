@@ -21,6 +21,10 @@ class AgentAttachmentError(AgentSDKError):
     """The requested input cannot be prepared as bounded images."""
 
 
+class AgentAttachmentDayError(AgentAttachmentError):
+    """The selected images no longer belong to the day accepting this input."""
+
+
 class AgentQueueFullError(AgentSDKError):
     """The bounded root queue cannot accept another request."""
 

@@ -13,10 +13,14 @@ Workspace endpoint 使用 `workspace:` ref 和受约束 async WorkspaceService�
 - `POST /v2/workspace/append`：`{ref, text}`，追加明确文本
 - `GET/POST /v2/workspace/trash`
 - `POST /v2/workspace/restore`
-- `POST /v2/workspace/pin`：`{"refs":["workspace:notes"],"pinned":true}`，1–32 个已有文件或目录，默认 true。响应 `{records, manifest}`，顺序同去重后的请求。false 仅解除手动固定。根、片段、jobs、connections、内部位置和超额拒绝；读取最终记录，不据请求推算状态。
-- `POST /v2/workspace/inputs?filename=...`：原始 `application/octet-stream`，响应 `{record, manifest}`。PNG/JPEG/GIF/WebP 按实际格式命名，非空、单图字节上限同时受 Endpoint 和 Workspace 约束，首帧不超过 3200 万像素。格式错误 400，过大 413。生成普通文件；移除草稿不自动删除已上传文件。发送方式见 [Turn](runtime.md#结构化-turn)。
+- `POST /v2/workspace/pin`：`{"refs":["workspace:notes"],"pinned":true}`，1–32 个已有文件或目录，默认 true。响应 `{records, manifest}`，顺序同去重后的请求。false 仅解除手动固定。根、片段、inputs、jobs、connections 及内部位置不可固定。读取最终状态，不据请求推算。最后来源解除后，下次日切才归档，不补写过去的正文。
+- `POST /v2/workspace/inputs?filename=...`：对话图片准备，原始 `application/octet-stream`，响应 `{record, manifest}`。PNG/JPEG/GIF/WebP 按实际格式命名，非空、单图字节上限同时受 Endpoint 和 Workspace 约束，首帧不超过 3200 万像素。格式错误 400，过大 413。`filename` 可省略，不决定定位。使用返回的 `record.ref`、`manifest.day` [提交对话](runtime.md#结构化-turn)。
+
+`workspace:inputs/` 为日级受管目录，可读、下载和再次附图，普通写入、移动、删除、恢复、固定都不允许。文件名如 `20261225-<内容标识>.png`，日期来自活动日，不是浏览器时钟；同日相同内容可复用。不要从文件名猜测来源、Turn 或发送成功。移除草稿不删除已准备的文件，未发送的准备文件也可能归档。若需可编辑资料，直接 PUT 到普通路径；选择已有资料附图不必重新上传。
 
 从 Reflection 跳转时，先将 `workspace_archive:<day>[/path]` 交给 `/v2/resources/resolve`，使用返回的 Workspace locator 和目标日。归档根打开 `GET /v2/workspace/manifest?day=...`；文件使用去掉片段的 `workspace:<path>` 请求对应日期的资源或 blob，片段用于导航。不要将归档 scheme 当作活动文件路径，也不要用当前日期补写 locator。
+
+`body_status="not_archived"` 时展示原日信息，跳过正文、内嵌图片、下载及缩略图。若用户主动选择“查看当前同路径文件”，显式打开活动视图并丢弃旧片段和书签；不保证仍存在或仍是原文件。深链直接请求此类文件的 resource（包括 full）或 blob（包括 Range）统一返回 **409 `workspace.content_not_archived`**。没有记录是 404 `workspace.not_found`；承诺有内容却无法读取是存储错误，不能用今天的文件兜底。
 
 四个 GET 接受可选 `day=YYYY-MM-DD`；省略时读取活动日，归档只读且不回退今天。manifest GET 只读已提交索引，不触发 reconcile。resource 接受 `continuation, max_chars=16384`（1024–65536），返回 ref、locator/day、text、size、media_type、editable、truncated、complete 和 next_continuation。正文变化使续接失效。`full=true` 明确请求完整可编辑文本，超 owner 写入上限则拒绝，不能把分页首屏保存为全文。
 
@@ -32,7 +36,27 @@ edit 优先精确匹配；没有匹配才按完整行忽略末尾空格/tab，�
 
 ## Manifest 与项目
 
-活动索引 v6：`schema_version, day, resources, explicit_pins, carried_from, skipped_pins`。`carried_from` 为空或上次结转的来源日；超额未结转组见 `skipped_pins`，按来源日回看。v5 历史只读，缺省无固定。记录含 `ref, relative_path, kind, media_type, suffix, summary, size, mtime_ns, pinned, pin_sources, project`；目录 size 为 0。来源是 `explicit`、`inherited`、`project` 或固定该项的项目引用。Trash 附原显式固定子集。
+活动索引 v7：`schema_version, day, resources, explicit_pins`。记录含 `ref, relative_path, kind, media_type, suffix, summary, size, mtime_ns, pinned, pin_sources, project`；目录 size 为 0。来源是 `explicit`、`inherited`、`project` 或固定该项的项目引用。Trash 附原显式固定子集。
+
+| 清单视图 | 补充字段与行为 |
+| --- | --- |
+| v7 活动（含变更响应） | `can_pin` 表示手动操作是否适用，`read_only` 表示普通写操作是否受限；与有效 `pinned` 分开判断 |
+| v7 历史文件 | `body_status: "stored" \| "not_archived"` 表示保存日末正文或仅留当时记录。不是实时健康检查 |
+| 历史目录 | 使用日末清单导航，目录无 `body_status`；混合目录可同时有上述两种文件 |
+| v5/v6 历史 | 均按原有完整归档读，不根据 `pinned` 猜测正文。v5 没有固定字段；仅 v6 保留 `carried_from/skipped_pins`。既有归档不重写 |
+
+v7 项目记录还有 `unresolved_refs: string[]`（未命中的 `linked_refs` 子集）、`omitted_count: number`（去重后超出 64 项上限的数量）。两者不是头部格式错误，不影响其他有效工程根。历史不重新检查关联或主机目录。
+
+例如，同一 `workspace:notes/plan.md` 在下列视图的关键字段可能是（省略其他记录字段）：
+
+| 视图 | 示例 | 客户端 |
+| --- | --- | --- |
+| v5 历史 | `{"kind":"text"}` | 按原日读正文 |
+| v6 历史 | `{"kind":"text","pinned":true}` | 即使固定，仍按原日读正文 |
+| v7 历史 | `{"kind":"text","pinned":true,"body_status":"not_archived"}` | 仅显示当日记录，可主动另查现状 |
+| v7 活动 | `{"kind":"text","pinned":true,"pin_sources":["explicit"],"can_pin":true,"read_only":false}` | 可查看、修改和取消手动固定 |
+
+同一历史日，工作图可能仅有记录，而曾经发送的图片以独立 `workspace:inputs/…` 引用、`body_status:"stored"` 提供下载。聊天气泡优先用交互的 `attachment_locators`，不根据工作图是否归档隐藏输入。
 
 `*.project.md` 仍是 `.md` 文本。project 非空时含 `title, status, diagnostic, roots[{key,path,exists}], linked_refs`；status 为 `valid` 或 `invalid_frontmatter`。根状态是上次扫描线索，不能据此推断归档工程仍可用。`/v2/resources/resolve` 保留 `#root/<key>`，打开对应日期的项目文档后定位根，不提供主机文件 API。可选 YAML 头只允许以下键，最多 16 个命名绝对根（key 为 1–32 位英数、下划线或连字符），pins 与正文链接、图片合并最多 64 个直接目标：
 

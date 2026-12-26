@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -23,10 +24,11 @@ from tinysoul.runtime import (
     observation_enabled,
 )
 from tinysoul.plugins.session import SessionIOError, SessionInvariantError
-from tinysoul.plugins.workspace import WorkspaceIOError, WorkspaceInvariantError
+from tinysoul.plugins.workspace import WorkspaceError
+from tinysoul.plugins.workspace.errors import WorkspaceInputMigrationError
 from tinysoul.plugins.memory import MemoryIOError, MemoryInvariantError
 
-from ..errors import ArchiveContractError, ArchiveInvariantError
+from ..errors import ArchiveContractError, ArchiveInvariantError, ArchiveMigrationError
 
 
 from ..projection import ArchiveProjection
@@ -73,6 +75,15 @@ class DailyLifecycleCoordinator:
             memory=self._memory,
         )
 
+    def can_resume(self, day: CalendarDay) -> bool:
+        """A rejected generation may have started rollover on the same roots."""
+        with self._lock.read_locked():
+            return (
+                not any(self._archive_root.glob(".pending-*"))
+                and self._workspace.active_day == day
+                and self._session.active_day == day
+            )
+
     def ensure_active_day(
         self,
         target_day: CalendarDay,
@@ -100,12 +111,18 @@ class DailyLifecycleCoordinator:
             except ArchiveInvariantError as exc:
                 self._emit_failed(run_scope, target_day, exc)
                 raise
+            except WorkspaceInputMigrationError as exc:
+                self._emit_failed(run_scope, target_day, exc)
+                raise ArchiveMigrationError(
+                    "Use the previous version to move working files out of inputs/, "
+                    "clear input pins and resolve input Trash before upgrading.",
+                    ref=exc.ref,
+                ) from exc
             except (
                 OSError,
                 SessionIOError,
                 SessionInvariantError,
-                WorkspaceIOError,
-                WorkspaceInvariantError,
+                WorkspaceError,
                 MemoryIOError,
                 MemoryInvariantError,
             ) as exc:
@@ -166,7 +183,6 @@ class DailyLifecycleCoordinator:
 
         active = self._claim_active_day(target_day)
         if active == target_day:
-            self._initialize_all(target_day)
             return DailyTransitionOutcome(active_day=target_day)
         if active > target_day:
             raise ArchiveInvariantError(
@@ -200,6 +216,13 @@ class DailyLifecycleCoordinator:
         root = archive.resolve()
         session_root = root / "session"
         workspace_root = root / "workspace"
+        if any(
+            p.is_symlink() or p.is_junction()
+            for p in (archive, session_root, workspace_root)
+        ):
+            raise ArchiveInvariantError(
+                "Daily archive participant cannot be redirected"
+            )
         if not session_root.is_dir() or not workspace_root.is_dir():
             raise ArchiveInvariantError("Daily archive is missing participant facts")
         return ArchiveProjection(
@@ -315,6 +338,9 @@ class DailyLifecycleCoordinator:
         return projection.session_root if projection is not None else None
 
     def _validate_layout(self) -> None:
+        for path in (self._archive_root, self._session.root, self._workspace.root):
+            if path.is_symlink() or path.is_junction():
+                raise ArchiveContractError("Daily roots cannot be redirects")
         roots = {
             "Session": self._session.root.resolve(),
             "Workspace": self._workspace.root.resolve(),
@@ -358,10 +384,13 @@ class DailyLifecycleCoordinator:
         self._initialize_all(inherited)
         return inherited
 
-    def _initialize_all(self, day: CalendarDay, *, carry: Path | None = None) -> None:
+    def _initialize_all(self, day: CalendarDay) -> None:
         self._session.initialize_day(day)
         self._memory.initialize_active_day(day)
-        self._workspace.initialize_day(day, carry_forward_from=carry)
+        self._workspace.initialize_day(day)
+        self._check_days(day)
+
+    def _check_days(self, day: CalendarDay) -> None:
         days = {
             self._session.active_day,
             self._workspace.active_day,
@@ -372,6 +401,13 @@ class DailyLifecycleCoordinator:
                 "Daily participants did not initialize the same active day"
             )
 
+    def _layout(self) -> str:
+        paths = (
+            str(self._session.root.resolve()),
+            *self._workspace.transition_layout(),
+        )
+        return sha256(json.dumps(paths).encode()).hexdigest()
+
     def _start(
         self,
         from_day: CalendarDay,
@@ -380,6 +416,13 @@ class DailyLifecycleCoordinator:
         now: datetime,
     ) -> tuple[Path, DailyTransitionJournal]:
         self._archive_root.mkdir(parents=True, exist_ok=True)
+        if any(
+            root.stat().st_dev != self._archive_root.stat().st_dev
+            for root in (self._session.root, self._workspace.root)
+        ):
+            raise ArchiveInvariantError(
+                "Daily archive and participants must share a volume"
+            )
         archive_name = now.strftime("%Y%m%dT%H%M%S.%f%z")
         if (self._archive_root / archive_name).exists():
             raise ArchiveInvariantError(
@@ -389,6 +432,7 @@ class DailyLifecycleCoordinator:
         pending = self._archive_root / f".pending-{operation_id}"
         pending.mkdir(parents=False, exist_ok=False)
         journal = DailyTransitionJournal(
+            layout=self._layout(),
             operation_id=operation_id,
             from_day=str(from_day),
             to_day=str(to_day),
@@ -400,8 +444,8 @@ class DailyLifecycleCoordinator:
             self._save_journal(pending, journal)
             saved = True
         finally:
-            if not saved:
-                shutil.rmtree(pending, ignore_errors=True)
+            if not saved and not any(pending.iterdir()):
+                pending.rmdir()
         return pending, journal
 
     def _resume(
@@ -411,6 +455,29 @@ class DailyLifecycleCoordinator:
     ) -> Path:
         from_day = CalendarDay.parse(journal.from_day)
         to_day = CalendarDay.parse(journal.to_day)
+        if journal.schema_version != 2:
+            raise ArchiveMigrationError(
+                "Finish pending Daily transition with the previous version before upgrading"
+            )
+        if (
+            pending.name != f".pending-{journal.operation_id}"
+            or journal.layout != self._layout()
+        ):
+            raise ArchiveInvariantError(
+                "Pending Daily transition identity or layout changed"
+            )
+        archive = self._archive_root / journal.archive_name
+        if archive.exists() or archive.is_symlink() or archive.is_junction():
+            raise ArchiveInvariantError("Daily archive destination already exists")
+        for part in ("session", "workspace", "trash"):
+            path = pending / part
+            if path.is_symlink() or path.is_junction():
+                raise ArchiveInvariantError("Redirected pending participant")
+        target = pending / "workspace"
+        if not journal.completed(DailyTransitionStep.WORKSPACE_PREPARED):
+            self._workspace.prepare_archive(from_day, target=target)
+            journal = journal.with_step(DailyTransitionStep.WORKSPACE_PREPARED)
+            self._save_journal(pending, journal)
 
         if not journal.completed(DailyTransitionStep.SESSION_ARCHIVED):
             if (pending / "session").exists() and self._session.active_day is None:
@@ -434,29 +501,24 @@ class DailyLifecycleCoordinator:
         )
 
         if not journal.completed(DailyTransitionStep.WORKSPACE_ARCHIVED):
-            if (
-                (pending / "workspace").exists()
-                and (pending / "trash").exists()
-                and self._workspace.active_day is None
-            ):
-                pass
-            else:
-                self._workspace.archive_day(
-                    from_day,
-                    workspace_target=pending / "workspace",
-                    trash_target=pending / "trash",
-                )
+            self._workspace.archive_day(
+                from_day,
+                workspace_target=target,
+                trash_target=pending / "trash",
+            )
             journal = journal.with_step(DailyTransitionStep.WORKSPACE_ARCHIVED)
             self._save_journal(pending, journal)
 
+        if not (pending / "trash").is_dir():
+            raise ArchiveInvariantError("Pending archive is missing Workspace Trash")
+        self._session.initialize_day(to_day)
+        self._memory.initialize_active_day(to_day)
+        self._workspace.activate_day(to_day, previous=from_day, source=target)
+        self._check_days(to_day)
         if not journal.completed(DailyTransitionStep.ACTIVE_INITIALIZED):
-            self._initialize_all(to_day, carry=pending / "workspace")
             journal = journal.with_step(DailyTransitionStep.ACTIVE_INITIALIZED)
             self._save_journal(pending, journal)
 
-        archive = self._archive_root / journal.archive_name
-        if archive.exists():
-            raise ArchiveInvariantError(f"Daily archive already exists: {archive}")
         self._catalog.record(from_day, journal.archive_name)
         try:
             os.replace(pending, archive)
@@ -513,14 +575,19 @@ class DailyLifecycleCoordinator:
             if path.is_dir() and path.name.startswith(".pending-")
         )
         for path in pending:
+            if (
+                path.is_symlink()
+                or path.is_junction()
+                or (path / "transition.json").is_symlink()
+            ):
+                raise ArchiveInvariantError("Redirected pending Daily transition")
             if not (path / "transition.json").exists():
-                participant_names = {"session", "workspace", "trash"}
-                if any((path / name).exists() for name in participant_names):
+                if any(path.iterdir()):
                     raise ArchiveInvariantError(
                         "Pending Daily transition has participant data but no journal"
                     )
                 try:
-                    shutil.rmtree(path)
+                    path.rmdir()
                 except OSError as exc:
                     raise ArchiveInvariantError(
                         f"Failed to discard unstarted Daily transition: {exc}"

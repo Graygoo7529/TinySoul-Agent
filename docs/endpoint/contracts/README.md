@@ -25,12 +25,14 @@ Fixed envelopes are defined by the public Pydantic response models in
 the contract tests compare these files with the model export and the actual
 OpenAPI field definitions. Owner content remains JSON-safe dynamic data.
 
-Workspace v6 and optional interaction image references are owner fields; the
+Workspace v7 and optional interaction image references are owner fields; the
 page envelope does not change. See [Workspace](../workspace.md#manifest-与项目)
 and [input and reply](../runtime.md#结构化-turn). A single image upload returns
 `record`, whereas a batch pin returns `records`; both include `manifest`.
 Use `attachment_locators` from the interaction, not the draft file or today's
-date. The `image` model message projection is a size and digest, not a blob URL.
+date. Active records expose `can_pin` and `read_only`; v7 archived files expose
+`body_status` (`stored` or `not_archived`). Older v5/v6 archives keep their
+original full snapshots. The `image` model message projection is a size and digest, not a blob URL.
 
 | Response family | Schema | Example |
 | --- | --- | --- |

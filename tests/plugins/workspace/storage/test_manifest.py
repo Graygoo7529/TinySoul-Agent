@@ -1,3 +1,4 @@
+from dataclasses import replace
 from pathlib import Path
 import json
 
@@ -28,7 +29,75 @@ def test_legacy_upgrade_only_after_complete_discovery(tmp_path: Path) -> None:
     assert not owner.reconcile().complete
     assert json.loads(settings.manifest_path.read_text()) == legacy
     (tmp_path / "b").unlink()
-    assert owner.reconcile().manifest.schema_version == 6
+    assert owner.reconcile().manifest.schema_version == 7
+
+
+def test_v6_keeps_full_snapshots_and_rejects_input_pin_upgrade(tmp_path: Path) -> None:
+    owner = WorkspaceEngineBuilder(WorkspaceSettings(root=tmp_path)).build()
+    day = CalendarDay.parse("2026-12-25")
+    owner.initialize_day(day)
+    (tmp_path / "inputs").mkdir()
+    (tmp_path / "inputs" / "old.png").write_bytes(b"old")
+    owner.write_text("workspace:app.project.md", "# Project")
+    legacy = replace(owner.snapshot(), schema_version=6)
+    manifest = replace(
+        legacy,
+        explicit_pins=("workspace:inputs",),
+        resources=tuple(
+            item
+            if item.project
+            else replace(
+                item,
+                pin_sources=(
+                    "explicit"
+                    if item.kind is WorkspaceResourceKind.DIRECTORY
+                    else "inherited",
+                ),
+            )
+            for item in legacy.resources
+        ),
+    ).to_json()
+    path = owner.settings.manifest_path
+    raw = json.dumps(manifest)
+    path.write_text(raw)
+    view = owner.archive_view(day, root=tmp_path)
+    assert view.manifest.archive_json() == manifest
+    assert view.browse_text("workspace:app.project.md")["text"] == "# Project"
+    assert (
+        view.reader().read_bytes("workspace:inputs/old.png", max_bytes=8).data == b"old"
+    )
+    with pytest.raises(WorkspaceInvariantError, match="input"):
+        owner.initialize_day(day)
+    assert path.read_text() == raw
+    path.write_text(json.dumps(legacy.to_json()))
+    owner.initialize_day(day)
+    assert owner.snapshot().schema_version == 7
+    assert "skipped_pins" not in owner.snapshot().to_json()
+
+
+def test_project_diagnostics_track_existing_targets_without_invalidating_root(
+    tmp_path: Path,
+) -> None:
+    owner = WorkspaceEngineBuilder(WorkspaceSettings(root=tmp_path)).build()
+    project = "workspace:app.project.md"
+    links = "\n".join(f"[ref](file-{i}.md#link)" for i in range(65))
+    text = (
+        f"---\nroots:\n  repo: '{tmp_path.as_posix()}'\n---\n[dup](file-0.md)\n{links}"
+    )
+    for i in range(65):
+        (tmp_path / f"file-{i}.md").touch()
+    item = owner.write_text(project, text)
+    assert item.project and item.project.omitted_count == 1
+    assert not item.project.unresolved_refs
+    assert not owner.stat("workspace:file-64.md").pinned
+    owner.move("workspace:file-3.md", "workspace:moved.md")
+    metadata = owner.stat(project).project
+    assert metadata and metadata.unresolved_refs == ("workspace:file-3.md",)
+    assert owner.resolve_working_directory(project)[0] == tmp_path.resolve()
+    owner.move("workspace:moved.md", "workspace:file-3.md")
+    metadata = owner.stat(project).project
+    assert metadata and not metadata.unresolved_refs
+    assert owner.stat("workspace:file-3.md").pinned
 
 
 def test_pin_sources_follow_owner_moves_trash_and_project_edits(tmp_path: Path) -> None:

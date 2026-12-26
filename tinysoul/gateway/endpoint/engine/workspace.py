@@ -11,6 +11,7 @@ from tinysoul.plugins.workspace import (
     WorkspaceTextEdit,
 )
 from tinysoul.plugins.workspace.errors import (
+    WorkspaceContentNotArchivedError,
     WorkspaceContractError,
     WorkspaceError,
     WorkspaceIOError,
@@ -41,8 +42,8 @@ class EndpointWorkspaceEngine:
                 )
             result = await workspace.stage_input_image(data, filename=filename)
             return {
-                "record": result.records[0].to_json(),
-                "manifest": result.manifest.to_json(),
+                "record": result.records[0].active_json(),
+                "manifest": result.manifest.active_json(),
             }
         except WorkspaceContractError as exc:
             raise EndpointRequestError(
@@ -59,8 +60,8 @@ class EndpointWorkspaceEngine:
                 refs, pinned=pinned
             )
             return {
-                "manifest": result.manifest.to_json(),
-                "records": [r.to_json() for r in result.records],
+                "manifest": result.manifest.active_json(),
+                "records": [r.active_json() for r in result.records],
             }
         except WorkspaceError as exc:
             raise _workspace_error(exc) from exc
@@ -82,7 +83,10 @@ class EndpointWorkspaceEngine:
                     overwrite=overwrite,
                 )
                 manifest = await workspace.load_manifest()
-                return {"record": record.to_json(), "manifest": manifest.to_json()}
+                return {
+                    "record": record.active_json(),
+                    "manifest": manifest.active_json(),
+                }
         except WorkspaceError as exc:
             raise _workspace_error(exc) from exc
 
@@ -114,8 +118,8 @@ class EndpointWorkspaceEngine:
                 )
                 record = result.records[0]
                 return {
-                    "record": record.to_json(),
-                    "manifest": result.manifest.to_json(),
+                    "record": record.active_json(),
+                    "manifest": result.manifest.active_json(),
                 }
         except WorkspaceError as exc:
             raise _workspace_error(exc) from exc
@@ -135,7 +139,7 @@ class EndpointWorkspaceEngine:
                 manifest = await workspace.load_manifest()
                 return {
                     "trash": {"ref": item.ref, **item.to_json()},
-                    "manifest": manifest.to_json(),
+                    "manifest": manifest.active_json(),
                 }
         except WorkspaceError as exc:
             raise _workspace_error(exc) from exc
@@ -152,7 +156,10 @@ class EndpointWorkspaceEngine:
                     selector,
                 )
                 manifest = await workspace.load_manifest()
-                return {"record": record.to_json(), "manifest": manifest.to_json()}
+                return {
+                    "record": record.active_json(),
+                    "manifest": manifest.active_json(),
+                }
         except WorkspaceError as exc:
             raise _workspace_error(exc) from exc
 
@@ -184,12 +191,21 @@ class EndpointWorkspaceEngine:
             ).operation() as workspace:
                 record = await change(workspace)
                 manifest = await workspace.load_manifest()
-                return {"record": record.to_json(), "manifest": manifest.to_json()}
+                return {
+                    "record": record.active_json(),
+                    "manifest": manifest.active_json(),
+                }
         except WorkspaceError as exc:
             raise _workspace_error(exc) from exc
 
 
 def _workspace_error(error: WorkspaceError) -> EndpointRequestError:
+    if isinstance(error, WorkspaceContentNotArchivedError):
+        return EndpointRequestError(
+            status_code=409,
+            code="workspace.content_not_archived",
+            message="The file stayed in the Workspace. No snapshot was stored for this day.",
+        )
     if isinstance(error, WorkspaceNotFoundError):
         return EndpointRequestError(
             status_code=404,

@@ -69,7 +69,9 @@ Session 的语义地图与交互正文共用 token 预算。新 Cycle 前按段�
 
 标题、摘要或实际命中摘录与引用一起呈现、一起折叠。Inspect 是各 owner 共用的读取抽象，不建立万能工具门面。`result_handle` 是搜索结果集合的临时句柄，continuation 是续页令牌，二者不冒充持久内容引用。Session 资源出现位置的 `ref` 与所指资源的 `target_ref` 分开。
 
-Workspace 是当日可操作资源空间。磁盘是内容事实，manifest 持有活动日与派生资源索引；Working 只展示有界目录树，根 `workspace:` 可只读分页浏览。短 owner 操作串行、单文件原子提交；不维护内容 CAS、来源 read-set 或提交前复验。execution 直接操作真实当天 Workspace，取消不回滚已写文件，外部共写可能覆盖内容。Trash 由显式操作维护，不因 Context 压力删除文件。
+Workspace 负责正在做的事，Archive 负责已经发生的事，Memory 负责值得记住的事。Workspace 是一个真实的活动工作区。磁盘是内容事实，manifest 持有活动日、显式固定与派生资源索引。日切时普通资源归档，固定资料原地保留，旧日只留其记录、不存正文。`inputs/` 是受管的日级对话输入，普通操作只读，不固定。历史引用不自动读取当前同路径文件。
+
+Working 只展示有界目录树，根 `workspace:` 可只读分页浏览。短 owner 操作串行、单文件原子提交；不维护内容 CAS、来源 read-set 或提交前复验。execution 直接操作真实 Workspace，取消不回滚已写文件，外部共写可能覆盖内容。Trash 由显式操作维护，不因 Context 压力删除文件。
 
 Home 持有身份规约、用户偏好、通用 Skill 和行动指导。actual Home 是已接受基线；普通 Turn 的修改写入跨日 runtime overlay，形成 effective Home，只有 Home Reflection 的受约束 review 服务能接受回 actual Home。审核来源 token 保护真正的 review 语义，与 Workspace 不使用 CAS 不冲突。
 
@@ -81,7 +83,7 @@ Session 持有当日已完成 User Turn 的不可变事实，以及单独的有�
 
 - `home/`：actual Home；`memory/`：持久 Markdown 与可删除重建的派生缓存。
 - `runtime/`：带活动 Memory.md 和 map.json 的当日 Session、Workspace、Trash、跨日 Home overlay 及进程服务状态。
-- `archive/<timestamp>/`：冻结日的 Session（含 Memory.md、map）、Workspace 与 Trash；不包含 Home 或持久 memory。
+- `archive/<timestamp>/`：冻结日的 Session（含 Memory.md、map）、Workspace 清单与当日归档资源、Trash；不包含 Home 或持久 memory。
 
 ### 运行控制
 

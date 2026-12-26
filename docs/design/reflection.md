@@ -16,11 +16,11 @@ ReflectionScheduler 属于 Reflection 插件，使用注入的通用 DeadlineTim
 
 Reflection 只定义本地触发时刻，时区来自应用时钟。按本地日期选择下一次触发目标，用两端时间戳之差等待，避免夏令时把实际间隔固定为 24 小时。
 
-旧日 Workspace 整体归档，PIN 由 Workspace 从冻结来源独立复制；历史证据仍来自目标日，不能用当前工作台上的新内容倒推昨日。归档完成后按 `reflection.archived_trash_retention_days` 清理到期日期的回收站内容，0 禁用。清理失败只报告诊断，不回滚日切；不清理 Session 或正式文件。
+Archive 保存发生过的事，不负责备份仍在演进的所有资料。旧日 Workspace 冻结完整索引，普通资源和日级输入进入归档，PIN 资料原地保留。归档完成后按 `reflection.archived_trash_retention_days` 清理到期日期的回收站内容，0 禁用。清理失败只报告诊断，不回滚日切；不清理 Session 或正式文件。
 
-DailyLifecycleCoordinator 的 read/write lease 协调活动访问和排他日切。初始化顺序为 Session root、空活动 Memory.md、Workspace；归档前由 Memory owner 校验活动记忆，Session 连同 Memory.md 归档，然后归档 Workspace/Trash 并初始化新日。Home overlay 与持久 memory 跨日保留。
+DailyLifecycleCoordinator 的 read/write lease 协调活动访问和排他日切。先准备 Workspace 的冻结清单，再由 Memory owner 校验活动记忆，Session 连同 Memory.md 归档，随后 Workspace 依冻结清单移动普通子树与 Trash。初始化顺序为 Session root、空活动 Memory.md、Workspace 新日索引。Home overlay 与持久 memory 跨日保留。
 
-pending transition journal 记录已完成的 owner 步骤，可在启动时恢复。完成布局为 archive/catalog.json 和按时间戳冻结的目录，后者包含 transition.json、session、workspace、trash。ArchiveProjection 只提供日期和 owner 可用的只读来源位置；Reflection 不自行拼接 Memory 或 Session 私有路径。
+pending transition journal 绑定参与布局和有序的 owner 步骤，可在启动时恢复。恢复不从半移动的根重算固定关系，冲突不覆盖；新日一致并发布后才恢复来源。完成布局为 archive/catalog.json 和按时间戳冻结的目录，后者包含 transition.json、session、workspace、trash。ArchiveProjection 只提供日期和 owner 可用的只读来源位置；Reflection 不自行拼接 Memory 或 Session 私有路径。
 
 Agent 启动和每项 work 前运行日切，随后刷新 Reflection availability；短文件操作等待完成后才传播取消。跨午夜活跃 Turn 的 day lease 持续到收尾结束，新日工作等待该 lease 释放。日切不依赖 LLM。
 
@@ -39,6 +39,8 @@ Session 来源包含不可变历史与已提交解释，Reflection 通过同一�
 三 profile 使用独立 Context/Action 视图、相同执行骨架和 core.answer 完成意图。User 使用 effective Home，只能改 runtime overlay 和活动 Memory。Home/Memory Reflection 使用 actual Home 作为判断基线，同时保留通用域和当前 Workspace 工作台，专属写动作分别归 Home/Memory domain；不会相互取得另一种持久写 Action。
 
 Home 使用当前 Session、Workspace、memory:current 与可选 latest。Memory 使用目标日 Session、目标活动 Memory 和严格早于目标日的 latest；来源可属于当前日或历史归档，也允许仅凭已有 daily 继续整理，当前 Workspace 仍可操作。历史 Workspace 以只读 workspace_archive 段提供日期引用，经 core.context.inspect 分页检查；不会冒充今日 workspace: 资源。
+
+整理过去的决定应以目标日证据为准。仅有记录的固定文件可核对其日末存在与用途，不能恢复原文。若还要了解进展，可显式用 `workspace.inspect` 读当前同路径，必要时另行 Search；文件可能已移动或换了内容。观察日和目标日分别表述，不用当前工作台上的新内容倒推昨日。仅有 PIN 不增加整理任务或改变来源资格。
 
 core.ask 可以在确有信息缺口时暂停同一 Reflection Turn，回复、预算和取消仍由同一 Inbox 处理。core.answer 在 Reflection 中保存完成总结，不发布用户正式回答，也不写 User Session；等待超时、停止、耗尽和失败保留通用 TurnOutcome。
 

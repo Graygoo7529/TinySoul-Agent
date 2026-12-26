@@ -2,7 +2,7 @@ name = "workspace.pin"
 domain = "workspace"
 
 [tool]
-description = "Keep files or directories across days. pinned=false clears only manual pins."
+description = "Keep working files or directories in place across days, without daily snapshots. pinned=false clears only manual pins."
 [tool.schema]
 type = "object"
 required = ["refs"]

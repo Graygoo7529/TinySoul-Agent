@@ -325,12 +325,17 @@ def directory_projection(
     latest: dict[str, int] = {}
     priority: set[str] = set()
     subtree_files: dict[str, int] = defaultdict(int)
+    archived = root.startswith("workspace_archive:")
+    retained = 0
     for item in sorted(
         manifest.resources, key=lambda r: r.relative_path.count("/"), reverse=True
     ):
         name = item.relative_path
         parent = name.rpartition("/")[0]
-        if item.pinned or name in priority:
+        if archived and manifest.schema_version == 7 and item.pinned:
+            retained += int(manifest.without_snapshot(item))
+            continue
+        if (item.pinned and item.pin_sources != ("inherited",)) or name in priority:
             priority.update((parent, name))
         children[parent].append(item)
         latest[name] = max(item.mtime_ns, latest.get(name, 0))
@@ -363,19 +368,27 @@ def directory_projection(
             project = item.project
             roots = ", ".join(r.key if r.exists else r.key + "?" for r in project.roots)
             info = prompt_text.project_line(
-                " ".join(project.title.split())[:80], roots, project.diagnostic
+                " ".join(project.title.split())[:80],
+                roots,
+                project.diagnostic,
+                len(project.unresolved_refs),
+                project.omitted_count,
             )
         if item.pinned and item.pin_sources != ("inherited",):
             info = prompt_text.pinned_summary(info)
         return f"{'  ' * path.count('/')}- {ref} ({info})"
 
     header = prompt_text.directory_header(root)
+    if retained:
+        header += "\n" + prompt_text.retained_count(retained)
     roots = sorted(
         children[""],
         key=lambda r: (r.relative_path not in priority, low(r.relative_path), r.ref),
     )
     if not roots:
-        return DirectoryProjection(header + "\n" + prompt_text.EMPTY_DIRECTORY)
+        return DirectoryProjection(
+            header if retained else header + "\n" + prompt_text.EMPTY_DIRECTORY
+        )
 
     # Round line costs up independently: fitting lines never exceed the complete-text cap.
     def cost(row: str) -> int:

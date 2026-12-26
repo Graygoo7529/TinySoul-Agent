@@ -1301,7 +1301,7 @@ class _EndpointServices:
 
     async def workspace_manifest(self, day: CalendarDay | None = None) -> JsonObject:
         async with self.registry.get(WorkspaceService).operation() as service:
-            return (await service.load_manifest()).to_json()
+            return (await service.load_manifest()).active_json()
 
     async def job_detail(self, request_id: str, job_id: str) -> JsonObject:
         raise AgentSDKError("Test service has no Jobs")
@@ -1508,11 +1508,17 @@ class _EndpointCommands:
         *,
         input_id: str = "",
         attachments: tuple[str, ...] = (),
+        attachment_day: CalendarDay | None = None,
     ) -> InboxReceipt:
         raise AgentSDKError("No active Turn")
 
     async def reply(
-        self, request_id: str, question_id: str, answer: QuestionAnswer
+        self,
+        request_id: str,
+        question_id: str,
+        answer: QuestionAnswer,
+        *,
+        attachment_day: CalendarDay | None = None,
     ) -> InboxReceipt:
         raise AgentSDKError("No active Turn")
 

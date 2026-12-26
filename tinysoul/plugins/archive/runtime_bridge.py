@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from tinysoul.runtime import RUNTIME_AGENT_END, RUNTIME_STARTUP_FAILED, RuntimeException
 from tinysoul.runtime.failures import exception_payload, runtime_exception
 
-from .errors import ArchiveContractError, ArchiveError
+from .errors import ArchiveContractError, ArchiveError, ArchiveMigrationError
 from .failures import ArchiveFailureKind
 
 
@@ -28,7 +28,16 @@ class RuntimeArchiveBridge:
         kind = (ArchiveFailureKind.PREPARATION_FAILED if preparing else
                 ArchiveFailureKind.CONTRACT_VIOLATION if isinstance(error, ArchiveContractError) else
                 ArchiveFailureKind.INVARIANT_VIOLATION)
+        message = ARCHIVE_FAILURE_MESSAGES[kind]
+        facts = exception_payload(error)
+        if isinstance(error, ArchiveMigrationError):
+            message = error.guidance
+            if error.ref:
+                facts["ref"] = error.ref[:256]
         return runtime_exception(
-            module="archive", kind=kind, reason=ARCHIVE_RUNTIME_REASONS[kind],
-            message=ARCHIVE_FAILURE_MESSAGES[kind], payload=exception_payload(error),
+            module="archive",
+            kind=kind,
+            reason=ARCHIVE_RUNTIME_REASONS[kind],
+            message=message,
+            payload=facts,
         )

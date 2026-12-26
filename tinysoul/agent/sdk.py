@@ -234,9 +234,14 @@ class Agent:
         *,
         input_id: str = "",
         attachments: tuple[str, ...] = (),
+        attachment_day: CalendarDay | None = None,
     ) -> InboxReceipt:
         return await self.commands.append_input(
-            request_id, text, input_id=input_id, attachments=attachments
+            request_id,
+            text,
+            input_id=input_id,
+            attachments=attachments,
+            attachment_day=attachment_day,
         )
 
     async def grant_cycles(
@@ -245,9 +250,16 @@ class Agent:
         return await self.commands.grant_cycles(request_id, budget_request_id, count)
 
     async def reply(
-        self, request_id: str, question_id: str, answer: QuestionAnswer
+        self,
+        request_id: str,
+        question_id: str,
+        answer: QuestionAnswer,
+        *,
+        attachment_day: CalendarDay | None = None,
     ) -> InboxReceipt:
-        return await self.commands.reply(request_id, question_id, answer)
+        return await self.commands.reply(
+            request_id, question_id, answer, attachment_day=attachment_day
+        )
 
     async def publish(self, event: EnvironmentEvent) -> EventReceipt:
         return await self.commands.publish(event)

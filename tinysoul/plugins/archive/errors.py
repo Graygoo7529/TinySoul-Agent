@@ -11,3 +11,12 @@ class ArchiveContractError(ArchiveError):
 
 class ArchiveInvariantError(ArchiveError):
     """Archive facts cannot form a consistent active day."""
+
+
+class ArchiveMigrationError(ArchiveInvariantError):
+    """Actionable upgrade prerequisite, without raw filesystem diagnostics."""
+
+    def __init__(self, message: str, *, ref: str = "") -> None:
+        self.ref = ref
+        self.guidance = message
+        super().__init__(message)

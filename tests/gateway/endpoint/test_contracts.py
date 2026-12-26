@@ -580,6 +580,7 @@ async def collect_contract_responses(root: Path) -> dict[str, JsonObject]:
                 "/v2/requests/contract-turn/reply",
                 {
                     "question_id": question.question_id,
+                    "attachment_day": attachment.manifest.day,
                     "answer": {
                         "kind": "choice",
                         "option_id": "a",

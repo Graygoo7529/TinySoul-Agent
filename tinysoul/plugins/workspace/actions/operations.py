@@ -32,7 +32,6 @@ from tinysoul.kernel.retrieval.requests import parse_retrieval_request
 from tinysoul.prompts.plugins import workspace as prompt_text
 
 from ..errors import (
-    WorkspacePinQuotaError,
     WorkspaceContractError,
     WorkspaceError,
     WorkspacePromptReferenceError,
@@ -173,8 +172,6 @@ class WorkspaceExecutor(ActionExecutor):
                     pinned=pinned,
                     event_source=WORKSPACE_ACTION,
                 )
-            except WorkspacePinQuotaError as exc:
-                return _failed(execution, exc.feedback, {"reason": "quota_exceeded"})
             except WorkspaceContractError as exc:
                 return _failed(
                     execution,

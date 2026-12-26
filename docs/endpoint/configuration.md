@@ -201,8 +201,14 @@ disabled Provider 可以在没有凭据时长期保存。把 Provider 改为 ena
 | 配置 | 模板默认 | 语义 |
 |---|---|---|
 | `reflection.archived_trash_retention_days` | 14 | 日切完成后清理相差至少 N 日的历史 Trash；0 禁用，不删除正式历史 |
-| `workspace.max_pinned_bytes` | 104857600 | 每次跨日复制预算；历史快照独立占用磁盘 |
 | `capabilities.web.download.enabled` | true | 允许通过 Web 下载公网图片 |
 | `capabilities.web.download.max_bytes` | 5242880 | 单次下载字节数，还受 Workspace 单图上限约束 |
 
 合并内置 Catalog 的 `workspace.pin`、`web.download`、相关域和 `workspace.create/compose/inspect`、`execution.run/start`、`subagent.connect`；按需合并 workspace、execution、web 域 Skill。配置启用不代替 Catalog 注册。图片单文件与总语境预算分别由 `workspace.max_image_bytes`、`context.max_image_bytes` 管理。
+
+### Workspace 持续保留升级
+
+1. 停机前让旧实例结束工作；备份配置、`runtime/` 与 `archive/`，保留原版和原配置。未完成的旧版 `.pending-*` 必须先用旧版恢复，不要手删。运行根与归档应在同一卷。先在项目副本验证。
+2. `inputs/` 现在只用于对话准备。用旧版将需长期编辑或固定的资料另存到普通目录，处理原目录中的项目文档、关联固定与待恢复 Trash；保留旧交互依赖的图片原件。解除原固定及关联，不要将 `inputs` 配为忽略目录。发现冲突会停止升级，不会静默放弃原固定。
+3. 从 `[workspace]` 及覆盖项删除 `max_pinned_bytes`，该键不再接受。固定资料留在原处不再每天复制；`max_files` 等发现与读取限制仍有效。合并对应 Catalog 和 Skill 后启动新版本。v5/v6 活动索引通过完整扫描后升级；已发布旧档保持原样。
+4. 检查活动清单、旧历史及附图。若需回退，先另存新增资料，再停机恢复**同一备份**的原程序、配置和数据。不要直接用旧版打开新版活动根或未完成的新日切。新归档不会再保存固定资料每日正文，不能从现状恢复过去版本。

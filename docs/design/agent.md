@@ -36,7 +36,7 @@ Agent.wait_for_exit 等待根调度运行最终退出，跨越 generation restar
 
 ## 输入、事件与容量
 
-对话只传 Workspace 图片引用。Agent 在受理前通过 Workspace 准备独立输入副本并检查单图和整批预算；相同根请求重投复用原句柄。排队跨日先从来源日归档准备副本，再分配新日身份，不能以当天同名原件替代。副本不可用时只结清该请求。追加图片和问题回复属于已启动 Turn，不能绕过选项约束。上传或准备文件本身不会产生用户消息。
+对话只传 Workspace 图片引用。可附来源日作为受理前置条件，在同一个活动日 lease 内读图前校验。Agent 通过 Workspace 检查单图和整批预算，复用已准备图片或从工作资料生成输入；相同根请求重投复用原句柄。排队跨日先从来源日归档校验图片并取得执行日引用，再分配新日身份，不能以当天同名原件替代。来源不可用时只结清该请求。追加图片和问题回复属于已启动 Turn，不能绕过选项约束。上传或准备文件本身不会产生用户消息。
 
 User Session 插件同时取得只读服务和窄 SessionOrganizeService，后者仅供 core.session.organize 及段刷新；SDK SessionService 和 Reflection 继续只读。整理提交不增加根 work、隐藏模型任务或另一条完成管线，当前 Turn 仍由唯一 recorder 在收尾保存。
 

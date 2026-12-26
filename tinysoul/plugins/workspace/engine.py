@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from tinysoul.kernel.retrieval.bookmarks import ModelRead
 
-import os
 import re
 from hashlib import sha256
 from collections import Counter
@@ -13,7 +12,6 @@ from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
 from threading import RLock
-from uuid import uuid4
 
 from tinysoul.infra.continuation import OpaqueContinuationCodec
 from tinysoul.infra.filesystem import atomic_write_bytes, read_text_prefix
@@ -62,10 +60,11 @@ from tinysoul.runtime import NullObservationEmitter, ObservationEmitter
 from .config import DEFAULT_EXPAND_DEPTH, DEFAULT_MAX_CONTEXT_TOKENS, WorkspaceSettings
 from .errors import (
     WorkspaceContractError,
+    WorkspaceInputMigrationError,
     WorkspaceInvariantError,
     WorkspaceIOError,
     WorkspaceNotFoundError,
-    WorkspacePinQuotaError,
+    WorkspaceContentNotArchivedError,
     WorkspaceReconciliationError,
 )
 from .inspection.models import (
@@ -91,11 +90,10 @@ from .storage.mutations import WorkspaceMutations, WorkspaceTextEdit
 from .storage.reconcile import (
     WorkspaceReconciler,
     WorkspaceReconcileResult,
-    carry_forward,
     derive_pins,
-    pinned_bytes,
 )
-from .storage.projects import pinnable, read_project
+from .storage.projects import is_input, pinnable, read_project
+from .storage.rollover import WorkspaceRollover
 from .storage.trash import WorkspaceTrashItem, WorkspaceTrashStore
 
 WORKSPACE_SEARCH_FILTERS = AttributeFilters(
@@ -182,9 +180,17 @@ class WorkspaceArchiveView:
                 return item
         raise WorkspaceNotFoundError("Archived Workspace resource is absent")
 
+    def _body_record(self, ref: str) -> WorkspaceResourceRecord:
+        record = self._record(ref)
+        if self.manifest.without_snapshot(record):
+            raise WorkspaceContentNotArchivedError("No file snapshot on this day")
+        return record
+
     def reader(self) -> WorkspaceReader:
+        # Historical eligibility is fixed by the archived index, not today's
+        # discovery exclusions.
         settings = WorkspaceSettings(
-            root=self.root, max_inspect_chars=self.max_inspect_chars
+            root=self.root, max_inspect_chars=self.max_inspect_chars, ignore_dirs=()
         )
         discovery = WorkspaceReconciler(
             settings=settings,
@@ -192,7 +198,7 @@ class WorkspaceArchiveView:
         )
 
         return WorkspaceReader(
-            settings=settings, stat=self._record, path_for=discovery.path_for
+            settings=settings, stat=self._body_record, path_for=discovery.path_for
         )
 
     def browse_text(
@@ -223,6 +229,7 @@ class WorkspaceArchiveView:
                     day=self.day,
                     max_chars=self.max_inspect_chars,
                     continuation=continuation,
+                    retained=self.manifest.without_snapshot(record),
                 )
             if marker:
                 raise WorkspaceContractError(
@@ -242,6 +249,8 @@ class WorkspaceArchiveView:
         units = []
         for child in children:
             summary = child.summary
+            if self.manifest.without_snapshot(child):
+                summary = prompt_text.NOT_ARCHIVED
             if child.kind is WorkspaceResourceKind.DIRECTORY:
                 summary = prompt_text.directory_counts(
                     counts[child.relative_path, True],
@@ -283,6 +292,7 @@ class WorkspaceEngine:
         self._reconciler = WorkspaceReconciler(
             settings=settings, manifest_store=manifest_store
         )
+        self._rollover = WorkspaceRollover(settings, manifest_store, self._reconciler)
         self._reader = WorkspaceReader(
             settings=settings,
             stat=lambda ref: self._reconciler.inspect_record(self.path_for(ref)),
@@ -310,29 +320,30 @@ class WorkspaceEngine:
             day = self._manifest_store.load().day
             return CalendarDay.parse(day) if day else None
 
-    def initialize_day(
-        self, day: CalendarDay, *, carry_forward_from: Path | None = None
-    ) -> WorkspaceReconcileResult:
+    def initialize_day(self, day: CalendarDay) -> WorkspaceReconcileResult:
         """Bind a valid unassigned active root to one explicit calendar day."""
 
         with self._lock:
             before = self._manifest_store.load()
             if not isinstance(day, CalendarDay):
                 raise WorkspaceContractError("Workspace day must be a CalendarDay")
-            if carry_forward_from is not None and not before.day:
-                try:
-                    carry_forward(self._settings, carry_forward_from, str(day))
-                except OSError as exc:
-                    raise WorkspaceIOError("Workspace carry failed") from exc
-            manifest = self._manifest_store.load()
-            if manifest.day and manifest.day != str(day):
+            if before.day and before.day != str(day):
                 raise WorkspaceInvariantError(
-                    "Workspace active day mismatch: "
-                    f"expected {day}, found {manifest.day}"
+                    f"Workspace active day mismatch: expected {day}, found {before.day}"
                 )
-            if not manifest.day:
-                self._manifest_store.save(replace(manifest, day=str(day)))
+            if before.schema_version < 7:
+                for item in self._trash_store.list():
+                    if is_input(item.original.ref):
+                        raise WorkspaceInputMigrationError(item.original.ref)
             result = self._reconciler.reconcile()
+            if not result.complete:
+                raise WorkspaceReconciliationError(
+                    "Initial Workspace scan is incomplete"
+                )
+            if not before.day:
+                manifest = replace(result.manifest, day=str(day))
+                self._manifest_store.save(manifest)
+                result = replace(result, manifest=manifest, changed=True)
         self._emit_change(
             operation=WorkspaceChangeOperation.INITIALIZE,
             before=before,
@@ -348,6 +359,22 @@ class WorkspaceEngine:
                     "Workspace is not initialized for the requested business day"
                 )
 
+    def transition_layout(self) -> tuple[str, ...]:
+        return (
+            str(self.root.resolve()),
+            str(self._manifest_store.path.resolve()),
+            str(self._trash_store.root.resolve()),
+            *sorted(self.settings.ignore_dirs),
+        )
+
+    def prepare_archive(self, day: CalendarDay, *, target: Path) -> None:
+        with self._lock:
+            self.require_day(day)
+            try:
+                self._rollover.freeze(str(day), target)
+            except OSError as exc:
+                raise WorkspaceIOError("Cannot freeze Workspace") from exc
+
     def archive_day(
         self,
         day: CalendarDay,
@@ -355,41 +382,26 @@ class WorkspaceEngine:
         workspace_target: Path,
         trash_target: Path,
     ) -> None:
-        """Move one reconciled active day into a unified pending archive."""
-
         with self._lock:
-            self.require_day(day)
-            reconciliation = self._reconciler.reconcile()
-            if not reconciliation.complete:
-                raise WorkspaceReconciliationError(
-                    "Workspace archive requires complete reconciliation"
-                )
-            trash_source = self._trash_store.root
-            if trash_target.exists() and trash_source.exists():
-                raise WorkspaceIOError(
-                    "Workspace archive has both active and archived Trash"
-                )
-            if not trash_target.exists():
-                try:
-                    trash_target.parent.mkdir(parents=True, exist_ok=True)
-                    if trash_source.exists():
-                        os.replace(trash_source, trash_target)
-                    else:
-                        trash_target.mkdir(parents=True)
-                except OSError as exc:
-                    raise WorkspaceIOError(
-                        "Workspace Trash cannot be archived"
-                    ) from exc
-            if workspace_target.exists() and self._settings.root.exists():
-                raise WorkspaceIOError(
-                    "Workspace archive has both active and archived roots"
-                )
-            if not workspace_target.exists():
-                try:
-                    workspace_target.parent.mkdir(parents=True, exist_ok=True)
-                    os.replace(self._settings.root, workspace_target)
-                except OSError as exc:
-                    raise WorkspaceIOError("Workspace cannot be archived") from exc
+            try:
+                self._rollover.archive(str(day), workspace_target, trash_target)
+            except OSError as exc:
+                raise WorkspaceIOError("Workspace cannot be archived") from exc
+
+    def activate_day(
+        self, day: CalendarDay, *, previous: CalendarDay, source: Path
+    ) -> None:
+        with self._lock:
+            before = self._manifest_store.load()
+            try:
+                result = self._rollover.activate(source, str(previous), str(day))
+            except OSError as exc:
+                raise WorkspaceIOError("Cannot activate new Workspace day") from exc
+        self._emit_change(
+            operation=WorkspaceChangeOperation.INITIALIZE,
+            before=before,
+            after=result.manifest,
+        )
 
     def path_for(self, ref: WorkspaceRef | str) -> Path:
         return self._reconciler.path_for(ref)
@@ -440,8 +452,13 @@ class WorkspaceEngine:
             if not scan.complete:
                 raise WorkspaceReconciliationError("Pin requires complete discovery")
             current = scan.manifest
-            wanted = set(refs)
-            if wanted - {r.ref for r in current.resources}:
+            canonical = {Path(r.relative_path): r.ref for r in current.resources}
+            requested = tuple(
+                canonical.get(Path(WorkspaceRef.parse(ref).relative_path), "")
+                for ref in refs
+            )
+            wanted = set(requested)
+            if "" in wanted:
                 raise WorkspaceNotFoundError(
                     "Pin target missing", feedback=prompt_text.RESOURCE_NOT_FOUND
                 )
@@ -449,15 +466,11 @@ class WorkspaceEngine:
             updated = derive_pins(
                 current, tuple(explicit | wanted if pinned else explicit - wanted)
             )
-            if pinned and pinned_bytes(updated) > self._settings.max_pinned_bytes:
-                raise WorkspacePinQuotaError(
-                    "Carry limit exceeded", feedback=prompt_text.PIN_QUOTA
-                )
             if updated != current:
                 self._manifest_store.save(updated)
             by_ref = {r.ref: r for r in updated.resources}
             return WorkspaceBundleResult(
-                updated, tuple(by_ref[r] for r in dict.fromkeys(refs))
+                updated, tuple(by_ref[r] for r in dict.fromkeys(requested))
             )
 
         return self._change(WorkspaceChangeOperation.PIN, commit, source=event_source)
@@ -629,9 +642,14 @@ class WorkspaceEngine:
 
         if not isinstance(day, CalendarDay):
             raise WorkspaceContractError("Workspace archive day is invalid")
-        if not isinstance(root, Path) or not root.is_absolute():
+        if (
+            not isinstance(root, Path)
+            or not root.is_absolute()
+            or root.is_symlink()
+            or root.is_junction()
+        ):
             raise WorkspaceContractError(
-                "Workspace archive root must be an absolute path"
+                "Workspace archive root must be an absolute, direct path"
             )
         manifest = WorkspaceManifestStore(
             root / ".tinysoul" / "workspace_manifest.json"
@@ -688,7 +706,11 @@ class WorkspaceEngine:
     ) -> JsonObject:
         with self._lock:
             return self._reader.browse_text(
-                ref, day=str(self.active_day), page=page, full=full
+                ref,
+                day=str(self.active_day),
+                page=page,
+                full=full,
+                editable=not is_input(ref),
             )
 
     def open_blob(self, ref: str) -> WorkspaceBlobRead:
@@ -703,10 +725,44 @@ class WorkspaceEngine:
                 "Invalid image size", feedback=prompt_text.INPUT_IMAGE_SIZE
             )
         media, _, _ = image_info(data)
+        # The same input may belong to multiple turns, or have no turn yet.
+        with self._lock:
+            ref = self._input_ref(self._input_day(), data, media)
+            return self._save_inputs({ref: data}, event_source=WORKSPACE_OWNER)
+
+    def _input_day(self) -> str:
+        day = self._manifest_store.load().day
+        if not day:
+            raise WorkspaceInvariantError(
+                "Input images require an active Workspace day"
+            )
+        return day
+
+    @staticmethod
+    def _input_ref(day: str, data: bytes, media: str) -> str:
         suffix = next(s for s, m in IMAGE_MEDIA_TYPES.items() if m == media)
-        stem = re.sub(r"[^\w-]+", "-", Path(filename).stem)[:40].strip("-")
-        ref = f"workspace:inputs/{uuid4().hex[:12]}{'-' + stem if stem else ''}{suffix}"
-        return self.write_bundle((WorkspaceBundleWrite(ref, data),))
+        return f"workspace:inputs/{day.replace('-', '')}-{sha256(data).hexdigest()[:32]}{suffix}"
+
+    def _save_inputs(
+        self, images: dict[str, bytes], *, event_source: str
+    ) -> WorkspaceBundleResult:
+        writes = []
+        for ref, data in images.items():
+            if not self.path_for(ref).exists():
+                writes.append(WorkspaceBundleWrite(ref, data))
+            elif self._reader.read_bytes(ref, max_bytes=len(data)).data != data:
+                raise WorkspaceContractError("Attachment destination conflicts")
+        if writes:
+            return self._change(
+                WorkspaceChangeOperation.BUNDLE,
+                lambda: self._mutations.save_inputs(writes),
+                source=event_source,
+            )
+        manifest = self._manifest_store.load()
+        records = {r.ref: r for r in manifest.resources}
+        if images.keys() - records.keys():
+            raise WorkspaceInvariantError("Existing input missing from Workspace index")
+        return WorkspaceBundleResult(manifest, tuple(records[r] for r in images))
 
     def snapshot_images(
         self,
@@ -725,8 +781,8 @@ class WorkspaceEngine:
             raise WorkspaceContractError("Expected 1–8 distinct images")
         with self._lock:
             reader = archive.reader() if archive else self._reader
-            writes: dict[str, WorkspaceBundleWrite] = {}
-            result = []
+            day = self._input_day()
+            images: dict[str, bytes] = {}
             total = 0
             for ref in refs:
                 if "#" in ref:
@@ -738,23 +794,20 @@ class WorkspaceEngine:
                         "Combined image budget exceeded",
                         feedback=prompt_text.selection_limit(total, limit),
                     )
-                suffix = next(
-                    s for s, m in IMAGE_MEDIA_TYPES.items() if m == image.media_type
-                )
-                target = f"workspace:inputs/sent-{sha256(image.data).hexdigest()[:32]}{suffix}"
-                if archive and target != ref:
-                    raise WorkspaceContractError("Archived attachment changed")
-                if target in result:
-                    continue
-                result.append(target)
-                if self.path_for(target).exists():
-                    if self.read_bytes(target, max_bytes=image.size).data != image.data:
-                        raise WorkspaceContractError("Attachment destination conflicts")
-                else:
-                    writes[target] = WorkspaceBundleWrite(target, image.data)
-            if writes:
-                self.write_bundle(tuple(writes.values()), event_source=WORKSPACE_ACTION)
-            return tuple(result)
+                target = self._input_ref(day, image.data, image.media_type)
+                if archive:
+                    if ref != self._input_ref(
+                        archive.day, image.data, image.media_type
+                    ):
+                        raise WorkspaceContractError("Archived attachment changed")
+                elif (
+                    re.fullmatch(r"workspace:inputs/\d{8}-[a-f0-9]{32}\.\w+", ref)
+                    and ref != target
+                ):
+                    raise WorkspaceContractError("Prepared attachment changed")
+                images[target] = image.data
+            self._save_inputs(images, event_source=WORKSPACE_ACTION)
+            return tuple(images)
 
     def read_image(
         self, ref: str, *, max_bytes: int | None = None

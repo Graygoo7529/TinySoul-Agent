@@ -236,9 +236,11 @@ PROJECT_INVALID = "Check project YAML: title, absolute roots and workspace pins.
 PROJECT_TOO_LONG = "Shorten the project document to the Workspace write limit."
 PROJECT_ROOT = "Choose a declared project root with #root/<key>."
 PROJECT_MISSING = "Project directory unavailable. Check the root or choose another."
-INVALID_PIN = "Pin existing files or directories, not fragments, jobs or connections."
-PIN_QUOTA = (
-    "Daily carry limit exceeded. Pin fewer resources or use an external project root."
+INVALID_PIN = (
+    "Pin existing files or directories, not fragments, inputs, jobs or connections."
+)
+INPUT_READ_ONLY = (
+    "Conversation inputs are read-only. Save working files outside inputs/."
 )
 INPUT_IMAGE_SIZE = "Choose a non-empty image within the Workspace image limit."
 IMAGE_BUDGET = "Use fewer image references to fit the task."
@@ -252,10 +254,29 @@ def selection_limit(total: int, limit: int) -> str:
     return f"Images exceed the {limit} byte limit ({total} bytes so far). Choose fewer images."
 
 
-def project_line(title: str, roots: str, diagnostic: str) -> str:
-    return f"Project: {title}" + (
+def project_line(
+    title: str, roots: str, diagnostic: str, missing: int, omitted: int
+) -> str:
+    line = f"Project: {title}" + (
         f"; {diagnostic}" if diagnostic else f"; roots: {roots}" if roots else ""
     )
+    if missing:
+        line += f"; {missing} unresolved links"
+    if omitted:
+        line += f"; {omitted} links beyond pin limit"
+    return line
+
+
+# WorkspaceArchiveView and archived directory projection.
+NOT_ARCHIVED = "Kept in the workspace; no file snapshot for this day."
+
+
+def retained_file(ref: str) -> str:
+    return f"{NOT_ARCHIVED} For current content only: workspace.inspect → {ref}"
+
+
+def retained_count(count: int) -> str:
+    return f"{count} retained files without snapshots; inspect the archive directory for details."
 
 
 def pinned_summary(summary: str) -> str:

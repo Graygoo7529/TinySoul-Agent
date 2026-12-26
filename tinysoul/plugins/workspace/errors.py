@@ -36,8 +36,8 @@ class WorkspaceImageValidationError(WorkspaceContractError):
     """Raised when image bytes do not match the classified media type."""
 
 
-class WorkspacePinQuotaError(WorkspaceContractError):
-    """The requested explicit pin set does not fit."""
+class WorkspaceContentNotArchivedError(WorkspaceContractError):
+    """A dated record exists but its file stayed in the live Workspace."""
 
 
 class WorkspaceNotFoundError(WorkspaceContractError):
@@ -46,6 +46,14 @@ class WorkspaceNotFoundError(WorkspaceContractError):
 
 class WorkspaceInvariantError(WorkspaceError):
     """Raised when workspace internal invariants are broken."""
+
+
+class WorkspaceInputMigrationError(WorkspaceInvariantError):
+    """An old editable input needs a user decision before it becomes read-only."""
+
+    def __init__(self, ref: str) -> None:
+        self.ref = ref
+        super().__init__(f"Resolve legacy input usage before upgrade: {ref}")
 
 
 class WorkspaceIOError(WorkspaceError):

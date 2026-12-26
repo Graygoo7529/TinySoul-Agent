@@ -45,15 +45,6 @@ def emit_workspace_changed(
                 "created_refs": list(change.created_refs),
                 "updated_refs": list(change.updated_refs),
                 "removed_refs": list(change.removed_refs),
-                **(
-                    {
-                        "skipped_pins": list(change.after.skipped_pins[:16]),
-                        "skipped_count": len(change.after.skipped_pins),
-                    }
-                    if change.after.skipped_pins
-                    and change.before.day != change.after.day
-                    else {}
-                ),
             },
         ),
     )

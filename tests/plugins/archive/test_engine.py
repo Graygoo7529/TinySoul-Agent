@@ -5,13 +5,13 @@ from tinysoul.kernel.loop.outcomes import TurnOutcomeStatus
 from dataclasses import dataclass, field
 from datetime import datetime
 import json
+import os
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
 
 import tinysoul.plugins.archive.transition.coordinator as daily_module
-import tinysoul.plugins.workspace.engine as workspace_engine_module
 from tinysoul.plugins.home import (
     AgentHomeEngine,
     AgentHomeEngineBuilder,
@@ -39,6 +39,7 @@ from tinysoul.plugins.workspace import (
     WorkspaceSettings,
 )
 from tinysoul.plugins.workspace.errors import WorkspaceIOError
+from tinysoul.plugins.workspace.storage.manifest import WorkspaceManifestStore
 
 OLD_DAY = CalendarDay.parse("2026-07-11")
 NEW_DAY = CalendarDay.parse("2026-07-12")
@@ -65,9 +66,8 @@ SECOND_ROLLOVER_TIME = datetime(
 )
 
 
-def test_pinned_project_rollover_recovers_copy_and_keeps_history(
+def test_pinned_project_stays_in_place_with_historical_metadata(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _, workspace, _, coordinator = _daily_system(tmp_path)
     coordinator.ensure_active_day(OLD_DAY, now=ROLLOVER_TIME)
@@ -77,37 +77,45 @@ def test_pinned_project_rollover_recovers_copy_and_keeps_history(
         "workspace:projects/app.project.md", "[Plan](../notes/plan.md#todo)"
     )
     workspace.pin(("workspace:notes/plan.md",))
-    import shutil
-
-    copy = shutil.copy2
-
-    def broken(*args, **kwargs):
-        raise OSError("copy interrupted")
-
-    monkeypatch.setattr(shutil, "copy2", broken)
-    with pytest.raises(ArchiveInvariantError):
-        coordinator.ensure_active_day(NEW_DAY, now=ROLLOVER_TIME)
-    assert not workspace.root.exists()
-    monkeypatch.setattr(shutil, "copy2", copy)
+    inode = (workspace.root / "notes/plan.md").stat().st_ino
+    workspace.mkdir("workspace:empty")
+    workspace.pin(("workspace:empty",))
+    workspace.write_text("workspace:notes/tmp.md", "tmp")
     outcome = coordinator.ensure_active_day(NEW_DAY, now=ROLLOVER_TIME)
-    assert outcome.resumed
     view = workspace.archive_view(OLD_DAY, root=outcome.archives[0].workspace_root)
-    assert workspace.snapshot().explicit_pins == ("workspace:notes/plan.md",)
+    assert workspace.snapshot().explicit_pins == (
+        "workspace:empty",
+        "workspace:notes/plan.md",
+    )
+    assert (workspace.root / "empty").is_dir()
+    assert (workspace.root / "notes/plan.md").stat().st_ino == inode
+    assert (view.root / "notes/tmp.md").read_text() == "tmp"
+    assert not (view.root / "notes/plan.md").exists()
+    assert not (view.root / "projects").exists()
     assert workspace.read_text("workspace:notes/plan.md").text == "old"
     assert not workspace.path_for("workspace:other.md").exists()
     workspace.write_text("workspace:notes/plan.md", "today", overwrite=True)
-    assert (
-        "old" in view.inspect(f"workspace_archive:{OLD_DAY}/notes/plan.md").model_text
-    )
+    archived = view.inspect(f"workspace_archive:{OLD_DAY}/notes/plan.md#L1")
+    assert archived.view == "metadata"
+    assert archived.metadata["body_status"] == "not_archived"
+    assert "workspace:notes/plan.md" in archived.model_text
+    assert "today" not in archived.model_text
+    assert archived.canonical_payload["view"] == "metadata"
     assert (view.root / "other.md").exists()
+    workspace.pin(("workspace:notes/plan.md",), pinned=False)
+    workspace.trash_resource("workspace:projects/app.project.md")
+    assert not workspace.stat("workspace:notes/plan.md").pinned
+    later = coordinator.ensure_active_day(THIRD_DAY, now=SECOND_ROLLOVER_TIME)
+    assert (later.archives[0].workspace_root / "notes/plan.md").read_text() == "today"
+    assert not (view.root / "notes/plan.md").exists()
 
 
-def test_pinned_directory_overflow_skips_whole_group_and_expires_only_trash(
+def test_growing_pinned_directory_stays_and_only_trash_expires(
     tmp_path: Path,
 ) -> None:
     session, _, _, _ = _daily_system(tmp_path)
     workspace = WorkspaceEngineBuilder(
-        WorkspaceSettings(root=tmp_path / "runtime/workspace", max_pinned_bytes=10)
+        WorkspaceSettings(root=tmp_path / "runtime/workspace")
     ).build()
     coordinator = DailyLifecycleCoordinator(
         archive_root=tmp_path / "archive",
@@ -123,14 +131,169 @@ def test_pinned_directory_overflow_skips_whole_group_and_expires_only_trash(
     workspace.write_text("workspace:remove", "temp")
     workspace.trash_resource("workspace:remove")
     archive = coordinator.ensure_active_day(NEW_DAY, now=ROLLOVER_TIME).archives[0]
-    assert not workspace.path_for("workspace:dir").exists()
-    assert workspace.snapshot().skipped_pins == ("workspace:dir",)
+    assert workspace.path_for("workspace:dir/b").read_text() == "123456789"
+    assert not (archive.workspace_root / "dir").exists()
     assert any((archive.root / "trash").iterdir())
     coordinator.ensure_active_day(THIRD_DAY, now=SECOND_ROLLOVER_TIME)
     assert not any((archive.root / "trash").iterdir())
     assert (
-        archive.workspace_root / "dir/a"
-    ).is_file() and archive.session_root.is_dir()
+        workspace.path_for("workspace:dir/a").is_file()
+        and archive.session_root.is_dir()
+    )
+
+
+@pytest.mark.parametrize("conflict", [False, True])
+def test_split_tree_can_resume_from_disk_without_overwriting_conflicts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, conflict: bool
+) -> None:
+    _, workspace, _, coordinator = _daily_system(tmp_path)
+    coordinator.ensure_active_day(OLD_DAY, now=ROLLOVER_TIME)
+    workspace.write_text("workspace:notes/a.md", "first")
+    workspace.write_text("workspace:notes/b.md", "second")
+    workspace.write_text("workspace:notes/plan.md", "kept")
+    workspace.pin(("workspace:notes/plan.md",))
+    inode = workspace.path_for("workspace:notes/plan.md").stat().st_ino
+    original = Path.rename
+
+    def interrupt(path: Path, target: Path) -> Path:
+        if path.name == "b.md":
+            raise OSError("interrupted")
+        return original(path, target)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "rename", interrupt)
+        with pytest.raises(ArchiveInvariantError):
+            coordinator.ensure_active_day(NEW_DAY, now=ROLLOVER_TIME)
+    frozen = _only_pending(tmp_path) / "workspace"
+    assert (frozen / "notes/a.md").read_text() == "first"
+    assert (workspace.root / "notes/b.md").read_text() == "second"
+    session = SessionEngine(SessionSettings(root=tmp_path / "runtime/session"))
+    fresh = WorkspaceEngineBuilder(workspace.settings).build()
+    restart = DailyLifecycleCoordinator(
+        archive_root=tmp_path / "archive",
+        session=session,
+        workspace=fresh,
+        memory=_memory(tmp_path, session),
+    )
+    if conflict:
+        collision = fresh.root / "notes/a.md"
+        collision.write_text("new")
+        with pytest.raises(ArchiveInvariantError):
+            restart.ensure_active_day(NEW_DAY, now=ROLLOVER_TIME)
+        assert collision.read_text() == "new"
+        assert (frozen / "notes/a.md").read_text() == "first"
+        collision.unlink()
+    outcome = restart.ensure_active_day(NEW_DAY, now=ROLLOVER_TIME)
+    assert outcome.resumed and fresh.active_day == NEW_DAY
+    assert fresh.path_for("workspace:notes/plan.md").stat().st_ino == inode
+    root = outcome.archives[0].workspace_root
+    assert (root / "notes/b.md").read_text() == "second"
+    assert not (root / "notes/plan.md").exists()
+
+
+def test_legacy_journal_is_readable_only_after_publication(tmp_path: Path) -> None:
+    _, workspace, _, coordinator = _daily_system(tmp_path)
+    coordinator.ensure_active_day(OLD_DAY, now=ROLLOVER_TIME)
+    root = coordinator.ensure_active_day(NEW_DAY, now=ROLLOVER_TIME).archives[0].root
+    path = root / "transition.json"
+    value = json.loads(path.read_text())
+    value.pop("layout")
+    value["schema_version"] = 1
+    value["completed_steps"].remove("workspace_prepared")
+    path.write_text(json.dumps(value))
+    assert coordinator.archive_for(OLD_DAY)
+    pending = root.rename(root.parent / f".pending-{value['operation_id']}")
+    before = workspace.settings.manifest_path.read_bytes()
+    with pytest.raises(ArchiveInvariantError, match="previous version"):
+        coordinator.ensure_active_day(THIRD_DAY, now=SECOND_ROLLOVER_TIME)
+    assert workspace.settings.manifest_path.read_bytes() == before
+    assert (pending / "transition.json").exists()
+
+
+def test_day_freeze_uses_real_project_links_and_moves_opaque_descendants(
+    tmp_path: Path,
+) -> None:
+    _, workspace, _, coordinator = _daily_system(tmp_path)
+    coordinator.ensure_active_day(OLD_DAY, now=ROLLOVER_TIME)
+    workspace.write_text("workspace:a.md", "a")
+    workspace.write_text("workspace:b.md", "b")
+    workspace.write_text("workspace:app.project.md", "[keep](a.md)")
+    project = workspace.root / "app.project.md"
+    original = project.stat()
+    project.write_text("[keep](b.md)")
+    os.utime(project, ns=(original.st_atime_ns, original.st_mtime_ns))
+    for parent in ("retained", "ordinary"):
+        ignored = workspace.root / parent / "node_modules"
+        ignored.mkdir(parents=True)
+        (ignored / "opaque").touch()
+    workspace.pin(("workspace:retained",))
+    archive = coordinator.ensure_active_day(NEW_DAY, now=ROLLOVER_TIME).archives[0]
+    assert (workspace.root / "b.md").read_text() == "b"
+    assert (archive.workspace_root / "a.md").read_text() == "a"
+    assert (archive.workspace_root / "ordinary/node_modules/opaque").is_file()
+    assert (workspace.root / "retained/node_modules/opaque").is_file()
+
+
+def test_rollover_refuses_incomplete_scan_and_foreign_volume(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    session, workspace, _, coordinator = _daily_system(tmp_path)
+    coordinator.ensure_active_day(OLD_DAY, now=ROLLOVER_TIME)
+    workspace.write_text("workspace:notes/first", "first")
+    small = WorkspaceEngineBuilder(
+        WorkspaceSettings(root=workspace.root, max_files=1)
+    ).build()
+    limited = DailyLifecycleCoordinator(
+        archive_root=tmp_path / "archive",
+        session=session,
+        workspace=small,
+        memory=_memory(tmp_path, session),
+    )
+    before = workspace.settings.manifest_path.read_bytes()
+    with pytest.raises(ArchiveInvariantError):
+        limited.ensure_active_day(NEW_DAY, now=ROLLOVER_TIME)
+    assert workspace.settings.manifest_path.read_bytes() == before
+    real_stat = Path.stat
+
+    def other_device(path: Path, *, follow_symlinks: bool = True) -> os.stat_result:
+        result = real_stat(path, follow_symlinks=follow_symlinks)
+        if path != tmp_path / "archive":
+            return result
+        fields = list(result)
+        fields[2] = result.st_dev + 1
+        return os.stat_result(fields)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "stat", other_device)
+        with pytest.raises(ArchiveInvariantError, match="volume"):
+            coordinator.ensure_active_day(NEW_DAY, now=ROLLOVER_TIME)
+    assert session.active_day == workspace.active_day == OLD_DAY
+    assert (workspace.root / "notes/first").read_text() == "first"
+
+
+def test_frozen_index_write_failure_leaves_session_and_contents_in_place(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    session, workspace, _, coordinator = _daily_system(tmp_path)
+    coordinator.ensure_active_day(OLD_DAY, now=ROLLOVER_TIME)
+    workspace.write_text("workspace:ordinary", "original")
+    save = WorkspaceManifestStore.save
+
+    def fail_freeze(store, manifest):
+        if tmp_path / "archive" in store.path.parents:
+            raise WorkspaceIOError("injected freeze failure")
+        save(store, manifest)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(WorkspaceManifestStore, "save", fail_freeze)
+        with pytest.raises(ArchiveInvariantError):
+            coordinator.ensure_active_day(NEW_DAY, now=ROLLOVER_TIME)
+    assert session.active_day == workspace.active_day == OLD_DAY
+    assert (workspace.root / "ordinary").read_text() == "original"
+    outcome = coordinator.ensure_active_day(NEW_DAY, now=ROLLOVER_TIME)
+    assert (
+        outcome.resumed and (outcome.archives[0].workspace_root / "ordinary").is_file()
+    )
 
 
 def test_daily_lifecycle_initializes_session_workspace_and_active_memory(
@@ -190,6 +353,7 @@ def test_daily_rollover_archives_session_workspace_and_trash_but_preserves_home(
     assert transition["to_day"] == str(NEW_DAY)
     assert "settlement_status" not in transition
     assert transition["completed_steps"] == [
+        "workspace_prepared",
         "session_archived",
         "workspace_archived",
         "active_initialized",
@@ -260,7 +424,7 @@ def test_daily_rollover_resume_does_not_touch_home(
     pending = tuple((tmp_path / "archive").glob(".pending-*"))
     assert len(pending) == 1
     assert (pending[0] / "workspace" / "old.md").is_file()
-    assert workspace.active_day is None
+    assert workspace.active_day == OLD_DAY
     assert (
         home.read_resource("home:resource/skills/refactor/notes.md").text == "keep home"
     )
@@ -330,7 +494,7 @@ def test_daily_resumes_session_move_when_step_journal_write_failed(
     def fail_second_journal(path: Path, text: str, *, encoding: str = "utf-8") -> None:
         nonlocal writes
         writes += 1
-        if writes == 2:
+        if writes == 3:
             raise OSError("injected session step journal failure")
         original_write(path, text, encoding=encoding)
 
@@ -365,17 +529,17 @@ def test_daily_resumes_after_trash_move_before_workspace_move(
     )
     workspace.write_text("workspace:keep-window.md", "keep me")
     marker, protected_before = _protected_state(tmp_path, home)
-    original_replace = workspace_engine_module.os.replace
+    original_rename = Path.rename
     failed = False
 
-    def fail_workspace_move(source: Path, target: Path) -> None:
+    def fail_workspace_move(source: Path, target: Path) -> Path:
         nonlocal failed
-        if not failed and Path(source).resolve() == workspace.root.resolve():
+        if not failed and source == workspace.root / "keep-window.md":
             failed = True
             raise OSError("injected workspace move failure")
-        original_replace(source, target)
+        return original_rename(source, target)
 
-    monkeypatch.setattr(workspace_engine_module.os, "replace", fail_workspace_move)
+    monkeypatch.setattr(Path, "rename", fail_workspace_move)
     with pytest.raises(ArchiveInvariantError, match="Workspace"):
         coordinator.ensure_active_day(NEW_DAY, now=ROLLOVER_TIME)
 
@@ -385,7 +549,7 @@ def test_daily_resumes_after_trash_move_before_workspace_move(
     assert (workspace.root / "keep-window.md").is_file()
     _assert_protected_state(home, marker, protected_before)
 
-    monkeypatch.setattr(workspace_engine_module.os, "replace", original_replace)
+    monkeypatch.setattr(Path, "rename", original_rename)
     resumed = coordinator.ensure_active_day(NEW_DAY, now=ROLLOVER_TIME)
     assert resumed.resumed is True
     assert resumed.archives
@@ -407,7 +571,7 @@ def test_daily_resumes_after_active_init_before_step_journal_write(
     def fail_active_step(path: Path, text: str, *, encoding: str = "utf-8") -> None:
         nonlocal writes
         writes += 1
-        if writes == 4:
+        if writes == 5:
             raise OSError("injected active init journal failure")
         original_write(path, text, encoding=encoding)
 
@@ -455,6 +619,7 @@ def test_daily_resumes_final_archive_rename_failure(
     pending = _only_pending(tmp_path)
     transition = json.loads((pending / "transition.json").read_text(encoding="utf-8"))
     assert transition["completed_steps"] == [
+        "workspace_prepared",
         "session_archived",
         "workspace_archived",
         "active_initialized",
@@ -550,10 +715,19 @@ class _FailAfterArchiveWorkspace:
     def active_day(self) -> CalendarDay | None:
         return self.engine.active_day
 
-    def initialize_day(
-        self, day: CalendarDay, *, carry_forward_from: Path | None = None
-    ) -> object:
-        return self.engine.initialize_day(day, carry_forward_from=carry_forward_from)
+    def initialize_day(self, day: CalendarDay) -> object:
+        return self.engine.initialize_day(day)
+
+    def transition_layout(self) -> tuple[str, ...]:
+        return self.engine.transition_layout()
+
+    def prepare_archive(self, day: CalendarDay, *, target: Path) -> None:
+        self.engine.prepare_archive(day, target=target)
+
+    def activate_day(
+        self, day: CalendarDay, *, previous: CalendarDay, source: Path
+    ) -> None:
+        self.engine.activate_day(day, previous=previous, source=source)
 
     def archive_day(
         self,

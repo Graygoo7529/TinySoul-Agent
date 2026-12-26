@@ -1,5 +1,7 @@
 # Memory 设计
 
+Workspace 负责正在做的事，Archive 负责已经发生的事，Memory 负责值得记住的事。Memory Reflection 从有来源的事实提炼长期知识；固定工作文档仍在演进，不能把它今天的内容当作昨天的原文。详见[目标日与执行日](reflection.md#日切与归档)。
+
 ## 内部组织
 
 Engine 组合 documents 的类型/Markdown codec、storage 的活动与持久存储、retrieval 的派生 catalog 与文档关系，向量索引复用 `infra/model_services`。Service 不穿透 store，检索不回调 Engine 私有方法。普通与持久写 actions 分别消费被授予的服务；拆分没有增加第二份 Markdown、活动记忆或提交日志。

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-import shutil
+from stat import S_ISDIR, S_ISREG
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from pathlib import Path
@@ -14,6 +14,7 @@ from tinysoul.prompts.plugins import workspace as prompt_text
 from ..config import WorkspaceSettings
 from ..errors import (
     WorkspaceContractError,
+    WorkspaceInputMigrationError,
     WorkspaceIOError,
     WorkspaceNotFoundError,
     WorkspaceInvariantError,
@@ -26,112 +27,64 @@ from .manifest import (
     WorkspaceResourceKind,
     WorkspaceResourceRecord,
 )
-from .projects import pinnable, read_project
+from .projects import is_input, pinnable, read_project
 
 
 def derive_pins(
     manifest: WorkspaceManifest, pins: tuple[str, ...]
 ) -> WorkspaceManifest:
-    existing = {item.ref for item in manifest.resources}
-    explicit = existing.intersection(pins)
+    existing = {Path(item.relative_path): item.ref for item in manifest.resources}
+    if len(existing) != len(manifest.resources):
+        raise WorkspaceInvariantError("Ambiguous Workspace path identities")
+
+    def lookup(ref: str) -> str | None:
+        return existing.get(Path(WorkspaceRef.parse(ref).relative_path))
+
+    explicit = {r for ref in pins if (r := lookup(ref)) is not None}
     sources: dict[str, list[str]] = {ref: ["explicit"] for ref in explicit}
     for item in manifest.resources:
         if item.project:
             sources.setdefault(item.ref, []).append("project")
             for target in item.project.linked_refs:
-                if target in existing:
-                    sources.setdefault(target, []).append(item.ref)
+                if (resolved := lookup(target)) and item.ref not in sources.get(
+                    resolved, ()
+                ):
+                    sources.setdefault(resolved, []).append(item.ref)
     records = []
     # Parents precede descendants in canonical ref order.
     for item in manifest.resources:
         direct = sources.get(item.ref, [])
         if not direct and item.ref.rpartition("/")[0] in sources:
             sources[item.ref] = direct = ["inherited"]
-        records.append(replace(item, pin_sources=tuple(direct)))
-    return replace(
-        manifest,
-        schema_version=6,
+        project = item.project
+        if project:
+            project = replace(
+                project,
+                unresolved_refs=tuple(
+                    r for r in project.linked_refs if lookup(r) is None
+                ),
+            )
+        records.append(replace(item, pin_sources=tuple(direct), project=project))
+    return WorkspaceManifest(
+        day=manifest.day,
         explicit_pins=tuple(sorted(explicit)),
         resources=tuple(records),
     )
 
 
-def pinned_bytes(manifest: WorkspaceManifest) -> int:
-    return sum(r.size for r in manifest.resources if r.pinned)
-
-
-def carry_forward(settings: WorkspaceSettings, source: Path, day: str) -> None:
-    """The pending archive owns this staging tree until its atomic publication."""
-    old = WorkspaceManifestStore(
-        source / ".tinysoul" / "workspace_manifest.json"
-    ).load()
-    if not old.day or settings.root.exists():
-        raise WorkspaceInvariantError("Cannot replace an unrecognized active Workspace")
-    # Belongs to this journal, on the same volume as the archived root.
-    stage = source.parent / "next-workspace"
-    if stage.is_symlink() or stage.is_junction():
-        raise WorkspaceInvariantError("Invalid carry directory")
-    if stage.exists():
-        shutil.rmtree(stage)
-    stage.mkdir()
-    target = replace(settings, root=stage, manifest_path=Path(), trash_root=Path())
-    store = WorkspaceManifestStore(target.manifest_path)
-    original = replace(settings, root=source, manifest_path=Path(), trash_root=Path())
-    reader = WorkspaceReconciler(
-        settings=original, manifest_store=WorkspaceManifestStore(original.manifest_path)
-    )
-    # Explicit directories and each project's direct targets form indivisible
-    # groups. An overlapping file only consumes the remaining allowance once.
-    records = {r.ref: r for r in old.resources if r.pinned and pinnable(r.ref)}
-    projects = {r.ref: r.project for r in records.values() if r.project}
-    groups = dict.fromkeys((*sorted(projects), *old.explicit_pins))
-    selected: set[str] = set()
-    skipped = []
-    remaining = settings.max_pinned_bytes
-    for ref in groups:
-        project = projects.get(ref)
-        roots = {ref, *(project.linked_refs if project else ())}
-        prefixes = tuple(
-            r + "/"
-            for r in roots
-            if r in records and records[r].kind is WorkspaceResourceKind.DIRECTORY
-        )
-        members = {r for r in roots if r in records}
-        if prefixes:
-            members.update(r for r in records if r.startswith(prefixes))
-        added = members - selected
-        cost = sum(records[r].size for r in added)
-        if cost > remaining:
-            skipped.append(ref)
-            continue
-        remaining -= cost
-        selected.update(added)
-    for ref in sorted(selected):
-        record = records[ref]
-        path = reader.path_for(ref)
-        dest = stage / record.relative_path
-        if record.kind is WorkspaceResourceKind.DIRECTORY:
-            dest.mkdir(parents=True, exist_ok=True)
-        else:
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(path, dest)
-    store.save(
-        WorkspaceManifest(
-            day=day,
-            carried_from=old.day,
-            explicit_pins=tuple(
-                r for r in old.explicit_pins if r in selected and r not in skipped
-            ),
-            skipped_pins=tuple(sorted(skipped)),
-        )
-    )
-    prepared = WorkspaceReconciler(settings=target, manifest_store=store).reconcile()
-    if (
-        not prepared.complete
-        or pinned_bytes(prepared.manifest) > settings.max_pinned_bytes
-    ):
-        raise WorkspaceInvariantError("Incomplete carry directory")
-    os.replace(stage, settings.root)
+def _check_upgrade(manifest: WorkspaceManifest) -> None:
+    for ref in manifest.explicit_pins:
+        if is_input(ref):
+            raise WorkspaceInputMigrationError(ref)
+    for item in manifest.resources:
+        if is_input(item.ref) and (
+            item.pinned
+            or item.kind
+            not in (WorkspaceResourceKind.IMAGE, WorkspaceResourceKind.DIRECTORY)
+        ):
+            raise WorkspaceInputMigrationError(item.ref)
+        if item.project and any(map(is_input, item.project.linked_refs)):
+            raise WorkspaceInputMigrationError(item.ref)
 
 
 class WorkspaceDiscoverySkipKind(StrEnum):
@@ -247,19 +200,21 @@ class WorkspaceReconciler:
         )
 
     def inspect_record(self, path: Path) -> WorkspaceResourceRecord:
+        relative = path.relative_to(self._settings.root.resolve()).as_posix()
+        ref = WorkspaceRef.from_relative_path(relative)
+        return self._record(ref, self.path_for(ref))
+
+    def _record(self, ref: WorkspaceRef, resolved: Path) -> WorkspaceResourceRecord:
         try:
-            relative = path.relative_to(self._settings.root.resolve()).as_posix()
-            ref = WorkspaceRef.from_relative_path(relative)
-            resolved = self.path_for(ref)
-            stat = resolved.stat()
-            if resolved.is_dir():
+            stat = resolved.stat(follow_symlinks=False)
+            if S_ISDIR(stat.st_mode):
                 kind, media_type, suffix, label = (
                     WorkspaceResourceKind.DIRECTORY,
                     "inode/directory",
                     "",
                     "Directory",
                 )
-            elif resolved.is_file():
+            elif S_ISREG(stat.st_mode):
                 classification = self._classifier.classify(resolved)
                 kind, media_type, suffix = (
                     classification.kind,
@@ -280,7 +235,7 @@ class WorkspaceReconciler:
             raise WorkspaceIOError("Workspace resource cannot be inspected") from exc
         return WorkspaceResourceRecord(
             ref=str(ref),
-            relative_path=relative,
+            relative_path=ref.relative_path,
             kind=kind,
             media_type=media_type,
             suffix=suffix,
@@ -297,14 +252,38 @@ class WorkspaceReconciler:
         pins: tuple[str, ...] | None = None,
         restore: tuple[str, ...] = (),
         written: tuple[str, ...] = (),
+        refresh_projects: bool = False,
+        publish: bool = True,
     ) -> WorkspaceReconcileResult:
         try:
             self._settings.root.mkdir(parents=True, exist_ok=True)
         except OSError as exc:
             raise WorkspaceIOError("Workspace root cannot be prepared") from exc
         current = self._store.load()
-        previous = {r.ref: r for r in current.resources}
+        upgrading = current.schema_version < 7
+        previous = (
+            {}
+            if upgrading or refresh_projects
+            else {r.ref: r for r in current.resources}
+        )
         root = self._settings.root.resolve()
+        # Walk top-down from one resolved root. Pruning internal and redirected
+        # directories here avoids resolving the same parent chain for each child.
+        ignored = {Path(name) for name in (*self._settings.ignore_dirs, ".tinysoul")}
+        internal = {self._store.path.resolve(), self._settings.trash_root.resolve()}
+        if self._store.path.parent.resolve() != root:
+            internal.add(self._store.path.parent.resolve())
+        for item in current.resources:
+            if (
+                item.pinned
+                and any(
+                    Path(part) in ignored for part in Path(item.relative_path).parts
+                )
+                and (root / item.relative_path).exists()
+            ):
+                raise WorkspaceInvariantError(
+                    "Ignored paths would hide an existing pin"
+                )
         resources: list[WorkspaceResourceRecord] = []
         skipped: list[WorkspaceDiscoverySkip] = []
         limit_reached = False
@@ -318,14 +297,14 @@ class WorkspaceReconciler:
             root, onerror=walk_error, followlinks=False
         ):
             parent = Path(directory)
-            names[:] = sorted(
-                name
-                for name in names
-                if name not in self._settings.ignore_dirs and name != ".tinysoul"
-            )
+            if parent.resolve() != parent:
+                raise WorkspaceInvariantError(
+                    "Workspace directory redirected during discovery"
+                )
+            names[:] = sorted(name for name in names if Path(name) not in ignored)
             for name in (*names, *sorted(filenames)):
                 path = parent / name
-                if self.is_internal_path(path):
+                if path in internal:
                     if name in names:
                         names.remove(name)
                     continue
@@ -343,11 +322,16 @@ class WorkspaceReconciler:
                     limit_reached = True
                     break
                 try:
-                    record = self.inspect_record(path)
+                    ref = WorkspaceRef.from_relative_path(relative)
+                    if Path(name) in ignored:
+                        raise WorkspaceContractError(
+                            "Workspace internal paths are not resources"
+                        )
+                    record = self._record(ref, path)
                     if (
                         record.kind is WorkspaceResourceKind.TEXT
                         and record.ref.lower().endswith(".project.md")
-                        and pinnable(record.ref)
+                        and pinnable(record.ref, legacy=upgrading)
                     ):
                         old = previous.get(record.ref)
                         if (
@@ -363,7 +347,10 @@ class WorkspaceReconciler:
                             )
                         else:
                             project = read_project(
-                                path, record.ref, self._settings.max_write_chars
+                                self.path_for(ref),
+                                record.ref,
+                                self._settings.max_write_chars,
+                                legacy=upgrading,
                             )
                         record = replace(record, project=project)
                     resources.append(record)
@@ -388,17 +375,17 @@ class WorkspaceReconciler:
         )
         manifest = current
         if complete:
+            if upgrading:
+                _check_upgrade(current)
+                _check_upgrade(replace(current, resources=ordered))
+            selected = current.explicit_pins if pins is None else pins
             manifest = derive_pins(
                 replace(current, resources=ordered),
-                current.explicit_pins if pins is None else pins,
+                (*selected, *restore),
             )
-            if restore:
-                restored = derive_pins(manifest, (*manifest.explicit_pins, *restore))
-                if pinned_bytes(restored) <= self._settings.max_pinned_bytes:
-                    manifest = restored
             ordered = manifest.resources
         changed = manifest != current
-        if changed:
+        if changed and publish:
             self._store.save(manifest)
         return WorkspaceReconcileResult(
             manifest=manifest,

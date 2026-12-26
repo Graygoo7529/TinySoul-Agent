@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
+from pathlib import Path
 
 from tinysoul.infra.json import JsonObject
 from tinysoul.infra.time import CalendarDay, CalendarDayError
@@ -12,6 +13,7 @@ from ..errors import ArchiveContractError
 
 
 class DailyTransitionStep(StrEnum):
+    WORKSPACE_PREPARED = "workspace_prepared"
     SESSION_ARCHIVED = "session_archived"
     WORKSPACE_ARCHIVED = "workspace_archived"
     ACTIVE_INITIALIZED = "active_initialized"
@@ -25,23 +27,36 @@ class DailyTransitionJournal:
     archive_name: str
     started_at: str
     completed_steps: tuple[DailyTransitionStep, ...] = field(default_factory=tuple)
-    schema_version: int = 1
+    schema_version: int = 2
+    layout: str = ""
 
     def __post_init__(self) -> None:
-        if self.schema_version != 1:
-            raise ArchiveContractError("Daily journal schema_version must be 1")
+        if self.schema_version not in (1, 2) or (
+            self.schema_version == 2 and not self.layout
+        ):
+            raise ArchiveContractError("Unsupported Daily journal or missing layout")
         if not self.operation_id or not self.archive_name or not self.started_at:
             raise ArchiveContractError(
                 "Daily journal identity fields must be non-empty"
             )
         try:
-            CalendarDay.parse(self.from_day)
-            CalendarDay.parse(self.to_day)
+            if CalendarDay.parse(self.from_day) >= CalendarDay.parse(self.to_day):
+                raise ArchiveContractError("Daily journal dates must advance")
         except CalendarDayError as exc:
             raise ArchiveContractError("Daily journal contains an invalid day") from exc
         steps = tuple(self.completed_steps)
-        if len(steps) != len(set(steps)):
-            raise ArchiveContractError("Daily journal steps must be unique")
+        order = tuple(DailyTransitionStep)
+        if self.schema_version == 1:
+            order = order[1:]
+        if steps != order[: len(steps)]:
+            raise ArchiveContractError(
+                "Daily journal steps must form an ordered prefix"
+            )
+        if (
+            self.archive_name.startswith(".")
+            or Path(self.archive_name).name != self.archive_name
+        ):
+            raise ArchiveContractError("Invalid Daily archive destination")
         object.__setattr__(self, "completed_steps", steps)
 
     def completed(self, step: DailyTransitionStep) -> bool:
@@ -55,6 +70,7 @@ class DailyTransitionJournal:
     def to_json(self) -> JsonObject:
         return {
             "schema_version": self.schema_version,
+            **({"layout": self.layout} if self.schema_version == 2 else {}),
             "operation_id": self.operation_id,
             "from_day": self.from_day,
             "to_day": self.to_day,
@@ -74,6 +90,9 @@ class DailyTransitionJournal:
             "started_at",
             "completed_steps",
         }
+        version = _required_int(value, "schema_version")
+        if version == 2:
+            expected_fields.add("layout")
         if set(value) != expected_fields:
             raise ArchiveContractError("Daily journal fields are invalid")
         steps_value = value.get("completed_steps", [])
@@ -86,7 +105,8 @@ class DailyTransitionJournal:
                 "Daily journal contains an unknown step"
             ) from exc
         return cls(
-            schema_version=_required_int(value, "schema_version"),
+            schema_version=version,
+            layout=_required_str(value, "layout") if version == 2 else "",
             operation_id=_required_str(value, "operation_id"),
             from_day=_required_str(value, "from_day"),
             to_day=_required_str(value, "to_day"),

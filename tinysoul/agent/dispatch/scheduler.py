@@ -10,7 +10,7 @@ from types import SimpleNamespace
 from typing import Generic, Protocol, TypeVar
 
 from tinysoul.agent.errors import AgentClosedError, AgentQueueFullError, AgentSDKError
-from tinysoul.agent.errors import AgentAttachmentError
+from tinysoul.agent.errors import AgentAttachmentDayError, AgentAttachmentError
 from tinysoul.plugins.workspace import WorkspaceContractError, WorkspaceError
 from tinysoul.agent.handles import RequestFailure, TurnHandle, TurnResult, TurnState
 from tinysoul.agent.requests import AgentRequest, ExitRequest, UserTurnRequest
@@ -276,12 +276,16 @@ class RootScheduler(Generic[AgentGenerationT]):
         return self._handles.get(request_id)
 
     async def snapshot_images(
-        self, refs: tuple[str, ...]
+        self, refs: tuple[str, ...], *, expected_day: CalendarDay | None
     ) -> tuple[CalendarDay, tuple[str, ...]]:
         if self._generation_handle is None:
             raise AgentAttachmentError("No Workspace available")
         async with self._generation_lease() as generation:
             async with generation.day.active_day_lease() as day:
+                if expected_day is not None and day != expected_day:
+                    raise AgentAttachmentDayError(
+                        "Workspace day changed. Check the selected images."
+                    )
                 joined = JoinedOperations()
                 limit = generation.plan.context.max_image_bytes
                 try:
@@ -566,23 +570,24 @@ class RootScheduler(Generic[AgentGenerationT]):
                     source_day = handle.attachment_day
                     operations = JoinedOperations()
 
-                    def restore() -> None:
+                    def restore() -> tuple[str, ...]:
                         archive = generation.day.archive_for(source_day)
                         if archive is None:
                             raise AgentAttachmentError("Input archive unavailable")
                         view = generation.workspace.archive_view(
                             source_day, root=archive.workspace_root
                         )
-                        generation.workspace.snapshot_images(
+                        return generation.workspace.snapshot_images(
                             handle.attachments,
                             limit=generation.plan.context.max_image_bytes,
                             archive=view,
                         )
 
                     try:
-                        await operations.run(restore)
+                        restored = await operations.run(restore)
                         await operations.finish(generation.workspace.events.flush)
                         operations.check_cancelled()
+                        handle.attachment_day, handle.attachments = leased_day, restored
                     except WorkspaceError as exc:
                         raise AgentAttachmentError(
                             "Input snapshot unavailable"

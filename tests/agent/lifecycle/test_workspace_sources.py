@@ -7,6 +7,7 @@ import httpx
 from pathlib import Path
 import pytest
 from tinysoul.agent import AgentServiceStaleError, UserTurnRequest
+from tinysoul.agent.handles import RequestFailure
 from tinysoul.infra.config import ConfigError, ConfigMutation
 from tinysoul.kernel.loop.interaction.inbox import WaitReason
 from tinysoul.kernel.loop.outcomes import TurnOutcomeStatus
@@ -15,6 +16,7 @@ from tinysoul.llm.adapter.history import tool_replay_plan
 from tinysoul.gateway.endpoint.http import create_endpoint_app
 from tinysoul.llm.protocol.responses import RawResponse, TaskResult
 from tinysoul.llm.protocol.tools import ToolCallRecord, ToolKind
+from tinysoul.plugins.workspace import WorkspaceBundleWrite
 from tinysoul.plugins.workspace.services import WorkspaceService
 from tinysoul.runtime.sources import SourceState
 from tests.agent.support import (
@@ -42,12 +44,16 @@ async def test_queued_photo_uses_accepted_copy_across_midnight(tmp_path: Path) -
         first = await agent.submit_turn(UserTurnRequest("wait"))
         await asyncio.wait_for(llm.started.wait(), 5)
         owner = agent.services.get(WorkspaceService)
-        upload = await owner.stage_input_image(_image(), filename="capture.jpg")
-        original = upload.records[0].ref
-        assert original.endswith(".png")
-        request = UserTurnRequest("", attachments=(original,))
+        original = "workspace:captures/design.png"
+        await owner.write_bundle((WorkspaceBundleWrite(original, _image()),))
+        await owner.pin((original,))
+        request = UserTurnRequest(
+            "", attachments=(original,), attachment_day=clock.today()
+        )
         pending = await agent.submit_turn(request)
         assert pending.turn_id is None and pending.attachments != request.attachments
+        source_ref = pending.attachments[0]
+        assert source_ref.startswith(f"workspace:inputs/{clock.today().value:%Y%m%d}-")
         assert await agent.submit_turn(request) is pending
         await owner.write_text(original, "changed", overwrite=True)
         clock.value += timedelta(days=1)
@@ -58,6 +64,11 @@ async def test_queued_photo_uses_accepted_copy_across_midnight(tmp_path: Path) -
         result = await asyncio.wait_for(pending.wait(), 10)
         assert result.status is TurnOutcomeStatus.ANSWERED
         assert pending.active_day == clock.today()
+        assert pending.attachments[0] != source_ref
+        assert pending.attachments[0].startswith(
+            f"workspace:inputs/{clock.today().value:%Y%m%d}-"
+        )
+        assert await agent.submit_turn(request) is pending
         assert (
             await agent.services.get(WorkspaceService).read_image(
                 pending.attachments[0]
@@ -81,6 +92,123 @@ async def test_queued_photo_uses_accepted_copy_across_midnight(tmp_path: Path) -
             for p in m.parts
         )
     finally:
+        await agent.shutdown()
+
+
+async def test_http_retained_content_and_dated_image_survive_rollover(
+    tmp_path: Path,
+) -> None:
+    llm, clock = _LLM(), _Clock()
+    llm.release.set()
+    endpoints = []
+    agent = await _create(tmp_path, llm, endpoints=endpoints, clock=clock)
+    await agent.start()
+    try:
+        endpoint = endpoints[0]
+        app = create_endpoint_app(endpoint, endpoint.settings)
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app),
+            base_url="http://test",
+            headers={"Authorization": f"Bearer {'x' * 32}"},
+        ) as client:
+            prior = str(clock.today())
+            service = agent.services.get(WorkspaceService)
+            await service.write_text("workspace:plan.md", "yesterday")
+            await service.write_text("workspace:report.md", "report")
+            await service.write_bundle(
+                (WorkspaceBundleWrite("workspace:design.png", _image()),)
+            )
+            await service.pin(("workspace:plan.md", "workspace:design.png"))
+            handle = await agent.submit_turn(
+                UserTurnRequest("", attachments=("workspace:design.png",))
+            )
+            await handle.wait()
+            saved = handle.attachments[0]
+            clock.value += timedelta(days=1)
+            llm.results.extend(_LLM().results)
+            await (await agent.submit_turn(UserTurnRequest("tomorrow"))).wait()
+            service = agent.services.get(WorkspaceService)
+            await service.write_text("workspace:plan.md", "today", overwrite=True)
+            await service.write_bundle(
+                (WorkspaceBundleWrite("workspace:design.png", _image(9), True),)
+            )
+            old = (
+                await client.get("/v2/workspace/manifest", params={"day": prior})
+            ).json()
+            assert old["schema_version"] == 7
+            items = {item["ref"]: item for item in old["resources"]}
+            assert items["workspace:plan.md"]["body_status"] == "not_archived"
+            assert items[saved]["body_status"] == "stored"
+            params = {"ref": "workspace:plan.md", "day": prior}
+            for url, query in (
+                ("resource", params),
+                ("resource", {**params, "full": "true"}),
+                ("blob", {**params, "ref": "workspace:design.png"}),
+            ):
+                denied = await client.get(
+                    "/v2/workspace/" + url, params=query, headers={"Range": "bytes=0-1"}
+                )
+                assert (
+                    denied.status_code == 409
+                    and "workspace.content_not_archived" in denied.text
+                )
+            stored = await client.get(
+                "/v2/workspace/blob",
+                params={"ref": saved, "day": prior},
+                headers={"Range": "bytes=0-15"},
+            )
+            assert stored.status_code == 206 and stored.content == _image()[:16]
+            assert (
+                await client.get(
+                    "/v2/workspace/blob", params={"ref": saved, "day": prior}
+                )
+            ).content == _image()
+            assert (
+                await client.get(
+                    "/v2/workspace/resource", params={"ref": "workspace:plan.md"}
+                )
+            ).json()["text"] == "today"
+            assert (
+                await client.get(
+                    "/v2/workspace/resource",
+                    params={**params, "ref": "workspace:report.md"},
+                )
+            ).json()["text"] == "report"
+            assert (
+                await client.get(
+                    "/v2/workspace/resource",
+                    params={**params, "ref": "workspace:missing.md"},
+                )
+            ).status_code == 404
+    finally:
+        await agent.shutdown()
+
+
+async def test_missing_queued_input_does_not_block_next_request(tmp_path: Path) -> None:
+    clock, llm = _Clock(), _LLM()
+    llm.results.extend(_LLM().results)
+    agent = await _create(tmp_path, llm, clock=clock)
+    await agent.start()
+    try:
+        first = await agent.submit_turn(UserTurnRequest("wait"))
+        await asyncio.wait_for(llm.started.wait(), 5)
+        service = agent.services.get(WorkspaceService)
+        image = (await service.stage_input_image(_image())).records[0]
+        pending = await agent.submit_turn(UserTurnRequest("", attachments=(image.ref,)))
+        # A host edit is outside the owner mutation API. Never substitute it.
+        (tmp_path / "project/runtime/workspace" / image.relative_path).write_bytes(
+            _image(7)
+        )
+        clock.value += timedelta(days=1)
+        llm.release.set()
+        assert (await first.wait()).status is TurnOutcomeStatus.ANSWERED
+        result = await asyncio.wait_for(pending.wait(), 10)
+        assert result.request_failure is RequestFailure.FAILED and not pending.turn_id
+        assert result.error_type == "attachment_unavailable"
+        followup = await agent.submit_turn(UserTurnRequest("next"))
+        assert (await followup.wait()).status is TurnOutcomeStatus.ANSWERED
+    finally:
+        llm.release.set()
         await agent.shutdown()
 
 
@@ -135,14 +263,28 @@ async def test_http_images_pin_and_tool_replay(tmp_path: Path) -> None:
                 "/v2/workspace/inputs?filename=s.png", content=_image(), headers=headers
             )
             assert response.status_code == 200, response.text
-            ref = response.json()["record"]["ref"]
+            record = response.json()["record"]
+            ref = record["ref"]
+            day = response.json()["manifest"]["day"]
+            assert ref.startswith(f"workspace:inputs/{day.replace('-', '')}-")
+            assert record["read_only"] and not record["can_pin"]
+            repeated = await client.post(
+                "/v2/workspace/inputs?filename=other.jpg",
+                content=_image(),
+                headers=headers,
+            )
+            assert repeated.json()["record"]["ref"] == ref
             assert (
                 await client.post(
                     "/v2/workspace/inputs", content=_image()[:8], headers=headers
                 )
             ).status_code == 400
             pin = await client.post("/v2/workspace/pin", json={"refs": [ref]})
-            assert pin.json()["records"][0]["pin_sources"] == ["explicit"]
+            assert pin.status_code == 409
+            wrong = {"attachments": [ref], "attachment_day": "1999-12-31"}
+            conflict = await client.post("/v2/requests", json=wrong)
+            assert conflict.status_code == 409
+            assert "turn.attachment_day_mismatch" in conflict.text
             assert (
                 await client.post(
                     "/v2/requests", json={"attachments": ["workspace:missing.png"]}
@@ -157,13 +299,26 @@ async def test_http_images_pin_and_tool_replay(tmp_path: Path) -> None:
             await agent.services.get(WorkspaceService).write_text(
                 "workspace:note.md", "body"
             )
+            pin = await client.post(
+                "/v2/workspace/pin", json={"refs": ["workspace:chart.png"]}
+            )
+            assert pin.json()["records"][0]["pin_sources"] == ["explicit"]
             created = await client.post(
-                "/v2/requests", json={"attachments": [ref], "command_id": "photo"}
+                "/v2/requests",
+                json={
+                    "attachments": [ref],
+                    "command_id": "photo",
+                    "attachment_day": day,
+                },
             )
             assert created.status_code == 202, created.text
             await asyncio.wait_for(llm.started.wait(), 5)
+            assert (
+                await client.post("/v2/requests/photo/input", json=wrong)
+            ).status_code == 409
             added = await client.post(
-                "/v2/requests/photo/input", json={"attachments": [ref]}
+                "/v2/requests/photo/input",
+                json={"attachments": [ref], "attachment_day": day},
             )
             assert added.status_code == 200 and added.json()["accepted"], added.text
             llm.release.set()
@@ -184,6 +339,7 @@ async def test_http_images_pin_and_tool_replay(tmp_path: Path) -> None:
             assert len(users) == 2 and all(i["text"] == "" for i in users)
             assert users[0]["attachment_locators"][0]["day"] == str(handle.active_day)
             assert users[0]["attachments"] == list(handle.attachments)
+            assert handle.attachments == (ref,)
     finally:
         await agent.shutdown()
 
@@ -305,6 +461,56 @@ async def test_watcher_binding_survives_rejected_reload_and_changes_on_success(
         )
     finally:
         llm.release.set()
+        await agent.shutdown()
+
+
+async def test_failed_split_does_not_resume_watcher_on_partial_tree(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tinysoul.runtime import RuntimeException
+
+    clock = _Clock()
+    agent = await _create(tmp_path, _LLM(), clock=clock, watch_workspace=True)
+    await agent.start()
+    try:
+        service = agent.services.get(WorkspaceService)
+        await service.write_text("workspace:a.md", "first")
+        await service.write_text("workspace:b.md", "second")
+        original = Path.rename
+
+        def interrupt(path: Path, target: Path) -> Path:
+            if path.name == "b.md":
+                raise OSError("interrupted")
+            return original(path, target)
+
+        clock.value += timedelta(days=1)
+        with monkeypatch.context() as patch:
+            patch.setattr(Path, "rename", interrupt)
+            with pytest.raises(RuntimeException):
+                await agent.reload_config()
+        assert (
+            next(
+                item
+                for item in agent.status().sources
+                if item.source == "workspace.fswatch"
+            ).state
+            is SourceState.STOPPED
+        )
+        workspace = tmp_path / "project/runtime/workspace"
+        assert not (workspace / "a.md").exists() and (workspace / "b.md").exists()
+        await agent.reload_config()
+        assert (
+            next(
+                item
+                for item in agent.status().sources
+                if item.source == "workspace.fswatch"
+            ).state
+            is SourceState.RUNNING
+        )
+        assert not (workspace / "b.md").exists()
+        with pytest.raises(AgentServiceStaleError):
+            await service.snapshot()
+    finally:
         await agent.shutdown()
 
 

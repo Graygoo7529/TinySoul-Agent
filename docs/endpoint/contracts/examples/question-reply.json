@@ -54,12 +54,12 @@
     "delivery": "visible",
     "reply_to": "session:turn/2026-10-07/1#action/1",
     "question_id": "action_result_fa298cf0",
-    "attachments": ["workspace:inputs/sent-93af213c54c765e4468a2396caad213e.png"],
+    "attachments": ["workspace:inputs/20261007-93af213c54c765e4468a2396caad213e.png"],
     "attachment_locators": [
-      {"ref": "workspace:inputs/sent-93af213c54c765e4468a2396caad213e.png", "day": "2026-10-07"}
+      {"ref": "workspace:inputs/20261007-93af213c54c765e4468a2396caad213e.png", "day": "2026-10-07"}
     ],
     "answer": {
-      "attachments": ["workspace:inputs/sent-93af213c54c765e4468a2396caad213e.png"],
+      "attachments": ["workspace:inputs/20261007-93af213c54c765e4468a2396caad213e.png"],
       "kind": "choice",
       "option_id": "a",
       "comment": "Proceed"

@@ -471,7 +471,7 @@ class AgentBuilder:
                 return await generation.close()
             finally:
                 handle.fail_activation()
-                await previous.sources.resume()
+                await previous.day.resume_after_rejected_activation()
 
         async def retire() -> tuple[CleanupDiagnostic, ...]:
             return await previous.close()

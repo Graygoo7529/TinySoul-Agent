@@ -18,6 +18,7 @@ class _WithAttachments(BaseModel):
 
 class TurnCreateRequest(_WithAttachments):
     model_config = ConfigDict(extra="forbid")
+    attachment_day: str | None = None
 
     kind: Literal["user", "home", "memory"] = "user"
     text: str = Field(default="", max_length=16384)
@@ -29,6 +30,7 @@ class TurnCreateRequest(_WithAttachments):
 
 class TurnInputRequest(_WithAttachments):
     model_config = ConfigDict(extra="forbid")
+    attachment_day: str | None = None
 
     text: str = Field(default="", max_length=16384)
     input_id: str = Field(default="", max_length=128)
@@ -62,6 +64,7 @@ class TextAnswerRequest(_WithAttachments):
 
 class TurnReplyRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
+    attachment_day: str | None = None
 
     question_id: str = Field(min_length=1, max_length=128)
     answer: Annotated[

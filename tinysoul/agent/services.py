@@ -521,10 +521,10 @@ class AgentRuntimeServices:
             operations = JoinedOperations()
             result = await operations.run(
                 lambda: (
-                    view.load_manifest()
+                    view.load_manifest().active_json()
                     if isinstance(view, WorkspaceEngine)
-                    else view.manifest
-                ).to_json()
+                    else view.manifest.archive_json()
+                )
             )
             operations.check_cancelled()
             return result

@@ -64,6 +64,7 @@ class WorkspaceReader:
         day: str,
         continuation: str | ModelRead | None,
         max_chars: int,
+        retained: bool = False,
     ) -> InspectPage:
         """Use the record for file access and the public ref for all disclosure."""
         owner = ref.partition(":")[0]
@@ -79,7 +80,27 @@ class WorkspaceReader:
         }
         if archived:
             metadata["source_day"] = day
-        if record.kind is WorkspaceResourceKind.TEXT:
+        if retained and (record.kind is WorkspaceResourceKind.TEXT or not marker):
+            if isinstance(continuation, str):
+                raise ContinuationError(
+                    ContinuationFailureReason.INVALID,
+                    prompt_text.METADATA_HAS_NO_CONTINUATION,
+                )
+            metadata["body_status"] = "not_archived"
+            title = f"{record.relative_path} · {prompt_text.NOT_ARCHIVED}"
+            page = DisclosurePage(
+                ref,
+                "metadata",
+                title=title,
+                metadata=metadata,
+                content=(
+                    DisclosureUnit(
+                        ref, record.summary, prompt_text.retained_file(record.ref)
+                    ),
+                ),
+            )
+            operation = "inspect_metadata"
+        elif record.kind is WorkspaceResourceKind.TEXT:
             page = self._inspect_text(record, ref, metadata)
             operation = "inspect"
         elif (

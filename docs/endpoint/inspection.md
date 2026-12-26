@@ -18,6 +18,12 @@ bound view (or the current request's Context inspect route). Text supports
 children and non-text files disclose metadata. A missing binding/entry yields
 `unknown_ref`; an invalid selection yields `invalid_ref`, not a runtime failure.
 
+For a retained v7 file the archive returns a successful `view: "metadata"`
+page with `body_status: "not_archived"` and the target `source_day`. It never
+opens today's file. The suggested `workspace:` path is a separate current
+lookup, not a historical version. Use the dated [Workspace manifest](workspace.md#manifest-与项目)
+before previewing or downloading; an interaction attachment has its own locator.
+
 Trace inspection may return compact branch/leaf refs such as
 `turn:trace/YYYY-MM-DD/<sequence>#node/<number>`. Resource resolution preserves that exact
 `ref` and the owning Turn binding. Dynamic Memory refs also preserve a

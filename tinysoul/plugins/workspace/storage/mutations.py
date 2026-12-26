@@ -14,6 +14,7 @@ from tinysoul.prompts.plugins import workspace as prompt_text
 from ..config import WorkspaceSettings
 from ..errors import WorkspaceContractError, WorkspaceError, WorkspaceIOError
 from ..inspection.models import WorkspaceBundleResult, WorkspaceBundleWrite
+from ..refs import WorkspaceRef
 from .manifest import (
     WorkspaceManifest,
     WorkspaceManifestStore,
@@ -21,7 +22,7 @@ from .manifest import (
     WorkspaceResourceKind,
 )
 from .reconcile import WorkspaceReconciler
-from .projects import pinnable
+from .projects import is_input, pinnable
 from .trash import WorkspaceTrashItem, WorkspaceTrashStore
 
 
@@ -114,11 +115,39 @@ class WorkspaceMutations:
         self._settings, self._store, self._discovery = settings, store, discovery
         self._trash, self._lock = trash, lock
 
+    def _writable_path(self, ref: str) -> Path:
+        path = self._discovery.path_for(ref)
+        if is_input(ref) or (self._settings.root.resolve() / "inputs") in (
+            path,
+            *path.parents,
+        ):
+            raise WorkspaceContractError(
+                "Managed Workspace inputs are read-only",
+                feedback=prompt_text.INPUT_READ_ONLY,
+            )
+        return path
+
     def write_bundle(
         self,
         writes: Sequence[WorkspaceBundleWrite],
         *,
         delete_refs: Sequence[str] = (),
+    ) -> WorkspaceBundleResult:
+        return self._commit(writes, delete_refs, inputs=False)
+
+    def save_inputs(
+        self, writes: Sequence[WorkspaceBundleWrite]
+    ) -> WorkspaceBundleResult:
+        if any(not is_input(item.ref) or item.overwrite for item in writes):
+            raise WorkspaceContractError("Expected new input files only")
+        return self._commit(writes, (), inputs=True)
+
+    def _commit(
+        self,
+        writes: Sequence[WorkspaceBundleWrite],
+        delete_refs: Sequence[str],
+        *,
+        inputs: bool,
     ) -> WorkspaceBundleResult:
         items = tuple(writes)
         if not items or any(
@@ -127,8 +156,9 @@ class WorkspaceMutations:
             raise WorkspaceContractError("Workspace bundle requires typed writes")
         with self._lock:
             deletes = tuple(delete_refs)
-            paths = tuple(self._discovery.path_for(item.ref) for item in items)
-            delete_paths = tuple(self._discovery.path_for(ref) for ref in deletes)
+            resolve = self._discovery.path_for if inputs else self._writable_path
+            paths = tuple(resolve(item.ref) for item in items)
+            delete_paths = tuple(self._writable_path(ref) for ref in deletes)
             targets = (*paths, *delete_paths)
             if len(set(targets)) != len(targets):
                 raise WorkspaceContractError(
@@ -179,9 +209,9 @@ class WorkspaceMutations:
                     committed_refs=tuple(dict.fromkeys((*committed, *nested))),
                 ) from exc
             manifest = self._index_after(tuple(committed))
+            root = self._settings.root.resolve()
             by_path = {
-                self._settings.root.resolve() / record.relative_path: record
-                for record in manifest.resources
+                root / record.relative_path: record for record in manifest.resources
             }
             return WorkspaceBundleResult(
                 manifest, tuple(by_path[path] for path in paths)
@@ -216,7 +246,7 @@ class WorkspaceMutations:
 
     def mkdir(self, ref: str) -> WorkspaceResourceRecord:
         with self._lock:
-            path = self._discovery.path_for(ref)
+            path = self._writable_path(ref)
             if path.exists():
                 raise WorkspaceContractError(
                     "Workspace directory target already exists"
@@ -231,8 +261,8 @@ class WorkspaceMutations:
     def move(self, ref: str, target_ref: str) -> WorkspaceResourceRecord:
         with self._lock:
             source, target = (
-                self._discovery.path_for(ref),
-                self._discovery.path_for(target_ref),
+                self._writable_path(ref),
+                self._writable_path(target_ref),
             )
             if (
                 not source.exists()
@@ -243,24 +273,37 @@ class WorkspaceMutations:
                 raise WorkspaceContractError(
                     "Workspace move source or target is invalid"
                 )
-            pins = tuple(
-                target_ref + r[len(ref) :] if r == ref or r.startswith(ref + "/") else r
-                for r in self._store.load().explicit_pins
-            )
+            root = self._settings.root.resolve()
+            pins = []
+            for pin in self._store.load().explicit_pins:
+                path = root / WorkspaceRef.parse(pin).relative_path
+                if path.is_relative_to(source):
+                    moved = target / path.relative_to(source)
+                    pin = str(
+                        WorkspaceRef.from_relative_path(
+                            moved.relative_to(root).as_posix()
+                        )
+                    )
+                pins.append(pin)
             if not all(map(pinnable, pins)):
                 raise WorkspaceContractError(
                     "Cannot move pinned files into temporary storage"
                 )
-            manifest = self._relocate(source, target, (ref, target_ref), pins=pins)
+            manifest = self._relocate(
+                source, target, (ref, target_ref), pins=tuple(pins)
+            )
             return next(
-                record for record in manifest.resources if record.ref == target_ref
+                record
+                for record in manifest.resources
+                if root / record.relative_path == target
             )
 
     def trash_resource(self, ref: str) -> WorkspaceTrashItem:
         with self._lock:
             current = self._store.load()
-            path = self._discovery.path_for(ref)
+            path = self._writable_path(ref)
             original = self._discovery.inspect_record(path)
+            ref = original.ref
             children = tuple(
                 record
                 for record in current.resources
@@ -278,8 +321,6 @@ class WorkspaceMutations:
     def restore_resource(self, ref: str) -> WorkspaceResourceRecord:
         with self._lock:
             if ref.startswith("workspace:"):
-                from ..refs import WorkspaceRef
-
                 path_ref = str(WorkspaceRef.parse(ref))
                 day = self._store.load().day
                 item = max(
@@ -301,7 +342,7 @@ class WorkspaceMutations:
             current = self._store.load()
             if item.day != current.day:
                 raise WorkspaceContractError("Workspace Trash belongs to another day")
-            target = self._discovery.path_for(item.original.ref)
+            target = self._writable_path(item.original.ref)
             if target.exists():
                 raise WorkspaceContractError("Workspace restore target already exists")
             manifest = self._relocate(
@@ -333,7 +374,7 @@ class WorkspaceMutations:
         return self._index_after(committed, pins=pins, restore=restore)
 
     def _editable_text(self, ref: str) -> str:
-        path = self._discovery.path_for(ref)
+        path = self._writable_path(ref)
         record = self._discovery.inspect_record(path)
         if record.kind is not WorkspaceResourceKind.TEXT:
             raise WorkspaceContractError("Workspace edit target must be text")

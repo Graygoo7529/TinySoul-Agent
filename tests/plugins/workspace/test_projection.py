@@ -83,6 +83,30 @@ async def test_tree_is_bounded_but_folded_files_remain_browsable(
     assert "log.txt" in workspace.inspect("workspace:jobs").model_text
 
 
+async def test_retained_files_do_not_expand_the_archive_projection(tmp_path):
+    owner = WorkspaceEngineBuilder(WorkspaceSettings(root=tmp_path)).build()
+    day = CalendarDay.parse("2026-12-25")
+    owner.initialize_day(day)
+    owner.write_text("workspace:assets/logo.png", "no snapshot")
+    owner.pin(("workspace:assets",))
+    owner.write_text("workspace:report.md", "stored")
+    view = owner.archive_view(day, root=tmp_path)
+    segment = ArchivedWorkspaceSegment(view)
+    text = segment.render()[0].parts[0]
+    assert (
+        isinstance(text, TextPart)
+        and "report.md" in text.text
+        and "logo.png" not in text.text
+    )
+    root = f"workspace_archive:{day}"
+    assert "logo.png" in (await segment.inspect(root + "/assets")).model_text
+    page = await segment.inspect(root + "/assets/logo.png")
+    assert page.view == "metadata" and page.metadata["body_status"] == "not_archived"
+    assert page.next_continuation is None
+    assert page.canonical_payload["title"] == page.title
+    assert page.ref in page.recollection_text
+
+
 @pytest.fixture
 def archive(tmp_path):
     owner = WorkspaceEngineBuilder(WorkspaceSettings(root=tmp_path)).build()
