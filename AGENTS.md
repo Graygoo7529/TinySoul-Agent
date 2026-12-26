@@ -39,6 +39,7 @@ Context 只属于一个活动 Turn。Kernel 按 Background、Trace、Working 三
 当前装配顺序为 system identity → Session → User Inputs → Home/Memory → TurnTrace → plan/Workspace/连接状态 → TaskPrompt。identity 使用 system role；用户态语境和任务提示使用 user role；TinySoul 工具结果保留内部语义，由 provider adapter 映射。
 
 - Inputs 保存当前 Turn 初始输入、已接受追加与回复；排队但未接受的文本不是事实。输入在可见边界同时成为有序 Trace 中的可读消息，reply 投影补全对应问题、选择标签、说明与 comment。
+- Inputs 按消息顺序列正式附件引用。Trace 先列文字、引用和本次视觉顺序，再连续追加实际图片；缺图不重排原位置，历史描述不代表本次看到像素。图号是位置，不是另一套资源地址。
 - Session 段组合语义地图引用与下方按历史顺序一次呈现的交互正文。本轮 prior-Turn 来源集合固定，已安装解释可以经 Organize 更新；多话题不复制正文，未归类 Turn 仍可见。
 - Home/Memory 等 Heap 段维护本轮目录、默认内容、按需加载与逐出，不反向拥有整个 Context。
 - TurnTrace 是当前 Turn 按 owner 观察顺序积累的输入、决策、执行事实与必要反馈。ask 的问题、完整选项和说明在其唯一 ActionResult Entry 中呈现；非 Action 的 input/append/reply 使用独立输入 Entry。Stack 压缩保留有解释的父引用和可读取的事实，不复制平行历史。
@@ -65,11 +66,14 @@ Session 的语义地图与交互正文共用 token 预算。新 Cycle 前按段�
 - `home:mount/domain/<domain>`、`home:mount/action/<domain>/<action>`：仅用于对应任务的局部 Skill mount。
 - `memory:daily/YYYY-MM-DD`、`memory:entity/<name>`、`memory:concept/<name>`、`memory:fact/<cite>`、`memory:note/<cite>`：五类持久 Markdown。`memory:current/latest/target` 是 Context 内动态引用。
 - `workspace:<relative-path>`：当日工作区资源；可追加行范围或标题片段。Session/Trace 引用定位原始交互或语义解释；归档资源保持原日身份。
+- `workspace_archive:YYYY-MM-DD[/path]`、`session:history/YYYY-MM-DD`：User 通过 `core.context.inspect` 按日查阅已完成归档，不扩展默认 Background、Search 或 Organize 范围。Memory Reflection 仍限目标日，Home Reflection 不绑定历史。归档不接受写入。
 - `turn:trace/YYYY-MM-DD/<sequence>`、`session:turn/YYYY-MM-DD/<sequence>` 共用正式 Turn 身份。Agent 取得活动日 lease 后分配日内序号，User/Reflection 共用序列；`request_id` 独立负责接受、排队与控制，未启动请求可以没有 Turn 身份。Trace entry/node 与 Session node/edge 分别在所属 Turn/日内编号。
 
 标题、摘要或实际命中摘录与引用一起呈现、一起折叠。Inspect 是各 owner 共用的读取抽象，不建立万能工具门面。`result_handle` 是搜索结果集合的临时句柄，continuation 是续页令牌，二者不冒充持久内容引用。Session 资源出现位置的 `ref` 与所指资源的 `target_ref` 分开。
 
 Workspace 负责正在做的事，Archive 负责已经发生的事，Memory 负责值得记住的事。Workspace 是一个真实的活动工作区。磁盘是内容事实，manifest 持有活动日、显式固定与派生资源索引。日切时普通资源归档，固定资料原地保留，旧日只留其记录、不存正文。`inputs/` 是受管的日级对话输入，普通操作只读，不固定。历史引用不自动读取当前同路径文件。
+
+上传暂存不产生正式资源。作为附件提交时冻结内容，按 Turn 和图片出现顺序独立保存；同内容不合并，命令重试不新建。直接引用工作文件读取现状。`workspace.copy` 把可读单文件另存至活动工作区，不转移显式 PIN；`workspace.move` 负责移动和重命名。
 
 Working 只展示有界目录树，根 `workspace:` 可只读分页浏览。短 owner 操作串行、单文件原子提交；不维护内容 CAS、来源 read-set 或提交前复验。execution 直接操作真实 Workspace，取消不回滚已写文件，外部共写可能覆盖内容。Trash 由显式操作维护，不因 Context 压力删除文件。
 

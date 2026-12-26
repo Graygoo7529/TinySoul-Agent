@@ -61,6 +61,7 @@ from .interaction import interaction_header, project_interactions
 from .navigation import (
     SessionEvidence,
     action_leaf_ref,
+    historical_ref,
     annotation_content,
     annotation_relations,
     parse_action_ref,
@@ -68,7 +69,6 @@ from .navigation import (
     project_occurrence,
     project_relations,
     resource_refs,
-    session_input_narrative,
     session_input_projection,
     session_input_title,
 )
@@ -131,6 +131,7 @@ class SessionView:
     annotations: SessionMap = field(default_factory=SessionMap)
     evidence: SessionEvidence | None = field(default=None, repr=False)
     zone: tzinfo | None = None
+    archived: bool = False
     _records: dict[str, SessionTurnRecord] = field(
         default_factory=dict, repr=False, compare=False
     )
@@ -221,6 +222,17 @@ class SessionView:
         )
         return bindings if isinstance(bindings, dict) else {}
 
+    def _reading_ref(self, ref: str) -> str:
+        return historical_ref(self.manifest.day, ref) if self.archived else ref
+
+    def _background_item(self, item: JsonObject) -> JsonObject:
+        attachments = item.get("attachments")
+        if self.archived and isinstance(attachments, list):
+            item["attachments"] = [
+                self._reading_ref(ref) for ref in attachments if isinstance(ref, str)
+            ]
+        return background_action(item)
+
     def background_snapshot(self, day: CalendarDay) -> SessionBackgroundSnapshot:
         if day != self.day:
             raise SessionContractError("Session view day does not match its source")
@@ -233,9 +245,9 @@ class SessionView:
                         record.inputs[0].received_at, self.zone, record.day
                     ),
                     "milestones": record.working.get("milestones", []),
-                    "resource_refs": list(resource_refs(record)),
+                    "resource_refs": [self._reading_ref(r) for r in resource_refs(record)],
                     "interactions": [
-                        background_action(item.to_json())
+                        self._background_item(item.to_json())
                         for item in project_interactions(record)
                     ],
                 },
@@ -445,14 +457,15 @@ class SessionView:
             raise _request_error(reason, str(exc), ref=ref) from exc
 
     def _map_refs(self, ref: str) -> tuple[str, ...]:
-        if ref in {"session:map", "session:history"}:
+        dated = f"session:history/{self.day}"
+        if ref in {"session:map", "session:history", dated}:
             return self.manifest.refs
         if ref == "session:unclassified":
             return self._unclassified()
-        prefix = "session:history/"
+        prefix = dated + "/" if ref.startswith(dated + "/") else "session:history/"
         if ref.startswith(prefix):
             index = ref[len(prefix) :]
-            if index.isascii() and index.isdigit():
+            if index.isascii() and index.isdigit() and len(index) <= 10:
                 start = int(index)
                 if start % 16 == 0 and start < len(self.manifest.refs):
                     return self.manifest.refs[start : start + 16]
@@ -469,7 +482,7 @@ class SessionView:
         if suffix.startswith("input/"):
             index = int(suffix.removeprefix("input/"))
             if root in self.manifest.refs:
-                projection = session_input_projection(self._record(root), index)
+                projection = session_input_projection(self._record(root), index, archived=self.archived)
             elif (
                 self.evidence is not None
                 and root == f"session:turn/{self.evidence.facts.turn_id}"
@@ -505,10 +518,10 @@ class SessionView:
             return self._annotation_page(ref)
         if ref.startswith("session:history") or ref == "session:unclassified":
             refs = self._map_refs(ref)
-            if ref == "session:history" and len(refs) > 16:
+            if ref in {"session:history", f"session:history/{self.day}"} and len(refs) > 16:
                 children = tuple(
                     DisclosureHint(
-                        f"session:history/{index}",
+                        f"{ref}/{index}",
                         "Turn group",
                         f"Turns {index + 1}–{min(index + 16, len(refs))}",
                     )
@@ -567,7 +580,7 @@ class SessionView:
                 DisclosureHint(
                     f"{turn_ref}#input/{index}",
                     session_input_title(record, index),
-                    session_input_narrative(record, index)[:240],
+                    session_input_projection(record, index, archived=self.archived).text[:240],
                 )
                 for index, item in enumerate(record.inputs)
             ]
@@ -608,7 +621,7 @@ class SessionView:
                     DisclosureHint(f"{turn_ref}#working", "Final working state")
                 )
             children.extend(
-                DisclosureHint(f"{turn_ref}#resource/{index}", resource)
+                DisclosureHint(f"{turn_ref}#resource/{index}", self._reading_ref(resource))
                 for index, resource in enumerate(resource_refs(record))
             )
             relations = project_relations(record)
@@ -671,7 +684,7 @@ class SessionView:
                 )
         else:
             try:
-                return project_occurrence(record, ref.partition("#")[2])
+                return project_occurrence(record, ref.partition("#")[2], archived=self.archived)
             except SessionContractError:
                 pass
         raise _request_error(
@@ -684,7 +697,10 @@ class SessionView:
         return DisclosureHint(
             record.ref,
             f"{record.day} · {record.status.value}",
-            " / ".join(item.text[:120] for item in record.inputs[:2]),
+            " / ".join(
+                session_input_projection(record, index, archived=self.archived).text[:120]
+                for index in range(min(2, len(record.inputs)))
+            ),
         )
 
     def _search_scope(

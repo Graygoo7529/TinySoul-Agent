@@ -154,7 +154,9 @@ def resource_locator(record: SessionTurnRecord, ref: str) -> JsonObject:
     return value
 
 
-def project_occurrence(record: SessionTurnRecord, suffix: str) -> JsonObject:
+def project_occurrence(
+    record: SessionTurnRecord, suffix: str, *, archived: bool = False
+) -> JsonObject:
     """Expand a detail directly from the sole stored Turn record."""
     if suffix == "output" and record.output is not None:
         return {
@@ -178,7 +180,7 @@ def project_occurrence(record: SessionTurnRecord, suffix: str) -> JsonObject:
                 "kind": "session_input",
                 "ref": input_ref(record.ref, index),
                 **record.inputs[index].to_json(),
-                "narrative": session_input_narrative(record, index),
+                "narrative": session_input_projection(record, index, archived=archived).text,
                 "title": session_input_title(record, index),
             }
         refs = resource_refs(record)
@@ -191,23 +193,29 @@ def session_input_title(record: SessionTurnRecord, index: int) -> str:
     return session_input_projection(record, index).title
 
 
+def historical_ref(day: str, ref: str) -> str:
+    if ref.startswith("workspace:"):
+        return f"workspace_archive:{day}/{ref.removeprefix('workspace:')}"
+    return ref
+
+
 def session_input_projection(
-    record: SessionTurnRecord, index: int
+    record: SessionTurnRecord, index: int, *, archived: bool = False
 ) -> InteractionNarrative:
     item = record.inputs[index]
+    refs = (
+        tuple(historical_ref(record.day, ref) for ref in item.attachments)
+        if archived else item.attachments
+    )
     if item.answer is not None:
         action = next(
             action for action in record.actions if action.result_id == item.reply_to
         )
         question = QuestionContent.from_json(action.result)
-        return question.reply_projection(item.answer).with_attachments(item.attachments)
+        return question.reply_projection(item.answer).with_attachments(refs)
     return input_projection(
-        attached_text(item.text, item.attachments), initial=index == 0
+        attached_text(item.text, refs), initial=index == 0
     )
-
-
-def session_input_narrative(record: SessionTurnRecord, index: int) -> str:
-    return session_input_projection(record, index).text
 
 
 @dataclass(frozen=True)

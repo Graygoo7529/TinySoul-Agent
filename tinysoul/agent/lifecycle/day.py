@@ -135,6 +135,9 @@ class AgentDayCoordinator:
     def current_day(self) -> CalendarDay:
         return CalendarDay(self._clock.now().date())
 
+    def local_time(self) -> datetime:
+        return self._clock.now()
+
     async def preflight(self, *, scope: RunScope) -> DailyTransitionOutcome:
         # Source suspension and rollover must use the same clock sample.
         now = self._clock.now()

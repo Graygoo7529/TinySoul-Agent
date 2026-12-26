@@ -9,14 +9,25 @@ Workspace endpoint 使用 `workspace:` ref 和受约束 async WorkspaceService�
 - `PUT /v2/workspace/blob`：通过 owner 写入有界二进制资源，文件内容是唯一事实
 - `POST /v2/workspace/directory`：`{ref}`，创建目录
 - `POST /v2/workspace/move`：`{source_ref, target_ref}`，移动文件或目录，目标存在时拒绝
+- `POST /v2/workspace/copy`：`{source_ref, target_ref}`，按原始字节复制一个完整文件到不存在的活动普通路径，返回 `{record, manifest}`。可从当前 `workspace:` 文件（含受管输入）或已存正文的 `workspace_archive:YYYY-MM-DD/path` 复制。不能递归复制目录，不能使用片段，不传独立 `day`，不继承来源显式 PIN。移动与重命名使用 move，不改变历史记录。
 - `POST /v2/workspace/edit`：`{ref, edits: [{old_text, new_text, position?}]}`，`position` 为 `replace`（默认）、`before` 或 `after`，顺序验证 1–64 项唯一匹配后一次提交
 - `POST /v2/workspace/append`：`{ref, text}`，追加明确文本
 - `GET/POST /v2/workspace/trash`
 - `POST /v2/workspace/restore`
 - `POST /v2/workspace/pin`：`{"refs":["workspace:notes"],"pinned":true}`，1–32 个已有文件或目录，默认 true。响应 `{records, manifest}`，顺序同去重后的请求。false 仅解除手动固定。根、片段、inputs、jobs、connections 及内部位置不可固定。读取最终状态，不据请求推算。最后来源解除后，下次日切才归档，不补写过去的正文。
-- `POST /v2/workspace/inputs?filename=...`：对话图片准备，原始 `application/octet-stream`，响应 `{record, manifest}`。PNG/JPEG/GIF/WebP 按实际格式命名，非空、单图字节上限同时受 Endpoint 和 Workspace 约束，首帧不超过 3200 万像素。格式错误 400，过大 413。`filename` 可省略，不决定定位。使用返回的 `record.ref`、`manifest.day` [提交对话](runtime.md#结构化-turn)。
+- `POST /v2/workspace/inputs`：对话图片准备，原始 `application/octet-stream`，响应 `{ticket: string, day: "YYYY-MM-DD"}`，不接收文件名作为定位信息。PNG/JPEG/GIF/WebP 非空，单图字节上限同时受 Endpoint 和 Workspace 约束，首帧不超过 3200 万像素。格式错误 400，过大 413。暂存成功不返回资源记录或清单，不发文件事件。
 
-`workspace:inputs/` 为日级受管目录，可读、下载和再次附图，普通写入、移动、删除、恢复、固定都不允许。文件名如 `20261225-<内容标识>.png`，日期来自活动日，不是浏览器时钟；同日相同内容可复用。不要从文件名猜测来源、Turn 或发送成功。移除草稿不删除已准备的文件，未发送的准备文件也可能归档。若需可编辑资料，直接 PUT 到普通路径；选择已有资料附图不必重新上传。
+将 `ticket` 原样作为 `attachments` 的一项，并用返回的 `day` 设置命令顶层 `attachment_day` [提交对话](runtime.md#结构化-turn)。同一批可混用同日临时凭据和活动文件，按位置提交，不去重。凭据只在来源日可用于新提交，不可传给 blob、resolve、copy 或 pin。草稿用本地预览；过期时保留草稿，确认后重新准备。已受理排队跨日不需重新上传。
+
+`workspace:inputs/` 只保存正式对话输入，可读、下载、复制出去和再次附图，普通写入、移动、删除、恢复、固定都不允许。名称如 `1432-T07-01.png`；客户端不要拼接或解析它，使用正式交互的 `attachment_locators`。同一来源每次提交、每个位置都可产生不同原件。工作资料附图不用重传；只提及文件不产生副本。
+
+例：`POST /v2/workspace/copy`，将昨天的输入取回并重命名：
+
+```json
+{"source_ref":"workspace_archive:2026-12-25/inputs/1432-T07-01.png","target_ref":"workspace:design/登录页.png"}
+```
+
+目标冲突、只读目标、目录或片段返回 `409 workspace.conflict`；无此归档或记录返回 `404 workspace.not_found`；仅有记录返回 `409 workspace.content_not_archived`。不得改成当前同名来源重试。
 
 从 Reflection 跳转时，先将 `workspace_archive:<day>[/path]` 交给 `/v2/resources/resolve`，使用返回的 Workspace locator 和目标日。归档根打开 `GET /v2/workspace/manifest?day=...`；文件使用去掉片段的 `workspace:<path>` 请求对应日期的资源或 blob，片段用于导航。不要将归档 scheme 当作活动文件路径，也不要用当前日期补写 locator。
 

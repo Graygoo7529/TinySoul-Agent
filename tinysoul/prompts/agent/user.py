@@ -7,6 +7,12 @@ USER_TURN_GUIDANCE = (
         "use inspect/search to recall details; investigate anomalies causally."
     ),
     (
+        "For earlier work, follow Memory or conversation clues with core.context.inspect: "
+        "session:history/YYYY-MM-DD, then the relevant Turn or input. Reopen an image via "
+        "workspace_archive:YYYY-MM-DD/path when needed. A prior description or reference "
+        "is not a current view of the pixels."
+    ),
+    (
         "Work in small, iterative steps: explore content in bounded chunks (one file, one section); "
         "modify files in small, verifiable changes; complete complex tasks across multiple Cycles, "
         "each making bounded progress. Verify each step before continuing."

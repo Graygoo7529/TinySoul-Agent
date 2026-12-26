@@ -32,11 +32,11 @@ Turn 内的 Search/Inspect 通过 Agent 的 Action 执行与事件返回，不�
 
 ## 结构化 Turn
 
-User 创建和 `/input` 接受 `attachments`，如 `{"text":"","attachments":["workspace:inputs/example.png"]}`。最多 8 个不重复、无片段的当前日图片引用；文本与附图不能同时为空。排队时可提交带图新请求；向既有 Turn 追加图片须等待其取得活动日。`/reply` 的 `answer` 也接受 `attachments`，如 `{"kind":"choice","option_id":"a","attachments":["workspace:chart.png"]}`；选择或自由文本仍必填。Reflection 创建不接受附图。
+User 创建和 `/input` 接受 `attachments`，如 `{"text":"","attachments":["workspace:chart.png","workspace:chart.png"]}`。最多 8 个有序位置，每项为当日上传响应的 `ticket` 或无片段的当前日图片引用。相同值不要合并；文本与附图不能同时为空。排队时可提交带图新请求；向既有 Turn 追加图片须等待其取得活动日。`/reply` 的 `answer` 也接受 `attachments`，如 `{"kind":"choice","option_id":"a","attachments":["workspace:chart.png"]}`；选择或自由文本仍必填。Reflection 创建不接受附图。
 
 新轮、追加和回复命令**顶层**可带 `attachment_day: "YYYY-MM-DD"`，仅适用于带图请求。例：`{"question_id":"q","attachment_day":"2026-12-25","answer":{"kind":"text","text":"见图","attachments":["workspace:chart.png"]}}`。同批图片使用一个实际来源日，省略时取受理时活动日。读图前日期不符返回 `409 turn.attachment_day_mismatch`；保留草稿、重新确认资料，不能只改日期重投。
 
-无效附件或超出整体图片预算返回 `400 turn.invalid_attachments`；不会把部分图片当作整组发送。直接上传可复用已准备的输入，工作资料生成独立副本。已受理请求排队跨日时从来源日归档校验并生成执行日引用，不要求客户端重传；来源不可用则返回执行前失败 `attachment_unavailable`。按交互的正式定位读取，不拿原始路径替换副本。
+无效附件或超出整体图片预算返回 `400 turn.invalid_attachments`；重复项逐项计入预算，不会把部分图片当作整组发送。受理时冻结内容，排队跨日时校验暂存并生成执行日引用，不要求客户端重传；来源不可用则返回执行前失败 `attachment_unavailable`。重试保持原 `command_id`、`input_id` 或问题身份及相同请求内容，保留期内不重复提交。正式附件以交互返回的有序定位为准，不拿上传凭据、旧日期或原始工作路径替换。
 
 `POST /v2/requests` 创建独立根请求，已有活动或等待 Turn 时排队；text 中的斜杠命令保持普通文本，不进入终端解析器。
 

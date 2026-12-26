@@ -671,7 +671,7 @@ class AgentRuntimeServices:
                         "delivery": "queued",
                         **(
                             {
-                                "attachments": list(handle.attachments),
+                                "attachment_count": len(handle.attachments),
                                 "day": str(handle.attachment_day),
                             }
                             if handle.attachments

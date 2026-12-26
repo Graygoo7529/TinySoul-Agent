@@ -2,12 +2,20 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
 from tinysoul.infra.time import CalendarDay
 
 from .errors import ArchiveContractError
+
+
+@dataclass(frozen=True)
+class ArchiveLookup:
+    """Only finalized dates; no authority to roll over or modify an archive."""
+
+    find: Callable[[CalendarDay], ArchiveProjection | None]
 
 
 @dataclass(frozen=True)

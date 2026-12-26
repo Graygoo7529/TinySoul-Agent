@@ -35,7 +35,7 @@ from tinysoul.llm.protocol.messages import Message, UserMessage
 from tinysoul.prompts.plugins import workspace as prompt_text
 from tinysoul.runtime import RunScope, RuntimeException, Signal
 
-from .engine import WorkspaceArchiveView, WorkspaceEngine
+from .engine import WorkspaceArchiveView, WorkspaceEngine, WorkspaceHistory
 from .errors import WorkspaceContractError, WorkspaceError, WorkspaceNotFoundError
 from .failures import WorkspaceFailureKind
 from .runtime_bridge import RuntimeWorkspaceBridge
@@ -202,8 +202,11 @@ def workspace_segment_registration(
 class ArchivedWorkspaceSegment:
     """A dated, read-only reference view, separate from the current workbench."""
 
-    def __init__(self, view: WorkspaceArchiveView | None) -> None:
+    def __init__(
+        self, view: WorkspaceArchiveView | None, history: WorkspaceHistory | None = None
+    ) -> None:
         self._view = view
+        self._history = history
         self._directory = (
             directory_projection(
                 view.manifest,
@@ -239,17 +242,22 @@ class ArchivedWorkspaceSegment:
                 ContextInspectFailureReason.QUERY_UNSUPPORTED,
                 prompt_text.ARCHIVED_WORKSPACE_SUPPORTS_NAVIGATION_ONLY,
             )
-        view = self._view
-        if view is None:
+        if self._view is None and self._history is None:
             raise ContextInspectRequestError(
                 ContextInspectFailureReason.UNKNOWN_REF,
                 prompt_text.NO_ARCHIVED_WORKSPACE_IS_BOUND,
             )
+
+        def read() -> InspectPage:
+            view = self._view
+            if view is None:
+                assert self._history is not None
+                view, _ = self._history.resolve(ref)
+            return view.inspect(ref, continuation=continuation)
+
         try:
             operations = JoinedOperations()
-            page = await operations.run(
-                lambda: view.inspect(ref, continuation=continuation)
-            )
+            page = await operations.run(read)
             operations.check_cancelled()
             return page
         except ContinuationError as exc:
@@ -269,20 +277,29 @@ class ArchivedWorkspaceSegment:
 
     async def close(self) -> None:
         self._view = None
+        self._history = None
         self._directory = DirectoryProjection("")
 
 
 class ArchivedWorkspaceSegmentProvider:
-    def __init__(self, source: Callable[[], WorkspaceArchiveView | None]) -> None:
+    def __init__(
+        self, source: Callable[[], WorkspaceArchiveView | None] | None,
+        history: WorkspaceHistory | None,
+    ) -> None:
         self._source = source
+        self._history = history
 
     async def open(self, info: TurnInfo) -> ArchivedWorkspaceSegment:
-        return ArchivedWorkspaceSegment(self._source())
+        return ArchivedWorkspaceSegment(
+            self._source() if self._source else None, self._history
+        )
 
 
 def archived_workspace_segment_registration(
-    source: Callable[[], WorkspaceArchiveView | None],
+    source: Callable[[], WorkspaceArchiveView | None] | None,
     max_tokens: int = DEFAULT_MAX_CONTEXT_TOKENS,
+    *,
+    history: WorkspaceHistory | None = None,
 ) -> ReadOnlySegmentRegistration:
     return ReadOnlySegmentRegistration(
         SegmentDescriptor(
@@ -295,7 +312,7 @@ def archived_workspace_segment_registration(
             frozenset({SegmentCapability.INSPECT}),
             SegmentBudgetSpec.fixed(max_tokens, 1, WORKSPACE_BUDGET_CONFIG),
         ),
-        ArchivedWorkspaceSegmentProvider(source),
+        ArchivedWorkspaceSegmentProvider(source, history),
     )
 
 

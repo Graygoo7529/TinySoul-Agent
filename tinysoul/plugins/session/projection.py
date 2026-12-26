@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 
 from tinysoul.infra.concurrency import JoinedOperations
 from tinysoul.infra.json import JsonObject
-from tinysoul.infra.time import CalendarDay
+from tinysoul.infra.time import CalendarDay, CalendarDayError
 from tinysoul.kernel.context import ContextTurnFacts
 from tinysoul.kernel.context.disclosure import DisclosureSearchEntry
 from tinysoul.kernel.context.errors import (
@@ -35,6 +35,7 @@ from tinysoul.kernel.loop.lifecycle.completion import TurnCompletion
 from tinysoul.kernel.loop.outcomes import TurnOutcomeStatus
 from tinysoul.kernel.retrieval.disclosure import InspectPage
 from tinysoul.llm.protocol.messages import Message, UserMessage
+from tinysoul.prompts.plugins import session as prompt_text
 from tinysoul.plugins.session.runtime_bridge import RuntimeSessionBridge
 from tinysoul.runtime import Signal
 
@@ -49,6 +50,21 @@ from .views.background import (
 from .views.navigation import SessionEvidence
 
 SESSION_CONTEXT_UPDATE = "context.session.update"
+
+
+def _source_day(ref: str) -> CalendarDay | None:
+    group, _, path = ref.partition("/")
+    if group not in {"session:history", "session:turn", "session:node", "session:edge"}:
+        return None
+    day = path.partition("/")[0]
+    if not day or (group == "session:history" and day.isdecimal()):
+        return None
+    try:
+        return CalendarDay.parse(day)
+    except CalendarDayError as exc:
+        raise ContextInspectRequestError(
+            ContextInspectFailureReason.INVALID_REF, prompt_text.INVALID_HISTORY_DAY
+        ) from exc
 
 
 @dataclass(frozen=True)
@@ -78,11 +94,13 @@ class SessionSegment:
         day: CalendarDay,
         *,
         view: SessionView,
+        history: Callable[[CalendarDay], SessionView | None] | None = None,
     ) -> None:
         self._source = source
         self._snapshot = snapshot
         self._day = day
         self._view = view
+        self._history = history
 
     def render(self) -> tuple[Message, ...]:
         return tuple(
@@ -130,13 +148,26 @@ class SessionSegment:
         continuation: str | ModelRead | None = None,
     ) -> InspectPage:
         try:
-            value = await self._source.inspect(
+            day = _source_day(ref)
+            if day is not None and day != self._day:
+                def read() -> InspectPage:
+                    view = self._history(day) if self._history and day < self._day else None
+                    if view is None or view.day != day:
+                        raise ContextInspectRequestError(
+                            ContextInspectFailureReason.UNKNOWN_REF, prompt_text.NO_HISTORY_DAY
+                        )
+                    return view.inspect(ref, query=query, continuation=continuation)
+
+                operations = JoinedOperations()
+                page = await operations.run(read)
+                operations.check_cancelled()
+                return page
+            return await self._source.inspect(
                 ref,
                 query=query,
                 continuation=continuation,
                 expected_revision=self._snapshot.revision,
             )
-            return value
         except SessionInspectRequestError as exc:
             raise ContextInspectRequestError(
                 ContextInspectFailureReason(exc.reason.value),
@@ -186,8 +217,9 @@ class UpdatingSessionSegment(SessionSegment):
         view: SessionView,
         writer: SessionOrganizeService,
         facts: Callable[[], ContextTurnFacts],
+        history: Callable[[CalendarDay], SessionView | None] | None,
     ) -> None:
-        super().__init__(source, snapshot, day, view=view)
+        super().__init__(source, snapshot, day, view=view, history=history)
         self._writer, self._facts = writer, facts
 
     async def prepare(self, updates: tuple[SessionRefresh, ...]) -> PreparedSession:
@@ -215,9 +247,11 @@ class UpdatingSessionProvider(SessionSegmentProvider):
         source: SessionService,
         writer: SessionOrganizeService,
         facts: Callable[[], ContextTurnFacts],
+        history: Callable[[CalendarDay], SessionView | None] | None = None,
     ) -> None:
         super().__init__(source)
         self._writer, self._facts = writer, facts
+        self._history = history
 
     async def open(self, info: TurnInfo) -> UpdatingSessionSegment:
         day = CalendarDay(info.day)
@@ -228,7 +262,8 @@ class UpdatingSessionProvider(SessionSegmentProvider):
         except SessionError as exc:
             raise RuntimeSessionBridge().from_session_error(exc) from exc
         return UpdatingSessionSegment(
-            source, snapshot, day, view=view, writer=self._writer, facts=self._facts
+            source, snapshot, day, view=view, writer=self._writer, facts=self._facts,
+            history=self._history,
         )
 
 
@@ -239,6 +274,7 @@ def session_segment_registration(
     budget: SegmentBudgetSpec = DEFAULT_CONTEXT_BUDGET,
     writer: SessionOrganizeService | None = None,
     facts: Callable[[], ContextTurnFacts] | None = None,
+    history: Callable[[CalendarDay], SessionView | None] | None = None,
 ) -> ReadOnlySegmentRegistration | SegmentRegistration[SessionRefresh, PreparedSession]:
     descriptor = SegmentDescriptor(
         "session",
@@ -260,7 +296,7 @@ def session_segment_registration(
     if writer is not None and facts is not None:
         return SegmentRegistration(
             descriptor,
-            UpdatingSessionProvider(source, writer, facts),
+            UpdatingSessionProvider(source, writer, facts, history),
             SESSION_CONTEXT_UPDATE,
             SessionRefresh,
             decode_session_refresh,

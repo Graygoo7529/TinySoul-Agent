@@ -227,6 +227,7 @@ class SessionEngine:
             SessionStore(root=root),
             annotations=AnnotationStore(root).load(),
             zone=self._zone,
+            archived=True,
         )
 
     def snapshot_view(self, day: CalendarDay) -> SessionView:

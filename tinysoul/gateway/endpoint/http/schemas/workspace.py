@@ -47,7 +47,7 @@ class WorkspaceDirectoryRequest(BaseModel):
     ref: str = Field(min_length=1)
 
 
-class WorkspaceMoveRequest(BaseModel):
+class WorkspaceTransferRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     source_ref: str = Field(min_length=1)
     target_ref: str = Field(min_length=1)

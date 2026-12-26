@@ -40,6 +40,8 @@ Session 来源包含不可变历史与已提交解释，Reflection 通过同一�
 
 Home 使用当前 Session、Workspace、memory:current 与可选 latest。Memory 使用目标日 Session、目标活动 Memory 和严格早于目标日的 latest；来源可属于当前日或历史归档，也允许仅凭已有 daily 继续整理，当前 Workspace 仍可操作。历史 Workspace 以只读 workspace_archive 段提供日期引用，经 core.context.inspect 分页检查；不会冒充今日 workspace: 资源。
 
+普通 User 的按日历史授权不会传入 Reflection。Memory Reflection 可按需查看已绑定目标日的归档图片，受相同视觉预算和回收规则约束；从归档复制也只接受已绑定日且有正文的文件。历史对话中的既有判断与当前视觉观察分开，值得留存的资料通过原交互引用提供长期线索。Home Reflection 无归档来源。
+
 整理过去的决定应以目标日证据为准。仅有记录的固定文件可核对其日末存在与用途，不能恢复原文。若还要了解进展，可显式用 `workspace.inspect` 读当前同路径，必要时另行 Search；文件可能已移动或换了内容。观察日和目标日分别表述，不用当前工作台上的新内容倒推昨日。仅有 PIN 不增加整理任务或改变来源资格。
 
 core.ask 可以在确有信息缺口时暂停同一 Reflection Turn，回复、预算和取消仍由同一 Inbox 处理。core.answer 在 Reflection 中保存完成总结，不发布用户正式回答，也不写 User Session；等待超时、停止、耗尽和失败保留通用 TurnOutcome。

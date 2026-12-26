@@ -22,18 +22,20 @@ def current_time(local: str, weekday: int, zone: str, active_day: str) -> str:
     return f"Now: {local} ({name}, {zone}){suffix}"
 
 
-# kernel/context/builtin/trace.py: short visual receipt, not a second tool result.
-def unavailable_image(ref: str) -> str:
-    return f"{ref}: not shown (unavailable or over image budget)."
+# kernel/context/builtin/trace.py and projection/composer.py.
+REFERENCES_ONLY = "\nReferences only; no images attached here."
 
 
-def folded_visual(refs: tuple[str, ...]) -> str:
-    return "Image references only: " + ", ".join(refs)
+def image_order(positions: tuple[int, ...]) -> str:
+    return "\nAttached images in order: " + ", ".join(map(str, positions)) + "."
 
 
-# kernel/context/projection/composer.py
-IMAGE_IN_TASK = "[Image included with task input.]"
-IMAGE_OUTSIDE_BUDGET = "[Image omitted to fit task references.]"
+def omitted_images(positions: tuple[int, ...]) -> str:
+    return "\nNot shown (unavailable or over budget): " + ", ".join(map(str, positions)) + "."
+
+
+def task_images(positions: tuple[int, ...]) -> str:
+    return "\nIncluded with task input instead: " + ", ".join(map(str, positions)) + "."
 
 
 # Tool description. Used by kernel/context/control/tools.py:_remove_milestone_spec.

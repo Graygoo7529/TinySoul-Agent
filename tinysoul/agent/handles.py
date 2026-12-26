@@ -237,6 +237,9 @@ class TurnHandle:
         self.accepted_at = datetime.now(timezone.utc)
         self.attachment_day: CalendarDay | None = None
         self.attachments: tuple[str, ...] = ()
+        self.image_lock = asyncio.Lock()
+        self.image_minute = ""
+        self.image_count = 0
         self.started_at: datetime | None = None
         self.finished_at: datetime | None = None
 

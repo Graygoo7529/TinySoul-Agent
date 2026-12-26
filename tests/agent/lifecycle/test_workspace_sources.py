@@ -11,7 +11,7 @@ from tinysoul.agent.handles import RequestFailure
 from tinysoul.infra.config import ConfigError, ConfigMutation
 from tinysoul.kernel.loop.interaction.inbox import WaitReason
 from tinysoul.kernel.loop.outcomes import TurnOutcomeStatus
-from tinysoul.llm.protocol.messages import TextPart, ImagePart
+from tinysoul.llm.protocol.messages import TextPart, ImagePart, ToolResultMessage
 from tinysoul.llm.adapter.history import tool_replay_plan
 from tinysoul.gateway.endpoint.http import create_endpoint_app
 from tinysoul.llm.protocol.responses import RawResponse, TaskResult
@@ -53,7 +53,8 @@ async def test_queued_photo_uses_accepted_copy_across_midnight(tmp_path: Path) -
         pending = await agent.submit_turn(request)
         assert pending.turn_id is None and pending.attachments != request.attachments
         source_ref = pending.attachments[0]
-        assert source_ref.startswith(f"workspace:inputs/{clock.today().value:%Y%m%d}-")
+        assert source_ref.startswith("upload:")
+        assert not (tmp_path / "project/runtime/workspace/inputs").exists()
         assert await agent.submit_turn(request) is pending
         await owner.write_text(original, "changed", overwrite=True)
         clock.value += timedelta(days=1)
@@ -65,9 +66,7 @@ async def test_queued_photo_uses_accepted_copy_across_midnight(tmp_path: Path) -
         assert result.status is TurnOutcomeStatus.ANSWERED
         assert pending.active_day == clock.today()
         assert pending.attachments[0] != source_ref
-        assert pending.attachments[0].startswith(
-            f"workspace:inputs/{clock.today().value:%Y%m%d}-"
-        )
+        assert pending.attachments == ("workspace:inputs/1200-T01-01.png",)
         assert await agent.submit_turn(request) is pending
         assert (
             await agent.services.get(WorkspaceService).read_image(
@@ -86,6 +85,8 @@ async def test_queued_photo_uses_accepted_copy_across_midnight(tmp_path: Path) -
             await asyncio.wait_for(followup.wait(), 10)
         ).status is TurnOutcomeStatus.ANSWERED
         assert pending.attachments[0] in str(llm.calls[6].messages.messages)
+        assert str(llm.calls[6].messages.messages).count(pending.attachments[0]) == 1
+        assert not (tmp_path / "project/runtime/workspace/.tinysoul/input-staging/2026-09-15").exists()
         assert not any(
             isinstance(p, ImagePart)
             for m in llm.calls[6].messages.messages
@@ -180,6 +181,79 @@ async def test_http_retained_content_and_dated_image_survive_rollover(
                     params={**params, "ref": "workspace:missing.md"},
                 )
             ).status_code == 404
+            archived = f"workspace_archive:{prior}/"
+            target = "workspace:design/reference.png"
+            body = {"source_ref": archived + saved.removeprefix("workspace:"), "target_ref": target}
+            copied = await client.post("/v2/workspace/copy", json=body)
+            assert copied.status_code == 200 and copied.json()["record"]["ref"] == target
+            assert (await client.get("/v2/workspace/blob", params={"ref": target})).content == _image()
+            assert (await client.post("/v2/workspace/copy", json=body)).status_code == 409
+            retained = await client.post(
+                "/v2/workspace/copy",
+                json={"source_ref": archived + "design.png", "target_ref": "workspace:other.png"},
+            )
+            assert retained.status_code == 409 and "content_not_archived" in retained.text
+            assert (await client.post("/v2/workspace/move", json=body)).status_code == 409
+    finally:
+        await agent.shutdown()
+
+
+async def test_user_revisits_only_selected_archived_pixels_and_copies_file(tmp_path: Path) -> None:
+    llm, clock = _LLM(), _Clock()
+    llm.release.set()
+    agent = await _create(tmp_path, llm, clock=clock)
+    await agent.start()
+    try:
+        old_day = clock.today()
+        service = agent.services.get(WorkspaceService)
+        await service.write_bundle((WorkspaceBundleWrite("workspace:before.png", _image()),))
+        first = await agent.submit_turn(
+            UserTurnRequest("login layout", attachments=("workspace:before.png",))
+        )
+        assert (await first.wait()).status is TurnOutcomeStatus.ANSWERED
+        source = first.attachments[0].removeprefix("workspace:")
+        dated = f"workspace_archive:{old_day}/{source}"
+        leaf = f"session:turn/{first.turn_id}#input/0"
+        clock.value += timedelta(days=1)
+        llm.calls.clear()
+        for index, (action, args) in enumerate((
+            ("core.context.inspect", {"ref": f"session:history/{old_day}", "query": "login"}),
+            ("core.context.inspect", {"ref": leaf}),
+            ("core.context.inspect", {"ref": dated}),
+            ("workspace.copy", {"source_ref": dated, "target_ref": "workspace:review.png"}),
+        )):
+            for call in (
+                ToolCallRecord(
+                    f"domain-{index}", "select_action_domains",
+                    {"domains": [action.partition(".")[0]]}, ToolKind.CONTROL,
+                ),
+                ToolCallRecord(f"read-{index}", action, {**args}, ToolKind.ACTION),
+            ):
+                llm.results.append(TaskResult.success(
+                    raw_response=RawResponse("", "fake", "fake", tool_calls=(call,)),
+                    answer=None, tool_calls=(call,),
+                ))
+        llm.results.extend(_LLM().results)
+        current = await agent.submit_turn(UserTurnRequest("compare yesterday's design"))
+        assert (await asyncio.wait_for(current.wait(), 15)).status is TurnOutcomeStatus.ANSWERED
+        assert current.active_day == clock.today()
+        assert all(
+            not isinstance(p, ImagePart)
+            for call in llm.calls[:6] for m in call.messages.messages for p in m.parts
+        )
+        assert old_day != current.active_day and source not in str(llm.calls[0].messages)
+        for index, expected in ((0, leaf), (1, dated)):
+            message = next(
+                m for m in llm.calls[2 * index + 2].messages.messages
+                if isinstance(m, ToolResultMessage) and m.call_id == f"read-{index}"
+            )
+            assert expected in str(message.parts)
+        visual = next(m for m in llm.calls[6].messages.messages if m.label == "trace_visual")
+        assert dated in str(visual.parts[0])
+        assert [p.data for p in visual.parts if isinstance(p, ImagePart)] == [_image()]
+        active = agent.services.get(WorkspaceService)
+        assert (await active.read_image("workspace:review.png")).data == _image()
+        assert not (tmp_path / "project/runtime/workspace/inputs").exists()
     finally:
         await agent.shutdown()
 
@@ -193,12 +267,11 @@ async def test_missing_queued_input_does_not_block_next_request(tmp_path: Path) 
         first = await agent.submit_turn(UserTurnRequest("wait"))
         await asyncio.wait_for(llm.started.wait(), 5)
         service = agent.services.get(WorkspaceService)
-        image = (await service.stage_input_image(_image())).records[0]
-        pending = await agent.submit_turn(UserTurnRequest("", attachments=(image.ref,)))
+        image = await service.stage_input_image(_image())
+        pending = await agent.submit_turn(UserTurnRequest("", attachments=(image.ticket,)))
         # A host edit is outside the owner mutation API. Never substitute it.
-        (tmp_path / "project/runtime/workspace" / image.relative_path).write_bytes(
-            _image(7)
-        )
+        staging = tmp_path / "project/runtime/workspace/.tinysoul/input-staging"
+        (staging / str(image.day) / image.ticket.split("/")[-1]).write_bytes(_image(7))
         clock.value += timedelta(days=1)
         llm.release.set()
         assert (await first.wait()).status is TurnOutcomeStatus.ANSWERED
@@ -260,20 +333,19 @@ async def test_http_images_pin_and_tool_replay(tmp_path: Path) -> None:
         ) as client:
             headers = {"Content-Type": "application/octet-stream"}
             response = await client.post(
-                "/v2/workspace/inputs?filename=s.png", content=_image(), headers=headers
+                "/v2/workspace/inputs", content=_image(), headers=headers
             )
             assert response.status_code == 200, response.text
-            record = response.json()["record"]
-            ref = record["ref"]
-            day = response.json()["manifest"]["day"]
-            assert ref.startswith(f"workspace:inputs/{day.replace('-', '')}-")
-            assert record["read_only"] and not record["can_pin"]
+            ref = response.json()["ticket"]
+            day = response.json()["day"]
+            assert ref.startswith("upload:")
+            assert not (tmp_path / "project/runtime/workspace/inputs").exists()
             repeated = await client.post(
-                "/v2/workspace/inputs?filename=other.jpg",
+                "/v2/workspace/inputs",
                 content=_image(),
                 headers=headers,
             )
-            assert repeated.json()["record"]["ref"] == ref
+            assert repeated.json()["ticket"] == ref
             assert (
                 await client.post(
                     "/v2/workspace/inputs", content=_image()[:8], headers=headers
@@ -306,7 +378,7 @@ async def test_http_images_pin_and_tool_replay(tmp_path: Path) -> None:
             created = await client.post(
                 "/v2/requests",
                 json={
-                    "attachments": [ref],
+                    "attachments": [ref, ref],
                     "command_id": "photo",
                     "attachment_day": day,
                 },
@@ -316,11 +388,11 @@ async def test_http_images_pin_and_tool_replay(tmp_path: Path) -> None:
             assert (
                 await client.post("/v2/requests/photo/input", json=wrong)
             ).status_code == 409
-            added = await client.post(
-                "/v2/requests/photo/input",
-                json={"attachments": [ref], "attachment_day": day},
-            )
+            payload = {"attachments": [ref], "attachment_day": day, "input_id": "extra"}
+            added = await client.post("/v2/requests/photo/input", json=payload)
             assert added.status_code == 200 and added.json()["accepted"], added.text
+            retry = await client.post("/v2/requests/photo/input", json=payload)
+            assert retry.status_code == 200 and not retry.json()["accepted"]
             llm.release.set()
             handle = agent.commands.request("photo")
             assert handle is not None
@@ -339,7 +411,13 @@ async def test_http_images_pin_and_tool_replay(tmp_path: Path) -> None:
             assert len(users) == 2 and all(i["text"] == "" for i in users)
             assert users[0]["attachment_locators"][0]["day"] == str(handle.active_day)
             assert users[0]["attachments"] == list(handle.attachments)
-            assert handle.attachments == (ref,)
+            assert len(handle.attachments) == 2
+            prefix = handle.attachments[0].removesuffix("-01.png")
+            assert prefix.startswith("workspace:inputs/") and prefix.endswith("-T01")
+            assert handle.attachments[1] == prefix + "-02.png"
+            assert users[1]["attachments"] == [prefix + "-03.png"]
+            assert "upload:" not in str(interactions)
+            assert len(list((tmp_path / "project/runtime/workspace/inputs").iterdir())) == 3
     finally:
         await agent.shutdown()
 

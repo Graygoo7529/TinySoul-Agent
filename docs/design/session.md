@@ -8,7 +8,9 @@ Session Map 的事实列表、语义解释和话题森林是同一组内容的�
 
 ## 不可变事实与完成
 
-输入可以仅含图片。Session v12 的可选 attachments 保存正式输入引用，未携带此字段的旧记录仍可读取。输入节点产生真实 references 边，交互提供带 Turn 日期的定位器；历史 Background 仅标输入时刻和引用，不自动载入图片。文件由 Workspace 保存，不从文件名推断轮次或发送事实；同一图片可用于多轮，排队受理日也可能不同于实际 Turn 日期。视觉呈现不是另一条交互或历史 note，检查过的图片沿用统一阅读回忆。
+输入可以仅含图片。Session v12 的可选 attachments 按顺序保存正式输入引用；重复提交同一图片也有独立位置。输入节点产生真实 references 边，交互提供带 Turn 日期的定位器；历史 Background 不自动载入图片，也不在摘要再列正文已展示的引用。折叠后仍可保留必要入口。文件归 Workspace，不从文件名推断轮次或发送事实。视觉呈现不是另一条交互或历史 note，检查过的图片沿用统一阅读回忆。
+
+User 的 `core.context.inspect` 可用 `session:history/YYYY-MM-DD` 浏览或以 query 定位指定日期的交互，按目录分组、Turn、输入和输出逐步披露。归档输入的阅读叙事把附件指向 `workspace_archive:YYYY-MM-DD/path`，不改原文、附件事实或 SDK 定位器。线索来自真实回答、语义注释和 Memory，不把它们当作当前像素。跨日访问不合并地图、不安装新的 Background、不授予旧日写权限；当前 Search 和 Organize 的范围不扩大。
 
 唯一 Turn completion 管线从 typed Trace 保存原始输入、追加与回复、plan 终态、来源引用、段快照、正式输出、执行状态和必要反馈。时间线记录输入安装/可见、Action 请求/开始/结算及交付事件的 owner 观察顺序；受理顺序单独保留，不把并行结算顺序当作请求顺序或外部因果时间。
 

@@ -20,8 +20,6 @@ from tinysoul.runtime.sources import SourceStatus
 from .dispatch.router import EventRouter
 from .dispatch.scheduler import RootScheduler
 from .errors import (
-    AgentAttachmentDayError,
-    AgentAttachmentError,
     AgentClosedError,
     AgentSDKError,
 )
@@ -126,26 +124,6 @@ class AgentCommands:
     def request_exit(self, request: ExitRequest) -> None:
         self._scheduler.request_exit(request)
 
-    async def _turn_images(
-        self, handle: TurnHandle, refs: tuple[str, ...], expected: CalendarDay | None
-    ) -> tuple[str, ...]:
-        if not refs:
-            if expected is not None:
-                raise AgentAttachmentError("Attachment day requires images")
-            return ()
-        if handle.active_day is None:
-            raise AgentAttachmentError(
-                "Wait for the Turn to start before adding images"
-            )
-        if expected is not None and expected != handle.active_day:
-            raise AgentAttachmentDayError(
-                "Turn day changed. Check the selected images."
-            )
-        _, images = await self._scheduler.snapshot_images(
-            refs, expected_day=handle.active_day
-        )
-        return images
-
     async def append_input(
         self,
         request_id: str,
@@ -158,17 +136,18 @@ class AgentCommands:
         if not isinstance(text, str) or not (text.strip() or attachments):
             raise AgentSDKError("Appended input must be non-empty")
         handle = self._open_turn(request_id)
-        attachments = await self._turn_images(handle, attachments, attachment_day)
-        return await handle.inbox.accept(
-            InboxRecord(
-                kind=InboxKind.INPUT,
-                payload={
-                    "text": text.strip(),
-                    **({"attachments": list(attachments)} if attachments else {}),
-                },
-                record_id=input_id,
+        async with self._scheduler.input_commit(handle, attachments, attachment_day) as images:
+            return await handle.inbox.accept(
+                InboxRecord(
+                    kind=InboxKind.INPUT,
+                    payload={
+                        "text": text.strip(),
+                        **({"attachments": list(attachments)} if attachments else {}),
+                    },
+                    record_id=input_id,
+                ),
+                images=images,
             )
-        )
 
     async def grant_cycles(
         self, request_id: str, budget_request_id: str, count: int
@@ -186,10 +165,10 @@ class AgentCommands:
         attachment_day: CalendarDay | None = None,
     ) -> InboxReceipt:
         handle = self._open_turn(request_id)
-        refs = await self._turn_images(handle, answer.attachments, attachment_day)
-        if refs:
-            answer = replace(answer, attachments=refs)
-        return await handle.inbox.reply(question_id, answer)
+        async with self._scheduler.input_commit(
+            handle, answer.attachments, attachment_day
+        ) as images:
+            return await handle.inbox.reply(question_id, answer, images=images)
 
     async def publish(self, event: EnvironmentEvent) -> EventReceipt:
         if event.source != "host":

@@ -2,7 +2,7 @@ name = "workspace.move"
 domain = "workspace"
 
 [tool]
-description = "Move a Workspace file or directory to an absent destination."
+description = "Rename or move an active Workspace file or directory to an absent destination. Use workspace.copy to keep the source or save a read-only input."
 
 [tool.schema]
 type = "object"

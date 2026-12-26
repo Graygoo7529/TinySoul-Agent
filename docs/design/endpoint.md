@@ -90,6 +90,8 @@ action.retrieval 在配置 catalog 中是整体 object，内部 home.search、co
 
 `EndpointWorkspaceEngine` 通过 WorkspaceService 的 async operation 作用域调用唯一 Workspace owner，负责活动日写入；manifest/text/blob/trash 的当前日、归档日只读投影由 Agent SDK lease 暴露给 inspection/resources routes。Endpoint 不提供任意文件 API。
 
+对话上传只返回当日临时凭据，不是文件变更；队列提供附件数量，正式交互返回按位置排列的文件与日期。受管输入可下载和另存，不能移动。Copy 与 Move 使用同样的来源、目标引用，前者可对有正文的归档文件执行只读复制，后者同时承担活动工作文件的重命名；目标必须是活动普通路径。详见 [Workspace 接口](../endpoint/workspace.md)。
+
 AgentRuntimeServices 统一绑定 generation/day lease，并组合 Context、Session、Home、Memory、Workspace、Job、ACP/MCP 和 ResourceLocator 读取；只读 GET 不 reconcile、connect、discover、seal 或提交事实。历史动态资源没有真实 binding 时返回 unresolved_origin。
 
 ## 失败边界

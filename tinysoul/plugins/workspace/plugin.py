@@ -8,6 +8,9 @@ from tinysoul.infra.concurrency import CleanupDiagnostic, JoinedOperations
 from tinysoul.infra.model_services import ModelServices
 from tinysoul.llm.protocol.messages import ImagePart
 from tinysoul.infra.references import ReferenceResolver
+from tinysoul.infra.time import CalendarDay
+from tinysoul.plugins.archive.errors import ArchiveError
+from tinysoul.plugins.archive.projection import ArchiveLookup
 from tinysoul.kernel.action.config import ActionSettings
 from tinysoul.kernel.action.models import (
     ModelImplementation,
@@ -49,8 +52,9 @@ from .engine import (
     WorkspaceArchiveView,
     WorkspaceEngine,
     WorkspaceEngineBuilder,
+    WorkspaceHistory,
 )
-from .errors import WorkspaceError, WorkspaceReconciliationError
+from .errors import WorkspaceContractError, WorkspaceError, WorkspaceIOError, WorkspaceReconciliationError
 from .events import (
     WORKSPACE_CHANGED,
     WORKSPACE_ACTION,
@@ -131,7 +135,7 @@ class WorkspacePlugin:
         ),
     )
     provides = (WorkspaceEngine, WorkspaceService, WorkspaceExecutionService)
-    requires = (RuntimeWatcher, ReferenceResolver, ModelServices)
+    requires = (RuntimeWatcher, ReferenceResolver, ModelServices, ArchiveLookup)
     configuration = (
         PluginConfig(
             "workspace",
@@ -186,12 +190,19 @@ class WorkspacePlugin:
 
         service = WorkspaceService(owner, queries=queries())
 
-        async def load_image(ref: str) -> ImagePart | None:
-            try:
-                image = await service.read_image(ref)
-            except WorkspaceError:
+        archives = context.services.get(ArchiveLookup)
+
+        def historical(day: CalendarDay) -> WorkspaceArchiveView | None:
+            active = owner.active_day
+            if active is None or day >= active:
                 return None
-            return ImagePart(image.data, image.media_type, optional=True)
+            try:
+                archive = archives.find(day)
+            except ArchiveError as exc:
+                raise WorkspaceIOError("Cannot open Workspace archive") from exc
+            return owner.archive_view(day, root=archive.workspace_root) if archive else None
+
+        history = WorkspaceHistory(historical)
 
         runtime = WorkspaceRuntime(
             owner,
@@ -202,19 +213,42 @@ class WorkspacePlugin:
         def extend(
             kind: ProfileKind, profile: ProfileBuildContext
         ) -> PluginProfileExtension:
-            profile.context.bind_image_loader(load_image)
             archive = (
                 profile.bindings.get(WorkspaceProfileSource).archive
                 if kind is ProfileKind.MEMORY_REFLECTION
                 else None
             )
+            grant = history if kind is ProfileKind.USER else None
+            if archive is not None:
+                grant = WorkspaceHistory(lambda day: archive())
+
+            async def load_image(ref: str) -> ImagePart | None:
+                try:
+                    if grant is not None and ref.startswith("workspace_archive:"):
+                        def read():
+                            reader, original = grant.file(ref)
+                            return reader.read_image(original)
+
+                        operations = JoinedOperations()
+                        image = await operations.run(read)
+                        operations.check_cancelled()
+                    else:
+                        image = await service.read_image(ref)
+                except WorkspaceContractError:
+                    return None
+                except WorkspaceError as exc:
+                    raise RuntimeWorkspaceBridge().from_workspace_error(exc) from exc
+                return ImagePart(image.data, image.media_type, optional=True)
+
+            profile.context.bind_image_loader(load_image)
             search = queries()
             extension = declare_workspace(
-                WorkspaceService(owner, queries=search),
+                WorkspaceService(owner, queries=search, history=grant),
                 owner=owner,
                 tasks=profile.tasks,
                 llm=profile.llm,
                 archive_source=archive,
+                history=grant,
             )
             return replace(
                 extension,
@@ -235,7 +269,7 @@ class WorkspacePlugin:
             sdk_exports=(
                 PluginServiceExport(
                     WorkspaceService,
-                    lambda scope: WorkspaceService(owner, scope, queries=queries()),
+                    lambda scope: WorkspaceService(owner, scope, queries=queries(), history=history),
                     ServiceLifetime.DAY,
                 ),
             ),
@@ -269,6 +303,7 @@ def declare_workspace(
     llm: LLMRunner,
     owner: WorkspaceEngine,
     archive_source: Callable[[], WorkspaceArchiveView | None] | None = None,
+    history: WorkspaceHistory | None = None,
 ) -> PluginProfileExtension:
     return PluginProfileExtension(
         "workspace",
@@ -278,10 +313,10 @@ def declare_workspace(
             *(
                 (
                     archived_workspace_segment_registration(
-                        archive_source, owner.settings.max_context_tokens
+                        archive_source, owner.settings.max_context_tokens, history=history
                     ),
                 )
-                if archive_source is not None
+                if archive_source is not None or history is not None
                 else ()
             ),
         ),

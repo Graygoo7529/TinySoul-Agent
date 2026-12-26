@@ -36,7 +36,11 @@ Agent.wait_for_exit 等待根调度运行最终退出，跨越 generation restar
 
 ## 输入、事件与容量
 
-对话只传 Workspace 图片引用。可附来源日作为受理前置条件，在同一个活动日 lease 内读图前校验。Agent 通过 Workspace 检查单图和整批预算，复用已准备图片或从工作资料生成输入；相同根请求重投复用原句柄。排队跨日先从来源日归档校验图片并取得执行日引用，再分配新日身份，不能以当天同名原件替代。来源不可用时只结清该请求。追加图片和问题回复属于已启动 Turn，不能绕过选项约束。上传或准备文件本身不会产生用户消息。
+附图可以来自临时上传凭据或活动 Workspace 文件。来源日可作为受理前置条件，在同一活动日 lease 下校验。Workspace 检查真实图片、单张及整批预算，按出现位置冻结；根队列只保存暂存凭据，不持有像素，不提前分配 Turn。启动时先验证来源，再按执行日分配 Turn 并保存正式输入。跨日队列不依赖旧日工作原件或归档，来源损坏只结清该请求。相同根请求重投复用原句柄。
+
+同一 User Turn 的首条、追加和问题回复共享开始时分及图片位置。带图追加与回复串行准备，Inbox 按提交内容判重，按正式引用检查容量，问题、身份与容量都允许后才提交文件、受理记录并唤醒消费者。文件事件在 Inbox 解锁后发布；不在 Context prepare 或 render 中写盘。排队、受理、可见及完成记录各自独立。
+
+Archive 的按日只读查找由 generation 提供。User 按需读取指定日 Session 或 Workspace，读取不更换活动日、不重新安装历史背景。Reflection 只使用自身 profile 的来源；历史文件操作不能绕过此约束。
 
 User Session 插件同时取得只读服务和窄 SessionOrganizeService，后者仅供 core.session.organize 及段刷新；SDK SessionService 和 Reflection 继续只读。整理提交不增加根 work、隐藏模型任务或另一条完成管线，当前 Turn 仍由唯一 recorder 在收尾保存。
 

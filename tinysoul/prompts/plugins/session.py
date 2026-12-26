@@ -16,6 +16,10 @@ INTERACTION_LABELS = (
 EXCERPT_NOTICE = "Excerpt; inspect the reference for the retained facts."
 FOLDED_NOTICE = "History folded; inspect this Turn to recall its interactions."
 
+# Dated inspection in plugins/session/projection.py.
+INVALID_HISTORY_DAY = "Use a Session date in YYYY-MM-DD format."
+NO_HISTORY_DAY = "No Session history is available for this date."
+
 
 def map_header(*, day: str, count: int) -> str:
     return (

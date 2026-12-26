@@ -8,6 +8,7 @@ from tinysoul.infra.json import JsonObject, dumps_json, to_json_object
 from tinysoul.prompts.kernel import context as prompt_text
 from tinysoul.llm.protocol.messages import (
     AssistantMessage,
+    ImageOrderPart,
     ImagePart,
     JsonPart,
     Message,
@@ -110,18 +111,33 @@ class MessageStackComposer:
 
             def project(message: Message) -> Message:
                 nonlocal used
-                parts = []
-                for part in message.parts:
-                    if isinstance(part, ImagePart) and part.optional:
-                        if part.data in required:
-                            parts.append(TextPart(prompt_text.IMAGE_IN_TASK))
-                            continue
-                        if limit is not None and used + len(part.data) > limit:
-                            parts.append(TextPart(prompt_text.IMAGE_OUTSIDE_BUDGET))
-                            continue
-                        used += len(part.data)
-                    parts.append(part)
-                return replace(message, parts=tuple(parts))
+                images = [p for p in message.parts if isinstance(p, ImagePart)]
+                if not images:
+                    return message
+                order = next((p for p in message.parts if isinstance(p, ImageOrderPart)), None)
+                positions = order.positions if order else tuple(range(1, len(images) + 1))
+                parts = [p for p in message.parts if not isinstance(p, (ImagePart, ImageOrderPart))]
+                kept = []
+                available, omitted, moved = [], [], []
+                for position, image in zip(positions, images, strict=True):
+                    if image.optional and image.data in required:
+                        moved.append(position)
+                    elif image.optional and limit is not None and used + len(image.data) > limit:
+                        omitted.append(position)
+                    else:
+                        used += len(image.data)
+                        kept.append(image)
+                        available.append(position)
+                if not moved and not omitted:
+                    return message
+                if moved:
+                    parts.append(TextPart(prompt_text.task_images(tuple(moved))))
+                if omitted:
+                    parts.append(TextPart(prompt_text.omitted_images(tuple(omitted))))
+                if available:
+                    selected = tuple(available)
+                    parts.append(ImageOrderPart(prompt_text.image_order(selected), selected))
+                return replace(message, parts=(*parts, *kept))
 
             section_messages["trace"] = tuple(
                 reversed([project(m) for m in reversed(section_messages["trace"])])

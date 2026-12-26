@@ -321,7 +321,7 @@ async def collect_contract_responses(root: Path) -> dict[str, JsonObject]:
                     str(row["id"]): cast(JsonObject, row["budget"])
                     for row in cast(list[JsonObject], declared["segments"])
                 }
-                assert ("workspace_archive" in budgets) == (scenario == "memory_reflection")
+                assert ("workspace_archive" in budgets) == (scenario in {"user", "memory_reflection"})
                 assert budgets["workspace"]["config"] == {"max_tokens": "workspace.max_context_tokens"}
                 assert budgets["jobs"]["config"] == {
                     "max_tokens": "jobs.max_context_tokens", "target_ratio": "jobs.context_target_ratio"
@@ -580,12 +580,12 @@ async def collect_contract_responses(root: Path) -> dict[str, JsonObject]:
                 "/v2/requests/contract-turn/reply",
                 {
                     "question_id": question.question_id,
-                    "attachment_day": attachment.manifest.day,
+                    "attachment_day": str(attachment.day),
                     "answer": {
                         "kind": "choice",
                         "option_id": "a",
                         "comment": "Proceed",
-                        "attachments": [attachment.records[0].ref],
+                        "attachments": [attachment.ticket],
                     },
                 },
             )
@@ -604,6 +604,8 @@ async def collect_contract_responses(root: Path) -> dict[str, JsonObject]:
                 if i["role"] == "user.reply"
             )
             assert reply["attachments"] and reply["question_id"] == question.question_id
+            assert reply["attachments"] == cast(JsonObject, reply["answer"])["attachments"]
+            assert "upload:" not in json.dumps(reply)
             assert "base64" not in json.dumps(history)
             samples["session-context-overview"] = await get("/v2/context/session")
             assert samples["session-context-overview"]["available"] is True

@@ -40,6 +40,7 @@ from ..errors import (
 from ..failures import LLMFailureKind
 from ..protocol.messages import (
     AssistantMessage,
+    ImageOrderPart,
     ImagePart,
     ImageUrlPart,
     TextPart,
@@ -484,11 +485,9 @@ class LLMTaskRunner:
                 messages = tuple(
                     replace(
                         message,
-                        parts=tuple(
-                            TextPart(prompt_text.IMAGE_NOT_VISIBLE)
-                            if isinstance(part, ImagePart)
-                            else part
-                            for part in message.parts
+                        parts=(
+                            *(p for p in message.parts if not isinstance(p, (ImageOrderPart, ImagePart))),
+                            TextPart(prompt_text.IMAGE_NOT_VISIBLE),
                         ),
                     )
                     if any(isinstance(part, ImagePart) for part in message.parts)

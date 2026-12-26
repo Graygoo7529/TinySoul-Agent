@@ -12,6 +12,7 @@ from tinysoul.infra.config import ConfigError
 from tinysoul.infra.json import JsonObject, dumps_json
 from tinysoul.infra.references import ReferenceResolver
 from tinysoul.infra.time import CalendarDay
+from tinysoul.kernel.identity import TurnIdentity
 from tinysoul.kernel.action.call import ActionCall, ActionExecution
 from tinysoul.kernel.action.catalog.catalog import ActionCatalog
 from tinysoul.kernel.action.catalog.specs import (
@@ -827,6 +828,31 @@ def test_workspace_rejects_removed_budget_and_ignored_inputs(tmp_path, settings)
         parse_workspace_settings(settings, project_root=tmp_path)
 
 
+def test_copy_is_exact_and_does_not_transfer_pin_or_authorize_protected_writes(tmp_path):
+    owner = WorkspaceEngineBuilder(WorkspaceSettings(root=tmp_path)).build()
+    owner.initialize_day(DAY)
+    data = b"\x00\xff\r\n" * 20000
+    source = "workspace:reference.bin"
+    owner.write_bundle((WorkspaceBundleWrite(source, data),))
+    owner.pin((source,))
+    result = owner.copy(source, "workspace:docs/another.bin")
+    assert not result.pinned and owner.stat(source).pinned
+    assert owner.path_for(result.ref).read_bytes() == data
+    assert owner.path_for(source).read_bytes() == data
+    for bad_source, target in (
+        (source, result.ref),
+        (source, "workspace:inputs/copy.bin"),
+        (source, "workspace:docs/another.bin#L1"),
+        (source + "#L1", "workspace:new"),
+        ("workspace:docs", "workspace:new"),
+        (source, "workspace_archive:2026-07-11/other.bin"),
+        ("workspace_archive:2026-07-11/other.bin", "workspace:new"),
+    ):
+        with pytest.raises(WorkspaceContractError):
+            owner.copy(bad_source, target)
+    assert not (tmp_path / "new").exists()
+
+
 def test_input_namespace_is_daily_and_read_only_for_public_mutations(
     tmp_path: Path,
 ) -> None:
@@ -835,13 +861,17 @@ def test_input_namespace_is_daily_and_read_only_for_public_mutations(
     path = tmp_path / "ordinary.png"
     Image.new("RGB", (2, 2)).save(path)
     data = path.read_bytes()
-    image = owner.stage_input_image(data, filename="screenshot.jpeg").records[0]
-    assert image.ref.startswith("workspace:inputs/20260712-") and image.ref.endswith(
-        ".png"
-    )
-    assert owner.snapshot_images(("workspace:ordinary.png", image.ref), limit=None) == (
-        image.ref,
-    )
+    upload = owner.stage_input_image(data)
+    refs = owner.snapshot_images(("workspace:ordinary.png", upload.ticket), limit=None)
+    assert refs == (upload.ticket, upload.ticket)
+    assert not (tmp_path / "inputs").exists()
+    turn = TurnIdentity(DAY, 7)
+    writes = owner.select_images(refs, limit=None, queued_day=DAY).writes(turn, "1432", 0)
+    owner.commit_images(turn, writes)
+    image = owner.stat("workspace:inputs/1432-T07-01.png")
+    assert owner.read_image("workspace:inputs/1432-T07-02.png").data == data
+    with pytest.raises(WorkspaceContractError):
+        owner.commit_images(turn, writes)
     owner.write_text("workspace:app.project.md", f"![Input]({image.ref})")
     assert not owner.stat(image.ref).pinned
     for operation in (
@@ -862,10 +892,13 @@ def test_input_namespace_is_daily_and_read_only_for_public_mutations(
             operation()
     assert not (tmp_path / "x").exists()
     assert owner.read_image(image.ref).data == data
+    owner.copy(image.ref, "workspace:example.png")
+    assert owner.read_image("workspace:example.png").data == data
     assert not owner.write_text("workspace:inputs2/test.md", "ordinary").pinned
-    Image.new("RGB", (3, 3)).save(owner.path_for(image.ref))
+    Image.new("RGB", (3, 3)).save(path)
+    assert owner.read_image(image.ref).data == data
     with pytest.raises(WorkspaceContractError):
-        owner.snapshot_images((image.ref,), limit=None)
+        owner.snapshot_images((upload.ticket, upload.ticket), limit=len(data))
 
 
 @pytest.mark.parametrize("overwrite", [False, True])

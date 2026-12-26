@@ -29,7 +29,7 @@ class EndpointWorkspaceEngine:
     def __init__(self, context: EndpointEngineContext) -> None:
         self._context = context
 
-    async def upload_input(self, data: bytes, filename: str) -> JsonObject:
+    async def upload_input(self, data: bytes) -> JsonObject:
         try:
             workspace = self._context.services.registry.get(WorkspaceService)
             if len(data) > min(
@@ -40,11 +40,8 @@ class EndpointWorkspaceEngine:
                     code="request.too_large",
                     message="Image exceeds upload limit.",
                 )
-            result = await workspace.stage_input_image(data, filename=filename)
-            return {
-                "record": result.records[0].active_json(),
-                "manifest": result.manifest.active_json(),
-            }
+            result = await workspace.stage_input_image(data)
+            return {"ticket": result.ticket, "day": str(result.day)}
         except WorkspaceContractError as exc:
             raise EndpointRequestError(
                 status_code=400,
@@ -169,6 +166,11 @@ class EndpointWorkspaceEngine:
     async def move(self, source_ref: str, target_ref: str) -> JsonObject:
         return await self._resource_change(
             lambda workspace: workspace.move(source_ref, target_ref)
+        )
+
+    async def copy(self, source_ref: str, target_ref: str) -> JsonObject:
+        return await self._resource_change(
+            lambda workspace: workspace.copy(source_ref, target_ref)
         )
 
     async def edit(self, ref: str, edits: tuple[WorkspaceTextEdit, ...]) -> JsonObject:

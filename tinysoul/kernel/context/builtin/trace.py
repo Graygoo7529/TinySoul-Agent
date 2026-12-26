@@ -21,6 +21,7 @@ from tinysoul.kernel.interaction import (
 )
 from tinysoul.llm.protocol.messages import (
     AssistantMessage,
+    ImageOrderPart,
     ImagePart,
     JsonPart,
     Message,
@@ -382,9 +383,9 @@ class TurnTraceHeap:
                     == images
                 ):
                     self._entries[index] = replace(old, visible_overlay=None)
-        parts: list[TextPart | ImagePart] = []
-        if entry.kind is TraceKind.INPUT:
-            parts.extend(p for p in entry.message.parts if isinstance(p, TextPart))
+        pixels: list[ImagePart] = []
+        positions: list[int] = []
+        missing: list[int] = []
         sizes = [
             (
                 i,
@@ -403,7 +404,7 @@ class TurnTraceHeap:
             for i, size in sizes
             if size and self._entries[i].entry_id not in self._protected_overlays
         )
-        for ref, image in zip(refs, images, strict=True):
+        for index_in_message, (_, image) in enumerate(zip(refs, images, strict=True), 1):
             if image and limit is not None:
                 while used + len(image.data) > limit:
                     removal = next(available, None)
@@ -416,13 +417,20 @@ class TurnTraceHeap:
                     )
                     used -= freed
             if image:
-                if entry.kind is TraceKind.VISUAL:
-                    parts.append(TextPart(ref))
-                parts.append(image)
+                positions.append(index_in_message)
+                pixels.append(image)
                 used += len(image.data)
             else:
-                parts.append(TextPart(prompt_text.unavailable_image(ref)))
-        visible = UserMessage.from_parts(*parts, label=entry.message.label)
+                missing.append(index_in_message)
+        # Canonical text stands alone after folding. Only the request overlay
+        # replaces the references-only notice with the actual visual selection.
+        parts = [entry.message.parts[0]]
+        if missing:
+            parts.append(TextPart(prompt_text.omitted_images(tuple(missing))))
+        if positions:
+            order = tuple(positions)
+            parts.append(ImageOrderPart(prompt_text.image_order(order), order))
+        visible = UserMessage.from_parts(*parts, *pixels, label=entry.message.label)
         self._entries[-1] = replace(entry, visible_overlay=visible)
         self._protected_overlays.add(entry.entry_id)
 
@@ -438,8 +446,10 @@ class TurnTraceHeap:
     def append_visual(self, refs: tuple[str, ...], *, cycle_id: str) -> None:
         self._append(
             TraceKind.VISUAL,
-            UserMessage.from_text(
-                prompt_text.folded_visual(refs), label="trace_visual"
+            UserMessage.from_parts(
+                TextPart(attached_text("", refs)),
+                TextPart(prompt_text.REFERENCES_ONLY),
+                label="trace_visual",
             ),
             cycle_id=cycle_id,
             phase=CyclePhase.PHASE3,
@@ -610,7 +620,11 @@ class TurnTraceHeap:
             text = f"[{when}] {text}"
         return self._append(
             TraceKind.INPUT,
-            UserMessage.from_text(text, label="trace_input"),
+            UserMessage.from_parts(
+                TextPart(text),
+                *((TextPart(prompt_text.REFERENCES_ONLY),) if item.attachments else ()),
+                label="trace_input",
+            ),
             input_id=item.input_id,
         )
 

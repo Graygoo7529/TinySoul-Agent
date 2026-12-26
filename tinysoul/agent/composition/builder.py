@@ -73,6 +73,7 @@ from tinysoul.llm.config.types import LLMConfig
 from tinysoul.llm.execution.task import LLMTaskRunner
 from tinysoul.llm.runtime_bridge import RuntimeLLMBridge
 from tinysoul.plugins.archive import DailyLifecycleCoordinator
+from tinysoul.plugins.archive.projection import ArchiveLookup
 from tinysoul.plugins.capabilities.expand.plugin import ExpandPlugin
 from tinysoul.plugins.capabilities.resource.plugin import ResourcePlugin
 from tinysoul.plugins.capabilities.subagent.plugin import SubagentPlugin
@@ -229,6 +230,7 @@ class AgentBuilder:
         return PluginDefinitions(
             tuple(self._plugins),
             host_services=(
+                ArchiveLookup,
                 ReflectionSubmission,
                 RuntimeTimer,
                 RuntimeWatcher,
@@ -542,6 +544,9 @@ class AgentBuilder:
                 ),
                 resources,
                 host_services=(
+                    # The coordinator needs the assembled owners. Lookup is
+                    # consumed only under a day lease, not during construction.
+                    Service(ArchiveLookup, ArchiveLookup(lambda day: archive.archive_for(day))),
                     Service(ModelServices, model_services),
                     Service(ResolvedNetwork, plan.network),
                     Service(ReferenceResolver, references),
@@ -597,6 +602,14 @@ class AgentBuilder:
                     loop_settings.cycle.phase2_task_profile,
                 )
             )
+            archive = DailyLifecycleCoordinator(
+                session=session,
+                archive_root=reflection_settings.archive_root,
+                archived_trash_retention_days=reflection_settings.archived_trash_retention_days,
+                workspace=workspace,
+                memory=memory,
+                observations=observations,
+            )
             user_builder = UserTurnBuilder(
                 clock=clock,
                 context_settings=context_settings,
@@ -613,14 +626,6 @@ class AgentBuilder:
             for handler in self._user_turn_completion_handlers:
                 user_builder.add_completion_handler(handler)
             user_turn = user_builder.build()
-            archive = DailyLifecycleCoordinator(
-                session=session,
-                archive_root=reflection_settings.archive_root,
-                archived_trash_retention_days=reflection_settings.archived_trash_retention_days,
-                workspace=workspace,
-                memory=memory,
-                observations=observations,
-            )
             day = AgentDayCoordinator(
                 archive,
                 memory,

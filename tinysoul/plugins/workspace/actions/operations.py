@@ -242,8 +242,11 @@ class WorkspaceExecutor(ActionExecutor):
             record = await workspace.append_text(
                 target, _text(params, "text", allow_empty=True), event_source=WORKSPACE_ACTION
             )
-        elif action == "workspace.move":
-            record = await workspace.move(_text(params, "source_ref"), target, event_source=WORKSPACE_ACTION)
+        elif action in {"workspace.copy", "workspace.move"}:
+            transfer = workspace.copy if action == "workspace.copy" else workspace.move
+            record = await transfer(
+                _text(params, "source_ref"), target, event_source=WORKSPACE_ACTION
+            )
         elif action == "workspace.mkdir":
             record = await workspace.mkdir(target, event_source=WORKSPACE_ACTION)
         elif action == "workspace.restore":

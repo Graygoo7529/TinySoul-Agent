@@ -17,6 +17,7 @@ WORKSPACE_ACTIONS = (
     "workspace.pin",
     "workspace.edit",
     "workspace.append",
+    "workspace.copy",
     "workspace.move",
     "workspace.mkdir",
     "workspace.delete",

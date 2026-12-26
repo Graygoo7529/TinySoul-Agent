@@ -333,6 +333,7 @@ def render_background(content: JsonObject) -> str:
             if isinstance(failure, dict)
         )
     interactions = content.get("interactions", [])
+    shown_refs: set[str] = set()
     if not isinstance(interactions, list) or not interactions:
         lines.extend((str(content.get("clue", "")), prompt_text.FOLDED_NOTICE))
     else:
@@ -372,6 +373,7 @@ def render_background(content: JsonObject) -> str:
                         if isinstance(target, str):
                             targets.append(target)
             body = prompt_text.referenced_content(text=body, refs=tuple(targets))
+            shown_refs.update(targets)
             if item.get("excerpted"):
                 body += "\n" + prompt_text.EXCERPT_NOTICE
             lines.append(
@@ -383,6 +385,8 @@ def render_background(content: JsonObject) -> str:
             )
     for key in ("milestones", "resource_refs", "action_summary"):
         body = content.get(key)
+        if key == "resource_refs" and isinstance(body, list):
+            body = [ref for ref in body if not isinstance(ref, str) or ref not in shown_refs]
         if body:
             lines.append(f"{key}: {_action_fields(body)}")
     return "\n\n".join(lines)

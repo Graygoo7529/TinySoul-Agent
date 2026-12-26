@@ -1,0 +1,35 @@
+name = "workspace.copy"
+domain = "workspace"
+
+[tool]
+description = "Copy a whole file unchanged to a new active Workspace path, keeping the original. Accepts conversation inputs and available archived files."
+
+[tool.schema]
+type = "object"
+required = ["source_ref", "target_ref"]
+additionalProperties = false
+
+[tool.schema.properties]
+source_ref = { type = "string", description = "A workspace: file or a stored workspace_archive:YYYY-MM-DD/path in scope." }
+target_ref = { type = "string", description = "An absent workspace: file outside inputs/. The source's explicit pin is not copied." }
+
+[semantic]
+use_when = [
+    "Save an attachment as working material or bring an archived file into the current Workspace",
+    "Keep a separate copy of a document, image or binary file"
+]
+avoid_when = [
+    "Rename or relocate the original; use workspace.move",
+    "Copy a directory, a document fragment or an archived record without stored content"
+]
+effects = ["modifying"]
+examples = [
+    "Copy workspace:inputs/1432-T07-01.png to workspace:design/login.png",
+    "Copy workspace_archive:2026-12-25/report.pdf to workspace:reports/previous.pdf"
+]
+
+[runtime]
+parallel_policy = "serial"
+
+[execution]
+executor = "workspace.copy"

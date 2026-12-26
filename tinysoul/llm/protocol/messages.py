@@ -23,6 +23,18 @@ class TextPart:
 
 
 @dataclass(frozen=True)
+class ImageOrderPart(TextPart):
+    """Text describing the trailing images, removed on a text-only request."""
+
+    positions: tuple[int, ...]
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if not self.positions or any(type(i) is not int or i < 1 for i in self.positions):
+            raise LLMContractError("Image positions must be positive")
+
+
+@dataclass(frozen=True)
 class JsonPart:
     """A structured JSON message part."""
 

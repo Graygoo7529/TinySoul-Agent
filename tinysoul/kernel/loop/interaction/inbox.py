@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections import OrderedDict
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from hashlib import sha256
@@ -179,6 +179,14 @@ class InboxClosedError(InboxError):
 
 class InboxCapacityError(InboxError):
     """Admission would exceed the bounded pending work."""
+
+
+@dataclass(frozen=True)
+class InputCommit:
+    """Publish bounded attachments after admission checks, before waking consumers."""
+
+    refs: tuple[str, ...]
+    save: Callable[[], Awaitable[None]]
 
 
 @dataclass(frozen=True)
@@ -493,7 +501,9 @@ class TurnInbox:
             self._question = question
             self._condition.notify_all()
 
-    async def reply(self, question_id: str, answer: QuestionAnswer) -> InboxReceipt:
+    async def reply(
+        self, question_id: str, answer: QuestionAnswer, *, images: InputCommit | None = None
+    ) -> InboxReceipt:
         if not isinstance(answer, QuestionAnswer):
             raise InboxError("Reply requires a typed answer")
         record_id = f"reply_{question_id}"
@@ -518,6 +528,8 @@ class TurnInbox:
                 text = self._question.content.answer_text(answer)
             except QuestionError as exc:
                 raise InboxError(str(exc)) from exc
+            if images:
+                answer = replace(answer, attachments=images.refs)
             record = InboxRecord(
                 InboxKind.REPLY,
                 {
@@ -535,6 +547,8 @@ class TurnInbox:
             encoded = _encode(record)
             if len(encoded) > self._max_record_bytes:
                 raise InboxCapacityError("Reply exceeds the reserved record size")
+            if images:
+                await images.save()
             self._sequence += 1
             self._reply = (self._sequence, record, len(encoded))
             self._receipts[record.record_id] = (self._sequence, digest)
@@ -582,7 +596,9 @@ class TurnInbox:
             self._condition.notify_all()
             return True
 
-    async def accept(self, record: InboxRecord) -> InboxReceipt:
+    async def accept(
+        self, record: InboxRecord, *, images: InputCommit | None = None
+    ) -> InboxReceipt:
         if not isinstance(record, InboxRecord):
             raise InboxError("Inbox accepts typed records only")
         if record.kind in {InboxKind.REPLY, InboxKind.JOB}:
@@ -598,8 +614,17 @@ class TurnInbox:
         ):
             raise InboxError("Coalescing requires a declared state subscription")
         record = replace(record)
+        # Retry identity describes the submitted selection, not the next free
+        # destination. Capacity and installed facts use the final references.
         encoded = _encode(record)
         digest = sha256(encoded).hexdigest()
+        if images:
+            if record.kind is not InboxKind.INPUT:
+                raise InboxError("Only an input may commit attachments")
+            record = replace(
+                record, payload={**record.payload, "attachments": list(images.refs)}
+            )
+            encoded = _encode(record)
         size = len(encoded)
         async with self._condition:
             existing = self._receipts.get(record.record_id)
@@ -636,6 +661,8 @@ class TurnInbox:
                 )
             ) or size > self._max_record_bytes:
                 raise InboxCapacityError("Turn inbox capacity is full")
+            if images:
+                await images.save()
             self._sequence += 1
             if previous is not None:
                 self._records.remove(previous)

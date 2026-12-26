@@ -4,6 +4,7 @@ from dataclasses import dataclass, replace
 import pytest
 from tinysoul.llm.protocol.cache import PromptCache
 from tinysoul.llm.protocol.messages import (
+    ImageOrderPart,
     ImagePart,
     ImageUrlPart,
     MessageStack,
@@ -269,7 +270,10 @@ async def test_optional_trace_image_routing_preserves_explicit_contract(
     )
     receipt = ResponseReceipt()
     stack = MessageStack.of(
-        UserMessage.from_parts(ImagePart(b"pixels", "image/png", optional=True))
+        UserMessage.from_parts(
+            ImageOrderPart("order", (1,)),
+            ImagePart(b"pixels", "image/png", optional=True),
+        )
     )
     call = TaskCall(profile="framework", messages=stack, receipt=receipt)
     if mode == "required":
@@ -287,11 +291,12 @@ async def test_optional_trace_image_routing_preserves_explicit_contract(
     await runner.run(call)
     assert provider.calls[0] == ("text" if mode == "text" else "vision")
     assert receipt.received and receipt.images_sent == (mode == "mixed")
-    assert isinstance(
-        provider.requests[-1].messages.messages[0].parts[0],
-        ImagePart if mode == "mixed" else TextPart,
-    )
-    assert isinstance(stack.messages[0].parts[0], ImagePart)
+    parts = provider.requests[-1].messages.messages[0].parts
+    if mode == "mixed":
+        assert parts == stack.messages[0].parts
+    else:
+        assert len(parts) == 1 and type(parts[0]) is TextPart
+    assert isinstance(stack.messages[0].parts[1], ImagePart)
 
 
 async def test_runner_rejects_missing_image_capability() -> None:

@@ -134,6 +134,23 @@
       }
     },
     {
+      "id": "workspace_archive",
+      "owner": "workspace",
+      "slot": "background",
+      "shape": "state",
+      "order": 60,
+      "capabilities": ["inspect"],
+      "budget": {
+        "mode": "fixed",
+        "pool_share": null,
+        "target_ratio": 1.0,
+        "global_reclaim": false,
+        "config": {"max_tokens": "workspace.max_context_tokens"},
+        "max_tokens": 3000,
+        "min_tokens": 0
+      }
+    },
+    {
       "id": "trace",
       "owner": "context",
       "slot": "trace",

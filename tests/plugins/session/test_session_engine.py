@@ -749,6 +749,13 @@ def test_hierarchical_map_query_is_scoped_and_continuation_bound(
     root = _json_object_list((session.inspect("session:history")).to_json()["items"])
     groups = [str(item["ref"]) for item in root if item["kind"] == "child"]
     assert groups == ["session:history/0", "session:history/16", "session:history/32"]
+    dated = f"session:history/{DAY}"
+    assert [item.unit.ref for item in session.inspect(dated).items] == [
+        f"{dated}/{index}" for index in (0, 16, 32)
+    ]
+    assert [item.unit.ref for item in session.inspect(f"{dated}/16", query="needle 22:").items] == [
+        f"session:turn/{DAY}/23#input/0"
+    ]
     refs: list[str] = []
     edges: list[tuple[str, str]] = []
     for group in groups:
@@ -783,6 +790,46 @@ def test_hierarchical_map_query_is_scoped_and_continuation_bound(
     assert isinstance(token, str)
     with pytest.raises(SessionInspectRequestError):
         (session.inspect("session:map", query="another", continuation=token)).to_json()
+
+
+async def test_dated_inspection_is_scoped_and_never_installs_another_day(tmp_path):
+    from tinysoul.kernel.context.errors import ContextInspectFailureReason, ContextInspectRequestError
+    from tinysoul.plugins.session.projection import SessionSegment
+
+    old = _session(tmp_path / "old", max_inspect_chars=1024)
+    old.record_turn(
+        completion(f"{DAY}/1", ask="original " * 300),
+        day=DAY, output=None, status=TurnOutcomeStatus.STOPPED, exhausted=False,
+    )
+    archived = old.archive_view(DAY, root=old.root)
+    today = CalendarDay.parse("2026-07-26")
+    owner = SessionEngine(SessionSettings(root=tmp_path / "today"))
+    owner.initialize_day(today)
+    view = owner.snapshot_view(today)
+    background = view.background_snapshot(today)
+    current = SessionSegment(
+        SessionService(view), background, today, view=view,
+        history=lambda day: archived if day == DAY else None,
+    )
+    restricted = SessionSegment(SessionService(view), background, today, view=view)
+    leaf = f"session:turn/{DAY}/1#input/0"
+    page = await current.inspect(leaf)
+    assert page.next_continuation and "original" in page.model_text
+    resumed = await current.inspect(leaf, continuation=page.next_continuation)
+    assert resumed.items[0].start == page.items[-1].end
+    assert (await current.inspect("session:history")).items == ()
+    assert current.seal()["refs"] == []
+    for segment, ref in (
+        (restricted, leaf),
+        (current, "session:history/2026-07-27"),
+        (current, "session:history/2026-07-24"),
+    ):
+        with pytest.raises(ContextInspectRequestError) as error:
+            await segment.inspect(ref)
+        assert error.value.reason is ContextInspectFailureReason.UNKNOWN_REF
+    with pytest.raises(ContextInspectRequestError) as invalid:
+        await current.inspect("session:history/2026-02-31")
+    assert invalid.value.reason is ContextInspectFailureReason.INVALID_REF
 
 
 async def test_session_reclaim_is_governed_by_its_own_watermark(tmp_path: Path) -> None:

@@ -69,7 +69,9 @@ MEMORY_TARGET_DAY_GUIDE = "Distinguish the target day from the current execution
 # Reflection Phase1/Phase2 guide. Used by plugins/reflection/turn/prompts.py:reflection_turn_guidance.
 MEMORY_SOURCES_GUIDE = (
     "Use target-day Session, active Memory and workspace_archive for past facts. "
-    "workspace.inspect shows current content only, never evidence of a past version."
+    "workspace.inspect shows current content only, never evidence of a past version. "
+    "Distinguish prior descriptions from direct observations. When an image matters "
+    "for later work, cite its source interaction rather than inventing a new label."
 )
 
 # Reflection Phase1/Phase2 guide. Used by plugins/reflection/turn/prompts.py:reflection_turn_guidance.

@@ -9,7 +9,7 @@ import os
 from pathlib import Path
 from threading import RLock
 
-from tinysoul.infra.filesystem import atomic_write_bytes
+from tinysoul.infra.filesystem import atomic_copy_file, atomic_write_bytes
 from tinysoul.prompts.plugins import workspace as prompt_text
 from ..config import WorkspaceSettings
 from ..errors import WorkspaceContractError, WorkspaceError, WorkspaceIOError
@@ -257,6 +257,24 @@ class WorkspaceMutations:
                 raise WorkspaceIOError("Workspace directory cannot be created") from exc
             manifest = self._index_after((ref,))
             return next(record for record in manifest.resources if record.ref == ref)
+
+    def copy(self, source: Path, target_ref: str) -> WorkspaceResourceRecord:
+        with self._lock:
+            target = self._writable_path(target_ref)
+            if target.exists() or any(
+                p.exists() and not p.is_dir() for p in target.parents
+            ):
+                raise WorkspaceContractError("Copy requires an absent file destination")
+            try:
+                atomic_copy_file(source, target)
+            except OSError as exc:
+                raise WorkspaceIOError("Cannot copy Workspace file") from exc
+            manifest = self._index_after((target_ref,))
+            root = self._settings.root.resolve()
+            return next(
+                item for item in manifest.resources
+                if root / item.relative_path == target
+            )
 
     def move(self, ref: str, target_ref: str) -> WorkspaceResourceRecord:
         with self._lock:

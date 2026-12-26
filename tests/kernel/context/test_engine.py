@@ -364,6 +364,38 @@ async def test_background_batch_retry_keeps_new_input_outside_prepared_batch() -
     ]
 
 
+async def test_visual_positions_survive_middle_gap_and_task_local_reselection() -> None:
+    from tinysoul.llm.protocol.messages import ImageOrderPart, ImagePart, UserMessage
+
+    async def load(ref: str) -> ImagePart | None:
+        return None if ref == "missing" else ImagePart(ref.encode(), "image/png", True)
+
+    engine = ContextEngineBuilder(system_text="test").with_max_image_bytes(3).build()
+    engine.bind_image_loader(load)
+    refs = ("A", "missing", "C", "D")
+    engine.begin_turn("compare", turn_id="2026-10-06/7", attachments=refs)
+    await engine.open_segments(date(2026, 10, 6))
+    prompt = _prompt("guide")
+    stack = engine.compose(prompt)
+    inputs = next(m for m in stack.messages if m.label == "user_input")
+    assert all(r in str(inputs.parts) for r in refs)
+    assert not any(isinstance(p, ImagePart) for p in inputs.parts)
+    initial = next(m for m in stack.messages if m.label == "trace_input")
+    assert all(isinstance(p, TextPart) for p in initial.parts[:-3])
+    assert isinstance(initial.parts[-4], ImageOrderPart)
+    assert initial.parts[-4].positions == (1, 3, 4)
+    assert [p.data for p in initial.parts if isinstance(p, ImagePart)] == [b"A", b"C", b"D"]
+    local = PromptBlock("local", UserMessage.from_parts(ImagePart(b"C", "image/png")))
+    nested = engine.compose(TaskPrompt(prompt.guide_blocks, (local,)))
+    reduced = next(m for m in nested.messages if m.label == "trace_input")
+    assert isinstance(reduced.parts[-3], ImageOrderPart)
+    assert reduced.parts[-3].positions == (1, 4)
+    assert [p.data for p in reduced.parts if isinstance(p, ImagePart)] == [b"A", b"D"]
+    assert engine.compose(prompt) == stack
+    engine.end_turn()
+    await engine.close_segments()
+
+
 async def test_clock_tail_and_visible_images_across_midnight() -> None:
     from tinysoul.kernel.context.signals import build_trace_visual_signal
     from tinysoul.llm.protocol.messages import ImagePart, UserMessage

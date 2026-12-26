@@ -38,14 +38,17 @@ from tinysoul.kernel.retrieval.contracts import (
 )
 from tinysoul.kernel.retrieval.operations import SearchSession
 from tinysoul.kernel.retrieval.selection import CandidateSelector
+from tinysoul.plugins.archive.errors import ArchiveError
+from tinysoul.plugins.archive.projection import ArchiveLookup
 
 from .actions import register_session_actions
 from .config import SessionSettings, parse_session_settings
 from .engine import SessionEngine
-from .errors import SessionError
+from .errors import SessionError, SessionIOError
 from .projection import SessionTurnCompletionHandler, session_segment_registration
 from .runtime_bridge import RuntimeSessionBridge
 from .services import SessionOrganizeService, SessionService, SessionViewSource
+from .views import SessionView
 
 
 @dataclass(frozen=True)
@@ -65,7 +68,7 @@ class SessionPlugin:
     model_uses = ()
     search_capabilities = ()
     provides = (SessionEngine, SessionStorage)
-    requires = (ModelServices, ReferenceResolver)
+    requires = (ModelServices, ReferenceResolver, ArchiveLookup)
     configuration = (
         PluginConfig(
             "session",
@@ -88,6 +91,17 @@ class SessionPlugin:
                 payload={"error_type": type(exc).__name__},
             ) from exc
 
+        archives = context.services.get(ArchiveLookup)
+
+        def historical(day: CalendarDay) -> SessionView | None:
+            try:
+                archive = archives.find(day)
+            except ArchiveError as exc:
+                raise SessionIOError("Cannot open Session archive") from exc
+            if archive is None:
+                return None
+            return owner.archive_view(day, root=archive.session_root)
+
         def extend(
             kind: ProfileKind, profile: ProfileBuildContext
         ) -> PluginProfileExtension:
@@ -102,6 +116,7 @@ class SessionPlugin:
                 source=source.source if source else None,
                 source_day=source.source_day if source else None,
                 record_completed=kind is ProfileKind.USER,
+                history=historical if kind is ProfileKind.USER else None,
                 facts=profile.context.current_facts
                 if kind is ProfileKind.USER
                 else None,
@@ -186,6 +201,7 @@ def declare_session(
     source_day: Callable[[], CalendarDay] | None = None,
     record_completed: bool = False,
     facts: Callable[[], ContextTurnFacts] | None = None,
+    history: Callable[[CalendarDay], SessionView | None] | None = None,
 ) -> PluginProfileExtension:
     service = SessionService(source or session)
     writer = SessionOrganizeService(session) if facts is not None else None
@@ -202,6 +218,7 @@ def declare_session(
                 source_day=source_day,
                 writer=writer,
                 facts=facts,
+                history=history,
             ),
         ),
         actions=partial(register_session_actions, service=writer, facts=facts)

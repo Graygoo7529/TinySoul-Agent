@@ -72,7 +72,7 @@ core.answer 的正文可以使用已知 ref 作为 Markdown 链接。Core 复用
 
 路径相对活动 Workspace，使用 `/`，目录规范引用不带末尾 `/`。文件与目录由 owner 判断，不通过文件扩展名或显示 label 猜测。
 
-完整 Workspace 搜索范围是范围选择器，不是空资源引用；`{"kind":"workspace"}` 表达全范围，文件/目录范围使用 `{"kind":"file","ref":"workspace:docs/plan.md"}` 或 `{"kind":"directory","ref":"workspace:docs"}`。普通模型不通过旧日 Workspace 字符串取得跨日读取能力。
+完整 Workspace 搜索范围是范围选择器，不是空资源引用；`{"kind":"workspace"}` 表达全范围，文件/目录范围使用 `{"kind":"file","ref":"workspace:docs/plan.md"}` 或 `{"kind":"directory","ref":"workspace:docs"}`。`workspace:` 始终读取活动日；查阅历史使用带目标日的 `workspace_archive:`。
 
 `workspace.inspect` 无内部模型调用，按引用及可选片段返回真实正文。小文本完整返回，大文本按 continuation 和 max_chars 续页；目录给出直接子项的名称、说明与引用。活动图片通过批次尾随视觉消息呈现，其余非文本返回元数据。`workspace:` 是只读根目录入口；写动作需要实体路径。Working 只显示资源说明和引用。项目正文的本地链接和图片链接均参与 Workspace 反链。
 
@@ -104,6 +104,7 @@ Action fact 引用可以读取本轮已结算、仍由 Trace 持有的实际 Act
 | `session:history` | 按历史顺序组织的 Turn 目录 |
 | `session:topics`、`session:annotations`、`session:unclassified` | 话题、注释和未归类事实目录 |
 | `session:history/16` | 从第 17 个 Turn 开始的有界目录组；数字是分组起始位置 |
+| `session:history/2026-10-06`、`session:history/2026-10-06/16` | 指定日历史目录及其分组；query 只在所选范围定位 |
 | `session:turn/<turn-id>` | 一轮已完成 User Turn |
 | `session:turn/<turn-id>#input/0` | 第一个输入事实 |
 | `session:turn/<turn-id>#actions`、`#action/0` | 该轮 Action 集合或一个 Action |
@@ -114,7 +115,7 @@ Action fact 引用可以读取本轮已结算、仍由 Trace 持有的实际 Act
 
 片段的简写示例继承同一 Turn 根。资源出现位置的 ref 与被引用资源的 target_ref 保持区别。thread/note 的名称和解释可修订，稳定节点身份不随标题重命名。
 
-Turn 示例为 `session:turn/2026-10-06/42`，与活动 Trace 使用同一个 Turn 身份。Agent 在启动时依据活动日分配；排队请求另有 request_id，不能拿请求接受日期充当 Turn 日期。User/Reflection 共用日内序列，Session 只收录 User Turn，因此编号不要求连续。日期仍不授予跨日模型读取能力。
+Turn 示例为 `session:turn/2026-10-06/42`，与活动 Trace 使用同一个 Turn 身份。Agent 在启动时依据活动日分配；排队请求另有 request_id，不能拿请求接受日期充当 Turn 日期。User/Reflection 共用日内序列，Session 只收录 User Turn，因此编号不要求连续。User 可按日期检查已归档的 Turn、解释节点及关系；Reflection 仅可读自己的来源日。日期本身不授予新的权限。
 
 线性历史以 Turn 分隔，保留有价值的交互和 Action 结果；map 提供解释关系和导航。Session 只保存实际提交的事实，历史 Action 引用只能恢复已经保存的结果，不能凭资源引用推导当时未保存的文件全文。
 
@@ -132,7 +133,7 @@ Markdown 中的 `../guide.md#section`、`#section` 依赖来源文档解析。ow
 | --- | --- |
 | `mcp:<server-id>/<tool-name>` | MCP 工具目录候选；由 expand 的操作解释 |
 | `trash:workspace/<id>` | 已删除 Workspace 项目的恢复身份 |
-| `workspace_archive:<day>[/path]` | Memory Reflection 已绑定的只读目标日；目录根不带片段，文本可加 `#L10-L20` 或 Markdown 标题片段 |
+| `workspace_archive:<day>[/path]` | User 按需查阅已归档日，Memory Reflection 仅限已绑定目标日；目录根不带片段，文本可加 `#L10-L20` 或 Markdown 标题片段 |
 | `local:<name>` | 一次 Organize 请求内声明新解释对象的局部身份 |
 | `search-result:<id>` | 由 result_handle 承载的临时完整搜索结果集，可供同一搜索作用域继续处理 |
 | continuation、cursor、offset | 所属读取协议中的续页或位置，不是长期内容身份 |
@@ -143,7 +144,9 @@ scope 中的 all/trace/session 等选择器，以及 question_id/job_id/call_id 
 
 `workspace:` 可传给 `workspace.inspect` 浏览活动根目录，也可作为 Execution/ACP 的 cwd；它不是可写文件。全工作区 Search 仍可使用 `kind=workspace` 范围。
 
-归档 ref 的日期是**目标日**，不是提到它的 Turn 的执行日。反链将它与来源日相同的 `workspace:` 资源比对；宿主将它定位为 `kind=workspace`、带目标日和原片段的 locator。解析身份不证明文件存在、存有正文或授予读取权限。模型在该日已绑定时用 `core.context.inspect` 打开，续页只交该动作的书签。持续文件只留日末记录时给出的同路径 `workspace:` 是现状线索，不是历史正文、重定向或新增反链。
+归档 ref 的日期是**目标日**，不是提到它的 Turn 的执行日。反链将它与来源日相同的 `workspace:` 资源比对；宿主将它定位为 `kind=workspace`、带目标日和原片段的 locator。解析身份不证明文件存在、存有正文或授予读取权限。模型用 `core.context.inspect` 打开获准的来源，续页只交该动作的书签。持续文件只留日末记录时给出的同路径 `workspace:` 是现状线索，不是历史正文、重定向或新增反链。
+
+上传回执的 `ticket` 只可交给附图命令，不是资源引用，不进引用图。正式输入以 `workspace:inputs/1432-T07-01.png` 等真实路径定位；消息位置不形成 `image:` 协议。需要另存时 `workspace.copy` 的来源可以是完整活动文件或有正文的归档文件，目标必须是活动普通路径。
 
 ## continuation 的共同语义
 

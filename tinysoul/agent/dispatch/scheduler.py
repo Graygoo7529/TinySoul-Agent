@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import deque
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from types import SimpleNamespace
@@ -17,7 +18,8 @@ from tinysoul.agent.requests import AgentRequest, ExitRequest, UserTurnRequest
 from tinysoul.infra.concurrency import AsyncMailbox, JoinedOperations
 from tinysoul.infra.json import JsonObject
 from tinysoul.infra.time import CalendarDay
-from tinysoul.kernel.loop.interaction.inbox import InboxLimits, TurnInbox
+from tinysoul.kernel.identity import TurnIdentity
+from tinysoul.kernel.loop.interaction.inbox import InboxLimits, InputCommit, TurnInbox
 from tinysoul.kernel.loop.turn import TurnExecutionCancelled, TurnOutcome
 from tinysoul.plugins.archive import DailyTransitionOutcome
 from tinysoul.plugins.reflection import (
@@ -292,7 +294,6 @@ class RootScheduler(Generic[AgentGenerationT]):
                     images = await joined.run(
                         lambda: generation.workspace.snapshot_images(refs, limit=limit)
                     )
-                    await joined.finish(generation.workspace.events.flush)
                     joined.check_cancelled()
                 except WorkspaceContractError as exc:
                     raise AgentAttachmentError(
@@ -303,6 +304,46 @@ class RootScheduler(Generic[AgentGenerationT]):
                         "Invalid or oversized image selection"
                     ) from exc
                 return day, images
+
+    @asynccontextmanager
+    async def input_commit(
+        self, handle: TurnHandle, refs: tuple[str, ...], expected: CalendarDay | None
+    ) -> AsyncGenerator[InputCommit | None]:
+        if not refs:
+            if expected is not None:
+                raise AgentAttachmentError("Attachment day requires images")
+            yield None
+            return
+        if not handle.turn_id or not isinstance(handle.request, UserTurnRequest):
+            raise AgentAttachmentError("Wait for a User Turn to start before adding images")
+        turn = TurnIdentity.parse(handle.turn_id)
+        async with handle.image_lock, self._generation_lease() as generation:
+            async with generation.day.active_day_lease() as day:
+                if day != turn.day or (expected is not None and day != expected):
+                    raise AgentAttachmentDayError("Turn day changed. Check the selected images.")
+                owner = generation.workspace
+                joined = JoinedOperations()
+                try:
+                    selection = await joined.run(
+                        lambda: owner.select_images(
+                            refs, limit=generation.plan.context.max_image_bytes
+                        )
+                    )
+                    joined.check_cancelled()
+                    writes = selection.writes(turn, handle.image_minute, handle.image_count)
+
+                    async def save() -> None:
+                        # This short commit runs under Inbox admission. Do not
+                        # publish events back to that Inbox until it has unlocked.
+                        await joined.run(lambda: owner.commit_images(turn, writes))
+                        handle.image_count += len(writes)
+
+                    yield InputCommit(tuple(item.ref for item in writes), save)
+                except WorkspaceError as exc:
+                    raise AgentAttachmentError("Cannot accept input images") from exc
+                finally:
+                    await joined.finish(owner.events.flush)
+                joined.check_cancelled()
 
     def request_directory(self) -> JsonObject:
         """Read retained roots; this is neither Session history nor a new log."""
@@ -496,6 +537,7 @@ class RootScheduler(Generic[AgentGenerationT]):
         except AgentAttachmentError:
             result = TurnResult(
                 request.request_id,
+                turn_id=handle.turn_id if handle else None,
                 request_failure=RequestFailure.FAILED,
                 error_type="attachment_unavailable",
             )
@@ -547,6 +589,21 @@ class RootScheduler(Generic[AgentGenerationT]):
         async with self._generation_lease() as generation:
             transition = await generation.day.preflight(scope=self._scope)
             operation = JoinedOperations()
+            if self._generation_handle is not None:
+                queued = {
+                    h.attachment_day for h in self._handles.values()
+                    if not h.done and h.attachment_day and h.turn_id is None
+                }
+                try:
+                    await operation.run(
+                        lambda: generation.workspace.discard_expired_uploads(queued)
+                    )
+                except WorkspaceError as exc:
+                    self._emit(
+                        "input.cleanup_failed",
+                        "Expired upload cleanup failed.",
+                        {"error_type": type(exc).__name__},
+                    )
             await operation.run(
                 lambda: generation.reflection.refresh_availability(
                     transition, scope=self._scope
@@ -566,33 +623,38 @@ class RootScheduler(Generic[AgentGenerationT]):
                 if leased_day != transition.active_day:
                     raise AgentSDKError("Active Business Day changed before User Turn")
                 handle = self._handles[request.request_id]
-                if handle.attachment_day and handle.attachment_day != leased_day:
-                    source_day = handle.attachment_day
+                async with handle.image_lock:
                     operations = JoinedOperations()
-
-                    def restore() -> tuple[str, ...]:
-                        archive = generation.day.archive_for(source_day)
-                        if archive is None:
-                            raise AgentAttachmentError("Input archive unavailable")
-                        view = generation.workspace.archive_view(
-                            source_day, root=archive.workspace_root
-                        )
-                        return generation.workspace.snapshot_images(
-                            handle.attachments,
-                            limit=generation.plan.context.max_image_bytes,
-                            archive=view,
-                        )
-
                     try:
-                        restored = await operations.run(restore)
-                        await operations.finish(generation.workspace.events.flush)
-                        operations.check_cancelled()
-                        handle.attachment_day, handle.attachments = leased_day, restored
+                        images = None
+                        if handle.attachments:
+                            images = await operations.run(
+                                lambda: generation.workspace.select_images(
+                                    handle.attachments,
+                                    queued_day=handle.attachment_day,
+                                    limit=generation.plan.context.max_image_bytes,
+                                )
+                            )
+                            operations.check_cancelled()
+                        turn_id = await self._allocate_turn(generation.day, leased_day, handle)
+                        if self._generation_handle is not None:
+                            handle.image_minute = generation.day.local_time().strftime("%H%M")
+                        if images is not None:
+                            turn = TurnIdentity.parse(turn_id)
+                            writes = images.writes(turn, handle.image_minute, 0)
+                            await operations.run(
+                                lambda: generation.workspace.commit_images(turn, writes)
+                            )
+                            handle.attachments = tuple(item.ref for item in writes)
+                            handle.attachment_day = leased_day
+                            handle.image_count = len(writes)
+                            del images, writes
+                            await operations.finish(generation.workspace.events.flush)
+                            operations.check_cancelled()
                     except WorkspaceError as exc:
                         raise AgentAttachmentError(
                             "Input snapshot unavailable"
                         ) from exc
-                turn_id = await self._allocate_turn(generation.day, leased_day, handle)
                 return await generation.user_turn.run(
                     request.text,
                     received_at=handle.accepted_at.timestamp(),

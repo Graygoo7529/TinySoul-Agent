@@ -13,13 +13,14 @@ from tinysoul.kernel.retrieval.contracts import (
 )
 from tinysoul.kernel.retrieval.operations import SearchSession, SelectionInput
 
-from .engine import WorkspaceEngine, WorkspaceExecutionLocation
+from .engine import WorkspaceEngine, WorkspaceExecutionLocation, WorkspaceHistory
 from .events import WORKSPACE_OWNER
 from .inspection.models import (
     WorkspaceBundleResult,
     WorkspaceBundleWrite,
     WorkspaceTextRead,
 )
+from .storage.manifest import WorkspaceResourceRecord
 
 
 class WorkspaceExecutionPort(Protocol):
@@ -95,9 +96,11 @@ class WorkspaceService(ScopedService[WorkspaceEngine]):
         scope: ServiceScope = ServiceScope(),
         *,
         queries: SearchSession | None = None,
+        history: WorkspaceHistory | None = None,
     ) -> None:
         super().__init__(owner, scope)
         self._queries = queries
+        self._history = history
         self.retrieval_policies = queries.retrieval_policies if queries else ()
         self.search = scope.remote(self._search)
         self.max_inspect_chars = owner.settings.max_inspect_chars
@@ -110,9 +113,7 @@ class WorkspaceService(ScopedService[WorkspaceEngine]):
         self.stat = scope.local(owner.stat)
         self.inspect = scope.local(owner.inspect)
         self.read_image = scope.local(owner.read_image)
-        self.stage_input_image = scope.local(
-            owner.stage_input_image, after=owner.events.flush
-        )
+        self.stage_input_image = scope.local(owner.stage_input_image)
         self.read_document = scope.local(owner.read_document)
         self.reconcile = scope.local(owner.reconcile, after=owner.events.flush)
         self.load_manifest = scope.local(owner.load_manifest)
@@ -125,6 +126,7 @@ class WorkspaceService(ScopedService[WorkspaceEngine]):
         self.edit_text = scope.local(owner.edit_text, after=owner.events.flush)
         self.mkdir = scope.local(owner.mkdir, after=owner.events.flush)
         self.move = scope.local(owner.move, after=owner.events.flush)
+        self.copy = scope.local(self._copy, after=owner.events.flush)
         self.append_text = scope.local(owner.append_text, after=owner.events.flush)
         self.trash_resource = scope.local(
             owner.trash_resource, after=owner.events.flush
@@ -137,7 +139,14 @@ class WorkspaceService(ScopedService[WorkspaceEngine]):
         self.prepare_task_input = scope.local(owner.prepare_task_input)
 
     def _bind(self, scope: ServiceScope) -> Self:
-        return type(self)(self._owner, scope, queries=self._queries)
+        return type(self)(self._owner, scope, queries=self._queries, history=self._history)
+
+    def _copy(
+        self, source_ref: str, target_ref: str, *, event_source: str = WORKSPACE_OWNER
+    ) -> WorkspaceResourceRecord:
+        return self._owner.copy(
+            source_ref, target_ref, history=self._history, event_source=event_source
+        )
 
     async def _search(
         self,

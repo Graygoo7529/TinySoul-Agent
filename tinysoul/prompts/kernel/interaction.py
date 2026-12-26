@@ -2,7 +2,8 @@
 
 
 def attached(text: str, refs: tuple[str, ...]) -> str:
-    return (text + "\n" if text else "") + "Images: " + ", ".join(refs)
+    lines = (f"{n}. {ref}" for n, ref in enumerate(refs, 1))
+    return (text + "\n" if text else "") + "Image references:\n" + "\n".join(lines)
 
 
 def question(

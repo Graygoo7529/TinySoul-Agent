@@ -231,6 +231,36 @@
       ]
     },
     {
+      "id": "workspace_archive",
+      "owner": "workspace",
+      "slot": "background",
+      "shape": "state",
+      "order": 60,
+      "capabilities": ["inspect"],
+      "tokens": 0,
+      "budget": {
+        "mode": "fixed",
+        "pool_share": null,
+        "target_ratio": 1.0,
+        "global_reclaim": false,
+        "config": {"max_tokens": "workspace.max_context_tokens"},
+        "effective_max_tokens": 3000,
+        "target_tokens": 3000
+      },
+      "compaction": {
+        "compressed": false,
+        "summary": "",
+        "baseline_tokens": null,
+        "dynamic_tokens": null
+      },
+      "root_refs": [],
+      "chars": 0,
+      "image_bytes": 0,
+      "available_refs": [],
+      "loaded_refs": [],
+      "protected_refs": []
+    },
+    {
       "id": "trace",
       "owner": "context",
       "slot": "trace",

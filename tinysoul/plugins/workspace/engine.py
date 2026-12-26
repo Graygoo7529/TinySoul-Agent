@@ -5,7 +5,6 @@ from __future__ import annotations
 from tinysoul.kernel.retrieval.bookmarks import ModelRead
 
 import re
-from hashlib import sha256
 from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, replace
@@ -25,6 +24,7 @@ from tinysoul.infra.references import (
     relative_reference,
 )
 from tinysoul.infra.time import CalendarDay
+from tinysoul.kernel.identity import TurnIdentity
 from tinysoul.kernel.retrieval.contracts import (
     AttributeField,
     AttributeFilters,
@@ -57,7 +57,10 @@ from tinysoul.kernel.retrieval.operations import SearchCorpus
 from tinysoul.prompts.plugins import workspace as prompt_text
 from tinysoul.runtime import NullObservationEmitter, ObservationEmitter
 
-from .config import DEFAULT_EXPAND_DEPTH, DEFAULT_MAX_CONTEXT_TOKENS, WorkspaceSettings
+from .config import (
+    DEFAULT_EXPAND_DEPTH, DEFAULT_MAX_CONTEXT_TOKENS, DEFAULT_MAX_IMAGE_BYTES,
+    WorkspaceSettings,
+)
 from .errors import (
     WorkspaceContractError,
     WorkspaceInputMigrationError,
@@ -78,8 +81,8 @@ from .inspection.models import (
     WorkspaceTextRead,
 )
 from .inspection.reader import WorkspaceReader
-from .inspection.classification import image_info, IMAGE_MEDIA_TYPES
 from .refs import WorkspaceRef, parse_archive_resource
+from .storage.inputs import InputImages, InputStaging, InputUpload
 from .storage.manifest import (
     WorkspaceManifest,
     WorkspaceManifestStore,
@@ -167,6 +170,7 @@ class WorkspaceArchiveView:
     root: Path
     manifest: WorkspaceManifest
     max_inspect_chars: int
+    max_image_bytes: int = DEFAULT_MAX_IMAGE_BYTES
     max_context_tokens: int = DEFAULT_MAX_CONTEXT_TOKENS
     default_expand_depth: int = DEFAULT_EXPAND_DEPTH
 
@@ -183,14 +187,17 @@ class WorkspaceArchiveView:
     def _body_record(self, ref: str) -> WorkspaceResourceRecord:
         record = self._record(ref)
         if self.manifest.without_snapshot(record):
-            raise WorkspaceContentNotArchivedError("No file snapshot on this day")
+            raise WorkspaceContentNotArchivedError(
+                "No file snapshot on this day", feedback=prompt_text.NOT_ARCHIVED
+            )
         return record
 
     def reader(self) -> WorkspaceReader:
         # Historical eligibility is fixed by the archived index, not today's
         # discovery exclusions.
         settings = WorkspaceSettings(
-            root=self.root, max_inspect_chars=self.max_inspect_chars, ignore_dirs=()
+            root=self.root, max_inspect_chars=self.max_inspect_chars,
+            max_image_bytes=self.max_image_bytes, ignore_dirs=()
         )
         discovery = WorkspaceReconciler(
             settings=settings,
@@ -272,6 +279,30 @@ class WorkspaceArchiveView:
         )
 
 
+@dataclass(frozen=True)
+class WorkspaceHistory:
+    """One profile's grant, shared by Inspect, visual loading and Copy."""
+
+    lookup: Callable[[CalendarDay], WorkspaceArchiveView | None]
+
+    def resolve(self, ref: str) -> tuple[WorkspaceArchiveView, WorkspaceRef | None]:
+        resource, marker, _ = ref.partition("#")
+        day, path = parse_archive_resource(resource, has_fragment=bool(marker))
+        view = self.lookup(day)
+        if view is None or view.day != str(day):
+            raise WorkspaceNotFoundError(
+                "Workspace archive not available",
+                feedback=prompt_text.UNKNOWN_ARCHIVED_WORKSPACE_REFERENCE,
+            )
+        return view, path
+
+    def file(self, ref: str) -> tuple[WorkspaceReader, str]:
+        view, path = self.resolve(ref)
+        if not path or "#" in ref:
+            raise WorkspaceContractError("Expected a whole archived file")
+        return view.reader(), str(path)
+
+
 class WorkspaceEngine:
     """Single owner of current-day files, metadata, Trash and publication."""
 
@@ -293,6 +324,7 @@ class WorkspaceEngine:
             settings=settings, manifest_store=manifest_store
         )
         self._rollover = WorkspaceRollover(settings, manifest_store, self._reconciler)
+        self._inputs = InputStaging(settings.root, settings.max_image_bytes)
         self._reader = WorkspaceReader(
             settings=settings,
             stat=lambda ref: self._reconciler.inspect_record(self.path_for(ref)),
@@ -662,6 +694,7 @@ class WorkspaceEngine:
             root=root.resolve(),
             manifest=manifest,
             max_inspect_chars=self._settings.max_inspect_chars,
+            max_image_bytes=self._settings.max_image_bytes,
             max_context_tokens=self._settings.max_context_tokens,
             default_expand_depth=self._settings.default_expand_depth,
         )
@@ -717,103 +750,71 @@ class WorkspaceEngine:
         with self._lock:
             return self._reader.open_blob(ref)
 
-    def stage_input_image(
-        self, data: bytes, *, filename: str = ""
-    ) -> WorkspaceBundleResult:
-        if not 0 < len(data) <= self.settings.max_image_bytes:
-            raise WorkspaceContractError(
-                "Invalid image size", feedback=prompt_text.INPUT_IMAGE_SIZE
-            )
-        media, _, _ = image_info(data)
-        # The same input may belong to multiple turns, or have no turn yet.
-        with self._lock:
-            ref = self._input_ref(self._input_day(), data, media)
-            return self._save_inputs({ref: data}, event_source=WORKSPACE_OWNER)
-
-    def _input_day(self) -> str:
-        day = self._manifest_store.load().day
+    def _input_day(self) -> CalendarDay:
+        day = self.active_day
         if not day:
             raise WorkspaceInvariantError(
                 "Input images require an active Workspace day"
             )
         return day
 
-    @staticmethod
-    def _input_ref(day: str, data: bytes, media: str) -> str:
-        suffix = next(s for s, m in IMAGE_MEDIA_TYPES.items() if m == media)
-        return f"workspace:inputs/{day.replace('-', '')}-{sha256(data).hexdigest()[:32]}{suffix}"
+    def stage_input_image(self, data: bytes) -> InputUpload:
+        with self._lock:
+            return self._inputs.stage(data, self._input_day())
 
-    def _save_inputs(
-        self, images: dict[str, bytes], *, event_source: str
-    ) -> WorkspaceBundleResult:
-        writes = []
-        for ref, data in images.items():
-            if not self.path_for(ref).exists():
-                writes.append(WorkspaceBundleWrite(ref, data))
-            elif self._reader.read_bytes(ref, max_bytes=len(data)).data != data:
-                raise WorkspaceContractError("Attachment destination conflicts")
-        if writes:
-            return self._change(
-                WorkspaceChangeOperation.BUNDLE,
-                lambda: self._mutations.save_inputs(writes),
-                source=event_source,
-            )
-        manifest = self._manifest_store.load()
-        records = {r.ref: r for r in manifest.resources}
-        if images.keys() - records.keys():
-            raise WorkspaceInvariantError("Existing input missing from Workspace index")
-        return WorkspaceBundleResult(manifest, tuple(records[r] for r in images))
+    def discard_expired_uploads(self, queued: set[CalendarDay]) -> None:
+        with self._lock:
+            self._inputs.discard_expired(self._input_day(), queued)
 
     def snapshot_images(
-        self,
-        refs: tuple[str, ...],
-        *,
-        limit: int | None,
-        archive: WorkspaceArchiveView | None = None,
+        self, refs: tuple[str, ...], *, limit: int | None
     ) -> tuple[str, ...]:
-        """Freeze attachments under repeatable names, independent of editable originals."""
-        if (
-            not isinstance(refs, tuple)
-            or not 1 <= len(refs) <= 8
-            or any(not isinstance(ref, str) for ref in refs)
-            or len(set(refs)) != len(refs)
-        ):
-            raise WorkspaceContractError("Expected 1–8 distinct images")
+        """Freeze a queued request before any Turn or execution day is known."""
         with self._lock:
-            reader = archive.reader() if archive else self._reader
-            day = self._input_day()
-            images: dict[str, bytes] = {}
-            total = 0
-            for ref in refs:
-                if "#" in ref:
-                    raise WorkspaceContractError("Attachments require complete images")
-                image = reader.read_image(ref, max_bytes=self.settings.max_image_bytes)
-                total += image.size
-                if limit is not None and total > limit:
-                    raise WorkspaceContractError(
-                        "Combined image budget exceeded",
-                        feedback=prompt_text.selection_limit(total, limit),
-                    )
-                target = self._input_ref(day, image.data, image.media_type)
-                if archive:
-                    if ref != self._input_ref(
-                        archive.day, image.data, image.media_type
-                    ):
-                        raise WorkspaceContractError("Archived attachment changed")
-                elif (
-                    re.fullmatch(r"workspace:inputs/\d{8}-[a-f0-9]{32}\.\w+", ref)
-                    and ref != target
-                ):
-                    raise WorkspaceContractError("Prepared attachment changed")
-                images[target] = image.data
-            self._save_inputs(images, event_source=WORKSPACE_ACTION)
-            return tuple(images)
+            return self._inputs.freeze(refs, self._input_day(), self._reader, limit)
+
+    def select_images(
+        self, refs: tuple[str, ...], *, limit: int | None,
+        queued_day: CalendarDay | None = None,
+    ) -> InputImages:
+        with self._lock:
+            return self._inputs.select(
+                refs, queued_day or self._input_day(), limit,
+                reader=None if queued_day else self._reader,
+            )
+
+    def commit_images(
+        self, turn: TurnIdentity, writes: tuple[WorkspaceBundleWrite, ...]
+    ) -> None:
+        with self._lock:
+            self.require_day(turn.day)
+            self._change(
+                WorkspaceChangeOperation.BUNDLE,
+                lambda: self._mutations.save_inputs(writes),
+                source=WORKSPACE_ACTION,
+            )
 
     def read_image(
         self, ref: str, *, max_bytes: int | None = None
     ) -> WorkspaceImageRead:
         with self._lock:
             return self._reader.read_image(ref, max_bytes=max_bytes)
+
+    def copy(
+        self, source_ref: str, target_ref: str, *,
+        history: WorkspaceHistory | None = None,
+        event_source: str = WORKSPACE_OWNER,
+    ) -> WorkspaceResourceRecord:
+        if "#" in source_ref or "#" in target_ref:
+            raise WorkspaceContractError("Copy requires whole files")
+        reader, source = self._reader, source_ref
+        if history is not None and source_ref.startswith("workspace_archive:"):
+            reader, source = history.file(source_ref)
+        return self._change(
+            WorkspaceChangeOperation.COPY,
+            lambda: self._mutations.copy(reader.file_path(source), target_ref),
+            source=event_source,
+        )
 
     def read_document(self, ref: str, *, max_bytes: int) -> WorkspaceDocumentRead:
         with self._lock:
@@ -1102,6 +1103,8 @@ class WorkspaceEngine:
         )
 
     def move(self, ref: str, target_ref: str, *, event_source: str = WORKSPACE_OWNER) -> WorkspaceResourceRecord:
+        if "#" in ref or "#" in target_ref:
+            raise WorkspaceContractError("Move requires whole resources")
         return self._change(
             WorkspaceChangeOperation.MOVE,
             lambda: self._mutations.move(ref, target_ref),
@@ -1170,6 +1173,7 @@ class WorkspaceEngine:
                 written_refs = tuple(record.ref for record in result.records)
             elif operation in (
                 WorkspaceChangeOperation.WRITE,
+                WorkspaceChangeOperation.COPY,
                 WorkspaceChangeOperation.APPEND,
                 WorkspaceChangeOperation.EDIT,
             ) and isinstance(result, WorkspaceResourceRecord):

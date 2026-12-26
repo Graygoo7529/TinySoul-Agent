@@ -105,11 +105,10 @@ class WorkspaceReader:
             operation = "inspect"
         elif (
             record.kind is WorkspaceResourceKind.IMAGE
-            and not archived
             and not marker
             and isinstance(continuation, ModelRead)
         ):
-            image = self.read_image(ref)
+            image = self.read_image(record.ref)
             metadata.update(width=image.width, height=image.height, size=image.size)
             receipt = prompt_text.image_receipt(
                 ref, image.media_type, image.width, image.height, image.size
@@ -240,6 +239,13 @@ class WorkspaceReader:
         return WorkspaceByteRead(
             record.ref, data, record.kind, record.media_type, len(data)
         )
+
+    def file_path(self, ref: str) -> Path:
+        """Resolve through the view's own eligibility check, including stored body."""
+        record = self._stat(ref)
+        if record.kind is WorkspaceResourceKind.DIRECTORY:
+            raise WorkspaceContractError("A directory has no file body")
+        return self._path_for(record.ref)
 
     def open_blob(self, ref: str) -> WorkspaceBlobRead:
         record = self._stat(ref)

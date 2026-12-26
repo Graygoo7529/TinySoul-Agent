@@ -155,6 +155,7 @@ class ContextInspectExecutor(ActionExecutor):
             execution,
             payload.to_json(),
             model_text=payload.model_text,
+            visual_refs=(ref,) if payload.view == "image" else (),
             trace_projection=ActionTraceProjection(
                 origin_refs=(ref,),
                 canonical_payload=canonical_payload,
@@ -168,6 +169,7 @@ def _success(
     payload: JsonObject,
     *,
     model_text: str | None = None,
+    visual_refs: tuple[str, ...] = (),
     trace_projection: ActionTraceProjection | None = None,
 ) -> ActionResult:
     return ActionResult.success(
@@ -178,6 +180,7 @@ def _success(
         sequence=execution.call.sequence,
         domain=execution.framework.domain,
         payload=payload,
+        visual_refs=visual_refs,
         trace_projection=trace_projection,
         model_text=model_text,
     )

@@ -1,6 +1,6 @@
 # 浏览、定位与运行读取
 
-请求交互和历史交互的 `user.input / user.append / user.reply` 可含 `attachments: string[]` 和 `attachment_locators: {ref,day}[]`。排队首条在 `queued_request` 给出来源日，已受理未安装的追加/回复见 `pending_items[].payload.attachments`。按 locator 请求认证 `/v2/workspace/blob?ref=...&day=...`；不回退今日。历史输入叶保留副本引用。
+请求交互和历史交互的 `user.input / user.append / user.reply` 可含 `attachments: string[]` 和 `attachment_locators: {ref,day}[]`。排队带图首条在 `queued_request` 只给 `attachment_count` 和来源 `day`，不提供下载地址。已受理未安装的追加/回复见 `pending_items[].payload.attachments`，属于活动 Turn 日。正式交互按 locator 请求认证 `/v2/workspace/blob?ref=...&day=...`；不回退今日。历史输入叶保留副本引用。
 
 当前 `workspace.inspect` 图片结果沿用披露页 `view=image`，附 `media_type, width, height, size`；折叠回忆仍有 `inspected, coverage, item_count, partial_count, has_more`。`web.download` 结果给出 `target_ref, kind, media_type, width, height, size`，本身不表示模型查看过。`workspace.pin` 返回请求状态与 `records[{ref,pinned,pin_sources}]`。模型请求中的 `type=image` 只有类型、大小和摘要，文本降级请求不带图片。
 
@@ -12,10 +12,14 @@ remain internal routing scopes. Normal roots include `session:map`,
 `turn:trace/YYYY-MM-DD/<sequence>`, and `workspace_archive:<day>` when an archive view is
 installed.
 
-`workspace_archive:<day>/<path>` is read through `core.context.inspect` on its
-bound view (or the current request's Context inspect route). Text supports
+User Turns can inspect `session:history/YYYY-MM-DD`, dated Turn leaves and
+`workspace_archive:<day>[/path]` on demand. This does not preload archived
+content or add every date to `root_refs`. Memory Reflection stays bound to
+its target day; Home Reflection has no archive view. Text supports
 `#L10-L20`, Markdown headings and continuation; directories disclose direct
-children and non-text files disclose metadata. A missing binding/entry yields
+children. Model inspection of a stored image requests a trailing visual
+message; browsing metadata via HTTP does not send pixels to a model.
+A missing binding/entry yields
 `unknown_ref`; an invalid selection yields `invalid_ref`, not a runtime failure.
 
 For a retained v7 file the archive returns a successful `view: "metadata"`

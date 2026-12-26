@@ -41,6 +41,7 @@ class WorkspaceChangeOperation(StrEnum):
     APPEND = "append"
     BUNDLE = "bundle"
     EDIT = "edit"
+    COPY = "copy"
     MOVE = "move"
     MKDIR = "mkdir"
     TRASH = "trash"
