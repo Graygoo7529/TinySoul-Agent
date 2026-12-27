@@ -644,6 +644,44 @@ describe("ActionDetailPanel", () => {
     await flush();
     expect(container.querySelectorAll("[data-line-number]")).toHaveLength(0);
     expect(container.textContent).toContain("plain text");
+
+    // Archived stored image inspected via `core.context.inspect("workspace_archive:...")` renders metadata & dated blob preview
+    endpoint.get(
+      "/v2/workspace/blob",
+      () => new Response(new Uint8Array([137, 80, 78, 71]), { headers: { "Content-Type": "image/png" } }),
+    );
+    serveEvents([
+      event("action.call", 70, {
+        call_id: "c4", action: "core.context.inspect", domain: "core", sequence: 1,
+        params: { ref: "workspace_archive:2026-09-28/inputs/0915-T01-01.png" },
+      }, [TURN, CYCLE, PHASE2]),
+      event("action.result", 80, {
+        result_id: "r4", call_id: "c4", action: "core.context.inspect",
+        status: "success", stage: "execute", sequence: 1, domain: "core",
+        invoke_id: "invoke_c4", batch_id: "b1", failure: null,
+        payload: {
+          ref: "workspace_archive:2026-09-28/inputs/0915-T01-01.png",
+          view: "image",
+          metadata: { media_type: "image/png", width: 320, height: 180, size: 4096 },
+          items: [],
+        },
+      }, [TURN, CYCLE, PHASE3]),
+    ]);
+    render(
+      <ActionDetailPanel epoch={epoch} turnId={TURN_ID} day="2026-09-29"
+        selector={{ callId: "c4", action: "core.context.inspect", ordinal: 0 }} />,
+    );
+    await flush();
+    expect(
+      container.querySelector('[data-testid="trace-inspect-image-preview"]'),
+    ).not.toBeNull();
+    expect(container.textContent).toContain("320 × 180");
+    const blobCalls = endpoint.calls("/v2/workspace/blob");
+    expect(blobCalls.length).toBeGreaterThanOrEqual(1);
+    expect(queryOf(blobCalls[blobCalls.length - 1]!, "ref")).toBe(
+      "workspace:inputs/0915-T01-01.png",
+    );
+    expect(queryOf(blobCalls[blobCalls.length - 1]!, "day")).toBe("2026-09-28");
   });
 
   it("labels organize card refs and marks created and revised interpretations", async () => {

@@ -1,4 +1,5 @@
 import { message, type UiText, type MessageId } from "../../i18n/core";
+import { protocolText } from "../../i18n";
 /**
  * Workspace write operations (plan §10/P06 + v7 PIN / copy).
  *
@@ -13,7 +14,7 @@ import { message, type UiText, type MessageId } from "../../i18n/core";
 import { useCallback, useRef, useState } from "react";
 
 import type { V2Clients } from "../../api/v2/clients";
-import { isWorkspaceConflict } from "../../api/v2/errors";
+import { apiErrorCode, isWorkspaceConflict } from "../../api/v2/errors";
 import type {
   WorkspaceManifest,
   WorkspacePinResult,
@@ -58,6 +59,11 @@ export interface WorkspaceMutations {
 }
 
 function errorMessage(error: unknown): string {
+  const code = apiErrorCode(error);
+  if (code !== null) {
+    const localized = protocolText(code);
+    if (localized !== undefined) return localized;
+  }
   return error instanceof Error ? error.message : String(error);
 }
 

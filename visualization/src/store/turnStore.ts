@@ -352,9 +352,18 @@ export const useTurnStore = create<TurnStoreState>()((set, get) => ({
   outgoing: [],
 
   openRequest: (requestId, day) => {
-    const readEpoch = get().readEpoch + 1;
+    const state = get();
+    const readEpoch = state.readEpoch + 1;
+    const retained = state.outgoing.filter((echo) => {
+      if (echo.state === "failed" && echo.requestId !== null && echo.requestId !== requestId) {
+        releaseEchoUrls(echo);
+        return false;
+      }
+      return true;
+    });
     set({
       ...initialTurnProjection,
+      outgoing: retained,
       requestId,
       day,
       source: "live",
@@ -366,9 +375,18 @@ export const useTurnStore = create<TurnStoreState>()((set, get) => ({
   },
 
   openTurn: (turnId, day, source, options) => {
-    const readEpoch = get().readEpoch + 1;
+    const state = get();
+    const readEpoch = state.readEpoch + 1;
+    const retained = state.outgoing.filter((echo) => {
+      if (echo.state === "failed" && echo.requestId !== null) {
+        releaseEchoUrls(echo);
+        return false;
+      }
+      return true;
+    });
     set({
       ...initialTurnProjection,
+      outgoing: retained,
       turnId,
       day,
       source,
@@ -381,12 +399,22 @@ export const useTurnStore = create<TurnStoreState>()((set, get) => ({
   },
 
   clearTurn: () =>
-    set((state) => ({
-      ...initialTurnProjection,
-      readEpoch: state.readEpoch + 1,
-      archivedDay: null,
-      scrollAnchor: null,
-    })),
+    set((state) => {
+      const retained = state.outgoing.filter((echo) => {
+        if (echo.state === "failed" && echo.requestId !== null) {
+          releaseEchoUrls(echo);
+          return false;
+        }
+        return true;
+      });
+      return {
+        ...initialTurnProjection,
+        outgoing: retained,
+        readEpoch: state.readEpoch + 1,
+        archivedDay: null,
+        scrollAnchor: null,
+      };
+    }),
 
   applySnapshot: (snapshot) =>
     set((state) =>

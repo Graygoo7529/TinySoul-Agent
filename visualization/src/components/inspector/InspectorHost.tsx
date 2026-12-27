@@ -173,6 +173,8 @@ export function InspectorHost(props: InspectorHostProps) {
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
+      // Yield Escape & Tab focus trapping whenever a portaled Modal or ImageLightbox sits above the drawer.
+      if (document.querySelector("[data-top-modal]") !== null) return;
       if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();

@@ -18,6 +18,7 @@ import {
 } from "../../../store/turnStore";
 import { randomId } from "../../../utils/randomId";
 import {
+  activeContextMaxImageBytes,
   activeMaxImageBytes,
   notifyAttachmentRejection,
   prepareDraftAttachments,
@@ -30,7 +31,11 @@ import {
   type DraftImageAttachment,
 } from "../composer/composerDraft";
 import { replyToQuestion } from "../turnInteractions";
-import { QuestionForm, type QuestionFormMode } from "./QuestionForm";
+import {
+  QuestionForm,
+  type QuestionFormMode,
+  type QuestionFormSurface,
+} from "./QuestionForm";
 import {
   questionContentFromInteraction,
   questionContentFromTurn,
@@ -46,6 +51,7 @@ export function QuestionCard({
   item,
   live,
   reply,
+  surface = "card",
   onSubmitted,
 }: {
   epoch: number;
@@ -53,6 +59,7 @@ export function QuestionCard({
   item: Interaction | null;
   live: TurnQuestion | null;
   reply: Interaction | null;
+  surface?: QuestionFormSurface;
   onSubmitted?: (draft: QuestionDraft) => void;
 }) {
   const question: QuestionContent | null =
@@ -88,6 +95,7 @@ export function QuestionCard({
       question={question}
       mode={mode}
       reply={reply}
+      surface={surface}
       onSubmitted={onSubmitted}
     />
   );
@@ -100,6 +108,7 @@ function StatefulQuestionCard({
   question,
   mode,
   reply,
+  surface = "card",
   onSubmitted,
 }: {
   epoch: number;
@@ -108,6 +117,7 @@ function StatefulQuestionCard({
   question: QuestionContent;
   mode: QuestionFormMode;
   reply: Interaction | null;
+  surface?: QuestionFormSurface;
   onSubmitted?: (draft: QuestionDraft) => void;
 }): ReactElement | null {
   const turnDay = useTurnStore((s) => s.day);
@@ -142,8 +152,10 @@ function StatefulQuestionCard({
 
   const handleAddFiles = (files: readonly File[]) => {
     const maxBytes = activeMaxImageBytes();
+    const maxBatchBytes = activeContextMaxImageBytes();
     setDraftAttachments((prev) => {
       const next = [...prev];
+      let runningBytes = next.reduce((sum, entry) => sum + (entry.size ?? 0), 0);
       for (const file of files) {
         if (next.length >= MAX_COMPOSER_ATTACHMENTS) {
           notifyAttachmentRejection("limit", file, maxBytes);
@@ -161,6 +173,15 @@ function StatefulQuestionCard({
           notifyAttachmentRejection("size", file, maxBytes);
           continue;
         }
+        if (maxBatchBytes > 0 && runningBytes + file.size > maxBatchBytes) {
+          notifyAttachmentRejection(
+            "batch_size",
+            file,
+            maxBatchBytes,
+            runningBytes + file.size,
+          );
+          continue;
+        }
         next.push({
           id: randomId(),
           kind: "local",
@@ -170,7 +191,27 @@ function StatefulQuestionCard({
           mediaType: file.type || "image/png",
           previewUrl: createSafeObjectUrl(file),
         });
+        runningBytes += file.size;
       }
+      return next;
+    });
+  };
+
+  const handleReorderAttachments = (fromIndex: number, toIndex: number) => {
+    setDraftAttachments((prev) => {
+      if (
+        fromIndex === toIndex ||
+        fromIndex < 0 ||
+        toIndex < 0 ||
+        fromIndex >= prev.length ||
+        toIndex >= prev.length
+      ) {
+        return prev;
+      }
+      const next = [...prev];
+      const [moved] = next.splice(fromIndex, 1);
+      if (!moved) return prev;
+      next.splice(toIndex, 0, moved);
       return next;
     });
   };
@@ -315,6 +356,7 @@ function StatefulQuestionCard({
     <QuestionForm
       question={question}
       mode={effectiveMode}
+      surface={surface}
       reply={effectiveReply}
       submitting={submitting}
       error={error}
@@ -322,6 +364,7 @@ function StatefulQuestionCard({
       attachments={draftAttachments}
       onAddFiles={handleAddFiles}
       onRemoveAttachment={handleRemoveAttachment}
+      onReorderAttachments={handleReorderAttachments}
       onSubmit={(draft) => void onSubmit(draft)}
     />
   );

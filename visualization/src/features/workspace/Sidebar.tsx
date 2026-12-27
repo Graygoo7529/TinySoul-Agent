@@ -218,11 +218,27 @@ export function Sidebar({
   }, [drafts, apiDay]);
 
   const allRecords = manifest?.records ?? [];
+  const schemaVersion = manifest?.schemaVersion;
+  const unknownSchema =
+    schemaVersion !== undefined &&
+    schemaVersion !== 5 &&
+    schemaVersion !== 6 &&
+    schemaVersion !== 7;
+  const canMutateActive = isActive && manifest !== null && !unknownSchema;
   const tree = useMemo(() => buildWorkspaceTree(allRecords), [allRecords]);
 
   const handleTogglePin = useCallback(
     async (record: WorkspaceResourceRecord) => {
-      if (!isActive || record.can_pin !== true || mutations.busy) return;
+      const missingV7Flags =
+        schemaVersion === 7 && typeof record.read_only !== "boolean";
+      if (
+        !canMutateActive ||
+        missingV7Flags ||
+        record.can_pin !== true ||
+        mutations.busy
+      ) {
+        return;
+      }
       const currentState = classifyPinState(record);
       const nextPinned = currentState !== "explicit";
       const updated = await mutations.pin([record.ref], nextPinned);
@@ -354,7 +370,14 @@ export function Sidebar({
     event: ReactPointerEvent<HTMLElement>,
   ) => {
     setHoveredFile(null);
-    if (!isActive || mutations.busy || event.button !== 0) return;
+    if (!canMutateActive || mutations.busy || event.button !== 0) return;
+    if (
+      schemaVersion === 7 &&
+      node.record !== null &&
+      typeof node.record.read_only !== "boolean"
+    ) {
+      return;
+    }
     if (isManagedReadOnlyPath(node.path, node.record)) return;
     const initial: ActivePointerDrag = {
       sourcePath: node.path,
@@ -528,21 +551,34 @@ export function Sidebar({
           <div className="flex h-8.5 shrink-0 items-center justify-between gap-1 border-b border-line/70 px-2">
             {isActive ? (
               <div className="flex items-center gap-0.5">
-                <IconButton label={t("workspace.newFile")} onClick={onCreateFile}>
+                <IconButton
+                  label={t("workspace.newFile")}
+                  disabled={!canMutateActive || mutations.busy}
+                  onClick={onCreateFile}
+                >
                   <FilePlus2 size={14} strokeWidth={1.65} />
                 </IconButton>
                 {onCreateProject && (
                   <IconButton
                     label={t("workspace.newProject")}
+                    disabled={!canMutateActive || mutations.busy}
                     onClick={onCreateProject}
                   >
                     <FolderKanban size={14} strokeWidth={1.65} />
                   </IconButton>
                 )}
-                <IconButton label={t("workspace.newFolder")} onClick={onCreateFolder}>
+                <IconButton
+                  label={t("workspace.newFolder")}
+                  disabled={!canMutateActive || mutations.busy}
+                  onClick={onCreateFolder}
+                >
                   <FolderPlus size={14} strokeWidth={1.65} />
                 </IconButton>
-                <IconButton label={t("workspace.upload")} onClick={onUploadClick}>
+                <IconButton
+                  label={t("workspace.upload")}
+                  disabled={!canMutateActive || mutations.busy}
+                  onClick={onUploadClick}
+                >
                   <Upload size={14} strokeWidth={1.65} />
                 </IconButton>
               </div>
@@ -588,7 +624,8 @@ export function Sidebar({
               <TreeLevel
                 nodes={tree}
                 depth={0}
-                isActive={isActive}
+                isActive={canMutateActive}
+                schemaVersion={schemaVersion}
                 allRecords={allRecords}
                 dirtyLinks={dirtyLinks}
                 draggingPath={drag?.started ? drag.sourcePath : null}
@@ -646,6 +683,7 @@ function TreeLevel({
   nodes,
   depth,
   isActive,
+  schemaVersion,
   allRecords,
   dirtyLinks,
   draggingPath,
@@ -659,6 +697,7 @@ function TreeLevel({
   nodes: WorkspaceTreeNode[];
   depth: number;
   isActive: boolean;
+  schemaVersion?: number;
   allRecords: readonly WorkspaceResourceRecord[];
   dirtyLinks: ReadonlySet<string>;
   draggingPath: string | null;
@@ -680,6 +719,7 @@ function TreeLevel({
           node={node}
           depth={depth}
           isActive={isActive}
+          schemaVersion={schemaVersion}
           allRecords={allRecords}
           dirtyLinks={dirtyLinks}
           draggingPath={draggingPath}
@@ -698,18 +738,22 @@ function TreeLevel({
 function RowPinSlot({
   record,
   isActive,
+  schemaVersion,
   allRecords,
   onTogglePin,
 }: {
   record: WorkspaceResourceRecord | null;
   isActive: boolean;
+  schemaVersion?: number;
   allRecords: readonly WorkspaceResourceRecord[];
   onTogglePin: (record: WorkspaceResourceRecord) => Promise<void>;
 }): ReactElement | null {
   useI18n();
   if (record === null) return null;
   const pinState = classifyPinState(record);
-  const canManualPin = isActive && record.can_pin === true;
+  const missingV7Flags =
+    schemaVersion === 7 && typeof record.read_only !== "boolean";
+  const canManualPin = isActive && !missingV7Flags && record.can_pin === true;
   if (pinState === "none" && !canManualPin) return null;
 
   const derivedTooltip = describeDerivedPinSources(record.pin_sources, allRecords);
@@ -781,6 +825,7 @@ function TreeNodeRow({
   node,
   depth,
   isActive,
+  schemaVersion,
   allRecords,
   dirtyLinks,
   draggingPath,
@@ -794,6 +839,7 @@ function TreeNodeRow({
   node: WorkspaceTreeNode;
   depth: number;
   isActive: boolean;
+  schemaVersion?: number;
   allRecords: readonly WorkspaceResourceRecord[];
   dirtyLinks: ReadonlySet<string>;
   draggingPath: string | null;
@@ -879,6 +925,7 @@ function TreeNodeRow({
           <RowPinSlot
             record={node.record}
             isActive={isActive}
+            schemaVersion={schemaVersion}
             allRecords={allRecords}
             onTogglePin={onTogglePin}
           />
@@ -888,6 +935,7 @@ function TreeNodeRow({
             nodes={node.children}
             depth={depth + 1}
             isActive={isActive}
+            schemaVersion={schemaVersion}
             allRecords={allRecords}
             dirtyLinks={dirtyLinks}
             draggingPath={draggingPath}
@@ -985,6 +1033,7 @@ function TreeNodeRow({
       <RowPinSlot
         record={node.record}
         isActive={isActive}
+        schemaVersion={schemaVersion}
         allRecords={allRecords}
         onTogglePin={onTogglePin}
       />

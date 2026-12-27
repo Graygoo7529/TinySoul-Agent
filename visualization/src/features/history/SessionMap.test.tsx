@@ -878,5 +878,37 @@ describe("SessionRefPanel", () => {
       [...container.querySelectorAll("[data-line-number]")].map((node) => node.textContent),
     ).toEqual(["5", "6"]);
     expect(container.querySelector("h1")).toBeNull();
+
+    // Real backend `session_input` items always carry `narrative`: attachments must still render!
+    inspectRoute({
+      "session:turn/2026-09-28/1#input/0": {
+        ref: "session:turn/2026-09-28/1#input/0",
+        kind: "content",
+        view: "content",
+        items: [
+          {
+            kind: "session_input",
+            ref: "session:turn/2026-09-28/1#input/0",
+            narrative: "User attached an expired screenshot.",
+            attachments: ["workspace:inputs/0915-T01-01.png"],
+            attachment_locators: [
+              { ref: "workspace:inputs/0915-T01-01.png", day: "2026-09-28" },
+            ],
+            attachment_status: "expired",
+          },
+        ],
+      },
+    });
+    await renderAndSettle(
+      <SessionRefPanel
+        epoch={epoch}
+        day={DAY}
+        targetRef="session:turn/2026-09-28/1#input/0"
+      />,
+    );
+    expect(container.textContent).toContain("User attached an expired screenshot.");
+    expect(
+      container.querySelector('[data-testid="message-attachments-expired"]'),
+    ).not.toBeNull();
   });
 });

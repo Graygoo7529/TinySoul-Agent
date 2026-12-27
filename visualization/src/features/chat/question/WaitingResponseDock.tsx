@@ -154,6 +154,7 @@ export function WaitingResponseDock() {
                   item={null}
                   live={question}
                   reply={null}
+                  surface="dock"
                   onSubmitted={(_draft: QuestionDraft) => {
                     setSubmitted({ targetId, question });
                     // Auto-collapse after submit

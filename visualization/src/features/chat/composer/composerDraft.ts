@@ -3,6 +3,7 @@ import { randomId } from "../../../utils/randomId";
 
 export const MAX_COMPOSER_ATTACHMENTS = 8;
 export const DEFAULT_MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+export const DEFAULT_MAX_BATCH_IMAGE_BYTES = 10 * 1024 * 1024;
 export const ACCEPTED_IMAGE_MEDIA_TYPES = new Set([
   "image/png",
   "image/jpeg",
@@ -77,14 +78,21 @@ export type DraftImageAttachment =
       mediaType?: string;
     };
 
-export type AttachmentRejectReason = "limit" | "type" | "size" | "empty";
+export type AttachmentRejectReason =
+  | "limit"
+  | "type"
+  | "size"
+  | "batch_size"
+  | "empty";
 
 export interface AddLocalFilesOptions {
   maxBytes?: number;
+  maxBatchBytes?: number;
   onReject?: (
     reason: AttachmentRejectReason,
-    file: File,
+    file: { name: string; size: number },
     maxBytes: number,
+    totalBytes?: number,
   ) => void;
 }
 
@@ -129,9 +137,15 @@ export interface ComposerDraftState {
       size?: number;
       mediaType?: string;
     },
-    options?: { onLimit?: () => void },
+    options?: {
+      maxBytes?: number;
+      maxBatchBytes?: number;
+      onLimit?: () => void;
+      onReject?: AddLocalFilesOptions["onReject"];
+    },
   ) => boolean;
   removeAttachment: (id: string, options?: { revokeUrl?: boolean }) => void;
+  reorderAttachments: (fromIndex: number, toIndex: number) => void;
   setAttachmentStaged: (
     id: string,
     staged: StagedUploadTicket | undefined,
@@ -141,6 +155,7 @@ export interface ComposerDraftState {
   takeAttachments: () => DraftImageAttachment[];
   restoreAttachments: (items: DraftImageAttachment[]) => void;
   clearAttachments: () => void;
+  resetDraft: () => void;
   requestFocus: () => void;
 }
 
@@ -163,8 +178,16 @@ export const useComposerDraft = create<ComposerDraftState>()((set, get) => ({
       options?.maxBytes && options.maxBytes > 0
         ? options.maxBytes
         : DEFAULT_MAX_IMAGE_BYTES;
+    const maxBatchBytes =
+      options?.maxBatchBytes && options.maxBatchBytes > 0
+        ? options.maxBatchBytes
+        : 0;
     let added = 0;
     const nextItems: DraftImageAttachment[] = [...get().attachments];
+    let runningBytes = nextItems.reduce(
+      (sum, entry) => sum + (entry.size ?? 0),
+      0,
+    );
     for (const file of files) {
       if (nextItems.length >= MAX_COMPOSER_ATTACHMENTS) {
         options?.onReject?.("limit", file, maxBytes);
@@ -182,6 +205,15 @@ export const useComposerDraft = create<ComposerDraftState>()((set, get) => ({
         options?.onReject?.("size", file, maxBytes);
         continue;
       }
+      if (maxBatchBytes > 0 && runningBytes + file.size > maxBatchBytes) {
+        options?.onReject?.(
+          "batch_size",
+          file,
+          maxBatchBytes,
+          runningBytes + file.size,
+        );
+        continue;
+      }
       nextItems.push({
         id: randomId(),
         kind: "local",
@@ -191,6 +223,7 @@ export const useComposerDraft = create<ComposerDraftState>()((set, get) => ({
         mediaType: file.type || "image/png",
         previewUrl: createSafeObjectUrl(file),
       });
+      runningBytes += file.size;
       added += 1;
     }
     if (added > 0) {
@@ -200,9 +233,44 @@ export const useComposerDraft = create<ComposerDraftState>()((set, get) => ({
   },
   addWorkspaceImage: (item, options) => {
     const current = get().attachments;
+    const maxBytes =
+      options?.maxBytes && options.maxBytes > 0
+        ? options.maxBytes
+        : DEFAULT_MAX_IMAGE_BYTES;
+    const maxBatchBytes =
+      options?.maxBatchBytes && options.maxBatchBytes > 0
+        ? options.maxBatchBytes
+        : 0;
+    const fileInfo = { name: item.name, size: item.size ?? 0 };
     if (current.length >= MAX_COMPOSER_ATTACHMENTS) {
       options?.onLimit?.();
+      if (!options?.onLimit) {
+        options?.onReject?.("limit", fileInfo, maxBytes);
+      }
       return false;
+    }
+    if (item.size !== undefined) {
+      if (item.size <= 0) {
+        options?.onReject?.("empty", fileInfo, maxBytes);
+        return false;
+      }
+      if (item.size > maxBytes) {
+        options?.onReject?.("size", fileInfo, maxBytes);
+        return false;
+      }
+      const runningBytes = current.reduce(
+        (sum, entry) => sum + (entry.size ?? 0),
+        0,
+      );
+      if (maxBatchBytes > 0 && runningBytes + item.size > maxBatchBytes) {
+        options?.onReject?.(
+          "batch_size",
+          fileInfo,
+          maxBatchBytes,
+          runningBytes + item.size,
+        );
+        return false;
+      }
     }
     set({
       attachments: [
@@ -234,6 +302,24 @@ export const useComposerDraft = create<ComposerDraftState>()((set, get) => ({
         attachments: state.attachments.filter((item) => item.id !== id),
       };
     }),
+  reorderAttachments: (fromIndex, toIndex) =>
+    set((state) => {
+      const list = state.attachments;
+      if (
+        fromIndex === toIndex ||
+        fromIndex < 0 ||
+        toIndex < 0 ||
+        fromIndex >= list.length ||
+        toIndex >= list.length
+      ) {
+        return state;
+      }
+      const next = [...list];
+      const [moved] = next.splice(fromIndex, 1);
+      if (!moved) return state;
+      next.splice(toIndex, 0, moved);
+      return { attachments: next };
+    }),
   setAttachmentStaged: (id, staged) =>
     set((state) => ({
       attachments: state.attachments.map((item) =>
@@ -257,11 +343,14 @@ export const useComposerDraft = create<ComposerDraftState>()((set, get) => ({
     set((state) => {
       if (items.length === 0) return state;
       const existingIds = new Set(state.attachments.map((a) => a.id));
-      const merged = [
+      const all = [
         ...items.filter((a) => !existingIds.has(a.id)),
         ...state.attachments,
-      ].slice(0, MAX_COMPOSER_ATTACHMENTS);
-      return { attachments: merged };
+      ];
+      for (const dropped of all.slice(MAX_COMPOSER_ATTACHMENTS)) {
+        if (dropped.kind === "local") revokeSafeObjectUrl(dropped.previewUrl);
+      }
+      return { attachments: all.slice(0, MAX_COMPOSER_ATTACHMENTS) };
     }),
   clearAttachments: () =>
     set((state) => {
@@ -269,6 +358,13 @@ export const useComposerDraft = create<ComposerDraftState>()((set, get) => ({
         if (item.kind === "local") revokeSafeObjectUrl(item.previewUrl);
       }
       return { attachments: [] };
+    }),
+  resetDraft: () =>
+    set((state) => {
+      for (const item of state.attachments) {
+        if (item.kind === "local") revokeSafeObjectUrl(item.previewUrl);
+      }
+      return { draft: "", attachments: [], focusSeq: 0 };
     }),
   requestFocus: () => set((state) => ({ focusSeq: state.focusSeq + 1 })),
 }));

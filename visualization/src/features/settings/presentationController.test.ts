@@ -2,8 +2,9 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { deferred, errorResponse, FakeEndpoint, jsonResponse, makeStatus, resetAppStores, wireConnectedStores } from "../../app/testing";
 import type { PresentationConfig } from "../../api/v2/presentation";
+import { useShortcutsStore, SHORTCUT_DEFAULTS } from "../../store/shortcutsStore";
 import { useUiPrefsStore } from "../../store/uiPrefsStore";
-import { refreshInterface, resetPresentation, retryInterfaceSave, updateInterface } from "./presentationController";
+import { refreshInterface, refreshShortcuts, resetPresentation, retryInterfaceSave, setShortcut, updateInterface } from "./presentationController";
 import fixture from "../../../test/fixtures/contracts/presentation-config.json";
 
 const route = "/v2/presentation/configs/interface";
@@ -91,4 +92,26 @@ it("reports loading failure without saving defaults", async () => {
   updateInterface({ theme: "dark" });
   expect(useUiPrefsStore.getState().phase).toBe("error");
   expect(endpoint.calls(route, "PATCH")).toHaveLength(0);
+});
+
+it("merges SHORTCUT_DEFAULTS on both refreshShortcuts and savePendingShortcuts when server returns partial values", async () => {
+  const shortcutsRoute = "/v2/presentation/configs/shortcuts";
+  endpoint.get(shortcutsRoute, () =>
+    jsonResponse({ values: { workspace_rename: "F2" }, defaults: {} }),
+  );
+  endpoint.on("PATCH", shortcutsRoute, () =>
+    jsonResponse({ values: { workspace_rename: "Mod+R" }, defaults: {} }),
+  );
+  await refreshShortcuts();
+  expect(useShortcutsStore.getState().saved.workspace_search).toBe(
+    SHORTCUT_DEFAULTS.workspace_search,
+  );
+  setShortcut("workspace_rename", "Mod+R");
+  await vi.waitFor(() =>
+    expect(useShortcutsStore.getState().saving).toBe(false),
+  );
+  expect(useShortcutsStore.getState().saved.workspace_rename).toBe("Mod+R");
+  expect(useShortcutsStore.getState().saved.workspace_search).toBe(
+    SHORTCUT_DEFAULTS.workspace_search,
+  );
 });

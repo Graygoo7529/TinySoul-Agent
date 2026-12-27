@@ -4,6 +4,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 
+import { InspectorHost } from "../../components/inspector/InspectorHost";
 import { ImageLightbox } from "./BlobView";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -223,5 +224,70 @@ describe("ImageLightbox", () => {
     expect(
       container.querySelector('[data-testid="lightbox-counter"]')?.textContent,
     ).toBe("1 / 3");
+
+    // Clicking the inner <svg> of the next chevron button must NOT be swallowed by canvas pointer capture
+    const nextBtn = container.querySelector(
+      '[data-lightbox-nav="next"]',
+    ) as HTMLButtonElement;
+    const svgIcon = nextBtn.querySelector("svg")!;
+    act(() => {
+      svgIcon.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+      svgIcon.dispatchEvent(new MouseEvent("pointerup", { bubbles: true }));
+      nextBtn.click();
+    });
+    expect(
+      container.querySelector('[data-testid="lightbox-counter"]')?.textContent,
+    ).toBe("2 / 3");
+
+    // Filmstrip renders for >= 3 images and jumps directly on click
+    const filmstripThird = container.querySelector(
+      '[data-testid="lightbox-filmstrip-item-3"]',
+    ) as HTMLButtonElement;
+    expect(filmstripThird).not.toBeNull();
+    act(() => {
+      filmstripThird.click();
+    });
+    expect(
+      container.querySelector('[data-testid="lightbox-counter"]')?.textContent,
+    ).toBe("3 / 3");
+  });
+
+  it("closes only the topmost ImageLightbox on Escape without closing an underlying InspectorHost drawer", () => {
+    const onCloseDrawer = vi.fn();
+    const onCloseLightbox = vi.fn();
+    act(() => {
+      root.render(
+        <>
+          <InspectorHost
+            entries={[
+              {
+                key: "session:1",
+                title: "Session Fact",
+                render: () => <div>Drawer body</div>,
+              },
+            ]}
+            onPop={() => undefined}
+            onClose={onCloseDrawer}
+          />
+          <ImageLightbox
+            url="blob:over-drawer"
+            name="overlay.png"
+            onClose={onCloseLightbox}
+          />
+        </>,
+      );
+    });
+
+    act(() => {
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "Escape",
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+    expect(onCloseLightbox).toHaveBeenCalledTimes(1);
+    expect(onCloseDrawer).not.toHaveBeenCalled();
   });
 });

@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { disconnect } from "../../app/connection";
 import {
   bodyJson,
   errorResponse,
@@ -16,9 +17,12 @@ import {
   wireConnectedStores,
 } from "../../app/testing";
 import { t } from "../../i18n";
+import { useAppStore } from "../../store/appStore";
 import { useTurnStore } from "../../store/turnStore";
 import { ChatView } from "./ChatView";
+import { composerAttachmentOptions } from "./composer/attachmentPrep";
 import { useComposerDraft } from "./composer/composerDraft";
+import { convergeEchoes } from "./interactions";
 import { QuestionCard } from "./question/QuestionCard";
 import { resetTurnController, syncFromStatus } from "./turnController";
 
@@ -455,5 +459,80 @@ describe("Multimodal Chat Inputs, Position Badges, Pure-Image Append, Question R
       container.querySelector('[data-testid="message-attachments-expired"]'),
     ).not.toBeNull();
     expect(queryOf).toBeDefined();
+  });
+
+  it("enforces cumulative 10 MiB batch byte budget, supports draft tray reordering, keeps reply echo alive across pending_items, and clears draft on disconnect", () => {
+    // 1. Three 4 MiB files -> first two succeed (8 MiB), third exceeds 10 MiB batch budget!
+    const fourMb = new Uint8Array(4 * 1024 * 1024);
+    const f1 = new window.File([fourMb], "one.png", { type: "image/png" });
+    const f2 = new window.File([fourMb], "two.png", { type: "image/png" });
+    const f3 = new window.File([fourMb], "three.png", { type: "image/png" });
+    const added = useComposerDraft
+      .getState()
+      .addLocalFiles([f1, f2, f3], composerAttachmentOptions());
+    expect(added).toBe(2);
+    expect(useComposerDraft.getState().attachments.map((a) => a.name)).toEqual([
+      "one.png",
+      "two.png",
+    ]);
+    expect(useAppStore.getState().toasts.length).toBeGreaterThanOrEqual(1);
+
+    // 2. Reordering swaps #1 and #2 positions cleanly
+    useComposerDraft.getState().reorderAttachments(0, 1);
+    expect(useComposerDraft.getState().attachments.map((a) => a.name)).toEqual([
+      "two.png",
+      "one.png",
+    ]);
+
+    // 3. Question reply echo is NOT consumed while only in `pending_items` (preventing premature blob revocation),
+    // and converges once formal `user.reply` enters `items`!
+    const replyEcho = {
+      echoId: "echo_rep_1",
+      kind: "reply" as const,
+      requestId: "req_1",
+      questionId: "q_1",
+      text: "Option A",
+      state: "accepted" as const,
+      error: null,
+      turnClosed: false,
+    };
+    const duringPending = convergeEchoes(
+      [replyEcho],
+      [],
+      [
+        {
+          sequence: 1,
+          kind: "reply",
+          record_id: "reply_q_1",
+          state: "pending",
+          accepted_at: "2026-12-26T10:00:00Z",
+          payload: { question_id: "q_1" },
+        },
+      ],
+      "req_1",
+    );
+    expect(duringPending.consumed).toEqual([]);
+    expect(duringPending.waiting).toHaveLength(1);
+
+    const afterFormal = convergeEchoes(
+      [replyEcho],
+      [
+        {
+          kind: "interaction",
+          id: "int_rep_1",
+          ref: "turn:trace/2026-12-26/1#entry/2",
+          role: "user.reply",
+          question_id: "q_1",
+        },
+      ],
+      [],
+      "req_1",
+    );
+    expect(afterFormal.consumed).toEqual(["echo_rep_1"]);
+
+    // 4. `disconnect()` clears `useComposerDraft` so attachments/refs never leak across hosts
+    disconnect();
+    expect(useComposerDraft.getState().attachments).toHaveLength(0);
+    expect(useComposerDraft.getState().draft).toBe("");
   });
 });

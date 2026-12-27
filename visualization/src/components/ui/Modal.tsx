@@ -1,5 +1,5 @@
 import { t, useI18n } from "../../i18n";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { IconButton } from "./Button";
@@ -16,9 +16,18 @@ export function Modal({
   width?: string;
 }) {
   useI18n();
+  const rootRef = useRef<HTMLDivElement | null>(null);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key !== "Escape") return;
+      const modals = document.querySelectorAll("[data-top-modal]");
+      if (modals.length > 0 && modals[modals.length - 1] !== rootRef.current) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -26,7 +35,9 @@ export function Modal({
 
   const modal = (
     <div
-      className="fixed inset-0 z-(--z-drawer) flex items-center justify-center bg-scrim/40 backdrop-blur-[2px]"
+      ref={rootRef}
+      data-top-modal="modal"
+      className="fixed inset-0 z-(--z-modal) flex items-center justify-center bg-scrim/40 backdrop-blur-[2px]"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}

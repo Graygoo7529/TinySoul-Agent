@@ -492,9 +492,21 @@ function QuestionRow({ item, turnId, view }: { item: Interaction; turnId: string
   const liveQuestion = useLiveWaitingQuestion(turnId);
 
   const questionId = typeof item.question_id === "string" ? item.question_id : null;
-  const replyPending = useTurnStore((s) => s.outgoing.some((echo) =>
-    echo.kind === "reply" && echo.questionId === questionId && echo.state !== "failed",
-  ));
+  const replyPending = useTurnStore((s) => {
+    if (questionId === null) return false;
+    const hasEcho = s.outgoing.some(
+      (echo) =>
+        echo.kind === "reply" &&
+        echo.questionId === questionId &&
+        echo.state !== "failed",
+    );
+    if (hasEcho) return true;
+    const pendingList =
+      turnId !== null && turnId !== s.turnId
+        ? (s.runtimeProjections[turnId]?.pendingItems ?? s.pendingItems)
+        : s.pendingItems;
+    return pendingList.some((p) => p.record_id === `reply_${questionId}`);
+  });
   // The waiting area renders the live question's single card; this formal
   // row joins the flow once the reply (or the lapsed wait) settles it.
   if (view === "live" && ((liveQuestion !== null && questionId === liveQuestion.question_id) || replyPending)) {

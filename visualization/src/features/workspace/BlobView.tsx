@@ -57,6 +57,7 @@ export function BlobView({
   day,
   record,
   onContentNotArchived,
+  onCopyToToday,
 }: {
   /** Fragment-free `workspace:` ref. */
   ref: string;
@@ -64,6 +65,7 @@ export function BlobView({
   day: string | null;
   record: WorkspaceResourceRecord;
   onContentNotArchived?: () => void;
+  onCopyToToday?: () => void;
 }): ReactElement {
   useI18n();
   if (record.media_type.startsWith("image/")) {
@@ -73,6 +75,7 @@ export function BlobView({
         day={day}
         record={record}
         onContentNotArchived={onContentNotArchived}
+        onCopyToToday={onCopyToToday}
       />
     );
   }
@@ -113,11 +116,13 @@ function ImageBlob({
   day,
   record,
   onContentNotArchived,
+  onCopyToToday,
 }: {
   ref: string;
   day: string | null;
   record: WorkspaceResourceRecord;
   onContentNotArchived?: () => void;
+  onCopyToToday?: () => void;
 }): ReactElement {
   useI18n();
   const blob = useWorkspaceBlobUrl(ref, day);
@@ -178,6 +183,14 @@ function ImageBlob({
           name={fileName(record)}
           detail={`${mediaTypeLabel(record.media_type) ?? record.media_type} · ${formatSize(record.size)}`}
           onDownload={() => void downloadWorkspaceBlob(ref, day, fileName(record))}
+          onCopyToToday={
+            onCopyToToday
+              ? () => {
+                  setViewerOpen(false);
+                  onCopyToToday();
+                }
+              : undefined
+          }
           onClose={() => setViewerOpen(false)}
         />
       )}
@@ -242,6 +255,7 @@ export function ImageLightbox({
   // zoom and pan live in one state so batched wheel events compose.
   const [view, setView] = useState({ zoom: 1, x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
+  const overlayRef = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<HTMLDivElement | null>(null);
   const dragStart = useRef<{
     px: number;
@@ -272,7 +286,16 @@ export function ImageLightbox({
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      const modals = document.querySelectorAll("[data-top-modal]");
+      if (
+        modals.length > 0 &&
+        modals[modals.length - 1] !== overlayRef.current
+      ) {
+        return;
+      }
       if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
         onClose();
       } else if (multi && event.key === "ArrowLeft") {
         event.preventDefault();
@@ -312,7 +335,9 @@ export function ImageLightbox({
 
   const lightbox = (
     <div
-      className="animate-fade-in fixed inset-0 z-(--z-drawer) flex flex-col bg-black/82 backdrop-blur-md"
+      ref={overlayRef}
+      data-top-modal="lightbox"
+      className="animate-fade-in fixed inset-0 z-(--z-lightbox) flex flex-col bg-black/82 backdrop-blur-md"
       role="dialog"
       aria-modal="true"
       aria-label={t("workspace.viewImage", { name: current.name })}
@@ -391,7 +416,7 @@ export function ImageLightbox({
         onDoubleClick={reset}
         onPointerDown={(event) => {
           if (
-            event.target instanceof HTMLElement &&
+            event.target instanceof Element &&
             event.target.closest("[data-lightbox-nav]")
           ) {
             return;
@@ -437,6 +462,7 @@ export function ImageLightbox({
             type="button"
             data-lightbox-nav="prev"
             aria-label={t("workspace.prevImage")}
+            onPointerDown={(event) => event.stopPropagation()}
             onClick={() => stepIndex(-1)}
             className="absolute top-1/2 left-3 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/45 text-white/80 backdrop-blur-sm transition-colors hover:bg-white/15 hover:text-white"
           >
@@ -459,6 +485,7 @@ export function ImageLightbox({
             type="button"
             data-lightbox-nav="next"
             aria-label={t("workspace.nextImage")}
+            onPointerDown={(event) => event.stopPropagation()}
             onClick={() => stepIndex(1)}
             className="absolute top-1/2 right-3 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/45 text-white/80 backdrop-blur-sm transition-colors hover:bg-white/15 hover:text-white"
           >
@@ -467,7 +494,45 @@ export function ImageLightbox({
         )}
       </div>
 
-      <div className="flex items-center justify-center gap-4 border-t border-white/10 bg-black/35 py-1.5 text-[10px] text-white/50">
+      {galleryItems.length >= 3 && (
+        <div
+          data-testid="lightbox-filmstrip"
+          className="flex items-center justify-center gap-1.5 border-t border-white/10 bg-black/45 px-4 py-1.5 overflow-x-auto"
+        >
+          {galleryItems.map((entry, idx) => {
+            const active = idx === safeIndex;
+            return (
+              <button
+                key={`${idx}:${entry.name}`}
+                type="button"
+                data-testid={`lightbox-filmstrip-item-${idx + 1}`}
+                aria-label={`${idx + 1} / ${galleryItems.length} · ${entry.name}`}
+                onClick={() => {
+                  setActiveIndex(idx);
+                  setView({ zoom: 1, x: 0, y: 0 });
+                }}
+                className={`relative h-8 w-8 shrink-0 overflow-hidden rounded-md border transition-opacity ${
+                  active
+                    ? "aurora-sheath-calm border-white/75 opacity-100 ring-1 ring-white/40"
+                    : "border-white/15 opacity-55 hover:opacity-90"
+                }`}
+              >
+                <img
+                  src={entry.url}
+                  alt={entry.name}
+                  className="h-full w-full object-cover"
+                />
+                <span className="pointer-events-none absolute bottom-0 right-0 rounded-tl bg-black/70 px-0.5 font-mono text-[8.5px] leading-3 text-white/90 tabular-nums">
+                  {idx + 1}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-center gap-4 border-t border-white/10 bg-black/35 px-3 py-1.5 text-[10px] text-white/50">
+        {multi && <span>{t("workspace.arrowSwitchImages")}</span>}
         <span>{t("workspace.scrollZoom")}</span>
         <span>{t("workspace.dragPan")}</span>
         <span>{t("workspace.doubleClickReset")}</span>

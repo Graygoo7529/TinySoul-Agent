@@ -128,12 +128,14 @@
   --focus-ring: 0 0 0 3px var(--accent-soft);
   --focus-glow: 0 0 0 3px var(--accent-soft), 0 0 22px color-mix(in srgb, var(--accent) 18%, transparent);
   --selection-glow: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent), 0 0 16px color-mix(in srgb, var(--accent) 16%, transparent);
-  /* z-index scale: overlay < drawer < toast < sub-drawer */
+  /* z-index scale: overlay < drawer < toast < sub-drawer < modal < lightbox */
   --z-overlay: 40;
   --z-drawer: 50;
   --z-toast: 60;
   --z-subdrawer-overlay: 65;
   --z-subdrawer: 70;
+  --z-modal: 85;
+  --z-lightbox: 95;
   color-scheme: light;
 }
 

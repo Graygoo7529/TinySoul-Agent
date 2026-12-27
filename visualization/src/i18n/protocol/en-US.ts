@@ -62,5 +62,6 @@ export const protocolMessages = {
   "protocol.workspace.conflict": "Workspace target conflicts, is read-only, or is invalid",
   "protocol.workspace.not_found": "Workspace resource was not found",
   "protocol.workspace.invalid_image": "Choose a valid PNG, JPEG, GIF, or WebP image",
-  "protocol.turn.attachment_day_mismatch": "Attachment day no longer matches the active business day"
+  "protocol.turn.attachment_day_mismatch": "Attachment day no longer matches the active business day",
+  "protocol.turn.invalid_attachments": "Selected images are invalid or exceed the per-message image byte budget"
 } as const;

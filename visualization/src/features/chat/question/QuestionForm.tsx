@@ -5,6 +5,7 @@ import { Button } from "../../../components/ui/Button";
 import { Markdown } from "../../../components/markdown/Markdown";
 import { randomId } from "../../../utils/randomId";
 import {
+  activeContextMaxImageBytes,
   activeMaxImageBytes,
   notifyAttachmentRejection,
 } from "../composer/attachmentPrep";
@@ -29,10 +30,12 @@ import type {
 /** Formal waiting, answered and expired questions share one form. */
 
 export type QuestionFormMode = "active" | "readonly" | "expired";
+export type QuestionFormSurface = "card" | "dock";
 
 export function QuestionForm({
   question,
   mode,
+  surface = "card",
   reply = null,
   submitting = false,
   error = null,
@@ -40,10 +43,12 @@ export function QuestionForm({
   attachments: controlledAttachments,
   onAddFiles,
   onRemoveAttachment,
+  onReorderAttachments,
   onSubmit,
 }: {
   question: QuestionContent;
   mode: QuestionFormMode;
+  surface?: QuestionFormSurface;
   reply?: QuestionReplyView | null;
   submitting?: boolean;
   error?: UiText | null;
@@ -52,6 +57,7 @@ export function QuestionForm({
   attachments?: readonly DraftImageAttachment[];
   onAddFiles?: (files: readonly File[]) => void;
   onRemoveAttachment?: (id: string) => void;
+  onReorderAttachments?: (fromIndex: number, toIndex: number) => void;
   onSubmit?: (draft: QuestionDraft) => void;
 }): ReactElement {
   useI18n();
@@ -67,6 +73,15 @@ export function QuestionForm({
   internalRef.current = internalAttachments;
   const handedOffRef = useRef(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [dragActive, setDragActive] = useState(false);
+
+  // If the parent re-renders with an error after a submission attempt, reclaim
+  // ownership of uncontrolled internal attachments so unmount still revokes URLs.
+  useEffect(() => {
+    if (error !== null && controlledAttachments === undefined) {
+      handedOffRef.current = false;
+    }
+  }, [error, controlledAttachments]);
 
   useEffect(
     () => () => {
@@ -87,8 +102,10 @@ export function QuestionForm({
       return;
     }
     const maxBytes = activeMaxImageBytes();
+    const maxBatchBytes = activeContextMaxImageBytes();
     setInternalAttachments((prev) => {
       const next = [...prev];
+      let runningBytes = next.reduce((sum, entry) => sum + (entry.size ?? 0), 0);
       for (const file of files) {
         if (next.length >= MAX_COMPOSER_ATTACHMENTS) {
           notifyAttachmentRejection("limit", file, maxBytes);
@@ -106,6 +123,15 @@ export function QuestionForm({
           notifyAttachmentRejection("size", file, maxBytes);
           continue;
         }
+        if (maxBatchBytes > 0 && runningBytes + file.size > maxBatchBytes) {
+          notifyAttachmentRejection(
+            "batch_size",
+            file,
+            maxBatchBytes,
+            runningBytes + file.size,
+          );
+          continue;
+        }
         next.push({
           id: randomId(),
           kind: "local",
@@ -115,7 +141,31 @@ export function QuestionForm({
           mediaType: file.type || "image/png",
           previewUrl: createSafeObjectUrl(file),
         });
+        runningBytes += file.size;
       }
+      return next;
+    });
+  };
+
+  const handleReorder = (fromIndex: number, toIndex: number) => {
+    if (onReorderAttachments) {
+      onReorderAttachments(fromIndex, toIndex);
+      return;
+    }
+    setInternalAttachments((prev) => {
+      if (
+        fromIndex === toIndex ||
+        fromIndex < 0 ||
+        toIndex < 0 ||
+        fromIndex >= prev.length ||
+        toIndex >= prev.length
+      ) {
+        return prev;
+      }
+      const next = [...prev];
+      const [moved] = next.splice(fromIndex, 1);
+      if (!moved) return prev;
+      next.splice(toIndex, 0, moved);
       return next;
     });
   };
@@ -182,15 +232,56 @@ export function QuestionForm({
       (reply.attachmentLocators?.length ?? 0) > 0 ||
       (reply.echoPreviews?.length ?? 0) > 0);
 
+  const surfaceClass =
+    surface === "dock"
+      ? dragActive
+        ? "rounded-xl border border-dashed border-accent/65 bg-accent-soft/25 px-1.5 py-1 transition-colors"
+        : "px-0.5 py-0.5"
+      : `rounded-xl border px-4 py-3 transition-colors ${
+          mode === "active"
+            ? dragActive
+              ? "border-dashed border-accent bg-accent-soft/55"
+              : "border-accent/40 bg-accent-soft/40"
+            : "border-line bg-bg-elev opacity-90"
+        }`;
+
   return (
     <div
-      className={`rounded-xl border px-4 py-3 ${
-        mode === "active"
-          ? "border-accent/40 bg-accent-soft/40"
-          : "border-line bg-bg-elev opacity-90"
-      }`}
+      className={surfaceClass}
       data-question-form={mode}
+      data-question-dropzone={mode === "active" ? "true" : undefined}
       onPaste={handlePaste}
+      onDragEnter={(event) => {
+        if (mode !== "active") return;
+        const types = Array.from(event.dataTransfer?.types ?? []);
+        if (!types.includes("Files") && (event.dataTransfer?.files?.length ?? 0) === 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setDragActive(true);
+      }}
+      onDragOver={(event) => {
+        if (mode !== "active") return;
+        const types = Array.from(event.dataTransfer?.types ?? []);
+        if (!types.includes("Files") && (event.dataTransfer?.files?.length ?? 0) === 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        event.dataTransfer.dropEffect = "copy";
+        if (!dragActive) setDragActive(true);
+      }}
+      onDragLeave={(event) => {
+        const next = event.relatedTarget as Node | null;
+        if (next !== null && event.currentTarget.contains(next)) return;
+        setDragActive(false);
+      }}
+      onDrop={(event) => {
+        if (mode !== "active") return;
+        const files = [...(event.dataTransfer?.files ?? [])];
+        if (files.length === 0) return;
+        event.preventDefault();
+        event.stopPropagation();
+        setDragActive(false);
+        handleFiles(files);
+      }}
     >
       {mode === "active" && (
         <input
@@ -251,6 +342,16 @@ export function QuestionForm({
                   setOtherText(event.target.value);
                   if (event.target.value.trim()) setSelected(null);
                 }}
+                onKeyDown={(event) => {
+                  if (
+                    event.key === "Enter" &&
+                    (event.metaKey || event.ctrlKey) &&
+                    !event.nativeEvent.isComposing
+                  ) {
+                    event.preventDefault();
+                    submit();
+                  }
+                }}
                 placeholder={t("chat.question.otherAnswer")}
                 className="mt-3 h-8 w-full rounded-lg border border-line bg-bg-elev px-3 text-[13px] outline-none focus-ring focus:border-accent"
               />
@@ -261,6 +362,16 @@ export function QuestionForm({
                 <input
                   value={comment}
                   onChange={(event) => setComment(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === "Enter" &&
+                      (event.metaKey || event.ctrlKey) &&
+                      !event.nativeEvent.isComposing
+                    ) {
+                      event.preventDefault();
+                      submit();
+                    }
+                  }}
                   placeholder={t("chat.question.additionalThoughts")}
                   className="mt-3 h-8 w-full rounded-lg border border-line bg-bg-elev px-3 text-[13px] outline-none focus-ring focus:border-accent"
                 />
@@ -272,6 +383,7 @@ export function QuestionForm({
                   items={attachments}
                   uploading={submitting}
                   onRemove={handleRemove}
+                  onReorder={handleReorder}
                 />
               </div>
             )}

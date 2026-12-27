@@ -233,7 +233,7 @@ async function savePendingShortcuts(): Promise<void> {
         if (pending[key] === sent[key]) delete pending[key];
       }
       useShortcutsStore.setState({
-        saved: { ...document.values },
+        saved: { ...SHORTCUT_DEFAULTS, ...document.values },
         pending,
         saveError: null,
       });

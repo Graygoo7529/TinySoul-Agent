@@ -325,6 +325,9 @@ class WorkspaceExecutor(ActionExecutor):
             raise WorkspaceContractError(
                 "Invalid compose target", feedback=prompt_text.COMPOSE_TARGET
             )
+        await workspace.check_write_target(
+            resource, overwrite=bool(marker) or overwrite
+        )
         blocks = [
             PromptBlock.from_text(
                 "task_prompt:input:workspace:instruction",

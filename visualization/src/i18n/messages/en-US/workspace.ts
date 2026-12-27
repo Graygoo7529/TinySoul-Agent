@@ -147,7 +147,6 @@ export const workspaceMessages = {
   "workspace.dock.citeProject": "Cite current project",
   "workspace.dock.attachImage": "Attach current image",
   "workspace.pin": "Pin across days",
-  "workspace.unpin": "Clear manual pin",
   "workspace.pinExplicit": "Manually pinned across days (click to clear)",
   "workspace.pinAddExplicit": "Add manual cross-day pin",
   "workspace.pinDerivedProjectSelf": "Project view is automatically pinned",
@@ -201,5 +200,6 @@ export const workspaceMessages = {
   "workspace.projectEditSourceToFix": "Edit source to fix",
   "workspace.prevImage": "Previous image",
   "workspace.nextImage": "Next image",
+  "workspace.arrowSwitchImages": "← / → switch",
   "workspace.locateInWorkspace": "Locate in Workspace"
 } as const;

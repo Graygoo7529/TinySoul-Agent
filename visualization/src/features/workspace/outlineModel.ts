@@ -116,11 +116,44 @@ export interface SplitFrontmatterResult {
   bodyStartLine: number;
 }
 
+function isLikelyYamlFrontmatter(inner: string): boolean {
+  const lines = inner.split(/\r?\n/);
+  // Trim trailing empty line immediately before closing `---`.
+  if (lines.length > 0 && lines[lines.length - 1] === "") {
+    lines.pop();
+  }
+  if (lines.length === 0) return true; // Explicit empty `---\n---` frontmatter.
+  let hasMappingKey = false;
+  let seenStructure = false;
+  for (const line of lines) {
+    if (/^[ \t]*$/.test(line)) continue;
+    // Markdown ATX headings (`# Title`, `## Subtitle`) inside `--- ... ---`
+    // indicate a horizontal-rule section rather than YAML metadata; allow
+    // indented `#` YAML comments or top-level `#` comments only once YAML
+    // keys are present (or before the first key if not followed by prose).
+    if (/^[ \t]*#/.test(line)) continue;
+    if (/^[ \t]*(?:[A-Za-z0-9_.-]+|["'][^"']+["'])[ \t]*:(?:[ \t]|$)/.test(line)) {
+      hasMappingKey = true;
+      seenStructure = true;
+      continue;
+    }
+    if (seenStructure && /^[ \t]*-(?:[ \t]|$)/.test(line)) {
+      continue;
+    }
+    if (seenStructure && /^[ \t]{2,}\S/.test(line)) {
+      continue;
+    }
+    return false;
+  }
+  return hasMappingKey;
+}
+
 /**
  * Isolate a leading YAML frontmatter block (`---\n...\n---`) without altering
  * line numbers in the remaining body. Prevents `key: value\n---` from being
  * misparsed as a CommonMark Setext `<h2>` and protects frontmatter during
- * WYSIWYG editing round-trips.
+ * WYSIWYG editing round-trips, without swallowing ordinary Markdown horizontal
+ * rule (`---`) sections.
  */
 export function splitFrontmatter(source: string): SplitFrontmatterResult {
   if (!/^---[ \t]*\r?\n/.test(source)) {
@@ -130,6 +163,10 @@ export function splitFrontmatter(source: string): SplitFrontmatterResult {
   const rest = source.slice(openEnd);
   const closeMatch = /^---[ \t]*(?:\r?\n|$)/m.exec(rest);
   if (closeMatch === null) {
+    return { frontmatter: null, body: source, bodyStartLine: 1 };
+  }
+  const inner = rest.slice(0, closeMatch.index);
+  if (!isLikelyYamlFrontmatter(inner)) {
     return { frontmatter: null, body: source, bodyStartLine: 1 };
   }
   const cutOffset = openEnd + closeMatch.index + closeMatch[0].length;

@@ -6,6 +6,8 @@ import {
   headingSlugByLine,
   isMarkdownResource,
   measureDocumentStats,
+  reattachFrontmatter,
+  splitFrontmatter,
 } from "./outlineModel";
 
 describe("outlineModel: Markdown headings & backend slug parity", () => {
@@ -227,5 +229,54 @@ describe("outlineModel: measureDocumentStats", () => {
     expect(stats.isProse).toBe(true);
     expect(stats.words).toBe(11);
     expect(stats.lines).toBe(2);
+  });
+});
+
+describe("outlineModel: splitFrontmatter YAML validation", () => {
+  it("strips genuine YAML frontmatter while preserving exact 1-based body line numbers, and never swallows leading Markdown horizontal rules", () => {
+    const projectDoc = [
+      "---",
+      'title: "Core Workbench"',
+      "roots:",
+      '  repo: "D:/project/app"',
+      "pins:",
+      "  - notes/plan.md",
+      "---",
+      "",
+      "# Overview",
+      "## Architecture",
+    ].join("\n");
+    const split = splitFrontmatter(projectDoc);
+    expect(split.frontmatter).not.toBeNull();
+    expect(split.bodyStartLine).toBe(8);
+    expect(reattachFrontmatter(split.frontmatter, split.body)).toBe(projectDoc);
+
+    const outline = extractWorkspaceOutline({
+      text: projectDoc,
+      isMarkdown: true,
+      suffix: ".md",
+      mediaType: "text/markdown",
+    });
+    expect(outline.items.map((i) => ({ title: i.title, line: i.line }))).toEqual([
+      { title: "Overview", line: 9 },
+      { title: "Architecture", line: 10 },
+    ]);
+
+    // A chat answer or note beginning with a thematic break `---` followed by ATX headings & prose MUST NOT be stripped!
+    const chatMarkdown = [
+      "---",
+      "",
+      "# Section One",
+      "",
+      "Important opening explanation that must remain visible.",
+      "",
+      "---",
+      "",
+      "# Section Two",
+    ].join("\n");
+    const preserved = splitFrontmatter(chatMarkdown);
+    expect(preserved.frontmatter).toBeNull();
+    expect(preserved.body).toBe(chatMarkdown);
+    expect(preserved.bodyStartLine).toBe(1);
   });
 });

@@ -147,7 +147,6 @@ export const workspaceMessages = {
   "workspace.dock.citeProject": "引用当前项目",
   "workspace.dock.attachImage": "附上当前图片",
   "workspace.pin": "跨日固定",
-  "workspace.unpin": "解除手动固定",
   "workspace.pinExplicit": "已手动跨日固定（点击解除）",
   "workspace.pinAddExplicit": "补充手动跨日固定",
   "workspace.pinDerivedProjectSelf": "项目视图自动跨日固定",
@@ -201,5 +200,6 @@ export const workspaceMessages = {
   "workspace.projectEditSourceToFix": "编辑源码修复",
   "workspace.prevImage": "上一张图片",
   "workspace.nextImage": "下一张图片",
+  "workspace.arrowSwitchImages": "← / → 切图",
   "workspace.locateInWorkspace": "在工作区定位"
 } as const;

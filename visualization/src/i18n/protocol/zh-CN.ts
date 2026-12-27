@@ -62,5 +62,6 @@ export const protocolMessages = {
   "protocol.workspace.conflict": "工作区目标冲突、只读或请求无效",
   "protocol.workspace.not_found": "未找到该工作区资源",
   "protocol.workspace.invalid_image": "请选择有效的 PNG、JPEG、GIF 或 WebP 图片",
-  "protocol.turn.attachment_day_mismatch": "图片准备日期与当前业务日不一致，请确认后重发"
+  "protocol.turn.attachment_day_mismatch": "图片准备日期与当前业务日不一致，请确认后重发",
+  "protocol.turn.invalid_attachments": "所选图片无效或超出单批图片总大小上限，请删减后重发"
 } as const;

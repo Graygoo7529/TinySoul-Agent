@@ -67,7 +67,7 @@ User output 的 text 是最终回答正文，references 是从正文内部 Markd
 | GET /v2/requests/{request_id}/jobs | 无 | request_id、jobs |
 | POST /v2/requests/{request_id}/jobs/{job_id}/stop | 无 | owner 的 JobSnapshot |
 
-重复 input/reply 的 accepted=false 表示该记录已受理，不代表执行失败。过期等待或关闭的 Inbox 返回 409。cancel 的 accepted 仅表示取消意图可受理；最终结果需继续查询，收尾已经完成时不会改写它。
+重复 input/reply 的 accepted=false 表示该记录已受理，不代表执行失败。未知或已淘汰的 request_id 返回 404 turn.not_found；过期等待、已进入取消或已关闭 Inbox 的 Turn 返回 409 turn.command_rejected（与 Agent 未就绪的 409 agent.not_ready 区分）。cancel 的 accepted 仅表示取消意图可受理；最终结果需继续查询，收尾已经完成时不会改写它。
 
 question 为 `question_id, details, question, text, options[{id,label,description}], allow_other, timeout_seconds`。details 为说明，question 为必填核心问题，text 为二者合成的完整正文；空说明时 text 等于 question。专用卡片分别显示说明与核心问题，运行列表等使用 text。最多 8 项，单选；默认允许自行输入，缺少选项时必须允许自由回答。reply 请求为 `{"question_id":"q","answer":{"kind":"choice","option_id":"a","comment":"补充说明"}}` 或 `{"question_id":"q","answer":{"kind":"text","text":"其它意见"}}`。未知选项或不允许的自由回答不受理。用户输入事实只保存回答；模型叙事补全关联问题的完整 text、选项正文、说明和 comment，Session 同时保留结构化 answer。
 

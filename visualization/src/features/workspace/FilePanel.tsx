@@ -46,6 +46,7 @@ import {
   matchesShortcut,
 } from "../../store/shortcutsStore";
 import { formatSize } from "../../utils/format";
+import { composerAttachmentOptions } from "../chat/composer/attachmentPrep";
 import { useComposerDraft } from "../chat/composer/composerDraft";
 import { BlobView } from "./BlobView";
 import {
@@ -283,13 +284,16 @@ export function FilePanel({
   const handleAttachToChat = () => {
     const dayForAttachment = manifestDay ?? activeDay ?? "";
     if (!dayForAttachment) return;
-    const added = useComposerDraft.getState().addWorkspaceImage({
-      ref: record.ref,
-      day: dayForAttachment,
-      name: fileName,
-      size: record.size,
-      mediaType: record.media_type,
-    });
+    const added = useComposerDraft.getState().addWorkspaceImage(
+      {
+        ref: record.ref,
+        day: dayForAttachment,
+        name: fileName,
+        size: record.size,
+        mediaType: record.media_type,
+      },
+      composerAttachmentOptions(),
+    );
     if (added) {
       useAppStore
         .getState()
@@ -739,6 +743,7 @@ export function FilePanel({
             day={apiDay}
             record={record}
             onContentNotArchived={() => setForcedNotArchived(true)}
+            onCopyToToday={canCopyToToday ? () => setModal("copy") : undefined}
           />
         </>
       )}

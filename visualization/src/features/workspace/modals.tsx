@@ -146,6 +146,9 @@ export function CopyToWorkspaceModal({
     try {
       const result = await runCopy(sourceRef, trimmed);
       if (result.ok) {
+        if (runCopy === copyResourceToActiveWorkspace) {
+          useWorkspacePage.getState().publishExternalManifest(result.manifest);
+        }
         onCopied?.(result);
         useAppStore
           .getState()

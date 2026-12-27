@@ -105,6 +105,7 @@ export function WorkspacePage(): ReactElement {
   const setDay = useWorkspacePage((s) => s.setDay);
   const searchOpen = useWorkspacePage((s) => s.searchOpen);
   const setSearchOpen = useWorkspacePage((s) => s.setSearchOpen);
+  const externalManifest = useWorkspacePage((s) => s.externalManifest);
   const select = useWorkspacePage((s) => s.select);
 
   const isActive = viewDay === null || viewDay === activeDay;
@@ -168,7 +169,7 @@ export function WorkspacePage(): ReactElement {
     [apiDay],
   );
 
-  // Fresh read on connection, day binding or day rollover.
+  // Fresh read on connection, day binding, or day rollover.
   useEffect(() => {
     const controller = new AbortController();
     setManifest(null);
@@ -222,6 +223,12 @@ export function WorkspacePage(): ReactElement {
     setManifestStatus("ready");
   }, []);
   const mutations = useWorkspaceMutations(applyMutationManifest);
+
+  useEffect(() => {
+    if (externalManifest !== null) {
+      applyMutationManifest(externalManifest);
+    }
+  }, [externalManifest, applyMutationManifest]);
 
   const record = useMemo(
     () => manifest?.records.find((item) => item.ref === ref) ?? null,
@@ -331,8 +338,21 @@ export function WorkspacePage(): ReactElement {
     [epoch, activeDay, select],
   );
 
+  const canDropExternalFiles =
+    isActive &&
+    manifest !== null &&
+    (manifest.schemaVersion === undefined ||
+      manifest.schemaVersion === 5 ||
+      manifest.schemaVersion === 6 ||
+      manifest.schemaVersion === 7);
+
   const handleDragOver = (event: DragEvent<HTMLDivElement>): void => {
-    if (!isActive || !hasExternalFiles(event)) return;
+    if (!hasExternalFiles(event)) return;
+    if (!canDropExternalFiles) {
+      event.preventDefault();
+      if (externalDropDir !== null) setExternalDropDir(null);
+      return;
+    }
     event.preventDefault();
     event.dataTransfer.dropEffect = "copy";
     const nextDir = resolveHoveredDropDir(event.target, defaultUploadDir);
@@ -350,11 +370,12 @@ export function WorkspacePage(): ReactElement {
   };
 
   const handleDrop = (event: DragEvent<HTMLDivElement>): void => {
-    if (!isActive || !hasExternalFiles(event)) return;
+    if (!hasExternalFiles(event)) return;
     event.preventDefault();
     event.stopPropagation();
-    const targetDir = resolveHoveredDropDir(event.target, defaultUploadDir);
     setExternalDropDir(null);
+    if (!canDropExternalFiles) return;
+    const targetDir = resolveHoveredDropDir(event.target, defaultUploadDir);
     const files = [...event.dataTransfer.files];
     if (files.length > 0) {
       void mutations.upload(files, targetDir);

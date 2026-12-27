@@ -59,8 +59,7 @@ import { StageBackdropFx } from "../../components/ui/StageBackdropFx";
 import { conversationOrigin } from "../../components/markdown/origin";
 import { Composer } from "./composer/Composer";
 import {
-  activeMaxImageBytes,
-  notifyAttachmentRejection,
+  composerAttachmentOptions,
 } from "./composer/attachmentPrep";
 import { useComposerDraft } from "./composer/composerDraft";
 import { AgentRow, BudgetCard, InteractionRow, TurnFooter, UserBubble } from "./trail/ConversationRows";
@@ -89,8 +88,20 @@ export function ChatView() {
   };
 
   const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
-    if (historyView || !connected || pendingQuestion !== null) return;
     if (!hasDraggedFiles(event)) return;
+    if (
+      event.target instanceof Element &&
+      event.target.closest("[data-question-dropzone]")
+    ) {
+      if (draggingImages) setDraggingImages(false);
+      return;
+    }
+    if (historyView || !connected || pendingQuestion !== null) {
+      // Prevent browser SPA navigation on accidental file drops while read-only or waiting.
+      event.preventDefault();
+      if (draggingImages) setDraggingImages(false);
+      return;
+    }
     event.preventDefault();
     event.dataTransfer.dropEffect = "copy";
     if (!draggingImages) setDraggingImages(true);
@@ -103,17 +114,21 @@ export function ChatView() {
   };
 
   const handleDrop = (event: DragEvent<HTMLDivElement>) => {
-    if (historyView || !connected || pendingQuestion !== null) return;
     if (!hasDraggedFiles(event)) return;
+    if (
+      event.target instanceof Element &&
+      event.target.closest("[data-question-dropzone]")
+    ) {
+      setDraggingImages(false);
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
     setDraggingImages(false);
+    if (historyView || !connected || pendingQuestion !== null) return;
     const files = [...event.dataTransfer.files];
     if (files.length > 0) {
-      useComposerDraft.getState().addLocalFiles(files, {
-        maxBytes: activeMaxImageBytes(),
-        onReject: notifyAttachmentRejection,
-      });
+      useComposerDraft.getState().addLocalFiles(files, composerAttachmentOptions());
       useComposerDraft.getState().requestFocus();
     }
   };
@@ -384,9 +399,13 @@ function CurrentTurnControls() {
   const snapshot = useTurnStore((s) => s.snapshot);
   return (
     <>
-      {pending.map((item) => (
-        <PendingRow key={item.record_id} item={item} />
-      ))}
+      {pending
+        .filter(
+          (item) => item.kind !== "reply" && !item.record_id.startsWith("reply_"),
+        )
+        .map((item) => (
+          <PendingRow key={item.record_id} item={item} />
+        ))}
       {outgoing
         .filter(
           (echo) =>

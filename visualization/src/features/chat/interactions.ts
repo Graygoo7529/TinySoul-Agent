@@ -126,10 +126,15 @@ export function convergeEchoes(
       waiting.push(echo);
       continue;
     }
-    if (
-      pendingItemForEcho(echo, pendingItems) !== null ||
-      formalItemForEcho(echo, items) !== null
-    ) {
+    // Question reply echoes stay mounted until the formal `user.reply` item is
+    // installed so `WaitingResponseDock`'s optimistic preview blob URLs are not
+    // revoked during the `pending_items -> items` installation window.
+    const covered =
+      echo.kind === "reply"
+        ? formalItemForEcho(echo, items) !== null
+        : pendingItemForEcho(echo, pendingItems) !== null ||
+          formalItemForEcho(echo, items) !== null;
+    if (covered) {
       consumed.push(echo.echoId);
       continue;
     }

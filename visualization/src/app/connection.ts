@@ -25,11 +25,13 @@ import { V2Transport } from "../api/v2/transport";
 import type { ObservationEvent, RuntimeStatus } from "../api/v2/types";
 import { useAppStore } from "../store/appStore";
 import { useConnectionStore } from "../store/connectionStore";
+import { useComposerDraft } from "../features/chat/composer/composerDraft";
 import {
   refreshSessionTurns,
   resetTurnController,
   syncFromStatus,
 } from "../features/chat/turnController";
+import { useWorkspacePage } from "../features/workspace/store";
 import { presentationStore } from "../features/chat/presentationStore";
 import { resetSessionContextStore } from "../features/context/sessionContextStore";
 import { resetContextLayoutCache } from "../features/context/useContextLayout";
@@ -174,6 +176,8 @@ export async function connect(
   // A fresh connection never carries over the previous backend's
   // conversation state, drafts-in-flight or read epochs.
   resetTurnController();
+  useComposerDraft.getState().resetDraft();
+  useWorkspacePage.getState().reset();
 
   if (status.ready) {
     await syncFromStatus(epoch);
@@ -203,6 +207,8 @@ export function disconnect(): void {
   resetPresentation();
   resetConfigConnectionState();
   resetTurnController();
+  useComposerDraft.getState().resetDraft();
+  useWorkspacePage.getState().reset();
   resetSessionContextStore();
   resetContextLayoutCache();
 }

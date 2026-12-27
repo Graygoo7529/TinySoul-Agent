@@ -1135,7 +1135,7 @@ export const settingsMessages = {
   "settings.appCalendarTimezone": "Application Calendar & Timezone",
   "settings.appCalendarTimezoneDesc": "Unified business calendar clock for daily sessions, workspace rollover, and scheduled reflections. Activation refuses changes that would move the current active day backward.",
   "settings.fillDeviceTimezone": "Use device timezone",
-  "settings.activeTimezoneSummary": "Active application timezone",
+  "settings.activeTimezoneSummary": "Active application timezone:",
   "settings.editAppTimezone": "Edit application timezone",
   "settings.archiveRetentionTitle": "Archive Retention & Cleanup",
   "settings.archiveRetentionDesc": "Independent retention periods (in days; 0 disables automatic cleanup) for archived workspaces and trash. Shortening retention physically deletes expired files after rollover and cannot be undone; full Session history is retained indefinitely.",

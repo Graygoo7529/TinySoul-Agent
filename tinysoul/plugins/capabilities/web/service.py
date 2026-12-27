@@ -235,9 +235,11 @@ class WebCapabilityService:
     ) -> JsonObject:
         if not self.download_enabled:
             raise WebContractError("Web image downloads are disabled")
+        if not isinstance(url, str) or not url:
+            raise WebContractError("Web download URL must be non-empty")
         if not isinstance(overwrite, bool):
             raise WebContractError("Web download overwrite must be boolean")
-        if "#" in target_ref:
+        if not isinstance(target_ref, str) or not target_ref or "#" in target_ref:
             raise WebProcessingError(
                 prompt_text.IMAGE_TARGET, reason="invalid_target_ref"
             )
@@ -330,7 +332,7 @@ class WebCapabilityService:
             raise WebContractError("Web fetch URL must be non-empty")
         if not isinstance(overwrite, bool):
             raise WebContractError("Web fetch overwrite must be boolean")
-        if "#" in target_ref:
+        if not isinstance(target_ref, str) or not target_ref or "#" in target_ref:
             raise WebProcessingError(
                 prompt_text.MARKDOWN_TARGET, reason="invalid_target_ref"
             )

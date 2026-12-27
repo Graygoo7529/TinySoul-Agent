@@ -5,6 +5,8 @@
  */
 
 import type { UiText } from "../../i18n/core";
+import { protocolText } from "../../i18n";
+import { apiErrorCode } from "../../api/v2/errors";
 import type { V2Clients } from "../../api/v2/clients";
 import { useAppStore } from "../../store/appStore";
 import {
@@ -32,6 +34,11 @@ export function toast(kind: "success" | "error" | "info", text: UiText): void {
 
 
 export function errorMessage(error: unknown): string {
+  const code = apiErrorCode(error);
+  if (code !== null) {
+    const localized = protocolText(code);
+    if (localized !== undefined) return localized;
+  }
   return error instanceof Error ? error.message : String(error);
 }
 

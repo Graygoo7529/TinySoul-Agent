@@ -37,7 +37,7 @@ export function ensureProjectMarkdownPath(rawPath: string): string {
 
 function isLikelyAbsoluteHostPath(path: string): boolean {
   const trimmed = path.trim();
-  return /^([a-zA-Z]:[\\/]|\/)/.test(trimmed);
+  return /^([a-zA-Z]:[\\/]|\/|\\\\[^\\/])/.test(trimmed);
 }
 
 export function buildProjectMarkdown(input: {

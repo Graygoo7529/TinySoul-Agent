@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from uuid import uuid4
 
-from tinysoul.agent.requests import UserTurnRequest
+from tinysoul.agent import AgentClosedError, TurnState, UserTurnRequest
 from tinysoul.infra.json import JsonObject
 from tinysoul.infra.time import CalendarDay, CalendarDayError
 from tinysoul.kernel.interaction import QuestionAnswer
@@ -162,6 +162,19 @@ class EndpointRuntimeEngine:
     async def list_requests(self) -> JsonObject:
         return self._context.services.request_directory()
 
+    def _require_accepting_turn(self, request_id: str) -> None:
+        snapshot = self._context.services.request_snapshot(request_id)
+        if snapshot is None:
+            raise EndpointRequestError(
+                status_code=404, code="turn.not_found", message="Turn was not found."
+            )
+        if snapshot.state is TurnState.FINISHED or snapshot.cancel_requested:
+            raise EndpointRequestError(
+                status_code=409,
+                code="turn.command_rejected",
+                message="Turn could not accept this input or waiting decision.",
+            )
+
     async def append_input(
         self,
         request_id: str,
@@ -170,13 +183,19 @@ class EndpointRuntimeEngine:
         attachments: tuple[str, ...] = (),
         attachment_day: str | None = None,
     ) -> JsonObject:
-        receipt = await self._context.commands.append_input(
-            request_id,
-            text,
-            input_id=input_id,
-            attachments=attachments,
-            attachment_day=_attachment_day(attachment_day, attachments),
-        )
+        parsed_day = _attachment_day(attachment_day, attachments)
+        self._require_accepting_turn(request_id)
+        try:
+            receipt = await self._context.commands.append_input(
+                request_id,
+                text,
+                input_id=input_id,
+                attachments=attachments,
+                attachment_day=parsed_day,
+            )
+        except AgentClosedError as exc:
+            self._require_accepting_turn(request_id)
+            raise exc
         return _receipt_json(receipt)
 
     async def reply(
@@ -186,20 +205,31 @@ class EndpointRuntimeEngine:
         answer: QuestionAnswer,
         attachment_day: str | None = None,
     ) -> JsonObject:
-        receipt = await self._context.commands.reply(
-            request_id,
-            question_id,
-            answer,
-            attachment_day=_attachment_day(attachment_day, answer.attachments),
-        )
+        parsed_day = _attachment_day(attachment_day, answer.attachments)
+        self._require_accepting_turn(request_id)
+        try:
+            receipt = await self._context.commands.reply(
+                request_id,
+                question_id,
+                answer,
+                attachment_day=parsed_day,
+            )
+        except AgentClosedError as exc:
+            self._require_accepting_turn(request_id)
+            raise exc
         return _receipt_json(receipt)
 
     async def grant(
         self, request_id: str, budget_request_id: str, count: int
     ) -> JsonObject:
-        accepted = await self._context.commands.grant_cycles(
-            request_id, budget_request_id, count
-        )
+        self._require_accepting_turn(request_id)
+        try:
+            accepted = await self._context.commands.grant_cycles(
+                request_id, budget_request_id, count
+            )
+        except AgentClosedError as exc:
+            self._require_accepting_turn(request_id)
+            raise exc
         return {
             "request_id": request_id,
             "budget_request_id": budget_request_id,

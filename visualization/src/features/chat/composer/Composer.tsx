@@ -16,8 +16,7 @@ import { resolveComposerIntent } from "../interactions";
 import { DraftAttachmentTray } from "../trail/AttachmentGallery";
 import { cancelActiveTurn, sendUserMessage } from "../turnController";
 import {
-  activeMaxImageBytes,
-  notifyAttachmentRejection,
+  composerAttachmentOptions,
 } from "./attachmentPrep";
 import {
   extractClipboardImages,
@@ -46,6 +45,7 @@ export function Composer() {
   const attachments = useComposerDraft((s) => s.attachments);
   const addLocalFiles = useComposerDraft((s) => s.addLocalFiles);
   const removeAttachment = useComposerDraft((s) => s.removeAttachment);
+  const reorderAttachments = useComposerDraft((s) => s.reorderAttachments);
   const focusSeq = useComposerDraft((s) => s.focusSeq);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -85,11 +85,8 @@ export function Composer() {
     !readOnly && intent.kind !== "unavailable" && hasPayload && !sending;
 
   const handleAddFiles = (files: readonly File[]) => {
-    if (files.length === 0 || readOnly) return;
-    addLocalFiles(files, {
-      maxBytes: activeMaxImageBytes(),
-      onReject: notifyAttachmentRejection,
-    });
+    if (files.length === 0 || readOnly || sending) return;
+    addLocalFiles(files, composerAttachmentOptions());
   };
 
   const send = async () => {
@@ -175,6 +172,7 @@ export function Composer() {
                 items={attachments}
                 uploading={sending}
                 onRemove={(id) => removeAttachment(id)}
+                onReorder={reorderAttachments}
               />
             </div>
           )}

@@ -302,6 +302,5 @@ export const traceMessages = {
   "trace.pinApplied": "Pinned across days",
   "trace.pinNotApplied": "PIN not applied",
   "trace.imagePayloadCount": "{count} images",
-  "trace.webDownloadedImage": "Downloaded image",
-  "trace.imageDimensions": "Dimensions"
+  "trace.webDownloadedImage": "Downloaded image"
 } as const;

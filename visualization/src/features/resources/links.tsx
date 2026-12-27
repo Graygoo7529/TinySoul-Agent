@@ -1,4 +1,5 @@
-import { t, useI18n, message, LocalizedText, type UiText } from "../../i18n";
+import { apiErrorCode } from "../../api/v2/errors";
+import { t, useI18n, message, LocalizedText, protocolText, type UiText } from "../../i18n";
 /**
  * Markdown link and image renderers (plan §21.2).
  *
@@ -178,13 +179,15 @@ async function resolveImageSource(
     if (resource === "workspace:") {
       return { kind: "reference", reference: src };
     }
-    return { kind: "workspace", ref: resource, day: origin.day ?? null };
+    if (origin.day !== undefined || origin.turnId === undefined) {
+      return { kind: "workspace", ref: resource, day: origin.day ?? null };
+    }
   }
   if (kind === "home" || kind === "memory" || kind === "memory-dynamic") {
     // Home/Memory expose no blob route; keep the reference visible.
     return { kind: "reference", reference: src };
   }
-  if (kind === "relative" || kind === "workspace-archive") {
+  if (kind === "relative" || kind === "workspace-archive" || kind === "workspace") {
     if (kind === "relative" && !origin.ref) {
       return {
         kind: "invalid",
@@ -218,9 +221,12 @@ async function resolveImageSource(
       }
       return { kind: "reference", reference: link ?? src };
     } catch (error) {
+      const code = apiErrorCode(error);
+      const localized = code !== null ? protocolText(code) : undefined;
       return {
         kind: "invalid",
-        reason: error instanceof Error ? error.message : String(error),
+        reason:
+          localized ?? (error instanceof Error ? error.message : String(error)),
       };
     }
   }
@@ -353,12 +359,14 @@ function ImageHint({
   reference?: string;
 }) {
   return (
-    <span className="my-2 flex items-center gap-2 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-[12px] text-warning">
+    <span className="my-2 flex flex-wrap items-center gap-2 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-[12px] text-warning">
       <FileQuestion size={13} className="shrink-0" />
       <span className="min-w-0 flex-1 truncate" title={reference ?? alt}>
         {alt || reference || "Image"}
       </span>
-      <span className="shrink-0"><LocalizedText value={detail} /></span>
+      <span className="min-w-0 break-words">
+        <LocalizedText value={detail} />
+      </span>
     </span>
   );
 }

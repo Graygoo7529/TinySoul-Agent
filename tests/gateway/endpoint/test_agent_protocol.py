@@ -369,9 +369,20 @@ async def test_v2_turn_admission_question_budget_and_result_share_sdk_owner(
                 )
             ).json()
             assert resolved["locator"]["day"] == saved["day"]
+            late_input = await client.post(
+                "/v2/requests/main/input", json={"text": "too late"}
+            )
             assert (
-                await client.post("/v2/requests/main/input", json={"text": "too late"})
-            ).status_code == 409
+                late_input.status_code == 409
+                and late_input.json()["error"]["code"] == "turn.command_rejected"
+            )
+            missing_input = await client.post(
+                "/v2/requests/missing/input", json={"text": "unknown"}
+            )
+            assert (
+                missing_input.status_code == 404
+                and missing_input.json()["error"]["code"] == "turn.not_found"
+            )
             assert (await client.get("/v2/requests/missing")).status_code == 404
             assert (await client.get("/v1/status")).status_code == 404
             assert all(

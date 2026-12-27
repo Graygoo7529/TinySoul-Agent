@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { apiErrorCode } from "../api/v2/errors";
+import { protocolText } from "../i18n";
 
 export interface BlobObjectUrl {
   url: string | null;
@@ -26,7 +28,15 @@ export function useBlobObjectUrl(read: ((signal: AbortSignal) => Promise<Respons
       setState({ url: objectUrl, mediaType: response.headers.get("Content-Type"), loading: false, error: null, rawError: null });
     }).catch((error: unknown) => {
       if (controller.signal.aborted) return;
-      setState({ url: null, mediaType: null, loading: false, error: error instanceof Error ? error.message : String(error), rawError: error });
+      const code = apiErrorCode(error);
+      const localized = code !== null ? protocolText(code) : undefined;
+      setState({
+        url: null,
+        mediaType: null,
+        loading: false,
+        error: localized ?? (error instanceof Error ? error.message : String(error)),
+        rawError: error,
+      });
     });
     return () => {
       controller.abort();

@@ -29,11 +29,12 @@ export const H1_PREVIEW_MAX_CHARS = 2048;
 const headingCache = new Map<string, string | null>();
 
 function makeCacheKey(
+  epoch: number,
   apiDay: string | null,
   ref: string,
   mtimeNs: number,
 ): string {
-  return `${apiDay ?? ""}|${ref}|${mtimeNs}`;
+  return `${epoch}|${apiDay ?? ""}|${ref}|${mtimeNs}`;
 }
 
 function readCache(key: string): { hit: true; value: string | null } | { hit: false } {
@@ -65,6 +66,7 @@ export interface HoveredMarkdownTarget {
 }
 
 function resolveImmediateHeading(
+  epoch: number,
   apiDay: string | null,
   target: HoveredMarkdownTarget | null,
   drafts: Record<string, string>,
@@ -84,7 +86,7 @@ function resolveImmediateHeading(
     return { resolved: true, title: extractFirstLevel1Heading(draft) };
   }
 
-  const cacheKey = makeCacheKey(apiDay, target.ref, target.record.mtime_ns);
+  const cacheKey = makeCacheKey(epoch, apiDay, target.ref, target.record.mtime_ns);
   const activeDoc = useWorkspacePage.getState().activeDocument;
   if (
     activeDoc !== null &&
@@ -122,6 +124,7 @@ export function useMarkdownHeadingPreview(
   apiDay: string | null,
   target: HoveredMarkdownTarget | null,
 ): string | null {
+  const epoch = useConnectionStore((s) => s.epoch);
   const drafts = useWorkspacePage((s) => s.drafts);
   const activeDocument = useWorkspacePage((s) => s.activeDocument);
   const [fetched, setFetched] = useState<{
@@ -129,7 +132,7 @@ export function useMarkdownHeadingPreview(
     title: string | null;
   } | null>(null);
 
-  const immediate = resolveImmediateHeading(apiDay, target, drafts);
+  const immediate = resolveImmediateHeading(epoch, apiDay, target, drafts);
 
   useEffect(() => {
     if (target === null || immediate.resolved) return;
@@ -170,6 +173,7 @@ export function useMarkdownHeadingPreview(
       controller?.abort();
     };
   }, [
+    epoch,
     apiDay,
     target?.ref,
     target?.record.mtime_ns,

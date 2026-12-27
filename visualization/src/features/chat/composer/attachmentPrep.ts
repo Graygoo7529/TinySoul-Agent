@@ -7,8 +7,10 @@ import { activeValue } from "../../settings/draft/model";
 import { useConfigDraftStore } from "../../settings/draft/store";
 import { clientsFor } from "../turnShared";
 import {
+  DEFAULT_MAX_BATCH_IMAGE_BYTES,
   DEFAULT_MAX_IMAGE_BYTES,
   MAX_COMPOSER_ATTACHMENTS,
+  type AddLocalFilesOptions,
   type AttachmentRejectReason,
   type DraftImageAttachment,
   type StagedUploadTicket,
@@ -25,11 +27,23 @@ export function activeMaxImageBytes(): number {
     : DEFAULT_MAX_IMAGE_BYTES;
 }
 
+/** Read active `context.max_image_bytes` cumulative batch budget (default 10 MiB). */
+export function activeContextMaxImageBytes(): number {
+  const raw = activeValue(
+    useConfigDraftStore.getState().active,
+    "context.max_image_bytes",
+  );
+  return typeof raw === "number" && Number.isFinite(raw) && raw > 0
+    ? raw
+    : DEFAULT_MAX_BATCH_IMAGE_BYTES;
+}
+
 /** Push a gentle localized toast explaining why a file could not be attached. */
 export function notifyAttachmentRejection(
   reason: AttachmentRejectReason,
-  file: File,
+  file: { name: string; size: number },
   maxBytes: number,
+  totalBytes?: number,
 ): void {
   const pushToast = useAppStore.getState().pushToast;
   switch (reason) {
@@ -59,6 +73,16 @@ export function notifyAttachmentRejection(
         }),
       );
       break;
+    case "batch_size":
+      pushToast(
+        "error",
+        message("chat.attachment.batchTooLarge", {
+          name: file.name || "image",
+          total: formatSize(totalBytes ?? file.size),
+          max: formatSize(maxBytes),
+        }),
+      );
+      break;
     case "empty":
       pushToast(
         "error",
@@ -68,6 +92,14 @@ export function notifyAttachmentRejection(
       );
       break;
   }
+}
+
+export function composerAttachmentOptions(): AddLocalFilesOptions {
+  return {
+    maxBytes: activeMaxImageBytes(),
+    maxBatchBytes: activeContextMaxImageBytes(),
+    onReject: notifyAttachmentRejection,
+  };
 }
 
 export type PreparedAttachmentsOutcome =
@@ -80,6 +112,7 @@ export type PreparedAttachmentsOutcome =
   | {
       ok: false;
       dayMismatch: boolean;
+      batchTooLarge?: boolean;
       aborted: boolean;
       detail: string;
     };
@@ -108,6 +141,21 @@ export async function prepareDraftAttachments(
       dayMismatch: false,
       aborted: true,
       detail: "Disconnected",
+    };
+  }
+  const batchLimit = activeContextMaxImageBytes();
+  const totalKnownBytes = items.reduce(
+    (sum, entry) => sum + (entry.size ?? 0),
+    0,
+  );
+  if (batchLimit > 0 && totalKnownBytes > batchLimit) {
+    const lastItem = items[items.length - 1];
+    return {
+      ok: false,
+      dayMismatch: false,
+      batchTooLarge: true,
+      aborted: false,
+      detail: `${formatSize(totalKnownBytes)} > ${formatSize(batchLimit)}${lastItem ? ` (${lastItem.name})` : ""}`,
     };
   }
   const activeDay = useConnectionStore.getState().status?.active_day ?? null;

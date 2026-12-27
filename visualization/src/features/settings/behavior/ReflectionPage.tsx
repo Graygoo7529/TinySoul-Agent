@@ -49,7 +49,7 @@ export function ReflectionPage() {
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-bg-elev px-3.5 py-2.5 text-[12px] text-fg-muted">
         <div className="flex items-center gap-2">
           <Globe size={13.5} className="shrink-0 text-accent" />
-          <span>{t("settings.activeTimezoneSummary")}：</span>
+          <span>{t("settings.activeTimezoneSummary")}</span>
           <Badge tone="accent" className="font-mono">
             {activeTimezone}
           </Badge>

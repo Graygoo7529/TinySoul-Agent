@@ -10,7 +10,7 @@ Chat 以 c479ca0 的主对话体验为视觉基线，并使用 v2 的正式 Sess
 
 当当前展示日包含至少两轮用户对话且主对话容器宽度充足（`@container >= 900px`）时，视口右缘呈现有界的「会话大纲」（`ChatOutlineRail`）：中间最多展示 10 条对话横线刻度（按视口阅读基准线 `readingY` 判定当前轮，指针进入大纲期间锁定切片下标防止跳动；纯图片无文字轮次自动回退 `[图片 ×N]` 摘要），最顶槽一键弹出当日会话历史列表，最底槽回归最新消息；悬停任一刻度在左侧平滑浮现上下双段式提问/回答预览卡，点击即平滑锚定。
 
-输入框（`Composer`）底部栏左下角承载多模态图片选择入口（`ImagePlus`，并支持输入框粘贴截图、舞台/输入框拖拽投放及工作区图片「附入对话」与伴读速记框粘贴流转共四条输入通道），上方在选图后展开最多 8 个有序位置的微晶缩略图托盘（支持同图重复保序，多图左上角标注 `#1..#8` 位置微标与模型侧 `ImageOrderPart` 视觉序号对齐）；右下角采用 `2 + 2` 竖线分组：左小簇并列运行方案轻胶囊（`PresetEntry`，展示当前匹配方案名或自定义状态，悬停或展开时浮现 1px 静谧极光微光细描边）与恒宽纯图标推理强度入口（`ReasoningEffortEntry`，消费活动 Generation 的 `supported / choices / overrides` 投影：存在即时覆盖时以 1px 慢呼吸极光流光细描边点亮边框，右对齐向上弹出浮层按阶段同屏呈现已开启 `allow_effort_override` 任务链的离散胶囊滑块，非首选备选模型收折于与强度数值严格对齐的固定尾槽 `›` 二级子视图，变更经 `PATCH / DELETE /v2/runtime/reasoning-efforts` 提交而不改写持久 TOML 与运行方案）；`1px` 短竖分割线右侧为 `ContextUsageRing` 占用环与发送/停止按钮，占用环共用 `.aurora-sheath-calm` / `.aurora-sheath-hover` 微光细描边并经共享单飞状态消费 `/v2/context/session`（刚启动未对话时显示干净空轨圆环，运行或空闲终态按阈值变色并支持悬停迷你构成浮层，点击开关会话语境抽屉）。两个设定浮层互斥展开并抑制占用环悬停浮层。
+输入框（`Composer`）底部栏左下角承载多模态图片选择入口（`ImagePlus`，并支持输入框粘贴截图、舞台/输入框拖拽投放及工作区图片「附入对话」与伴读速记框粘贴流转共四条输入通道），上方在选图后展开最多 8 个有序位置的微晶缩略图托盘（支持同图重复保序与左右拖拽调序，多图左上角标注 `#1..#8` 位置微标与模型侧 `ImageOrderPart` 视觉序号对齐，工作区直引图片标注来源角标并在跨日后以琥珀细框提示更新）；右下角采用 `2 + 2` 竖线分组：左小簇并列运行方案轻胶囊（`PresetEntry`，展示当前匹配方案名或自定义状态，悬停或展开时浮现 1px 静谧极光微光细描边）与恒宽纯图标推理强度入口（`ReasoningEffortEntry`，消费活动 Generation 的 `supported / choices / overrides` 投影：存在即时覆盖时以 1px 慢呼吸极光流光细描边点亮边框，右对齐向上弹出浮层按阶段同屏呈现已开启 `allow_effort_override` 任务链的离散胶囊滑块，非首选备选模型收折于与强度数值严格对齐的固定尾槽 `›` 二级子视图，变更经 `PATCH / DELETE /v2/runtime/reasoning-efforts` 提交而不改写持久 TOML 与运行方案）；`1px` 短竖分割线右侧为 `ContextUsageRing` 占用环与发送/停止按钮，占用环共用 `.aurora-sheath-calm` / `.aurora-sheath-hover` 微光细描边并经共享单飞状态消费 `/v2/context/session`（刚启动未对话时显示干净空轨圆环，运行或空闲终态按阈值变色并支持悬停迷你构成浮层，点击开关会话语境抽屉）。两个设定浮层互斥展开并抑制占用环悬停浮层。
 
 Reflection 使用 Agent 保留句柄目录补入当天阅读流。已完成的整理按完成时间插入 Session 提交时间之间，当前根工作位于完成记录之后，待执行请求按受理顺序排列。执行日决定归属，Memory 的目标日只说明整理来源。目录超过保留窗口或 Agent 重启后，不承诺恢复已淘汰的整理，Observation 仅供留存 Trace 查看。
 
@@ -20,11 +20,11 @@ TopBar 与 Home/Memory 页面共用整理表单，受理后打开 Chat 中对应
 
 Composer 在没有未完成 User Turn 时创建新 Turn；已有可接受输入的 User Turn 时直接追加，不提供发送模式选择。目标由运行状态、正式快照和本窗口的创建回执确定，并在提交时固定。已知目标尚未同步、取消中或收尾中时保留可编辑草稿，暂不发送；追加失败不会自动改投下一轮。QuestionCard 的明确回复与普通追加仍使用各自入口。Reflection 不接受用户追加，本窗口在其执行期间创建的 User Turn 由 Agent 调度。
 
-初始输入立即成为顶部气泡，提交中和已接受提示只占气泡边角，不额外占行；正式输入接管时同一节点原位更新。本地图片在草稿期按生效 `workspace.max_image_bytes` 做温和大小预检，提交时经 `POST /v2/workspace/inputs` 暂存为同日 `{ticket, day}` 并缓存在草稿项供部分失败重试复用，活动工作区图片直接传 `workspace:` 引用不重复上传；同一批图片须具有一致的来源日并写入请求顶层 `attachment_day`（遇 `409 turn.attachment_day_mismatch` 清空过期票据并保留草稿供用户确认），乐观回显接管的本地预览 URL 延后至正式交互或终态收敛后才释放。用户气泡、已答 `QuestionCard` 与历史 `SessionRefPanel` 按正式 `attachment_locators`（`{ref, day}`）与 `attachment_status` 呈现缩略图画廊：可读图片支持多图 `ImageLightbox` 漫游、在对应日期工作区定位原图与一键另存至今日工作区；`expired` 或 `unavailable` 按原位置渲染轻量占位，不发起二进制读取；纯图无文字交互不渲染空文本气泡框。请求摘要仅在没有完整输入时作为内容线索（排队附图展示数量与来源日摘要），不单独显示排队文本条，也不据此判断执行阶段。正式 snapshot 已就绪后才出现单一 Agent 区域及 LiveStatus；准备态不依赖首条 Observation，实际未开始的请求只显示等待抬头，不虚构阶段和计时。
+初始输入立即成为顶部气泡，提交中和已接受提示只占气泡边角，不额外占行；正式输入接管时同一节点原位更新。草稿图片同时按单张 `workspace.max_image_bytes` 与单批累计 `context.max_image_bytes` 做温和前置大小预检，提交时经 `POST /v2/workspace/inputs` 暂存为同日 `{ticket, day}` 并缓存在草稿项供部分失败重试复用，活动工作区图片直接传 `workspace:` 引用不重复上传；同一批图片须具有一致的来源日并写入请求顶层 `attachment_day`（遇 `400 turn.invalid_attachments` 或 `409 turn.attachment_day_mismatch` 将文本与草稿附件无损退回输入框供调整确认），乐观回显接管的本地预览 URL 延后至正式交互安装或终态收敛后才释放。用户气泡、已答 `QuestionCard` 与历史 `SessionRefPanel` 按正式 `attachment_locators`（`{ref, day}`）与 `attachment_status` 呈现响应式缩略图画廊：可读图片支持多图 `ImageLightbox` 漫游（三图及以上展开底部微晶缩略图胶片条快速跳选，栈顶模态优先响应 `Escape`）、在对应日期工作区定位原图与一键另存至今日工作区；`expired` 或 `unavailable` 按原位置渲染轻量占位，不发起二进制读取；纯图无文字交互不渲染空文本气泡框。请求摘要仅在没有完整输入时作为内容线索（排队附图展示数量与来源日摘要），不单独显示排队文本条，也不据此判断执行阶段。正式 snapshot 已就绪后才出现单一 Agent 区域及 LiveStatus；准备态不依赖首条 Observation，实际未开始的请求只显示等待抬头，不虚构阶段和计时。
 
 停止入口位于 Composer：目标可取消且文本与待发图片均为空时显示停止，有文字或存在待发图片（含纯图片免文字追加）时显示发送。LiveStatus 不重复提供停止按钮。停止请求只针对交互目标 User Turn，由后端确认执行状态。
 
-整理的停止按钮位于自己的卡片操作栏，明确绑定整理 Turn。问题和预算复用共同组件，所有回复、补额与取消操作都使用该卡片的正式身份（待答 `QuestionForm` 支持点选或粘贴最多 8 张图片随 `answer.attachments` 与顶层 `attachment_day` 一并提交，附图不替代必答选项或文本）；它们独立于 Composer 的 User 输入目标。显示或查看另一张卡片不会改变输入路由。
+整理的停止按钮位于自己的卡片操作栏，明确绑定整理 Turn。问题和预算复用共同组件，所有回复、补额与取消操作都使用该卡片的正式身份（待答 `QuestionForm` 在悬浮 `WaitingResponseDock` 中采用无嵌套边框样式，支持点选、粘贴或拖拽投入最多 8 张图片并支持托盘拖拽调序，随 `answer.attachments` 与顶层 `attachment_day` 一并提交，附图不替代必答选项或文本）；它们独立于 Composer 的 User 输入目标。显示或查看另一张卡片不会改变输入路由。
 
 ## LiveStatus 与思考流
 

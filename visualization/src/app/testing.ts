@@ -404,7 +404,7 @@ export function resetAppStores(): void {
   useUiPrefsStore.setState(initialUiPrefsState());
   useConnectionStore.getState().reset();
   useTurnStore.getState().reset();
-  useComposerDraft.setState({ draft: "", focusSeq: 0 });
+  useComposerDraft.getState().resetDraft();
   useAppStore.setState({
     toasts: [],
     sidebarCollapsed: { workspace: false, home: false, memory: false },

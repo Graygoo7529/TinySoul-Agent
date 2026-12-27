@@ -401,6 +401,27 @@ function InspectMetadataBadges({ metadata }: { metadata: JsonObject | null }) {
   );
 }
 
+function resolveInspectImageTarget(
+  link: string | null,
+  fallbackDay: string | null,
+): { workspaceRef: string; day: string | null } | null {
+  if (link === null) return null;
+  const base = link.split("#")[0] ?? link;
+  if (base.startsWith("workspace:") && base !== "workspace:") {
+    return { workspaceRef: base, day: fallbackDay };
+  }
+  const archiveMatch = /^workspace_archive:(\d{4}-\d{2}-\d{2})\/(.+)$/.exec(
+    base,
+  );
+  if (archiveMatch?.[1] && archiveMatch[2]) {
+    return {
+      workspaceRef: `workspace:${archiveMatch[2]}`,
+      day: archiveMatch[1],
+    };
+  }
+  return null;
+}
+
 function InspectImagePreview({
   ref_,
   day,
@@ -411,12 +432,15 @@ function InspectImagePreview({
   metadata: JsonObject | null;
 }) {
   const activeDay = useConnectionStore(selectActiveDay);
+  const target = resolveInspectImageTarget(ref_, day);
   const apiDay =
-    day !== null && activeDay !== null && day === activeDay ? null : day;
-  const blob = useWorkspaceBlobUrl(
-    ref_.startsWith("workspace:") ? ref_ : null,
-    apiDay,
-  );
+    target !== null &&
+    target.day !== null &&
+    activeDay !== null &&
+    target.day === activeDay
+      ? null
+      : (target?.day ?? null);
+  const blob = useWorkspaceBlobUrl(target?.workspaceRef ?? null, apiDay);
 
   return (
     <div
@@ -494,8 +518,8 @@ export function InspectView({ result, nav }: ResultViewProps) {
         </div>
       )}
 
-      {view === "image" && link !== null && link.startsWith("workspace:") && (
-        <InspectImagePreview ref_={link} day={nav.day} metadata={metadata} />
+      {view === "image" && resolveInspectImageTarget(link, nav.day) !== null && (
+        <InspectImagePreview ref_={link!} day={nav.day} metadata={metadata} />
       )}
       {view === "metadata" && metadata !== null && (
         <InspectMetadataBadges metadata={metadata} />

@@ -1,6 +1,7 @@
-import { useState, type ReactElement } from "react";
-import { Clock, ImageOff, Loader2, X } from "lucide-react";
+import { useCallback, useEffect, useState, type ReactElement } from "react";
+import { Clock, FolderOpen, ImageOff, Loader2, X } from "lucide-react";
 
+import { isWorkspaceArchiveExpired } from "../../../api/v2/errors";
 import type {
   InteractionAttachmentStatus,
   ResourceLocator,
@@ -25,10 +26,14 @@ import {
   defaultCopyTargetPath,
 } from "../../workspace/modals";
 import { useWorkspacePage } from "../../workspace/store";
+import { isManagedReadOnlyPath } from "../../workspace/tree";
 import type { DraftImageAttachment } from "../composer/composerDraft";
 
 function fileNameFromRef(refOrName: string): string {
-  const withoutPrefix = refOrName.replace(/^workspace(?:_archive)?:(?:[0-9]{4}-[0-9]{2}-[0-9]{2}\/)?/, "");
+  const withoutPrefix = refOrName.replace(
+    /^workspace(?:_archive)?:(?:[0-9]{4}-[0-9]{2}-[0-9]{2}\/)?/,
+    "",
+  );
   const slash = withoutPrefix.lastIndexOf("/");
   return slash >= 0 ? withoutPrefix.slice(slash + 1) : withoutPrefix;
 }
@@ -51,15 +56,29 @@ function DraftTrayTile({
   index,
   total,
   uploading,
+  canReorder,
+  isDragTarget,
   onRemove,
   onOpenPreview,
+  onUrlChange,
+  onDragStartIndex,
+  onDragEnterIndex,
+  onDragEndTile,
+  onDropAtIndex,
 }: {
   item: DraftImageAttachment;
   index: number;
   total: number;
   uploading: boolean;
+  canReorder: boolean;
+  isDragTarget: boolean;
   onRemove: () => void;
-  onOpenPreview: (resolvedUrl: string) => void;
+  onOpenPreview: () => void;
+  onUrlChange: (id: string, url: string | null) => void;
+  onDragStartIndex: (idx: number) => void;
+  onDragEnterIndex: (idx: number) => void;
+  onDragEndTile: () => void;
+  onDropAtIndex: (idx: number) => void;
 }): ReactElement {
   useI18n();
   const activeDay = useConnectionStore(selectActiveDay);
@@ -74,33 +93,87 @@ function DraftTrayTile({
     wsDay,
   );
   const previewUrl =
-    item.kind === "local" ? item.previewUrl : (wsBlob.url ?? "");
+    item.kind === "local"
+      ? item.previewUrl || null
+      : wsBlob.url;
+
+  useEffect(() => {
+    onUrlChange(item.id, previewUrl);
+    return () => onUrlChange(item.id, null);
+  }, [item.id, previewUrl, onUrlChange]);
+
   const showAlwaysBadge = total >= 2;
+  const isStaleDay =
+    item.kind === "workspace" && activeDay !== null && item.day !== activeDay;
+
+  const baseTitle =
+    item.size !== undefined
+      ? `${item.name} (${formatSize(item.size)})`
+      : item.name;
+  const originSuffix =
+    item.kind === "workspace"
+      ? `\n${t("chat.attachment.workspaceRef", { ref: item.ref })}`
+      : "";
+  const staleSuffix = isStaleDay
+    ? `\n⚠ ${t("chat.attachment.staleDayHint", { day: item.day })}`
+    : "";
 
   return (
     <div
       data-testid={`draft-attachment-tile-${index + 1}`}
-      className="group relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border border-line-strong/80 bg-bg-sunken/85 shadow-2xs"
+      data-stale-day={isStaleDay ? "true" : undefined}
+      draggable={canReorder && !uploading}
+      onDragStart={(event) => {
+        if (!canReorder || uploading) return;
+        event.dataTransfer.effectAllowed = "move";
+        try {
+          event.dataTransfer.setData("text/plain", String(index));
+        } catch {
+          // Ignore restricted synthetic DataTransfer objects in jsdom.
+        }
+        onDragStartIndex(index);
+      }}
+      onDragOver={(event) => {
+        if (!canReorder || uploading) return;
+        event.preventDefault();
+        event.stopPropagation();
+        event.dataTransfer.dropEffect = "move";
+        onDragEnterIndex(index);
+      }}
+      onDrop={(event) => {
+        if (!canReorder || uploading) return;
+        event.preventDefault();
+        event.stopPropagation();
+        onDropAtIndex(index);
+      }}
+      onDragEnd={onDragEndTile}
+      className={`group relative h-12 w-12 shrink-0 overflow-hidden rounded-lg border bg-bg-sunken/85 shadow-2xs transition-[border-color,box-shadow,transform] ${
+        isDragTarget
+          ? "aurora-sheath-calm scale-[1.04] border-accent"
+          : isStaleDay
+            ? "border-warning ring-1 ring-warning/40"
+            : "border-line-strong/80"
+      }`}
     >
       {previewUrl ? (
         <button
           type="button"
-          onClick={() => onOpenPreview(previewUrl)}
-          title={
-            item.size !== undefined
-              ? `${item.name} (${formatSize(item.size)})`
-              : item.name
-          }
+          onClick={onOpenPreview}
+          title={`${baseTitle}${originSuffix}${staleSuffix}`}
           className="block h-full w-full cursor-zoom-in"
         >
           <img
             src={previewUrl}
             alt={item.name}
+            draggable={false}
             className="h-full w-full object-cover"
           />
         </button>
       ) : (
-        <div className="flex h-full w-full items-center justify-center text-fg-faint">
+        <div
+          title={`${baseTitle}${originSuffix}${staleSuffix}`}
+          className="flex h-full w-full items-center justify-center text-fg-faint"
+        >
           {wsBlob.error ? (
             <ImageOff size={14} />
           ) : (
@@ -121,6 +194,19 @@ function DraftTrayTile({
         #{index + 1}
       </span>
 
+      {item.kind === "workspace" && (
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute right-0.5 bottom-0.5 inline-flex h-3.5 w-3.5 items-center justify-center rounded ${
+            isStaleDay
+              ? "bg-warning text-black"
+              : "bg-black/65 text-white/85 backdrop-blur-[2px]"
+          }`}
+        >
+          <FolderOpen size={8.5} />
+        </span>
+      )}
+
       {uploading && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/35">
           <Loader2 size={14} className="animate-spin-slow text-white" />
@@ -133,7 +219,7 @@ function DraftTrayTile({
           data-testid={`draft-attachment-remove-${index + 1}`}
           aria-label={t("chat.composer.removeAttachment", { name: item.name })}
           onClick={onRemove}
-          className="absolute top-0.5 right-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-black/70 text-white/85 opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100 hover:bg-danger hover:text-white"
+          className="absolute top-0.5 right-0.5 inline-flex h-4 w-4 items-center justify-center rounded-full bg-black/70 text-white/85 opacity-0 transition-opacity group-hover:opacity-100 focus:opacity-100 hover:bg-danger hover:text-white [@media(hover:none)]:opacity-100"
         >
           <X size={10} strokeWidth={2.2} />
         </button>
@@ -146,20 +232,60 @@ export function DraftAttachmentTray({
   items,
   uploading = false,
   onRemove,
+  onReorder,
   className = "",
 }: {
   items: readonly DraftImageAttachment[];
   uploading?: boolean;
   onRemove: (id: string) => void;
+  onReorder?: (fromIndex: number, toIndex: number) => void;
   className?: string;
 }): ReactElement | null {
-  const [lightbox, setLightbox] = useState<{
-    url: string;
-    name: string;
-    detail: string;
-  } | null>(null);
+  const [viewerItemId, setViewerItemId] = useState<string | null>(null);
+  const [resolvedUrls, setResolvedUrls] = useState<Record<string, string>>({});
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
+  const [dragOver, setDragOver] = useState<number | null>(null);
+
+  const handleUrlChange = useCallback((id: string, url: string | null) => {
+    setResolvedUrls((prev) => {
+      if (url === null) {
+        if (!(id in prev)) return prev;
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      }
+      if (prev[id] === url) return prev;
+      return { ...prev, [id]: url };
+    });
+  }, []);
 
   if (items.length === 0) return null;
+
+  const readyDraftItems: { id: string; item: LightboxImageItem }[] = [];
+  for (const entry of items) {
+    const url =
+      entry.kind === "local"
+        ? entry.previewUrl || resolvedUrls[entry.id]
+        : resolvedUrls[entry.id];
+    if (!url) continue;
+    readyDraftItems.push({
+      id: entry.id,
+      item: {
+        url,
+        name: entry.name,
+        detail: entry.size !== undefined ? formatSize(entry.size) : "",
+      },
+    });
+  }
+
+  const lightboxIndex =
+    viewerItemId !== null
+      ? Math.max(
+          0,
+          readyDraftItems.findIndex((entry) => entry.id === viewerItemId),
+        )
+      : 0;
+  const canReorder = Boolean(onReorder) && items.length >= 2;
 
   return (
     <>
@@ -174,24 +300,40 @@ export function DraftAttachmentTray({
             index={idx}
             total={items.length}
             uploading={uploading}
-            onRemove={() => onRemove(item.id)}
-            onOpenPreview={(url) =>
-              setLightbox({
-                url,
-                name: item.name,
-                detail: item.size !== undefined ? formatSize(item.size) : "",
-              })
+            canReorder={canReorder}
+            isDragTarget={
+              dragFrom !== null && dragOver === idx && dragFrom !== idx
             }
+            onRemove={() => onRemove(item.id)}
+            onOpenPreview={() => setViewerItemId(item.id)}
+            onUrlChange={handleUrlChange}
+            onDragStartIndex={(from) => {
+              setDragFrom(from);
+              setDragOver(from);
+            }}
+            onDragEnterIndex={(over) => {
+              if (dragFrom !== null) setDragOver(over);
+            }}
+            onDragEndTile={() => {
+              setDragFrom(null);
+              setDragOver(null);
+            }}
+            onDropAtIndex={(targetIdx) => {
+              if (dragFrom !== null && dragFrom !== targetIdx) {
+                onReorder?.(dragFrom, targetIdx);
+              }
+              setDragFrom(null);
+              setDragOver(null);
+            }}
           />
         ))}
       </div>
 
-      {lightbox !== null && (
+      {viewerItemId !== null && readyDraftItems.length > 0 && (
         <ImageLightbox
-          url={lightbox.url}
-          name={lightbox.name}
-          detail={lightbox.detail}
-          onClose={() => setLightbox(null)}
+          items={readyDraftItems.map((entry) => entry.item)}
+          initialIndex={lightboxIndex}
+          onClose={() => setViewerItemId(null)}
         />
       )}
     </>
@@ -215,13 +357,13 @@ function LoadedSlotTile({
   slot,
   total,
   activeDay,
-  onReadyUrl,
+  onUrlChange,
   onOpen,
 }: {
   slot: ResolvedGallerySlot;
   total: number;
   activeDay: string | null;
-  onReadyUrl: (index: number, url: string | null) => void;
+  onUrlChange: (index: number, url: string | null) => void;
   onOpen: (index: number) => void;
 }): ReactElement {
   useI18n();
@@ -235,20 +377,35 @@ function LoadedSlotTile({
   );
   const url = slot.localUrl ?? blob.url;
 
-  if (url !== null) {
-    onReadyUrl(slot.index, url);
-  }
+  useEffect(() => {
+    onUrlChange(slot.index, url);
+    return () => onUrlChange(slot.index, null);
+  }, [slot.index, url, onUrlChange]);
 
   const single = total === 1;
 
   if (slot.localUrl === null && blob.error !== null) {
+    const expired = isWorkspaceArchiveExpired(blob.rawError);
+    const ErrIcon = expired ? Clock : ImageOff;
+    const label = expired
+      ? t("chat.attachment.expired")
+      : t("chat.attachment.unavailable");
     return (
       <div
-        data-testid={`message-attachment-unavailable-${slot.index + 1}`}
+        data-testid={
+          expired
+            ? `message-attachment-expired-${slot.index + 1}`
+            : `message-attachment-unavailable-${slot.index + 1}`
+        }
         className="flex h-20 min-w-[132px] items-center gap-2 rounded-xl border border-line bg-bg-sunken/75 px-3 py-2 text-[11.5px] text-fg-faint"
       >
-        <ImageOff size={14} className="shrink-0" />
-        <span className="truncate">{t("chat.attachment.unavailable")}</span>
+        {total >= 2 && (
+          <span className="rounded bg-bg-elev px-1 py-px font-mono text-[10px] text-fg-muted tabular-nums">
+            #{slot.index + 1}
+          </span>
+        )}
+        <ErrIcon size={14} className="shrink-0" />
+        <span className="truncate">{label}</span>
       </div>
     );
   }
@@ -271,7 +428,7 @@ function LoadedSlotTile({
       data-testid={`message-attachment-${slot.index + 1}`}
       onClick={() => onOpen(slot.index)}
       title={slot.name}
-      className={`group relative overflow-hidden rounded-xl border border-line-strong/75 bg-bg-elev shadow-2xs transition-transform hover:border-accent/55 ${
+      className={`group relative cursor-zoom-in overflow-hidden rounded-xl border border-line-strong/75 bg-bg-elev shadow-2xs transition-[border-color,transform] hover:border-accent/55 ${
         single
           ? "block max-h-40 max-w-[220px]"
           : "block aspect-square w-24 sm:w-26"
@@ -280,11 +437,11 @@ function LoadedSlotTile({
       <img
         src={url}
         alt={slot.name}
-        className={
+        className={`transition-transform duration-200 group-hover:scale-[1.02] ${
           single
             ? "max-h-40 max-w-[220px] object-contain"
             : "h-full w-full object-cover"
-        }
+        }`}
       />
       {total >= 2 && (
         <span className="pointer-events-none absolute top-1 left-1 rounded bg-black/65 px-1.5 py-px font-mono text-[10px] leading-4 font-medium text-white/92 tabular-nums backdrop-blur-[2px]">
@@ -317,7 +474,20 @@ export function InteractionAttachmentGallery({
     sourceRef: string;
     defaultPath: string;
   } | null>(null);
-  const [urlMap] = useState<Map<number, string>>(() => new Map());
+  const [slotUrls, setSlotUrls] = useState<Record<number, string>>({});
+
+  const handleSlotUrlChange = useCallback((idx: number, url: string | null) => {
+    setSlotUrls((prev) => {
+      if (url === null) {
+        if (!(idx in prev)) return prev;
+        const next = { ...prev };
+        delete next[idx];
+        return next;
+      }
+      if (prev[idx] === url) return prev;
+      return { ...prev, [idx]: url };
+    });
+  }, []);
 
   const alignClass = align === "right" ? "justify-end" : "justify-start";
 
@@ -383,8 +553,7 @@ export function InteractionAttachmentGallery({
       if (!rawRef) continue;
       // Pending inbox items may transiently carry `in_...` ticket ids before freezing;
       // only `workspace:` refs can be read through `/v2/workspace/blob`.
-      const isWorkspaceRef = rawRef.startsWith("workspace:");
-      if (!isWorkspaceRef) {
+      if (!rawRef.startsWith("workspace:")) {
         continue;
       }
       slots.push({
@@ -407,15 +576,15 @@ export function InteractionAttachmentGallery({
     return (
       <div className={`flex flex-wrap gap-1.5 ${alignClass}`}>
         <span className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-bg-sunken/75 px-2.5 py-1.5 text-[11.5px] text-fg-muted">
-          <span>
-            {t("chat.outline.imageOnly", { count: formalCount })}
-          </span>
+          <span>{t("chat.outline.imageOnly", { count: formalCount })}</span>
         </span>
       </div>
     );
   }
 
   if (slots.length === 0) return null;
+
+  const totalBadgeCount = Math.max(slots.length, formalCount);
 
   const gridClass =
     slots.length === 1
@@ -424,19 +593,18 @@ export function InteractionAttachmentGallery({
         ? `grid grid-cols-2 sm:grid-cols-4 gap-1.5 ${align === "right" ? "ml-auto w-fit" : "w-fit"}`
         : `grid grid-cols-2 sm:grid-cols-3 gap-1.5 ${align === "right" ? "ml-auto w-fit" : "w-fit"}`;
 
-  const openLightboxAt = (slotIndex: number) => {
-    setViewerIndex(slotIndex);
-  };
-
   const readyItems: { slot: ResolvedGallerySlot; item: LightboxImageItem }[] =
     [];
   for (const slot of slots) {
-    const resolvedUrl = slot.localUrl ?? urlMap.get(slot.index) ?? null;
+    const resolvedUrl = slot.localUrl ?? slotUrls[slot.index] ?? null;
     if (!resolvedUrl) continue;
     const isSlotActive =
       slot.day === null || (activeDay !== null && slot.day === activeDay);
     const apiDay = isSlotActive ? null : slot.day;
     const wsRef = slot.workspaceRef;
+    const canOfferCopy =
+      wsRef !== null &&
+      (!isSlotActive || isManagedReadOnlyPath(relativePathFromRef(wsRef)));
     readyItems.push({
       slot,
       item: {
@@ -459,16 +627,15 @@ export function InteractionAttachmentGallery({
                 });
               }
             : undefined,
-        onCopyToToday:
-          wsRef !== null
-            ? () => {
-                setViewerIndex(null);
-                setCopyTarget({
-                  sourceRef: buildCopySourceRef(wsRef, apiDay),
-                  defaultPath: defaultCopyTargetPath(relativePathFromRef(wsRef)),
-                });
-              }
-            : undefined,
+        onCopyToToday: canOfferCopy
+          ? () => {
+              setViewerIndex(null);
+              setCopyTarget({
+                sourceRef: buildCopySourceRef(wsRef, apiDay),
+                defaultPath: defaultCopyTargetPath(relativePathFromRef(wsRef)),
+              });
+            }
+          : undefined,
       },
     });
   }
@@ -488,12 +655,10 @@ export function InteractionAttachmentGallery({
           <LoadedSlotTile
             key={slot.key}
             slot={slot}
-            total={slots.length}
+            total={totalBadgeCount}
             activeDay={activeDay}
-            onReadyUrl={(idx, url) => {
-              if (url) urlMap.set(idx, url);
-            }}
-            onOpen={openLightboxAt}
+            onUrlChange={handleSlotUrlChange}
+            onOpen={(idx) => setViewerIndex(idx)}
           />
         ))}
       </div>

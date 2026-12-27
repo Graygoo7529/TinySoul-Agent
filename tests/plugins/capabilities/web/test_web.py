@@ -814,12 +814,16 @@ async def test_download_validates_container_and_commits_only_matching_image(
 async def test_web_download_and_fetch_precheck_target_without_spawning_worker(
     tmp_path: Path,
 ) -> None:
+    from tinysoul.infra.concurrency import JoinedOperations
     from tinysoul.kernel.action import ActionExecutionContext, ActionFailureDisposition
     from tinysoul.plugins.capabilities.web.actions import (
         WEB_DOWNLOAD_ACTION,
         WebFetchExecutor,
     )
-    from tinysoul.plugins.capabilities.web.errors import web_failure_disposition
+    from tinysoul.plugins.capabilities.web.errors import (
+        WebContractError,
+        web_failure_disposition,
+    )
     from tinysoul.plugins.capabilities.web.models import WebExtractor
     from tinysoul.plugins.workspace.inspection.models import WorkspaceBundleWrite
 
@@ -905,6 +909,35 @@ async def test_web_download_and_fetch_precheck_target_without_spawning_worker(
                 web_failure_disposition(result.failure.reason)
                 is ActionFailureDisposition.CHANGE_REQUEST
             )
+
+    with pytest.raises(WebContractError):
+        await service.download(
+            url="",
+            target_ref="workspace:out.png",
+            overwrite=False,
+            control=ActionExecutionControl(),
+            operations=JoinedOperations(),
+        )
+    for call in (
+        lambda: service.download(
+            url="https://example.com/a.png",
+            target_ref=cast(str, None),
+            overwrite=False,
+            control=ActionExecutionControl(),
+            operations=JoinedOperations(),
+        ),
+        lambda: service.fetch(
+            extractor=WebExtractor.TRAFILATURA,
+            url="https://example.com",
+            target_ref=cast(str, None),
+            overwrite=False,
+            control=ActionExecutionControl(),
+            operations=JoinedOperations(),
+        ),
+    ):
+        with pytest.raises(WebProcessingError) as bad_ref:
+            await call()
+        assert bad_ref.value.reason == "invalid_target_ref"
 
 
 def test_image_network_uses_public_redirect_policy_and_bounded_body(

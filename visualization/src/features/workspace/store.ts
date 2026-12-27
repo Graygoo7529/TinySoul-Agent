@@ -11,6 +11,7 @@
 
 import { create } from "zustand";
 
+import type { WorkspaceManifest } from "../../api/v2/types";
 import type { WorkspaceOutlineItem } from "./outlineModel";
 
 export interface WorkspaceOpenFile {
@@ -81,6 +82,8 @@ interface WorkspacePageState {
   activeControllers: WorkspaceViewControllers | null;
   /** Transient single-hop return link back to the archived day record that initiated "View current file". */
   returnFrom: { day: string; ref: string } | null;
+  /** Latest active-day manifest committed by an out-of-page mutation (e.g. Copy from Chat/Inspector overlay). */
+  externalManifest: WorkspaceManifest | null;
 
   setDay: (day: string | null) => void;
   select: (ref: string | null, fragment?: string | null) => void;
@@ -93,6 +96,8 @@ interface WorkspacePageState {
   setActiveDocument: (doc: WorkspaceActiveDocument | null) => void;
   setScrollState: (next: WorkspaceScrollState) => void;
   setActiveControllers: (controllers: WorkspaceViewControllers | null) => void;
+  publishExternalManifest: (manifest: WorkspaceManifest) => void;
+  reset: () => void;
 }
 
 export function workspaceDraftKey(day: string | null, ref: string): string {
@@ -111,6 +116,7 @@ export const useWorkspacePage = create<WorkspacePageState>()((set) => ({
   scrollState: INITIAL_SCROLL_STATE,
   activeControllers: null,
   returnFrom: null,
+  externalManifest: null,
 
   setDay: (day) =>
     set((state) => ({
@@ -179,4 +185,20 @@ export const useWorkspacePage = create<WorkspacePageState>()((set) => ({
       return { scrollState: next };
     }),
   setActiveControllers: (activeControllers) => set({ activeControllers }),
+  publishExternalManifest: (externalManifest) => set({ externalManifest }),
+  reset: () =>
+    set({
+      day: null,
+      ref: null,
+      fragment: null,
+      panel: "files",
+      searchOpen: false,
+      drafts: {},
+      quickDraft: "",
+      activeDocument: null,
+      scrollState: INITIAL_SCROLL_STATE,
+      activeControllers: null,
+      returnFrom: null,
+      externalManifest: null,
+    }),
 }));

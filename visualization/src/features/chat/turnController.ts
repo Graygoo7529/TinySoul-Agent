@@ -22,6 +22,7 @@ import {
   isAttachmentDayMismatch,
   isCapacityRejection,
   isContinuationInvalid,
+  isInvalidAttachments,
 } from "../../api/v2/errors";
 import { useAppStore } from "../../store/appStore";
 import {
@@ -42,6 +43,7 @@ import {
 import { randomId } from "../../utils/randomId";
 import { prepareDraftAttachments } from "./composer/attachmentPrep";
 import {
+  revokeSafeObjectUrl,
   useComposerDraft,
   type DraftImageAttachment,
 } from "./composer/composerDraft";
@@ -751,6 +753,17 @@ export async function sendUserMessage(
       if (prepared.dayMismatch) {
         useComposerDraft.getState().clearStagedTickets();
         toast("info", message("chat.attachment.dayMismatch"));
+      } else if (prepared.batchTooLarge) {
+        const lastItem = attachments[attachments.length - 1];
+        const parts = prepared.detail.split(">");
+        toast(
+          "error",
+          message("chat.attachment.batchTooLarge", {
+            name: lastItem?.name ?? "image",
+            total: parts[0]?.trim() ?? "",
+            max: parts[1]?.trim().split(" (")[0] ?? "10 MB",
+          }),
+        );
       } else if (!prepared.aborted) {
         toast(
           "error",
@@ -768,17 +781,38 @@ export async function sendUserMessage(
     takenDraftAttachments = useComposerDraft.getState().takeAttachments();
   }
 
-  const restoreOnDayMismatch = () => {
+  // Once the outgoing echo takes ownership of the message & attachments, clear
+  // matching Composer text immediately so transient send errors never leave
+  // duplicate text in both the Composer and the failed OutgoingEcho.
+  if (useComposerDraft.getState().draft.trim() === value) {
+    useComposerDraft.getState().setDraft("");
+  }
+
+  const restoreToComposer = (options: { resetTickets: boolean }) => {
+    if (value && useComposerDraft.getState().draft.trim() === "") {
+      useComposerDraft.getState().setDraft(text);
+    }
     const sourceItems =
       takenDraftAttachments.length > 0
         ? takenDraftAttachments
         : [...(attachments ?? [])];
-    const resetItems = sourceItems.map((item) =>
-      item.kind === "local" ? { ...item, staged: undefined } : item,
-    );
-    useComposerDraft.getState().restoreAttachments(resetItems);
+    const itemsToRestore = options.resetTickets
+      ? sourceItems.map((item) =>
+          item.kind === "local" ? { ...item, staged: undefined } : item,
+        )
+      : sourceItems;
+    useComposerDraft.getState().restoreAttachments(itemsToRestore);
+  };
+
+  const restoreOnDayMismatch = () => {
+    restoreToComposer({ resetTickets: true });
     toast("info", message("chat.attachment.dayMismatch"));
     void syncFromStatus(epoch);
+  };
+
+  const restoreOnInvalidAttachments = (error: unknown) => {
+    restoreToComposer({ resetTickets: false });
+    toast("error", errorMessage(error));
   };
 
   const store = useTurnStore.getState();
@@ -828,6 +862,11 @@ export async function sendUserMessage(
         restoreOnDayMismatch();
         return false;
       }
+      if (attachmentPayload && isInvalidAttachments(error)) {
+        useTurnStore.getState().removeEcho(echoId, { preserveUrls: true });
+        restoreOnInvalidAttachments(error);
+        return false;
+      }
       failEcho(echoId, error);
       return false;
     }
@@ -837,7 +876,12 @@ export async function sendUserMessage(
     epoch,
     value,
     attachmentPayload,
-    attachmentPayload ? restoreOnDayMismatch : undefined,
+    attachmentPayload
+      ? {
+          onDayMismatch: restoreOnDayMismatch,
+          onInvalidAttachments: restoreOnInvalidAttachments,
+        }
+      : undefined,
   );
 }
 
@@ -855,7 +899,10 @@ async function sendNewTurn(
     attachmentDay: string;
     previews: EchoAttachmentPreview[];
   } | null = null,
-  onDayMismatch?: () => void,
+  recovery?: {
+    onDayMismatch?: () => void;
+    onInvalidAttachments?: (error: unknown) => void;
+  },
 ): Promise<boolean> {
   const clients = clientsFor(epoch);
   if (clients === null) return false;
@@ -904,7 +951,12 @@ async function sendNewTurn(
     if (clientsFor(epoch) === null) return true;
     if (attachmentPayload && isAttachmentDayMismatch(error)) {
       useTurnStore.getState().removeEcho(echoId, { preserveUrls: true });
-      onDayMismatch?.();
+      recovery?.onDayMismatch?.();
+      return false;
+    }
+    if (attachmentPayload && isInvalidAttachments(error)) {
+      useTurnStore.getState().removeEcho(echoId, { preserveUrls: true });
+      recovery?.onInvalidAttachments?.(error);
       return false;
     }
     failEcho(echoId, error);
@@ -1039,6 +1091,7 @@ function convergeAfterProjection(): void {
 
 /** Re-send a failed echo with its original request identity. */
 export async function retryEcho(epoch: number, echoId: string): Promise<void> {
+  if (clientsFor(epoch) === null) return;
   const echo = useTurnStore
     .getState()
     .outgoing.find((item) => item.echoId === echoId);
@@ -1065,6 +1118,7 @@ export async function sendEchoAsNewTurn(
   epoch: number,
   echoId: string,
 ): Promise<boolean> {
+  if (clientsFor(epoch) === null) return false;
   const echo = useTurnStore
     .getState()
     .outgoing.find((item) => item.echoId === echoId);
@@ -1078,7 +1132,29 @@ export async function sendEchoAsNewTurn(
           previews: echo.attachments,
         }
       : null;
-  return sendNewTurn(epoch, echo.text, payload);
+  const releaseAndRestoreText = (feedback: UiText, kind: "info" | "error") => {
+    for (const att of payload?.previews ?? []) {
+      revokeSafeObjectUrl(att.localPreviewUrl);
+    }
+    if (echo.text && useComposerDraft.getState().draft.trim() === "") {
+      useComposerDraft.getState().setDraft(echo.text);
+    }
+    toast(kind, feedback);
+    void syncFromStatus(epoch);
+  };
+  return sendNewTurn(
+    epoch,
+    echo.text,
+    payload,
+    payload
+      ? {
+          onDayMismatch: () =>
+            releaseAndRestoreText(message("chat.attachment.dayMismatch"), "info"),
+          onInvalidAttachments: (err) =>
+            releaseAndRestoreText(errorMessage(err), "error"),
+        }
+      : undefined,
+  );
 }
 
 async function resendNewTurn(

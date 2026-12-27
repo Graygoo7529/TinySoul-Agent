@@ -49,7 +49,7 @@ export function SystemPage() {
         }
       >
         <div className="flex items-center gap-2 text-xs text-fg-muted">
-          <span>{t("settings.activeTimezoneSummary")}：</span>
+          <span>{t("settings.activeTimezoneSummary")}</span>
           <Badge tone="accent" className="font-mono">
             {activeTimezone}
           </Badge>

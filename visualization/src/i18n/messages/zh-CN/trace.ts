@@ -302,6 +302,5 @@ export const traceMessages = {
   "trace.pinApplied": "已同步跨日固定",
   "trace.pinNotApplied": "固定未生效",
   "trace.imagePayloadCount": "{count} 张图像",
-  "trace.webDownloadedImage": "已下载图像",
-  "trace.imageDimensions": "像素尺寸"
+  "trace.webDownloadedImage": "已下载图像"
 } as const;

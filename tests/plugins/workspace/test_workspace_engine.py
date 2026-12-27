@@ -975,6 +975,41 @@ async def test_compose_rejects_truncated_target_before_generating(
 
 
 @pytest.mark.parametrize(
+    "bad_target",
+    ("workspace:inputs/draft.md", "workspace:existing_dir", "workspace:occupied/child.md"),
+)
+async def test_compose_prechecks_unwritable_targets_before_llm_task(
+    tmp_path: Path, bad_target: str
+) -> None:
+    engine = WorkspaceEngineBuilder(WorkspaceSettings(root=tmp_path)).build()
+    engine.mkdir("workspace:existing_dir")
+    engine.write_text("workspace:occupied", "file")
+    context = ContextEngineBuilder(system_text="system").build()
+    context.begin_turn("compose-precheck", turn_id="2026-07-12/999")
+    await context.open_segments(CalendarDate(2026, 9, 19))
+    llm = FakeLLMRunner({"text": "should not run"})
+    executor = WorkspaceExecutor(
+        WorkspaceService(engine),
+        action_tasks(context),
+        llm,
+        RuntimeWorkspaceBridge(),
+    )
+    result = await executor.execute(
+        _execution(
+            "workspace.compose",
+            {
+                "target_ref": bad_target,
+                "instruction": "Generate text.",
+                "overwrite": True,
+            },
+        ),
+        ActionExecutionContext(),
+    )
+    assert result.status.value == "failed"
+    assert llm.calls == []
+
+
+@pytest.mark.parametrize(
     ("position", "expected"),
     (
         ("before", "first\nnew text\nold\nlast\n"),

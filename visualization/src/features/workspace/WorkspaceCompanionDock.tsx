@@ -26,6 +26,7 @@ import { useAppStore } from "../../store/appStore";
 import { useConnectionStore } from "../../store/connectionStore";
 import { useTurnStore } from "../../store/turnStore";
 import { useUiPrefs } from "../../store/uiPrefsStore";
+import { composerAttachmentOptions } from "../chat/composer/attachmentPrep";
 import {
   extractClipboardImages,
   useComposerDraft,
@@ -286,14 +287,19 @@ export function WorkspaceCompanionDock({
       slash >= 0
         ? selectedRecord.relative_path.slice(slash + 1)
         : selectedRecord.relative_path;
-    useComposerDraft.getState().addWorkspaceImage({
-      ref: selectedRecord.ref,
-      day: activeDay,
-      name,
-      size: selectedRecord.size,
-      mediaType: selectedRecord.media_type,
-    });
-    handleTransferToMainChat();
+    const added = useComposerDraft.getState().addWorkspaceImage(
+      {
+        ref: selectedRecord.ref,
+        day: activeDay,
+        name,
+        size: selectedRecord.size,
+        mediaType: selectedRecord.media_type,
+      },
+      composerAttachmentOptions(),
+    );
+    if (added) {
+      handleTransferToMainChat();
+    }
   };
 
   const handleOpenOutline = (): void => {
@@ -410,7 +416,10 @@ export function WorkspaceCompanionDock({
                           ? `${quickDraft}\n${pastedText}`
                           : pastedText
                         : quickDraft;
-                    useComposerDraft.getState().addLocalFiles(images);
+                    const addedCount = useComposerDraft
+                      .getState()
+                      .addLocalFiles(images, composerAttachmentOptions());
+                    if (addedCount === 0) return;
                     if (combined.trim() !== "") {
                       useComposerDraft.getState().appendDraft(combined);
                       setQuickDraft("");

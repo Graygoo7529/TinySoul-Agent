@@ -120,6 +120,11 @@ export function isAttachmentDayMismatch(error: unknown): boolean {
   return hasApiCode(error, "turn.attachment_day_mismatch");
 }
 
+/** 400 turn.invalid_attachments: invalid attachment ticket/ref or cumulative batch byte limit exceeded. */
+export function isInvalidAttachments(error: unknown): boolean {
+  return hasApiCode(error, "turn.invalid_attachments");
+}
+
 /**
  * Field/config locator from structured details only. `config.invalid`
  * carries details.key when the failing config key is known; a generic

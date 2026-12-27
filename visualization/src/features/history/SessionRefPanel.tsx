@@ -365,7 +365,12 @@ function ContentCard({
       );
     }
   }
-  if (typeof item.narrative === "string" && item.kind !== "session_turn") {
+  if (
+    typeof item.narrative === "string" &&
+    item.kind !== "session_turn" &&
+    item.kind !== "session_input" &&
+    item.kind !== "interaction"
+  ) {
     const coverage = coverageDescription(item.coverage);
     return (
       <FactCard label={String(item.title ?? item.role ?? item.kind ?? "Content")}>
