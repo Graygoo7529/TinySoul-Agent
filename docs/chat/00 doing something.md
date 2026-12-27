@@ -1,9 +1,7 @@
+## Context
+- todo/milestone 跨越会话
+- 哪些提示词 user 哪些 system
 
-## WorkSpace
-- workspace 资源 pinned 标记，日切不归档；检查归档最长保持时间；
-- Job Directory 默认属性 pinned；
-- workspace 类型和动作支持，pdf/ppt/word/excel/scv、图片、二进制
-- 图片输入使用场景：workspace 图片和 input 图片；input 复制到工作区，旧 user turn 使用图片引用，可通过工作区工具本轮次读取图片内容；当 frame 模型不支持图片时，message stack 不产生异常（不回放 base64）
 
 ## Coding
 - coding 能力由 execution/workspace/sub-agent domain 构成，workspace 写设计，execution 亲自调研分析，sub-agent 写代码；coding 通过 skill 组合基础能力体现
@@ -19,9 +17,6 @@
 - 进程(jobs)、subagent 监控
 - subagent：hint（一种是派遣做事，coding；一种是收集信息，甚至不要做出判断/给出报告，仅仅 hint 窄出，再由自己去调研探索）
 
-## Context
-- todo/milestone 跨越会话
-- 哪些提示词 user 哪些 system
 
 ## Session Map
 - 会话语义地图的维护（turn 前/turn 后/turn 中自发）；
@@ -49,11 +44,6 @@
 - 界面优化和添加到对话（grok、kimi)，改进现有界面的复制链接、添加到对话，与右键菜单栏联动；改进记忆界面的知识库搜索可添加到对话；
 
 
-- 表情包：内置搜索、选择发送追加（类比 comment）；绘制新表情，加入新表情，删除表情，从指定网址下载表情（skill、站点收藏）
-- 表情库的理解和检索；
-- 表情库的维护和生态；
-
-
 ## Memory/Home Reflection
 - memory 节点类型和连接建立的有效性；
 - 考虑 memory-note 是否可以删除；
@@ -61,14 +51,6 @@
 - meta 前端展示（typora）；
 - 初始 memory 注入（是否需要 turn 级别，还是 memory 级别）；
 - 迁移 gpt、kimi 的好的 skills
-
-
-## Libraries
-- library 作为用户接口；libraries 与 agent 自行维护的 memory/home 存在区别，memory/home 只会有纯文本可读的数据（md、py），但 libraries 存在多模态数据类型；应考虑在存入 libraries 时就对存入数据进行解析，例如 pdf 2 md、image 2 description；值得考虑得是，workspace 把图片和文档视为同等存在，但 libraries 可能需要考虑将原始 pdf/image 作为文档的一种附属；因为，例如一篇 pdf 解析出多个图片，或者一个 md 内嵌多个图片，把这些图片同时传入 libraries 参与检索不是好的策略；更进一步的设计时，对 libraries 的文档建立更抽象的文档概念；在试图传入 pdf 时，将其解析为 md、同时将关联的图片嵌入在 md 里，此外对图片进行识别，把图片包含的内容转为可检索的文字也写到 md 里，最终以 md 作为参与这一份文档检索的文本依据；之后，生成并传入这份文档的资源标签/属性/摘要等元信息，打包原始 pdf、md、关联图片）完成上传，而当下载这份文档到工作区时，可以考虑下载这份文档的原始 pdf 或全部已解析内容；
-
-- action：上传至 libraries 和从 libraries 中下载；
-- action：从 libraries 中检索；
-- 手工上传和 action 上传的一致性（额外的解析、结构维护由谁做）；上传后目录结构的组织和维护（建议时间戳笔记 + 时间戳附件）；是否需要有标签/属性（便于 search，但应当与现有其它类型的 search 一致）；
 
 
 ## MCP & Tools
@@ -96,7 +78,7 @@
 ## 前端优化
 - 右键菜单
 
-## 桌面精灵模式
+## Copilot 模式
 - 形象设计，bug 修复和进一步改进
 - 双击展开对话或悬浮球；
 - 单击快速输出（运行中-btw 进度；闲置-问候/自定义 btw 提问）
