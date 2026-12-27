@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime
 from hashlib import sha256
 import json
@@ -12,7 +13,7 @@ from uuid import uuid4
 
 from tinysoul.infra.concurrency import ReadWriteLock
 from tinysoul.infra.filesystem import atomic_write_text
-from tinysoul.infra.json import JsonObject, to_json_object
+from tinysoul.infra.json import JsonObject, JsonTypeError, to_json_object
 from tinysoul.infra.time import CalendarDay
 from tinysoul.runtime import (
     NullObservationEmitter,
@@ -23,16 +24,14 @@ from tinysoul.runtime import (
     emit_observation,
     observation_enabled,
 )
-from tinysoul.plugins.session import SessionIOError, SessionInvariantError
+from tinysoul.plugins.session.errors import SessionIOError, SessionInvariantError
 from tinysoul.plugins.workspace import WorkspaceError
 from tinysoul.plugins.workspace.errors import WorkspaceInputMigrationError
 from tinysoul.plugins.memory import MemoryIOError, MemoryInvariantError
 
 from ..errors import ArchiveContractError, ArchiveInvariantError, ArchiveMigrationError
-
-
 from ..projection import ArchiveProjection
-from ..catalog import ArchiveCatalog
+from ..catalog import ArchiveCatalog, ArchiveEntry, Retention
 from .journal import DailyTransitionStep, DailyTransitionJournal
 from .contracts import (
     DailyTransitionOutcome,
@@ -42,7 +41,7 @@ from .contracts import (
     ActiveMemoryDailyLifecycle,
 )
 
-DEFAULT_ARCHIVE_ACCESS_DAYS = 90
+DEFAULT_ARCHIVED_WORKSPACE_RETENTION_DAYS = 90
 
 
 class DailyLifecycleCoordinator:
@@ -55,16 +54,18 @@ class DailyLifecycleCoordinator:
         session: SessionDailyLifecycle,
         workspace: WorkspaceDailyLifecycle,
         memory: ActiveMemoryDailyLifecycle,
-        archive_access_days: int = DEFAULT_ARCHIVE_ACCESS_DAYS,
+        archived_workspace_retention_days: int = DEFAULT_ARCHIVED_WORKSPACE_RETENTION_DAYS,
         archived_trash_retention_days: int = 14,
         observations: ObservationEmitter | None = None,
     ) -> None:
-        if type(archive_access_days) is not int or archive_access_days < 0:
-            raise ArchiveContractError("Archive access days must be a non-negative integer")
+        for days in (archived_workspace_retention_days, archived_trash_retention_days):
+            if type(days) is not int or days < 0:
+                raise ArchiveContractError("Retention days must be non-negative integers")
         self._archive_root = archive_root
-        self._access_days = archive_access_days
+        self._workspace_retention_days = archived_workspace_retention_days
         self._trash_retention_days = archived_trash_retention_days
         self._catalog = ArchiveCatalog(archive_root)
+        self._cleanup_day: CalendarDay | None = None
         self._session = session
         self._workspace = workspace
         self._memory = memory
@@ -96,6 +97,7 @@ class DailyLifecycleCoordinator:
         *,
         now: datetime,
         scope: RunScope | None = None,
+        allow_cleanup: bool = True,
     ) -> DailyTransitionOutcome:
         with self._lock.write_locked():
             if not isinstance(target_day, CalendarDay):
@@ -106,11 +108,15 @@ class DailyLifecycleCoordinator:
                 )
             run_scope = scope or RunScope()
             try:
-                return self._ensure_active_day_locked(
+                outcome = self._ensure_active_day_locked(
                     target_day,
                     now=now,
                     scope=run_scope,
                 )
+                if allow_cleanup and self._cleanup_day != target_day:
+                    self._expire_resources(target_day, run_scope)
+                    self._cleanup_day = target_day
+                return outcome
             except ArchiveContractError as exc:
                 self._emit_failed(run_scope, target_day, exc)
                 raise
@@ -156,7 +162,7 @@ class DailyLifecycleCoordinator:
                 scope=scope,
                 resumed=True,
             )
-            archive = self._resume(pending, journal)
+            archive = self._resume(pending, journal, published=target_day)
             self._emit_transition(
                 "daily.transition.recovered",
                 ObservationLevel.NORMAL,
@@ -203,7 +209,7 @@ class DailyLifecycleCoordinator:
             scope=scope,
             resumed=False,
         )
-        archive = self._resume(pending, journal)
+        archive = self._resume(pending, journal, published=target_day)
         self._emit_transition(
             "daily.transition.completed",
             ObservationLevel.NORMAL,
@@ -218,24 +224,32 @@ class DailyLifecycleCoordinator:
         )
 
     @staticmethod
-    def _projection_for_archive(day: CalendarDay, archive: Path) -> ArchiveProjection:
+    def _projection_for_archive(
+        day: CalendarDay, archive: Path, entry: ArchiveEntry | None = None
+    ) -> ArchiveProjection:
+        """Require all participants at publication, isolate later losses on read."""
         root = archive.resolve()
-        session_root = root / "session"
-        workspace_root = root / "workspace"
-        if any(
-            p.is_symlink() or p.is_junction()
-            for p in (archive, session_root, workspace_root)
-        ):
-            raise ArchiveInvariantError(
-                "Daily archive participant cannot be redirected"
-            )
-        if not session_root.is_dir() or not workspace_root.is_dir():
-            raise ArchiveInvariantError("Daily archive is missing participant facts")
+        if archive.is_symlink() or archive.is_junction():
+            raise ArchiveInvariantError("Daily archive cannot be redirected")
+
+        def participant(name: str, expired: bool = False) -> Path | None:
+            if expired:
+                return None
+            path = root / name
+            if path.is_symlink() or path.is_junction() or not path.is_dir():
+                if entry is None:
+                    raise ArchiveInvariantError("Daily archive is missing participant facts")
+                return None
+            return path
+
+        expired = entry is not None and entry.workspace is not Retention.KEPT
         return ArchiveProjection(
             day=day,
             root=root,
-            session_root=session_root.resolve(),
-            workspace_root=workspace_root.resolve(),
+            session_root=participant("session"),
+            workspace_root=participant("workspace", expired),
+            trash_root=participant("trash", entry is not None and entry.trash is not Retention.KEPT),
+            workspace_expired=expired,
         )
 
     def _emit_transition(
@@ -302,11 +316,32 @@ class DailyLifecycleCoordinator:
             ),
         )
 
-    def _readable_day(self, day: CalendarDay, active: CalendarDay | None) -> bool:
-        """Use the leased calendar, not elapsed hours or the archive's write time."""
-        if active is None or day >= active:
-            return False
-        return self._access_days == 0 or (active.value - day.value).days <= self._access_days
+    def _finalized(self, day: CalendarDay, entry: ArchiveEntry) -> Path:
+        folder = self._archive_root / entry.name
+        journal_path = folder / "transition.json"
+        if (
+            any(
+                p.is_symlink() or p.is_junction()
+                for p in (self._archive_root, folder, journal_path)
+            )
+            or not folder.is_dir()
+            or folder.resolve().parent != self._archive_root.resolve()
+        ):
+            raise ArchiveInvariantError("Invalid finalized archive directory")
+        journal = self._load_journal(folder)
+        if (
+            journal.archive_name != entry.name
+            or journal.from_day != str(day)
+            or not journal.completed(DailyTransitionStep.ACTIVE_INITIALIZED)
+            or (entry.retained_from is not None and str(entry.retained_from) < journal.to_day)
+        ):
+            raise ArchiveInvariantError("Archive identity or completion mismatch")
+        return folder
+
+    def _retention(self, entry: ArchiveEntry, active: CalendarDay) -> ArchiveEntry:
+        return entry.expire(
+            active, self._workspace_retention_days, self._trash_retention_days
+        )
 
     def archive_for(self, day: CalendarDay) -> ArchiveProjection | None:
         """Resolve one finalized archive through the durable date index."""
@@ -314,22 +349,24 @@ class DailyLifecycleCoordinator:
         with self._lock.read_locked():
             if not isinstance(day, CalendarDay):
                 raise ArchiveContractError("Archive day must be a CalendarDay")
-            if not self._readable_day(day, self._session.active_day):
+            active = self._session.active_day
+            if active is None or day >= active:
                 return None
-            archive_name = self._catalog.load().get(day)
-            if archive_name is None:
+            entry = self._catalog.load().get(day)
+            if entry is None:
                 return None
-            archive = self._archive_root / archive_name
-            if not archive.is_dir():
-                raise ArchiveInvariantError(
-                    f"Archive catalog points to a missing directory: {archive_name}"
+            try:
+                folder = self._finalized(day, entry)
+                return self._projection_for_archive(day, folder, self._retention(entry, active))
+            except (OSError, ArchiveInvariantError) as exc:
+                self._emit(
+                    "daily.archive.unavailable",
+                    ObservationLevel.VERBOSE,
+                    "A finalized archive could not be opened.",
+                    scope=RunScope(),
+                    payload={"day": str(day), "error_type": type(exc).__name__},
                 )
-            journal = self._load_journal(archive)
-            if journal.archive_name != archive_name or journal.from_day != str(day):
-                raise ArchiveInvariantError(
-                    "Archive catalog identity does not match its journal"
-                )
-            return self._projection_for_archive(day, archive)
+                return None
 
     def archived_days(
         self, *, before: CalendarDay | None = None, limit: int = 64
@@ -342,10 +379,12 @@ class DailyLifecycleCoordinator:
             )
         with self._lock.read_locked():
             active = self._session.active_day
+            if active is None:
+                return ()
             return tuple(
                 day
                 for day in sorted(self._catalog.load(), reverse=True)
-                if (before is None or day < before) and self._readable_day(day, active)
+                if day < active and (before is None or day < before)
             )[:limit]
 
     def session_archive_for(self, day: CalendarDay) -> Path | None:
@@ -467,6 +506,8 @@ class DailyLifecycleCoordinator:
         self,
         pending: Path,
         journal: DailyTransitionJournal,
+        *,
+        published: CalendarDay,
     ) -> Path:
         from_day = CalendarDay.parse(journal.from_day)
         to_day = CalendarDay.parse(journal.to_day)
@@ -534,50 +575,66 @@ class DailyLifecycleCoordinator:
             journal = journal.with_step(DailyTransitionStep.ACTIVE_INITIALIZED)
             self._save_journal(pending, journal)
 
-        self._catalog.record(from_day, journal.archive_name)
+        self._catalog.record(from_day, journal.archive_name, published)
         try:
             os.replace(pending, archive)
         except OSError as exc:
             raise ArchiveInvariantError(
                 f"Failed to finalize Daily archive: {exc}"
             ) from exc
-        if self._trash_retention_days:
-            self._expire_trash(to_day)
         return archive
 
-    def _expire_trash(self, day: CalendarDay) -> None:
-        """Only finalized owner trash, never a redirected tree or participant."""
+    def _expire_resources(self, active: CalendarDay, scope: RunScope) -> None:
+        """Commit retirement before deletion. Never reopen partially removed data."""
+        failed = 0
         try:
             entries = self._catalog.load()
+            updated = {
+                day: self._retention(entry, active) for day, entry in entries.items()
+            }
+            if updated != entries:
+                self._catalog.save(updated)
         except ArchiveInvariantError:
-            entries = {}
-        failed = int(not entries)
-        for archived, name in entries.items():
-            if (day.value - archived.value).days < self._trash_retention_days:
+            # Without a durable decision, even a partial deletion is unsafe.
+            updated = {}
+            failed += 1
+        removed = 0
+        for day, entry in updated.items():
+            if entry.retained_from is None or entry.retained_from > active:
                 continue
-            folder = self._archive_root / name
-            trash = folder / "trash"
+            for name, state in (("workspace", entry.workspace), ("trash", entry.trash)):
+                if state is not Retention.RETIRING:
+                    continue
+                try:
+                    path = self._finalized(day, entry) / name
+                    if path.is_symlink() or path.is_junction():
+                        raise ArchiveInvariantError("Invalid archive cleanup target")
+                    # A failed previous attempt can have removed the directory
+                    # just before the final catalog update was interrupted.
+                    try:
+                        shutil.rmtree(path)
+                    except FileNotFoundError:
+                        if path.exists():
+                            raise
+                    entry = (
+                        replace(entry, workspace=Retention.REMOVED)
+                        if name == "workspace" else replace(entry, trash=Retention.REMOVED)
+                    )
+                    updated[day] = entry
+                    removed += 1
+                except (OSError, ArchiveInvariantError):
+                    failed += 1
+        if removed:
             try:
-                if any(p.is_symlink() or p.is_junction() for p in (folder, trash)):
-                    continue
-                journal = self._load_journal(folder)
-                if journal.from_day != str(archived) or journal.archive_name != name:
-                    continue
-                for child in trash.iterdir():
-                    if child.is_symlink() or child.is_junction():
-                        continue
-                    if child.is_dir():
-                        shutil.rmtree(child)
-                    else:
-                        child.unlink()
-            except (OSError, ArchiveInvariantError):
+                self._catalog.save(updated)
+            except ArchiveInvariantError:
                 failed += 1
         if failed:
             self._emit(
-                "daily.trash.cleanup_failed",
+                "daily.archive.cleanup_failed",
                 ObservationLevel.NORMAL,
-                "Some archived Trash could not be cleared.",
-                scope=RunScope(),
+                "Some expired archive resources could not be cleared.",
+                scope=scope,
                 payload={"failed_count": failed},
             )
 
@@ -617,13 +674,13 @@ class DailyLifecycleCoordinator:
         path = pending / "transition.json"
         try:
             value = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
             raise ArchiveInvariantError(f"Failed to read Daily journal: {exc}") from exc
         if not isinstance(value, dict):
             raise ArchiveInvariantError("Daily journal root must be an object")
         try:
             return DailyTransitionJournal.from_json(to_json_object(value))
-        except ArchiveContractError as exc:
+        except (ArchiveContractError, JsonTypeError) as exc:
             raise ArchiveInvariantError(
                 f"Persisted Daily journal is invalid: {exc}"
             ) from exc

@@ -2,20 +2,30 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from tinysoul.prompts.plugins import reflection as prompt_text
 from tinysoul.infra.time import CalendarDay
 from tinysoul.infra.concurrency import JoinedOperations
 from tinysoul.plugins.memory import (
     ActiveMemoryDocument,
     MemoryEngine,
+    MemoryError,
     MemoryIOError,
     MemoryKind,
 )
-from tinysoul.runtime import RunScope
+from tinysoul.runtime import (
+    ObservationEmitter,
+    ObservationEvent,
+    ObservationLevel,
+    RunScope,
+    emit_observation,
+    observation_enabled,
+)
 from tinysoul.kernel.loop.interaction.inbox import TurnInbox
 from tinysoul.kernel.loop.outcomes import TurnOutcomeStatus
-from tinysoul.plugins.session import SessionEngine, SessionIOError
-from tinysoul.plugins.workspace import WorkspaceEngine, WorkspaceIOError
+from tinysoul.plugins.session import SessionEngine, SessionError, SessionIOError
+from tinysoul.plugins.workspace import WorkspaceEngine, WorkspaceError, WorkspaceIOError
 
 from tinysoul.plugins.archive import ArchiveProjection
 from ..errors import ReflectionTaskExecutionError
@@ -37,6 +47,7 @@ class MemoryReflectionTask:
         target_context: MemoryReflectionContext,
         controller: MemoryWriteSession,
         turn: ReflectionTurnEntry,
+        observations: ObservationEmitter,
     ) -> None:
         self._memory = memory
         self._session = session
@@ -44,6 +55,27 @@ class MemoryReflectionTask:
         self._target_context = target_context
         self._controller = controller
         self._turn = turn
+        self._observations = observations
+
+    def _historical[T](self, day: CalendarDay, read: Callable[[], T]) -> T | None:
+        """A damaged historical participant must not veto unrelated work."""
+        try:
+            return read()
+        except (SessionError, MemoryError, WorkspaceError) as exc:
+            if not observation_enabled(self._observations, ObservationLevel.VERBOSE):
+                return None
+            emit_observation(
+                self._observations,
+                ObservationEvent(
+                    name="reflection.source.unavailable",
+                    level=ObservationLevel.VERBOSE,
+                    source="reflection.memory",
+                    message="A historical source could not be opened.",
+                    scope=RunScope(),
+                    payload={"day": str(day), "error_type": type(exc).__name__},
+                ),
+            )
+            return None
 
     def eligible(
         self,
@@ -58,15 +90,14 @@ class MemoryReflectionTask:
             projection = self._session.background_snapshot(day)
             active = self._memory.read_active(day)
             return bool(projection.refs or active.content.strip() or daily_exists)
-        session_facts = self._session.archive_available(
-            day, root=archive.session_root
-        ) and bool(self._session.archive_snapshot(day, root=archive.session_root).refs)
-        active_facts = self._memory.archived_active_available(
-            day, archive.session_root
-        ) and bool(
-            self._memory.read_archived_active(day, archive.session_root).content.strip()
-        )
-        return bool(session_facts or active_facts or daily_exists)
+        root = archive.session_root
+        if root is None or daily_exists:
+            return daily_exists
+        snapshot = self._historical(day, lambda: self._session.archive_snapshot(day, root=root))
+        if snapshot and snapshot.refs:
+            return True
+        active = self._historical(day, lambda: self._memory.read_archived_active(day, root))
+        return bool(active and active.content.strip())
 
     def daily_days(
         self, *, before: CalendarDay | None = None, limit: int = 64
@@ -164,21 +195,21 @@ class MemoryReflectionTask:
                 day=target_day.value, updated_at=None, content=""
             )
             if archive is not None:
-                if self._session.archive_available(
-                    target_day, root=archive.session_root
-                ):
-                    session_view = self._session.archive_view(
-                        target_day, root=archive.session_root
+                if archive.workspace_root is not None:
+                    workspace = self._historical(
+                        target_day, lambda: self._workspace.open_archive(archive)
                     )
-                if self._memory.archived_active_available(
-                    target_day, archive.session_root
-                ):
-                    active = self._memory.read_archived_active(
-                        target_day, archive.session_root
-                    )
-                workspace = self._workspace.archive_view(
-                    target_day, root=archive.workspace_root
-                )
+                root = archive.session_root
+                if root is not None:
+                    session_view = self._historical(
+                        target_day,
+                        lambda: self._session.archive_view(
+                            target_day, root=root, workspace_status=archive.workspace_status
+                        ),
+                    ) or session_view
+                    active = self._historical(
+                        target_day, lambda: self._memory.read_archived_active(target_day, root)
+                    ) or active
         self._target_context.bind(
             target_day=target_day,
             session=session_view,

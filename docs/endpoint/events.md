@@ -24,6 +24,8 @@ HTTP replay 还接受 `turn_id, task_id, call_id, search_id, step_index, through
 
 `workspace.changed` 的 `updated_refs` 包含 owner 正式写入的已有资源；即使等长内容写入后文件时间戳相同，也会通知更新。外部监听变化仍由 owner reconcile 后发布。
 
+`daily.archive.cleanup_failed`（normal）给出 `failed_count`，表示部分历史清理或到期状态提交未完成，不表示日切失败。`daily.archive.unavailable` 和 `reflection.source.unavailable`（verbose）用 `day`、`error_type` 报告历史目录或整理来源异常；不含文件正文和宿主路径。
+
 LLM 容量恢复使用 `llm.context_capacity_exceeded`，对应模块失败 kind 为 `llm.model_context_pressure`；Context 自身预算原因仍为 `context.compression_required`。共享配置源/Infra 配置的装配失败归 Agent（`agent.configuration_failed`），各业务配置失败归各自 owner；User Turn 的执行资源准备失败归 `loop.resource_preparation_failed`。
 
 message 是 owner 提供的有限说明，不再透传原始 Python 异常文本。配置诊断仅包含有界 key/expected，不包含原始值和 source；Home 副本恢复不提供 source_path/runtime_path。恢复使用的资源 reference 和容量度量仍保留在内部协议中。前端不能依赖被删除的诊断字段获得文件访问能力，也不能用 Observation 是否到达判断业务是否提交。

@@ -18,13 +18,15 @@ Reflection 只定义本地触发时刻，时区来自应用时钟。按本地日
 
 日切必须可靠完成，历史重访则是尽力而为的。旧日 Workspace 冻结完整索引，普通资源和日级输入进入归档，PIN 资料原地保留。归档不承诺永久可读，也不承担版本备份。
 
-`reflection.archive_access_days` 默认允许查阅活动日之前的 90 个日历日，`0` 表示不限制天数。以来源日与活动日的日期差计算，不按归档目录的创建时间、实际经过的小时数或已有档案数量计算。窗口随活动日推进，跨午夜的 Turn 在持有原日 lease 期间不会突然失去来源。过期日不参加目录分页，也不能通过已知引用直接读取或复制。此规则只限制访问，不删除目录、Session、工作文件或持久 Memory；放宽期限后仍在磁盘上的完整归档可再次查阅。
+日期定位一次归档，不是整日资料的统一到期时间。Session 事实、语义地图和当日 Memory.md 长期保留。`reflection.archived_workspace_retention_days` 默认 90 天，包括正式输入、普通资源、执行工件和清单；`reflection.archived_trash_retention_days` 独立控制历史回收站，默认 14 天。各项 `0` 均表示不再新增到期决定。
 
-`reflection.archived_trash_retention_days` 独立控制回收站清理，默认 14 天，`0` 禁用清理。归档完成后清理到期日期的 Trash 内容，失败只报告诊断，不回滚日切。扩大查阅期限不能恢复已清理的 Trash。
+以归档实际发布的应用日历日为起点，当活动日与起点相差至少 N 天时，该项停止读取、复制和视觉重访。停机补结转或延迟恢复以成功发布时的日期计时；交互和引用仍属于原日。跨午夜的 Turn 在持有原日 lease 期间不会突然失去来源。
+
+Archive 在已生效世代首次正常准备和日切成功后清理，不依据尚未激活的候选配置删除数据。先原子记录到期，再核对日期目录、完成日志和目标，物理删除对应子树后记为已清理。未完成或重定向的目录不参与删除。失败只报告诊断，下一次日切或重启时重试，不回滚已完成的日切。已提交的到期决定不可撤销，延长期限不能恢复原件。
 
 DailyLifecycleCoordinator 的 read/write lease 协调活动访问和排他日切。先准备 Workspace 的冻结清单，再由 Memory owner 校验活动记忆，Session 连同 Memory.md 归档，随后 Workspace 依冻结清单移动普通子树与 Trash。初始化顺序为 Session root、空活动 Memory.md、Workspace 新日索引。Home overlay 与持久 memory 跨日保留。
 
-pending transition journal 绑定参与布局和有序的 owner 步骤，可在启动时恢复。恢复不从半移动的根重算固定关系，冲突不覆盖；新日一致并发布后才恢复来源。完成布局为 archive/catalog.json 和按时间戳冻结的目录，后者包含 transition.json、session、workspace、trash。ArchiveProjection 只提供日期和 owner 可用的只读来源位置；Reflection 不自行拼接 Memory 或 Session 私有路径。
+pending transition journal 绑定参与布局和有序的 owner 步骤，可在启动时恢复。恢复不从半移动的根重算固定关系，冲突不覆盖；新日一致并发布后才恢复来源。`archive/catalog.json` 登记日期、保留起点与分项状态。发布时日期目录必须具备 `transition.json`、`session/`、`workspace/` 和 `trash/`；历史读取时独立判断各来源，只向 owner 提供可用的只读入口。Reflection 不自行拼接 Memory 或 Session 私有路径。
 
 Agent 启动和每项 work 前运行日切，随后刷新 Reflection availability；短文件操作等待完成后才传播取消。跨午夜活跃 Turn 的 day lease 持续到收尾结束，新日工作等待该 lease 释放。日切不依赖 LLM。
 
@@ -32,7 +34,7 @@ Agent 启动和每项 work 前运行日切，随后刷新 Reflection availabilit
 
 手动入口表示用户明确允许本次指定整理（按 Home 或带明确 `YYYY-MM-DD` 的 Memory 选择，并可附带整理要求），HTTP/SDK 传递同一类型化请求与 `instructions`。每次授权产生一个独立排队 Turn，不抢占活动根、不形成持续许可；受理回执与完成结果分别报告。daily 只供自动策略，在 Agent 边界拆成独立 Home 与前一日 Memory 请求；按触发日/profile 去重。手动与自动 Memory 均允许更新已有 daily，触发去重与文档存在是两个事实。定时源不执行任务、不保存业务 cursor，启动晚于计划时刻不追补。
 
-availability 是运行内存投影，不再写 availability.json。候选来自 Archive 日期目录、Memory daily 目录和当前日，重启重新查询 owner；每页最多检查 64 个日期，并返回 next_before 与扫描覆盖数量。memory_days 表示可再次整理的日期，missing_daily_days 只表示其中尚无 daily 的子集，不表示冻结或已完成状态。来源和既有 daily 均缺失或为空时 skipped，既有资料损坏是模块失败。自动策略不会遍历所有历史候选。
+availability 是运行内存投影，不再写 availability.json。候选来自 Archive 日期目录、Memory daily 目录和当前日，重启重新查询 owner；每页最多检查 64 个日期，并返回 next_before 与扫描覆盖数量。memory_days 表示可再次整理的日期，missing_daily_days 只表示其中尚无 daily 的子集，不表示冻结或已完成状态。Workspace 过期不影响 Session 和记忆整理；个别归档来源损坏时报告诊断并使用其他可用来源。没有可用事实或已有 daily 时 skipped。活动数据和持久记忆损坏仍按原 owner 的失败边界处理。自动策略不会遍历所有历史候选。
 
 ## 三种 TurnProfile
 

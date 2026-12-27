@@ -1,8 +1,10 @@
 # 浏览、定位与运行读取
 
-归档查阅是尽力而为的，范围由 [`reflection.archive_access_days`](configuration.md#应用日历结转及图片) 决定。已过期日期按归档不存在处理，直接读取返回 404；历史引用或旧定位器不会延长期限。仍在可查范围内但没有保存正文的固定文件另按 `not_archived` 处理。
+历史 Session 不设置自动过期。日期页只说明归档日期已登记，不保证每类资料都能打开。Workspace 与 Trash 按[各自保留期](configuration.md#应用日历结转及图片)独立清理，不会移除交互、话题或日期入口。个别历史来源缺失或损坏不影响其他日期。
 
 请求交互和历史交互的 `user.input / user.append / user.reply` 可含 `attachments: string[]` 和 `attachment_locators: {ref,day}[]`。排队带图首条在 `queued_request` 只给 `attachment_count` 和来源 `day`，不提供下载地址。已受理未安装的追加/回复见 `pending_items[].payload.attachments`，属于活动 Turn 日。正式交互按 locator 请求认证 `/v2/workspace/blob?ref=...&day=...`；不回退今日。历史输入叶保留副本引用。
+
+带图的历史交互另有 `attachment_status`：`available` 表示该日工作区仍在，不保证逐文件可读；`expired` 表示已到期；`unavailable` 表示该日工作区缺失或不可用。后两者保留原始引用和图号，显示占位而不请求缩略图。活动输入无需该字段。过期原件直接读取返回 `410 workspace.archive_expired`，手动误删不应提示“已过期”。Session 目录缺失按未知来源处理；已登记的记录损坏可返回 503。
 
 当前 `workspace.inspect` 图片结果沿用披露页 `view=image`，附 `media_type, width, height, size`；折叠回忆仍有 `inspected, coverage, item_count, partial_count, has_more`。`web.download` 结果给出 `target_ref, kind, media_type, width, height, size`，本身不表示模型查看过。`workspace.pin` 返回请求状态与 `records[{ref,pinned,pin_sources}]`。模型请求中的 `type=image` 只有类型、大小和摘要，文本降级请求不带图片。
 
@@ -63,7 +65,7 @@ Workspace 文档转换 Action 的成功结果另给 `markdown_lines` 和 `markdo
 
 | GET 路径 | 参数 | 响应来源与内容 |
 | --- | --- | --- |
-| /days | before?, limit? | items[{day,active}]、next_before；活动日及查阅期限内的归档日。before 不改变期限基准 |
+| /days | before?, limit? | items[{day,active}]、next_before；活动日及登记的归档日，包含 Workspace 已过期的日期 |
 | /context/session | 无 | 用户会话语境（固定 `scenario=user`）：`available`、`state`（`active \| final \| empty`）、`generation_id`、`day`；`available=true` 时附完整 ContextOverview 字段（含 `turn_id`、`captured_at`、`window`、`segments`、`resolved_references`） |
 | /context/session/segments/{segment_id} | continuation?, max_chars? | 用户会话语境当前活动或最新完成轮终态快照下的段渲染消息页（附 `state`）；`empty` 时返回 409 `context.unavailable` |
 | /context/session/background | continuation?, max_chars? | 用户会话语境当前活动或最新完成轮终态快照下的已安装 Heap 正文页（附 `state`）；`empty` 时返回 409 `context.unavailable` |

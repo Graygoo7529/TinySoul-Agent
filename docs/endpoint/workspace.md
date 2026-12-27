@@ -29,9 +29,11 @@ Workspace endpoint 使用 `workspace:` ref 和受约束 async WorkspaceService�
 
 目标冲突、只读目标、目录或片段返回 `409 workspace.conflict`；无此归档或记录返回 `404 workspace.not_found`；仅有记录返回 `409 workspace.content_not_archived`。不得改成当前同名来源重试。
 
+按日访问 Workspace 的 manifest、resource、blob（包括 Range）和 Copy 共享过期判定。到期返回 `410 workspace.archive_expired`，即使物理清理尚待重试也不可读。归档工作区缺失返回 404，清单损坏返回 `503 workspace.archive_unavailable`。历史 Trash 独立查询，到期后列表为空，不能根据 Workspace 到期与否推断 Trash 的可用性。Session 与日期入口仍可查阅。
+
 从 Reflection 跳转时，先将 `workspace_archive:<day>[/path]` 交给 `/v2/resources/resolve`，使用返回的 Workspace locator 和目标日。归档根打开 `GET /v2/workspace/manifest?day=...`；文件使用去掉片段的 `workspace:<path>` 请求对应日期的资源或 blob，片段用于导航。不要将归档 scheme 当作活动文件路径，也不要用当前日期补写 locator。
 
-`body_status="not_archived"` 时展示原日信息，跳过正文、内嵌图片、下载及缩略图。若用户主动选择“查看当前同路径文件”，显式打开活动视图并丢弃旧片段和书签；不保证仍存在或仍是原文件。深链直接请求此类文件的 resource（包括 full）或 blob（包括 Range）统一返回 **409 `workspace.content_not_archived`**。没有记录是 404 `workspace.not_found`；承诺有内容却无法读取是存储错误，不能用今天的文件兜底。
+`body_status="not_archived"` 时展示原日信息，跳过正文、内嵌图片、下载及缩略图。若用户主动选择“查看当前同路径文件”，显式打开活动视图并丢弃旧片段和书签；不保证仍存在或仍是原文件。深链直接请求此类文件的 resource（包括 full）或 blob（包括 Range）统一返回 **409 `workspace.content_not_archived`**。没有记录或原件已缺失是 404 `workspace.not_found`；实际存储故障另行报告，不能用今天的文件兜底。
 
 四个 GET 接受可选 `day=YYYY-MM-DD`；省略时读取活动日，归档只读且不回退今天。manifest GET 只读已提交索引，不触发 reconcile。resource 接受 `continuation, max_chars=16384`（1024–65536），返回 ref、locator/day、text、size、media_type、editable、truncated、complete 和 next_continuation。正文变化使续接失效。`full=true` 明确请求完整可编辑文本，超 owner 写入上限则拒绝，不能把分页首屏保存为全文。
 

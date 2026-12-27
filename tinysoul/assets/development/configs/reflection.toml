@@ -1,5 +1,5 @@
 [reflection]
-archive_access_days = 90
+archived_workspace_retention_days = 90
 archived_trash_retention_days = 14
 archive_root = "archive"
 

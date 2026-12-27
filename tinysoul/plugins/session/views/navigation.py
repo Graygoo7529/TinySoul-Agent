@@ -10,6 +10,8 @@ from tinysoul.infra.json import JsonObject, to_json_object
 from tinysoul.infra.references import append_locator_fragment
 from tinysoul.kernel.action.call import ExecutionState
 from tinysoul.kernel.context import ContextTurnFacts
+from tinysoul.plugins.archive.projection import ArchivedWorkspaceStatus
+from tinysoul.prompts.plugins import session as prompt_text
 from tinysoul.kernel.interaction import (
     InteractionNarrative,
     attached_text,
@@ -155,7 +157,8 @@ def resource_locator(record: SessionTurnRecord, ref: str) -> JsonObject:
 
 
 def project_occurrence(
-    record: SessionTurnRecord, suffix: str, *, archived: bool = False
+    record: SessionTurnRecord, suffix: str, *,
+    workspace_status: ArchivedWorkspaceStatus | None = None,
 ) -> JsonObject:
     """Expand a detail directly from the sole stored Turn record."""
     if suffix == "output" and record.output is not None:
@@ -176,12 +179,13 @@ def project_occurrence(
         if match.group(1) == "note" and index < len(record.notes):
             return {"ref": f"{record.ref}#{suffix}", **record.notes[index]}
         if match.group(1) == "input" and index < len(record.inputs):
+            narrative = session_input_projection(record, index, workspace_status=workspace_status)
             return {
                 "kind": "session_input",
                 "ref": input_ref(record.ref, index),
                 **record.inputs[index].to_json(),
-                "narrative": session_input_projection(record, index, archived=archived).text,
-                "title": session_input_title(record, index),
+                "narrative": narrative.text,
+                "title": narrative.title,
             }
         refs = resource_refs(record)
         if match.group(1) == "resource" and index < len(refs):
@@ -200,22 +204,30 @@ def historical_ref(day: str, ref: str) -> str:
 
 
 def session_input_projection(
-    record: SessionTurnRecord, index: int, *, archived: bool = False
+    record: SessionTurnRecord, index: int, *,
+    workspace_status: ArchivedWorkspaceStatus | None = None,
 ) -> InteractionNarrative:
     item = record.inputs[index]
-    refs = (
-        tuple(historical_ref(record.day, ref) for ref in item.attachments)
-        if archived else item.attachments
-    )
     if item.answer is not None:
         action = next(
             action for action in record.actions if action.result_id == item.reply_to
         )
         question = QuestionContent.from_json(action.result)
-        return question.reply_projection(item.answer).with_attachments(refs)
-    return input_projection(
-        attached_text(item.text, refs), initial=index == 0
+        narrative = question.reply_projection(item.answer)
+    else:
+        narrative = input_projection(item.text, initial=index == 0)
+    if not item.attachments:
+        return narrative
+    if workspace_status is None:
+        return narrative.with_attachments(item.attachments)
+    if workspace_status is ArchivedWorkspaceStatus.AVAILABLE:
+        return narrative.with_attachments(
+            tuple(historical_ref(record.day, ref) for ref in item.attachments)
+        )
+    notice = prompt_text.unavailable_attachments(
+        len(item.attachments), expired=workspace_status is ArchivedWorkspaceStatus.EXPIRED
     )
+    return InteractionNarrative(narrative.title, (*narrative.parts, (narrative.title, notice)))
 
 
 @dataclass(frozen=True)

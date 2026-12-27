@@ -98,9 +98,11 @@ class SessionPlugin:
                 archive = archives.find(day)
             except ArchiveError as exc:
                 raise SessionIOError("Cannot open Session archive") from exc
-            if archive is None:
+            if archive is None or archive.session_root is None:
                 return None
-            return owner.archive_view(day, root=archive.session_root)
+            return owner.archive_view(
+                day, root=archive.session_root, workspace_status=archive.workspace_status
+            )
 
         def extend(
             kind: ProfileKind, profile: ProfileBuildContext

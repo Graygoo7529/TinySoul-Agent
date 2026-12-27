@@ -138,7 +138,9 @@ class AgentDayCoordinator:
     def local_time(self) -> datetime:
         return self._clock.now()
 
-    async def preflight(self, *, scope: RunScope) -> DailyTransitionOutcome:
+    async def preflight(
+        self, *, scope: RunScope, allow_cleanup: bool = True
+    ) -> DailyTransitionOutcome:
         # Source suspension and rollover must use the same clock sample.
         now = self._clock.now()
         changing = self._active_day != CalendarDay(now.date())
@@ -156,7 +158,9 @@ class AgentDayCoordinator:
                     # A failed transition can leave split roots. Keep services
                     # closed until recovery publishes a coherent day.
                     self._active_day = None
-                transition = await operation.run(lambda: self._prepare(scope, now))
+                transition = await operation.run(
+                    lambda: self._prepare(scope, now, allow_cleanup=allow_cleanup)
+                )
                 self._active_day = transition.active_day
                 operation.check_cancelled()
                 return transition
@@ -164,7 +168,9 @@ class AgentDayCoordinator:
             if changing and self._sources is not None and self._active_day is not None:
                 await self._sources.resume()
 
-    def _prepare(self, scope: RunScope, now: datetime) -> DailyTransitionOutcome:
+    def _prepare(
+        self, scope: RunScope, now: datetime, *, allow_cleanup: bool
+    ) -> DailyTransitionOutcome:
         try:
             self._memory.rebuild_catalog()
         except MemoryError as exc:
@@ -174,7 +180,7 @@ class AgentDayCoordinator:
             ) from exc
         try:
             return self._archive.ensure_active_day(
-                CalendarDay(now.date()), now=now, scope=scope
+                CalendarDay(now.date()), now=now, scope=scope, allow_cleanup=allow_cleanup
             )
         except ArchiveError as exc:
             raise RuntimeArchiveBridge().from_archive_error(

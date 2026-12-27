@@ -1,7 +1,7 @@
 """Archive storage and active-day exclusion."""
 
 from .transition.coordinator import (
-    DEFAULT_ARCHIVE_ACCESS_DAYS,
+    DEFAULT_ARCHIVED_WORKSPACE_RETENTION_DAYS,
     ActiveDayLease,
     ArchiveProjection,
     DailyLifecycleCoordinator,
@@ -11,7 +11,7 @@ from .transition.coordinator import (
 )
 
 __all__ = [
-    "DEFAULT_ARCHIVE_ACCESS_DAYS",
+    "DEFAULT_ARCHIVED_WORKSPACE_RETENTION_DAYS",
     "ActiveDayLease",
     "ArchiveProjection",
     "DailyLifecycleCoordinator",

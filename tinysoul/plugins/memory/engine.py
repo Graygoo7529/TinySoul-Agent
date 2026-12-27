@@ -168,21 +168,6 @@ class MemoryEngine:
             max_chars=self._settings.max_active_chars,
         ).read(expected_day=_date(day))
 
-    def archived_active_available(
-        self,
-        day: date | CalendarDay,
-        session_archive_root: Path,
-    ) -> bool:
-        target = session_archive_root / "Memory.md"
-        if target.is_symlink():
-            raise MemoryInvariantError("Archived active Memory cannot be a symlink")
-        if not target.exists():
-            return False
-        if not target.is_file():
-            raise MemoryInvariantError("Archived active Memory is not a file")
-        self.read_archived_active(day, session_archive_root)
-        return True
-
     def validate_archived_active(
         self, day: date | CalendarDay, session_archive_root: Path
     ) -> ActiveMemoryDocument:

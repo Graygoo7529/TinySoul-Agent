@@ -98,11 +98,11 @@ description = "IANA timezone used to determine business days and reflection sche
 value_kind = "string"
 
 [[field]]
-path = "reflection.archive_access_days"
+path = "reflection.archived_workspace_retention_days"
 surface = "reflection"
 group = "reflection.active_day"
-title = "Archive Access Window"
-description = "Allow lookup of the previous N calendar days. Zero removes the age limit. Expiry does not delete archived files."
+title = "Archived Workspace Retention"
+description = "Permanently delete archived Workspace files and inputs after this many calendar days from publication. Session history remains. Zero disables expiry."
 value_kind = "integer"
 importance = "advanced"
 
@@ -111,7 +111,7 @@ path = "reflection.archived_trash_retention_days"
 surface = "reflection"
 group = "reflection.active_day"
 title = "Archived Trash Retention"
-description = "Clear archived Trash after this many calendar days; zero disables cleanup."
+description = "Permanently clear archived Trash after this many calendar days from publication. Zero disables expiry."
 value_kind = "integer"
 importance = "advanced"
 

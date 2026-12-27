@@ -126,6 +126,8 @@ INVALID_ARCHIVED_WORKSPACE_REFERENCE = (
 
 # Local model feedback. Used by plugins/workspace/projection.py:inspect.
 UNKNOWN_ARCHIVED_WORKSPACE_REFERENCE = "Unknown archived Workspace reference"
+ARCHIVE_EXPIRED = "The archived Workspace has expired. Its conversation history may still be available."
+ARCHIVE_UNAVAILABLE = "This historical file is unavailable. Do not substitute today's copy."
 
 # Used by plugins/workspace/inspection/reader.py:inspect_file.
 ARCHIVED_INSPECT_METADATA_ONLY = (

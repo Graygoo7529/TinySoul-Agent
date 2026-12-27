@@ -2,7 +2,7 @@
 
 Workspace 负责正在做的事，Archive 负责已经发生的事，Memory 负责值得记住的事。Memory Reflection 从有来源的事实提炼长期知识。
 
-记忆可以说明当时为什么选中某个方案，并提供回到那次讨论的线索。归档过期后，长期记忆中的结论和来源引用仍可保留，但不保证能重新打开原件。固定工作文档也在演进，不能把它今天的内容当作昨天的原文。参见[对话原件与工作资料](workspace.md#对话原件与工作资料)和[日切与归档](reflection.md#日切与归档)。
+记忆可以说明当时为什么选中某个方案，并提供回到那次讨论的线索。Workspace 原件到期清理后，仍可按来源查阅长期保留的对话和当日记忆，但不能用今天的工作文件冒充当时的原件。参见[对话原件与工作资料](workspace.md#对话原件与工作资料)和[日切与归档](reflection.md#日切与归档)。
 
 ## 内部组织
 
@@ -44,7 +44,7 @@ Embedding 使用 generation 共享的 `infra.model_services` provider-neutral �
 
 ## Reflection 与单文档提交
 
-Memory Reflection 的执行日是 Agent 当前日，source/target 独立绑定明确日期。当前日使用已完成 Session 固定视图和活动 Memory 快照；历史日读取已有归档，既有 daily 也可独立成为整理来源。全部来源缺失或为空为 skipped，损坏为模块失败。历史 Workspace 由只读段提供，当前 Workspace 仍为工作台。
+Memory Reflection 的执行日是 Agent 当前日，source/target 独立绑定明确日期。当前日使用已完成 Session 固定视图和活动 Memory 快照；历史日按可用性分别读取 Session 和当日 Memory.md，既有 daily 也可独立成为整理来源。历史来源局部损坏会留下诊断，不妨碍使用其余来源。全部来源缺失或为空时跳过。历史 Workspace 仅在仍保留时提供只读段内容，当前 Workspace 仍为工作台。
 
 模型先 search/inspect 已有知识，再选择 memory.write_daily 或 memory.write。write_daily 写目标日完整 daily；write 写一份非 daily Markdown。MemoryEngine 在 owner 锁内构造候选 catalog，校验文档、全部引用和 redirect，然后原子替换目标文件并安装新 catalog。
 

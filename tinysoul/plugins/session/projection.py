@@ -147,8 +147,8 @@ class SessionSegment:
         query: str | None = None,
         continuation: str | ModelRead | None = None,
     ) -> InspectPage:
+        day = _source_day(ref)
         try:
-            day = _source_day(ref)
             if day is not None and day != self._day:
                 def read() -> InspectPage:
                     view = self._history(day) if self._history and day < self._day else None
@@ -175,6 +175,10 @@ class SessionSegment:
                 constraint=exc.constraint,
             ) from exc
         except SessionError as exc:
+            if day is not None and day != self._day:
+                raise ContextInspectRequestError(
+                    ContextInspectFailureReason.UNKNOWN_REF, prompt_text.NO_HISTORY_DAY
+                ) from exc
             raise RuntimeSessionBridge().from_session_error(exc) from exc
 
     async def close(self) -> None:

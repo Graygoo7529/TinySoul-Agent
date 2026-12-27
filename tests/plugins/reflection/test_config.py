@@ -21,7 +21,12 @@ def test_clock_is_not_a_reflection_setting() -> None:
             parse_agent_settings({"timezone": value})
 
 
-@pytest.mark.parametrize("key", ["archive_access_days", "archived_trash_retention_days"])
+def test_prior_archive_visibility_setting_never_authorizes_deletion() -> None:
+    with pytest.raises(ConfigError, match="archived_workspace_retention_days"):
+        parse_reflection_settings({"archive_access_days": 7})
+
+
+@pytest.mark.parametrize("key", ["archived_workspace_retention_days", "archived_trash_retention_days"])
 def test_archive_day_limits_require_non_negative_integers(key: str) -> None:
     for days in (-1, False, 0.5, "90"):
         with pytest.raises(ConfigError) as error:

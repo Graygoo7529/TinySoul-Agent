@@ -39,6 +39,7 @@ from tinysoul.plugins.reflection.errors import ReflectionError
 from tinysoul.plugins.reflection.failures import ReflectionFailureKind
 from tinysoul.plugins.session import SessionEngine
 from tinysoul.plugins.session.errors import (
+    SessionError,
     SessionInspectFailureReason,
     SessionInspectRequestError,
 )
@@ -445,11 +446,19 @@ class AgentRuntimeServices:
                         view = owner.read_view(selected)
                     else:
                         archive = generation.day.archive_for(selected)
-                        if archive is None:
+                        if archive is None or archive.session_root is None:
                             raise AgentTurnUnavailableError(
                                 "Requested day was not found"
                             )
-                        view = owner.archive_view(selected, root=archive.session_root)
+                        try:
+                            view = owner.archive_view(
+                                selected, root=archive.session_root,
+                                workspace_status=archive.workspace_status,
+                            )
+                        except SessionError as exc:
+                            raise AgentServiceUnavailableError(
+                                module="session", kind="session.archive_unavailable"
+                            ) from exc
                     return read(view)
 
                 operations = JoinedOperations()
@@ -477,7 +486,7 @@ class AgentRuntimeServices:
                         if selected != current
                         else None
                     )
-                    if selected != current and archive is None:
+                    if selected != current and (archive is None or archive.session_root is None):
                         raise AgentTurnUnavailableError("Requested day was not found")
                     return owner.browse_active(
                         selected,
@@ -507,9 +516,7 @@ class AgentRuntimeServices:
                             raise AgentTurnUnavailableError(
                                 "Requested day was not found"
                             )
-                        return generation.workspace.archive_view(
-                            day, root=archive.workspace_root
-                        )
+                        return generation.workspace.open_archive(archive)
 
                     operations = JoinedOperations()
                     view = await operations.run(archived)
@@ -548,19 +555,30 @@ class AgentRuntimeServices:
     async def workspace_trash(
         self, day: CalendarDay | None = None, page: PageOptions = PageOptions()
     ) -> JsonObject:
-        async with self._workspace_view(day) as view:
-            actual_day = (
-                str(view.active_day) if isinstance(view, WorkspaceEngine) else view.day
-            )
-            operations = JoinedOperations()
-            items = await operations.run(view.trash_items)
-            operations.check_cancelled()
-            return page.render(
-                tuple({"ref": item.ref, **item.to_json()} for item in items),
-                owner="workspace",
-                ref=f"trash:{actual_day}",
-                base={"day": actual_day},
-            )
+        self._require_open()
+        async with self._handle.read() as generation:
+            async with generation.day.active_day_lease() as current:
+                selected = day or current
+
+                def read() -> JsonObject:
+                    if selected == current:
+                        items = generation.workspace.trash_items()
+                    else:
+                        archive = generation.day.archive_for(selected)
+                        if archive is None:
+                            raise AgentTurnUnavailableError("Requested day was not found")
+                        items = generation.workspace.archived_trash_items(archive)
+                    return page.render(
+                        tuple({"ref": item.ref, **item.to_json()} for item in items),
+                        owner="workspace",
+                        ref=f"trash:{selected}",
+                        base={"day": str(selected)},
+                    )
+
+                operations = JoinedOperations()
+                result = await operations.run(read)
+                operations.check_cancelled()
+                return result
 
     @asynccontextmanager
     async def workspace_blob(

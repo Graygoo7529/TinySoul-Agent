@@ -10,7 +10,9 @@ Session Map 的事实列表、语义解释和话题森林是同一组内容的�
 
 输入可以仅含图片。Session v12 的可选 attachments 按顺序保存正式输入引用；重复提交同一图片也有独立位置。输入节点产生真实 references 边，交互提供带 Turn 日期的定位器；历史 Background 不自动载入图片，也不在摘要再列正文已展示的引用。折叠后仍可保留必要入口。文件归 Workspace，不从文件名推断轮次或发送事实。视觉呈现不是另一条交互或历史 note，检查过的图片沿用统一阅读回忆。
 
-User 的 `core.context.inspect` 可用 `session:history/YYYY-MM-DD` 浏览或以 query 定位指定日期的交互，按目录分组、Turn、输入和输出逐步披露。归档输入的阅读叙事把附件指向 `workspace_archive:YYYY-MM-DD/path`，不改原文、附件事实或 SDK 定位器。线索来自真实回答、语义注释和 Memory，不把它们当作当前像素。跨日访问不合并地图、不安装新的 Background、不授予旧日写权限；当前 Search 和 Organize 的范围不扩大。
+User 的 `core.context.inspect` 可用 `session:history/YYYY-MM-DD` 浏览或以 query 定位指定日期的交互，按目录分组、Turn、输入和输出逐步披露。完整 Session 不设置自动过期，不将历史裁剪为另一份聊天文本。跨日访问不合并地图、不安装新的 Background、不授予旧日写权限；当前 Search 和 Organize 的范围不扩大。
+
+附件曾经出现是不可变事实，原件是否仍能打开是查阅时的状态。工作区仍在时，阅读叙事指向 `workspace_archive:YYYY-MM-DD/path`；工作区过期或缺失时，说明原有图片数量及不可用原因。SDK 仍返回原始引用、顺序及来源日，不重写当时的正文和回复。历史回答、注释与 Memory 能解释当时的判断，不代表本次看到了像素。
 
 唯一 Turn completion 管线从 typed Trace 保存原始输入、追加与回复、plan 终态、来源引用、段快照、正式输出、执行状态和必要反馈。时间线记录输入安装/可见、Action 请求/开始/结算及交付事件的 owner 观察顺序；受理顺序单独保留，不把并行结算顺序当作请求顺序或外部因果时间。
 
@@ -95,7 +97,7 @@ SessionService 暴露读取；SessionOrganizeService 只注入 User profile 的 
 
 ## 失败边界
 
-无历史、无效来源、未知 ref、冲突变更与不完整撤回返回有限 OrganizeResult，整批不提交；inspect 的未知 ref/token 失效映射为 Context 局部失败。损坏存储、I/O 与内部不变量属于 Session 模块边界，经 RuntimeSessionBridge 处理。
+无历史、无效来源、未知 ref、冲突变更与不完整撤回返回有限 OrganizeResult，整批不提交；inspect 的未知 ref/token 失效映射为 Context 局部失败。活动存储损坏、I/O 与内部不变量仍经 RuntimeSessionBridge 处理。按日重访时，打不开的历史来源只使本次历史请求不可用，不改写旧日清单，也不替换当前 Session。
 
 提交成功而后续 prepare 失败时保留真实持久变更，不重放 Action；已开始的本地提交在取消前完整 join。附属清理诊断不覆盖已记录主结果，必要记录失败如实报告。没有围绕假设故障建立补偿事务或第二套恢复状态机。
 Search 的 L0 从已保存的来源、候选数、覆盖和真实命中引用投影为短摘要；旧 `source/selected` 记录只在读取侧解释。Compose 的回忆是写入事实，不标记为 Inspect 或保留生成全文；Job 的历史输出摘录不改写采集时的截断状态。

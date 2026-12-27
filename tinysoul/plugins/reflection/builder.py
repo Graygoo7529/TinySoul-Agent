@@ -146,6 +146,7 @@ class ReflectionBuilder:
                 target_context=target_context,
                 controller=self._memory_controller,
                 turn=memory_turn,
+                observations=self._observations,
             ),
             observations=self._observations,
         )

@@ -19,7 +19,6 @@ from tinysoul.plugins.workspace.projection import (
 )
 from tinysoul.plugins.workspace import WorkspaceEngineBuilder, WorkspaceSettings
 from tinysoul.infra.tokens import estimate_text_tokens
-from tinysoul.runtime import RuntimeException
 
 
 async def test_projection_prepares_without_mutation_and_installs_latest_snapshot(
@@ -166,15 +165,16 @@ async def test_archive_pages_preserve_identity_coverage_and_eof(archive):
             await target.inspect(path, continuation=token)
         assert failure.value.reason is ContextInspectFailureReason.INVALID_CONTINUATION
 
-    # A known record whose bytes are no longer readable is an owner failure.
+    # A changed page invalidates its bookmark. A missing historical file
+    # remains a local read failure, not a failure of the current Turn.
     (view.root / "docs" / "report.md").write_text("changed", encoding="utf-8")
     with pytest.raises(ContextInspectRequestError) as changed:
         await segment.inspect(ref, continuation=first_token)
     assert changed.value.reason is ContextInspectFailureReason.INVALID_CONTINUATION
     (view.root / "docs" / "report.md").unlink()
-    with pytest.raises(RuntimeException) as failure_io:
+    with pytest.raises(ContextInspectRequestError) as missing:
         await segment.inspect(ref)
-    assert failure_io.value.payload["kind"] == "workspace.io_failed"
+    assert missing.value.reason is ContextInspectFailureReason.UNKNOWN_REF
 
 
 async def test_archive_directories_metadata_and_local_failures(archive):

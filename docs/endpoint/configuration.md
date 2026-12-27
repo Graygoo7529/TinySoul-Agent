@@ -200,12 +200,22 @@ disabled Provider 可以在没有凭据时长期保存。把 Provider 改为 ena
 
 | 配置 | 模板默认 | 语义 |
 |---|---|---|
-| `reflection.archive_access_days` | 90 | 允许查阅活动日之前的 N 个日历日，含第 N 日；0 不限期。过期只限制访问，不删除数据 |
-| `reflection.archived_trash_retention_days` | 14 | 日切完成后清理相差至少 N 日的历史 Trash；0 禁用，不删除正式历史 |
+| `reflection.archived_workspace_retention_days` | 90 | 从实际发布日算起，第 N 天起停止读取并物理清理该日 Workspace，包含 inputs、普通资料、工件和清单；0 禁用 |
+| `reflection.archived_trash_retention_days` | 14 | 从实际发布日算起，第 N 天起物理清理该日 Trash；0 禁用 |
 | `capabilities.web.download.enabled` | true | 允许通过 Web 下载公网图片 |
 | `capabilities.web.download.max_bytes` | 5242880 | 单次下载字节数，还受 Workspace 单图上限约束 |
 
-两项归档天数均为非负整数，位于 `configs/reflection.toml` 的 `[reflection]` 下。已有项目未指定 `archive_access_days` 时也使用 90 天。按既有 apply/reload 流程生效。缩短期限后，历史列表、直接读取和复制按同一范围收窄；延长期限可重新查阅仍存在的归档，不恢复已清理的 Trash。
+两项均为非负整数，未指定时使用上表默认值。Session、语义地图与当日 Memory.md 不自动清理。按既有 apply/reload 流程生效；候选配置激活前不删除文件。**缩短保留期可能导致下次正常准备时永久删除文件。** 已提交的到期决定不会因延长期限或设为 0 而撤销，尚未完成的清理仍会重试。
+
+**从统一查阅期限迁移**：先结束旧实例的工作，确认没有未完成的日切，备份 `archive/`、`runtime/` 和配置。删除 `configs/reflection.toml` 及覆盖配置中原有的 `reflection.archive_access_days`，明确设置以下字段。旧字段仍存在会拒绝加载，不把过去的查阅限制当作删除授权。若希望先保留所有文件，将两项都设为 `0`。
+
+```toml
+[reflection]
+archived_workspace_retention_days = 90
+archived_trash_retention_days = 14
+```
+
+旧日期索引 v1 可以直接查阅。首次结转写入 v2 索引时，已有日期从该次结转日获得完整保留期，不按早年的来源日追溯删除。新日期按实际发布日计时，包括停机后补结转和恢复。升级后不要直接用旧程序打开新版索引。
 
 合并内置 Catalog 的 `workspace.pin`、`workspace.copy`、`web.download`、相关域和 `workspace.create/compose/inspect/move`、`core.context.inspect`、`execution.run/start`、`subagent.connect`；按需合并 workspace、execution、web 域 Skill。配置启用不代替 Catalog 注册。图片单文件与总语境预算分别由 `workspace.max_image_bytes`、`context.max_image_bytes` 管理。
 

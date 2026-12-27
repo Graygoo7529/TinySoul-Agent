@@ -66,12 +66,14 @@ Session 的语义地图与交互正文共用 token 预算。新 Cycle 前按段�
 - `home:mount/domain/<domain>`、`home:mount/action/<domain>/<action>`：仅用于对应任务的局部 Skill mount。
 - `memory:daily/YYYY-MM-DD`、`memory:entity/<name>`、`memory:concept/<name>`、`memory:fact/<cite>`、`memory:note/<cite>`：五类持久 Markdown。`memory:current/latest/target` 是 Context 内动态引用。
 - `workspace:<relative-path>`：当日工作区资源；可追加行范围或标题片段。Session/Trace 引用定位原始交互或语义解释；归档资源保持原日身份。
-- `workspace_archive:YYYY-MM-DD[/path]`、`session:history/YYYY-MM-DD`：User 通过 `core.context.inspect` 按日查阅期限内的已完成归档，不扩展默认 Background、Search 或 Organize 范围。Memory Reflection 仍限目标日，Home Reflection 不绑定历史。归档不接受写入。日切必须可靠，历史重访尽力而为；记忆中的来源引用不保证原件永久可查。
+- `workspace_archive:YYYY-MM-DD[/path]`、`session:history/YYYY-MM-DD`：User 通过 `core.context.inspect` 按日查阅仍可用的历史资料，不扩展默认 Background、Search 或 Organize 范围。Memory Reflection 仍限目标日，Home Reflection 不绑定历史。归档不接受业务写入。日切必须可靠，历史重访尽力而为；来源引用记录过去的关系，不保证原件永久可查。
 - `turn:trace/YYYY-MM-DD/<sequence>`、`session:turn/YYYY-MM-DD/<sequence>` 共用正式 Turn 身份。Agent 取得活动日 lease 后分配日内序号，User/Reflection 共用序列；`request_id` 独立负责接受、排队与控制，未启动请求可以没有 Turn 身份。Trace entry/node 与 Session node/edge 分别在所属 Turn/日内编号。
 
 标题、摘要或实际命中摘录与引用一起呈现、一起折叠。Inspect 是各 owner 共用的读取抽象，不建立万能工具门面。`result_handle` 是搜索结果集合的临时句柄，continuation 是续页令牌，二者不冒充持久内容引用。Session 资源出现位置的 `ref` 与所指资源的 `target_ref` 分开。
 
 Workspace 负责正在做的事，Archive 负责已经发生的事，Memory 负责值得记住的事。Workspace 是一个真实的活动工作区。磁盘是内容事实，manifest 持有活动日、显式固定与派生资源索引。日切时普通资源归档，固定资料原地保留，旧日只留其记录、不存正文。`inputs/` 是受管的日级对话输入，普通操作只读，不固定。历史引用不自动读取当前同路径文件。
+
+交流历史长期保留，工作资料按期淘汰，重要资料主动固定，长期知识通过记忆沉淀。完整 Session、当日 Memory.md 和语义地图不自动过期。Archive 按实际发布日分别计算 Workspace（含 inputs 与清单）和 Trash 的保留期；到期后停止读取并物理清理，不删除整日目录或改写交互。已提交历史的局部缺失只影响相应来源，不降低活动数据和未完成日切的校验要求。
 
 上传暂存不产生正式资源。作为附件提交时冻结内容，按 Turn 和图片出现顺序独立保存；同内容不合并，命令重试不新建。直接引用工作文件读取现状。`workspace.copy` 把可读单文件另存至活动工作区，不转移显式 PIN；`workspace.move` 负责移动和重命名。
 
@@ -87,7 +89,7 @@ Session 持有当日已完成 User Turn 的不可变事实，以及单独的有�
 
 - `home/`：actual Home；`memory/`：持久 Markdown 与可删除重建的派生缓存。
 - `runtime/`：带活动 Memory.md 和 map.json 的当日 Session、Workspace、Trash、跨日 Home overlay 及进程服务状态。
-- `archive/<timestamp>/`：冻结日的 Session（含 Memory.md、map）、Workspace 清单与当日归档资源、Trash；不包含 Home 或持久 memory。
+- `archive/<timestamp>/`：冻结日的 Session（含 Memory.md、map）、仍保留的 Workspace 与 Trash；不包含 Home 或持久 memory。
 
 ### 运行控制
 

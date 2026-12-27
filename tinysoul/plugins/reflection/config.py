@@ -10,7 +10,7 @@ from typing import cast
 
 from tinysoul.infra.config import ConfigError, reject_unknown_keys
 from tinysoul.kernel.loop.config import TurnSettings, parse_turn_settings
-from tinysoul.plugins.archive import DEFAULT_ARCHIVE_ACCESS_DAYS
+from tinysoul.plugins.archive import DEFAULT_ARCHIVED_WORKSPACE_RETENTION_DAYS
 
 
 @dataclass(frozen=True)
@@ -42,7 +42,7 @@ class ReflectionScheduleSettings:
 
 @dataclass(frozen=True)
 class ReflectionSettings:
-    archive_access_days: int = DEFAULT_ARCHIVE_ACCESS_DAYS
+    archived_workspace_retention_days: int = DEFAULT_ARCHIVED_WORKSPACE_RETENTION_DAYS
     archived_trash_retention_days: int = 14
     archive_root: Path = Path("archive")
     home: TurnSettings = field(default_factory=TurnSettings)
@@ -53,7 +53,7 @@ class ReflectionSettings:
 
     def __post_init__(self) -> None:
         for name, days in (
-            ("archive_access_days", self.archive_access_days),
+            ("archived_workspace_retention_days", self.archived_workspace_retention_days),
             ("archived_trash_retention_days", self.archived_trash_retention_days),
         ):
             if type(days) is not int or days < 0:
@@ -87,10 +87,16 @@ def parse_reflection_settings(
     *,
     project_root: Path | None = None,
 ) -> ReflectionSettings:
+    if "archive_access_days" in tree:
+        raise ConfigError(
+            "Remove archive_access_days and choose archived_workspace_retention_days "
+            "explicitly (0 disables deletion). This setting physically removes files.",
+            key="reflection.archive_access_days",
+        )
     reject_unknown_keys(
         tree,
         {
-            "archive_access_days",
+            "archived_workspace_retention_days",
             "archived_trash_retention_days",
             "archive_root",
             "home",
@@ -118,8 +124,9 @@ def parse_reflection_settings(
     if not archive_root.is_absolute():
         archive_root = (project_root or Path.cwd()) / archive_root
     return ReflectionSettings(
-        archive_access_days=days(
-            "archive_access_days", ReflectionSettings.archive_access_days
+        archived_workspace_retention_days=days(
+            "archived_workspace_retention_days",
+            ReflectionSettings.archived_workspace_retention_days,
         ),
         archived_trash_retention_days=days(
             "archived_trash_retention_days",

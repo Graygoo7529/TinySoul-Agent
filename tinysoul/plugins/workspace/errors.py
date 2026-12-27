@@ -40,6 +40,14 @@ class WorkspaceContentNotArchivedError(WorkspaceContractError):
     """A dated record exists but its file stayed in the live Workspace."""
 
 
+class WorkspaceArchiveExpiredError(WorkspaceContractError):
+    """The dated Workspace was retired independently of its Session."""
+
+
+class WorkspaceArchiveUnavailableError(WorkspaceContractError):
+    """A historical source failed validation, not an active Workspace failure."""
+
+
 class WorkspaceNotFoundError(WorkspaceContractError):
     """Requested Workspace resource is absent from its day."""
 

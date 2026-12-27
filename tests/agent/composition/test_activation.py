@@ -120,7 +120,8 @@ async def test_live_efforts_use_active_generation_while_waiting_and_reset_only_o
             await asyncio.wait_for(turn.wait(), 5)
 
             with monkeypatch.context() as scoped:
-                async def fail(self, *, scope):
+                async def fail(self, *, scope, allow_cleanup=True):
+                    assert not allow_cleanup
                     raise RuntimeException(reason=RUNTIME_STARTUP_FAILED, message="test preflight failure")
                 scoped.setattr(AgentDayCoordinator, "preflight", fail)
                 assert (await client.post("/v2/config/reload")).status_code == 500
@@ -193,7 +194,8 @@ async def test_context_layout_tracks_publication_not_saved_or_failed_candidates(
                                     ("mode", "max_tokens", "min_tokens", "pool_share", "target_ratio")}
 
         # Fail after a valid candidate is built, before publication (not PATCH validation).
-        async def fail_preflight(self, *, scope):
+        async def fail_preflight(self, *, scope, allow_cleanup=True):
+            assert not allow_cleanup
             raise RuntimeException(reason=RUNTIME_STARTUP_FAILED, message="candidate preflight failed")
 
         monkeypatch.setattr(AgentDayCoordinator, "preflight", fail_preflight)

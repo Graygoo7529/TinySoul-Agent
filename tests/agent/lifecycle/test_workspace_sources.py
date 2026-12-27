@@ -16,6 +16,9 @@ from tinysoul.llm.adapter.history import tool_replay_plan
 from tinysoul.gateway.endpoint.http import create_endpoint_app
 from tinysoul.llm.protocol.responses import RawResponse, TaskResult
 from tinysoul.llm.protocol.tools import ToolCallRecord, ToolKind
+from tinysoul.plugins.reflection import (
+    ReflectionRequest, ReflectionScope, ReflectionStatus, ReflectionTrigger,
+)
 from tinysoul.plugins.workspace import WorkspaceBundleWrite
 from tinysoul.plugins.workspace.services import WorkspaceService
 from tinysoul.runtime.sources import SourceState
@@ -198,7 +201,7 @@ async def test_http_retained_content_and_dated_image_survive_rollover(
         await agent.shutdown()
 
 
-async def test_expired_day_cannot_be_reopened_by_ref_until_window_is_extended(
+async def test_workspace_expiry_preserves_session_and_trash_but_never_revives_files(
     tmp_path: Path,
 ) -> None:
     llm, clock = _LLM(), _Clock()
@@ -207,11 +210,11 @@ async def test_expired_day_cannot_be_reopened_by_ref_until_window_is_extended(
     agent = await _create(tmp_path, llm, endpoints=endpoints, clock=clock)
     await agent.start()
 
-    async def set_window(days: int) -> None:
+    async def set_retention(days: int) -> None:
         await agent.patch_config((
             ConfigMutation(
                 source_id="project:configs/reflection.toml",
-                path="reflection.archive_access_days",
+                path="reflection.archived_workspace_retention_days",
                 op="set",
                 value=days,
             ),
@@ -219,14 +222,22 @@ async def test_expired_day_cannot_be_reopened_by_ref_until_window_is_extended(
         await agent.reload_config()
 
     try:
-        prior = str(clock.today())
-        await agent.services.get(WorkspaceService).write_text("workspace:plan.md", "old")
-        await (await agent.submit_turn(UserTurnRequest("keep this discussion"))).wait()
-        clock.value += timedelta(days=2)
+        source_day = clock.today()
+        prior = str(source_day)
+        await set_retention(1)
+        service = agent.services.get(WorkspaceService)
+        await service.write_text("workspace:plan.md", "old")
+        await service.write_text("workspace:removed.md", "temporary")
+        await service.trash_resource("workspace:removed.md")
+        image = await service.stage_input_image(_image())
+        original = await agent.submit_turn(
+            UserTurnRequest("keep this discussion", attachments=(image.ticket,))
+        )
+        await original.wait()
+        saved = original.attachments[0]
+        clock.value += timedelta(days=120)
         llm.results.extend(_LLM().results)
         await (await agent.submit_turn(UserTurnRequest("continue"))).wait()
-        await agent.services.get(WorkspaceService).write_text("workspace:plan.md", "new")
-        await set_window(1)
         endpoint = endpoints[0]
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=create_endpoint_app(endpoint, endpoint.settings)),
@@ -238,22 +249,99 @@ async def test_expired_day_cannot_be_reopened_by_ref_until_window_is_extended(
                 "source_ref": f"workspace_archive:{prior}/plan.md",
                 "target_ref": "workspace:recovered.md",
             }
+            assert (await client.get("/v2/workspace/resource", params=selection)).json()["text"] == "old"
+            clock.value += timedelta(days=1)
+            llm.results.extend(_LLM().results)
+            await (await agent.submit_turn(UserTurnRequest("continue again"))).wait()
+            await agent.services.get(WorkspaceService).write_text("workspace:plan.md", "new")
             days = (await client.get("/v2/days")).json()["items"]
-            assert days == [{"day": str(clock.today()), "active": True}]
+            assert {"day": prior, "active": False} in days
             for url, params in (
-                ("/v2/session/turns", {"day": prior}),
+                ("/v2/workspace/manifest", {"day": prior}),
+                ("/v2/workspace/blob", {"day": prior, "ref": saved}),
                 ("/v2/workspace/resource", selection),
             ):
-                assert (await client.get(url, params=params)).status_code == 404
-            assert (await client.post("/v2/workspace/copy", json=copy)).status_code == 404
-
-            await set_window(0)
+                response = await client.get(url, params=params)
+                assert response.status_code == 410 and "workspace.archive_expired" in response.text
+            assert (await client.post("/v2/workspace/copy", json=copy)).status_code == 410
+            trash = await client.get("/v2/workspace/trash", params={"day": prior})
+            assert trash.json()["items"][0]["original"]["ref"] == "workspace:removed.md"
+            history = await client.get(f"/v2/session/turns/{original.turn_id}")
+            message = history.json()["items"][0]
+            assert message["attachments"] == [saved] and message["attachment_status"] == "expired"
+            assert message["text"] == "keep this discussion"
+            assert message["attachment_locators"] == [{"ref": saved, "day": prior}]
+            llm.calls.clear()
+            llm.results.extend(_LLM().results)
+            review = await agent.submit_turn(
+                ReflectionRequest(
+                    scope=ReflectionScope.MEMORY, trigger=ReflectionTrigger.MANUAL,
+                    target_day=source_day,
+                )
+            )
+            assert (await review.wait()).status is ReflectionStatus.COMPLETED
+            history_text = "\n".join(
+                part.text for m in llm.calls[0].messages.messages
+                if m.label.startswith("session:") for part in m.parts if isinstance(part, TextPart)
+            )
+            assert "keep this discussion" in history_text and saved not in history_text
+            assert not any(
+                isinstance(p, ImagePart) for call in llm.calls for m in call.messages.messages
+                for p in m.parts
+            )
+            await set_retention(0)
             history = await client.get("/v2/session/turns", params={"day": prior})
             assert history.status_code == 200 and history.json()["items"]
-            assert (await client.post("/v2/workspace/copy", json=copy)).status_code == 200
+            assert (await client.post("/v2/workspace/copy", json=copy)).status_code == 410
             service = agent.services.get(WorkspaceService)
-            assert (await service.read_text("workspace:recovered.md")).text == "old"
             assert (await service.read_text("workspace:plan.md")).text == "new"
+    finally:
+        await agent.shutdown()
+
+
+@pytest.mark.parametrize("loss", ["session", "workspace", "record", "journal"])
+async def test_local_archive_loss_does_not_prevent_active_work(tmp_path: Path, loss: str) -> None:
+    clock, llm = _Clock(), _LLM()
+    endpoints = []
+    agent = await _create(tmp_path, llm, endpoints=endpoints, clock=clock)
+    llm.release.set()
+    await agent.start()
+    try:
+        prior = str(clock.today())
+        await agent.services.get(WorkspaceService).write_text("workspace:old.md", "old")
+        await (await agent.submit_turn(UserTurnRequest("preserve my words"))).wait()
+        clock.value += timedelta(days=1)
+        llm.results.extend(_LLM().results)
+        await (await agent.submit_turn(UserTurnRequest("new day"))).wait()
+        root, = (p for p in (tmp_path / "project/archive").iterdir() if p.is_dir())
+        if loss in {"session", "workspace"}:
+            (root / loss).rename(root / "external")
+        elif loss == "record":
+            (root / "session/turns/1.json").write_text("{")
+        else:
+            (root / "transition.json").write_text("{")
+        await agent.reload_config()
+        llm.results.extend(_LLM().results)
+        current = await agent.submit_turn(UserTurnRequest("still running"))
+        assert (await current.wait()).status is TurnOutcomeStatus.ANSWERED
+        endpoint = endpoints[0]
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=create_endpoint_app(endpoint, endpoint.settings)),
+            base_url="http://test",
+            headers={"Authorization": f"Bearer {'x' * 32}"},
+        ) as client:
+            history = await client.get("/v2/session/turns", params={"day": prior})
+            resource = await client.get(
+                "/v2/workspace/resource", params={"day": prior, "ref": "workspace:old.md"}
+            )
+            if loss == "workspace":
+                assert history.status_code == 200 and "preserve my words" in history.text
+            else:
+                assert history.status_code == (503 if loss == "record" else 404)
+            if loss in {"session", "record"}:
+                assert resource.status_code == 200 and resource.json()["text"] == "old"
+            else:
+                assert resource.status_code == 404
     finally:
         await agent.shutdown()
 

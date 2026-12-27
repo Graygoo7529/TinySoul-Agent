@@ -21,6 +21,12 @@ INVALID_HISTORY_DAY = "Use a Session date in YYYY-MM-DD format."
 NO_HISTORY_DAY = "No Session history is available for this date."
 
 
+# Dated input narratives in plugins/session/views/navigation.py and inspection.py.
+def unavailable_attachments(count: int, *, expired: bool) -> str:
+    state = "expired" if expired else "unavailable"
+    return f"Images originally attached: {count}. Originals {state}."
+
+
 def map_header(*, day: str, count: int) -> str:
     return (
         f"Session · {day} · {count} completed turns\n"

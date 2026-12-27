@@ -17,6 +17,7 @@ from tinysoul.kernel.context import (
 )
 from tinysoul.kernel.loop.outcomes import TurnFailure, TurnOutcomeStatus
 from tinysoul.kernel.retrieval.disclosure import InspectPage
+from tinysoul.plugins.archive.projection import ArchivedWorkspaceStatus
 from tinysoul.prompts.plugins import session as prompt_text
 
 from .annotations.models import (
@@ -167,6 +168,9 @@ class SessionEngine:
         _require_active_day(day)
         if not isinstance(root, Path) or not root.is_absolute():
             raise SessionContractError("Session archive root must be absolute")
+        for path in (root, root / "manifest.json", root / "turns", root / "map.json"):
+            if path.is_symlink() or path.is_junction():
+                raise SessionInvariantError("Session archive cannot be redirected")
         store = SessionStore(root=root)
         manifest = store.load_manifest()
         if manifest.day != str(day):
@@ -185,22 +189,6 @@ class SessionEngine:
             refs=manifest.refs,
         )
 
-    def archive_available(self, day: CalendarDay, *, root: Path) -> bool:
-        """Return false for an absent archive and validate one that exists."""
-
-        _require_active_day(day)
-        if not isinstance(root, Path) or not root.is_absolute():
-            raise SessionContractError("Session archive root must be absolute")
-        manifest = root / "manifest.json"
-        if manifest.is_symlink():
-            raise SessionInvariantError("Session archive manifest cannot be a symlink")
-        if not manifest.exists():
-            return False
-        if not manifest.is_file():
-            raise SessionInvariantError("Session archive manifest is not a file")
-        self.archive_snapshot(day, root=root)
-        return True
-
     def memory_facts(
         self,
         day: CalendarDay,
@@ -215,7 +203,10 @@ class SessionEngine:
             refs=snapshot.refs,
         )
 
-    def archive_view(self, day: CalendarDay, *, root: Path) -> SessionView:
+    def archive_view(
+        self, day: CalendarDay, *, root: Path,
+        workspace_status: ArchivedWorkspaceStatus = ArchivedWorkspaceStatus.AVAILABLE,
+    ) -> SessionView:
         """Open a fixed, read-only source without a writable archive Engine."""
 
         snapshot = self.archive_snapshot(day, root=root)
@@ -227,7 +218,7 @@ class SessionEngine:
             SessionStore(root=root),
             annotations=AnnotationStore(root).load(),
             zone=self._zone,
-            archived=True,
+            workspace_status=workspace_status,
         )
 
     def snapshot_view(self, day: CalendarDay) -> SessionView:

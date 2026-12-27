@@ -455,7 +455,9 @@ class AgentBuilder:
             await previous.sources.pause()
             async with handle.write():
                 scope = RunScope().push(RunLevel.AGENT, "config_activation")
-                transition = await generation.day.preflight(scope=scope)
+                # A rejected candidate must never physically retire history.
+                # The published generation will clean up on its first normal preflight.
+                transition = await generation.day.preflight(scope=scope, allow_cleanup=False)
                 operations = JoinedOperations()
                 await operations.run(
                     lambda: generation.reflection.refresh_availability(
@@ -605,7 +607,7 @@ class AgentBuilder:
             archive = DailyLifecycleCoordinator(
                 session=session,
                 archive_root=reflection_settings.archive_root,
-                archive_access_days=reflection_settings.archive_access_days,
+                archived_workspace_retention_days=reflection_settings.archived_workspace_retention_days,
                 archived_trash_retention_days=reflection_settings.archived_trash_retention_days,
                 workspace=workspace,
                 memory=memory,

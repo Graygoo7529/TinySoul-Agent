@@ -11,6 +11,10 @@ from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
 from threading import RLock
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from tinysoul.plugins.archive.projection import ArchiveProjection
 
 from tinysoul.infra.continuation import OpaqueContinuationCodec
 from tinysoul.infra.filesystem import atomic_write_bytes, read_text_prefix
@@ -62,6 +66,8 @@ from .config import (
     WorkspaceSettings,
 )
 from .errors import (
+    WorkspaceArchiveExpiredError,
+    WorkspaceArchiveUnavailableError,
     WorkspaceContractError,
     WorkspaceInputMigrationError,
     WorkspaceInvariantError,
@@ -204,9 +210,15 @@ class WorkspaceArchiveView:
             manifest_store=WorkspaceManifestStore(settings.manifest_path),
         )
 
-        return WorkspaceReader(
-            settings=settings, stat=self._body_record, path_for=discovery.path_for
-        )
+        def file_path(ref: str) -> Path:
+            path = discovery.path_for(ref)
+            if not path.is_file():
+                raise WorkspaceNotFoundError(
+                    "Archived file missing", feedback=prompt_text.ARCHIVE_UNAVAILABLE
+                )
+            return path
+
+        return WorkspaceReader(settings=settings, stat=self._body_record, path_for=file_path)
 
     def browse_text(
         self, ref: str, *, page: PageOptions = PageOptions(), full: bool = False
@@ -217,9 +229,6 @@ class WorkspaceArchiveView:
 
     def open_blob(self, ref: str) -> WorkspaceBlobRead:
         return self.reader().open_blob(ref)
-
-    def trash_items(self) -> tuple[WorkspaceTrashItem, ...]:
-        return WorkspaceTrashStore(self.root.parent / "trash").list()
 
     def inspect(self, ref: str, *, continuation: str | ModelRead | None = None) -> InspectPage:
         resource, marker, _ = ref.partition("#")
@@ -664,6 +673,27 @@ class WorkspaceEngine:
 
         return self.archive_view(day, root=root).manifest
 
+    @staticmethod
+    def archived_trash_items(archive: ArchiveProjection) -> tuple[WorkspaceTrashItem, ...]:
+        root = archive.trash_root
+        return WorkspaceTrashStore(root).list() if root is not None else ()
+
+    def open_archive(self, archive: ArchiveProjection) -> WorkspaceArchiveView:
+        if archive.workspace_expired:
+            raise WorkspaceArchiveExpiredError(
+                "Archived Workspace expired", feedback=prompt_text.ARCHIVE_EXPIRED
+            )
+        if archive.workspace_root is None:
+            raise WorkspaceNotFoundError(
+                "Archived Workspace missing", feedback=prompt_text.ARCHIVE_UNAVAILABLE
+            )
+        try:
+            return self.archive_view(archive.day, root=archive.workspace_root)
+        except (WorkspaceIOError, WorkspaceInvariantError) as exc:
+            raise WorkspaceArchiveUnavailableError(
+                "Cannot open archived Workspace", feedback=prompt_text.ARCHIVE_UNAVAILABLE
+            ) from exc
+
     def archive_view(
         self,
         day: CalendarDay,
@@ -683,9 +713,12 @@ class WorkspaceEngine:
             raise WorkspaceContractError(
                 "Workspace archive root must be an absolute, direct path"
             )
-        manifest = WorkspaceManifestStore(
-            root / ".tinysoul" / "workspace_manifest.json"
-        ).load()
+        path = root / ".tinysoul" / "workspace_manifest.json"
+        if any(p.is_symlink() or p.is_junction() for p in (path.parent, path)) or not path.is_file():
+            raise WorkspaceNotFoundError(
+                "Archived manifest missing", feedback=prompt_text.ARCHIVE_UNAVAILABLE
+            )
+        manifest = WorkspaceManifestStore(path).load()
         if manifest.day != str(day):
             raise WorkspaceInvariantError(
                 f"Workspace archive day mismatch: {manifest.day} != {day}"

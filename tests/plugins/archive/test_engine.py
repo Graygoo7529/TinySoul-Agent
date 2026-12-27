@@ -3,7 +3,7 @@ from __future__ import annotations
 from tinysoul.kernel.loop.outcomes import TurnOutcomeStatus
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 import json
 import os
 from pathlib import Path
@@ -82,7 +82,7 @@ def test_pinned_project_stays_in_place_with_historical_metadata(
     workspace.pin(("workspace:empty",))
     workspace.write_text("workspace:notes/tmp.md", "tmp")
     outcome = coordinator.ensure_active_day(NEW_DAY, now=ROLLOVER_TIME)
-    view = workspace.archive_view(OLD_DAY, root=outcome.archives[0].workspace_root)
+    view = workspace.open_archive(outcome.archives[0])
     assert workspace.snapshot().explicit_pins == (
         "workspace:empty",
         "workspace:notes/plan.md",
@@ -106,33 +106,172 @@ def test_pinned_project_stays_in_place_with_historical_metadata(
     workspace.trash_resource("workspace:projects/app.project.md")
     assert not workspace.stat("workspace:notes/plan.md").pinned
     later = coordinator.ensure_active_day(THIRD_DAY, now=SECOND_ROLLOVER_TIME)
-    assert (later.archives[0].workspace_root / "notes/plan.md").read_text() == "today"
+    assert (workspace.open_archive(later.archives[0]).root / "notes/plan.md").read_text() == "today"
     assert not (view.root / "notes/plan.md").exists()
 
 
-def test_archive_access_expires_by_source_day_without_removing_evidence(tmp_path):
+def test_workspace_expires_from_publication_not_source_day(tmp_path):
     session, workspace, _, _ = _daily_system(tmp_path)
     coordinator = DailyLifecycleCoordinator(
         archive_root=tmp_path / "archive",
         session=session,
         workspace=workspace,
         memory=_memory(tmp_path, session),
-        archive_access_days=1,
+        archived_workspace_retention_days=90,
         archived_trash_retention_days=0,
     )
     coordinator.ensure_active_day(OLD_DAY, now=ROLLOVER_TIME)
     workspace.write_text("workspace:original.md", "original")
-    archive = coordinator.ensure_active_day(NEW_DAY, now=ROLLOVER_TIME).archives[0]
+    workspace.write_text("workspace:keep.md", "pinned")
+    workspace.pin(("workspace:keep.md",))
+    workspace.write_text("workspace:removed.md", "trash")
+    workspace.trash_resource("workspace:removed.md")
+    session.record_turn(
+        completion(f"{OLD_DAY}/1"), day=OLD_DAY, status=TurnOutcomeStatus.ANSWERED,
+        output=SessionOutputRecord(text="preserved"), exhausted=False,
+    )
+    published = ROLLOVER_TIME + timedelta(days=150)
+    archive = coordinator.ensure_active_day(CalendarDay(published.date()), now=published).archives[0]
+    assert archive.session_root and archive.workspace_root
+    files = {p: p.read_bytes() for p in archive.session_root.rglob("*") if p.is_file()}
     assert coordinator.archived_days() == (OLD_DAY,)
     assert coordinator.archive_for(OLD_DAY) == archive
 
-    coordinator.ensure_active_day(THIRD_DAY, now=SECOND_ROLLOVER_TIME)
-    assert coordinator.archived_days() == (NEW_DAY,)
-    assert coordinator.archived_days(before=NEW_DAY, limit=1) == ()
-    assert coordinator.archive_for(OLD_DAY) is None
-    assert coordinator.session_archive_for(OLD_DAY) is None
+    before = published + timedelta(days=89)
+    coordinator.ensure_active_day(CalendarDay(before.date()), now=before)
     assert (archive.workspace_root / "original.md").read_text() == "original"
-    assert archive.session_root.is_dir()
+    due = published + timedelta(days=90)
+    coordinator.ensure_active_day(CalendarDay(due.date()), now=due)
+    assert coordinator.archived_days(before=CalendarDay(published.date()), limit=1) == (OLD_DAY,)
+    expired = coordinator.archive_for(OLD_DAY)
+    assert expired and expired.workspace_expired and expired.workspace_root is None
+    assert not archive.workspace_root.exists()
+    assert workspace.archived_trash_items(expired)
+    assert coordinator.session_archive_for(OLD_DAY) == archive.session_root
+    assert all(path.read_bytes() == data for path, data in files.items())
+    assert workspace.read_text("workspace:keep.md").text == "pinned"
+
+
+def test_retirement_precedes_cleanup_and_survives_failure_and_restart(tmp_path, monkeypatch):
+    session, workspace, _, _ = _daily_system(tmp_path)
+    observations = _RecordingObservations()
+
+    def coordinator(days: int) -> DailyLifecycleCoordinator:
+        return DailyLifecycleCoordinator(
+            archive_root=tmp_path / "archive", session=session, workspace=workspace,
+            memory=_memory(tmp_path, session), archived_workspace_retention_days=days,
+            observations=observations,
+        )
+
+    daily = coordinator(1)
+    daily.ensure_active_day(OLD_DAY, now=ROLLOVER_TIME)
+    workspace.write_text("workspace:original.md", "old")
+    archive = daily.ensure_active_day(NEW_DAY, now=ROLLOVER_TIME).archives[0]
+    path = archive.workspace_root
+    assert path
+    # Candidate activation may finish rollover, but must not delete data.
+    daily.ensure_active_day(THIRD_DAY, now=SECOND_ROLLOVER_TIME, allow_cleanup=False)
+    assert path.is_dir()
+    with monkeypatch.context() as patch:
+        def blocked(target: Path) -> None:
+            assert target == path
+            raise OSError("held by another process")
+
+        patch.setattr(daily_module.shutil, "rmtree", blocked)
+        daily.ensure_active_day(THIRD_DAY, now=SECOND_ROLLOVER_TIME)
+    assert path.is_dir()
+    assert any(e.name == "daily.archive.cleanup_failed" for e in observations.events)
+    fresh = coordinator(0)
+    retiring = fresh.archive_for(OLD_DAY)
+    assert retiring and retiring.workspace_expired and retiring.workspace_root is None
+    fresh.ensure_active_day(THIRD_DAY, now=SECOND_ROLLOVER_TIME)
+    assert not path.exists() and fresh.session_archive_for(OLD_DAY) == archive.session_root
+    # A later, unrelated directory at the retired path must survive.
+    path.mkdir()
+    marker = path / "foreign"
+    marker.write_text("unrelated")
+    reopened = coordinator(0)
+    reopened.ensure_active_day(THIRD_DAY, now=SECOND_ROLLOVER_TIME)
+    assert marker.read_text() == "unrelated"
+    record = reopened.archive_for(OLD_DAY)
+    assert record and record.workspace_expired
+
+
+def test_legacy_archive_gets_one_full_retention_period_on_catalog_upgrade(tmp_path):
+    session, workspace, _, owner = _daily_system(tmp_path)
+    owner.ensure_active_day(OLD_DAY, now=ROLLOVER_TIME)
+    workspace.write_text("workspace:before.txt", "keep")
+    old = owner.ensure_active_day(NEW_DAY, now=ROLLOVER_TIME).archives[0]
+    index = tmp_path / "archive/catalog.json"
+    index.write_text(json.dumps({
+        "schema_version": 1,
+        "entries": [{"day": str(OLD_DAY), "archive_name": old.root.name}],
+    }))
+    upgraded = DailyLifecycleCoordinator(
+        archive_root=tmp_path / "archive", session=session, workspace=workspace,
+        memory=_memory(tmp_path, session), archived_workspace_retention_days=1,
+    )
+    later = ROLLOVER_TIME + timedelta(days=180)
+    assert upgraded.archive_for(OLD_DAY) == old
+    upgraded.ensure_active_day(CalendarDay(later.date()), now=later)
+    assert upgraded.archive_for(OLD_DAY) == old
+    later += timedelta(days=1)
+    upgraded.ensure_active_day(CalendarDay(later.date()), now=later)
+    assert not (old.root / "workspace").exists()
+    assert upgraded.session_archive_for(OLD_DAY) == old.session_root
+
+
+def test_failure_to_record_retirement_blocks_deletion_not_rollover(tmp_path, monkeypatch):
+    from tinysoul.plugins.archive.catalog import ArchiveCatalog, Retention
+
+    session, workspace, _, _ = _daily_system(tmp_path)
+    daily = DailyLifecycleCoordinator(
+        archive_root=tmp_path / "archive", session=session, workspace=workspace,
+        memory=_memory(tmp_path, session), archived_workspace_retention_days=1,
+    )
+    daily.ensure_active_day(OLD_DAY, now=ROLLOVER_TIME)
+    workspace.write_text("workspace:original.md", "untouched")
+    old = daily.ensure_active_day(NEW_DAY, now=ROLLOVER_TIME).archives[0]
+    save = ArchiveCatalog.save
+
+    def fail_retirement(catalog, entries):
+        if entries[OLD_DAY].workspace is Retention.RETIRING:
+            raise ArchiveInvariantError("cannot persist retirement")
+        save(catalog, entries)
+
+    monkeypatch.setattr(ArchiveCatalog, "save", fail_retirement)
+    outcome = daily.ensure_active_day(THIRD_DAY, now=SECOND_ROLLOVER_TIME)
+    assert outcome.active_day == THIRD_DAY
+    assert (old.root / "workspace/original.md").read_text() == "untouched"
+    expired = daily.archive_for(OLD_DAY)
+    assert expired and expired.workspace_expired and expired.workspace_root is None
+
+
+@pytest.mark.parametrize("damage", ["redirect", "mismatch", "incomplete"])
+def test_cleanup_rejects_unverified_participants(tmp_path, monkeypatch, damage):
+    session, workspace, _, _ = _daily_system(tmp_path)
+    daily = DailyLifecycleCoordinator(
+        archive_root=tmp_path / "archive", session=session, workspace=workspace,
+        memory=_memory(tmp_path, session), archived_workspace_retention_days=1,
+    )
+    daily.ensure_active_day(OLD_DAY, now=ROLLOVER_TIME)
+    workspace.write_text("workspace:protected.md", "untouched")
+    old = daily.ensure_active_day(NEW_DAY, now=ROLLOVER_TIME).archives[0]
+    if damage == "redirect":
+        original = Path.is_junction
+        monkeypatch.setattr(Path, "is_junction", lambda p: p == old.workspace_root or original(p))
+    else:
+        journal = old.root / "transition.json"
+        data = json.loads(journal.read_text())
+        if damage == "mismatch":
+            data["archive_name"] = "foreign"
+        else:
+            data["completed_steps"].pop()
+        journal.write_text(json.dumps(data))
+    outcome = daily.ensure_active_day(THIRD_DAY, now=SECOND_ROLLOVER_TIME)
+    assert outcome.active_day == THIRD_DAY
+    assert (old.root / "workspace/protected.md").read_text() == "untouched"
+    assert (old.root / "session/manifest.json").is_file()
 
 
 def test_growing_pinned_directory_stays_and_only_trash_expires(
@@ -147,7 +286,8 @@ def test_growing_pinned_directory_stays_and_only_trash_expires(
         session=session,
         workspace=workspace,
         memory=_memory(tmp_path, session),
-        archived_trash_retention_days=2,
+        archived_workspace_retention_days=0,
+        archived_trash_retention_days=1,
     )
     coordinator.ensure_active_day(OLD_DAY, now=ROLLOVER_TIME)
     workspace.write_text("workspace:dir/a", "123")
@@ -157,10 +297,12 @@ def test_growing_pinned_directory_stays_and_only_trash_expires(
     workspace.trash_resource("workspace:remove")
     archive = coordinator.ensure_active_day(NEW_DAY, now=ROLLOVER_TIME).archives[0]
     assert workspace.path_for("workspace:dir/b").read_text() == "123456789"
+    assert archive.workspace_root and archive.session_root
     assert not (archive.workspace_root / "dir").exists()
     assert any((archive.root / "trash").iterdir())
     coordinator.ensure_active_day(THIRD_DAY, now=SECOND_ROLLOVER_TIME)
-    assert not any((archive.root / "trash").iterdir())
+    assert not (archive.root / "trash").exists()
+    assert archive.workspace_root.is_dir()
     assert (
         workspace.path_for("workspace:dir/a").is_file()
         and archive.session_root.is_dir()
@@ -212,6 +354,7 @@ def test_split_tree_can_resume_from_disk_without_overwriting_conflicts(
     assert outcome.resumed and fresh.active_day == NEW_DAY
     assert fresh.path_for("workspace:notes/plan.md").stat().st_ino == inode
     root = outcome.archives[0].workspace_root
+    assert root is not None
     assert (root / "notes/b.md").read_text() == "second"
     assert not (root / "notes/plan.md").exists()
 
@@ -254,6 +397,7 @@ def test_day_freeze_uses_real_project_links_and_moves_opaque_descendants(
     workspace.pin(("workspace:retained",))
     archive = coordinator.ensure_active_day(NEW_DAY, now=ROLLOVER_TIME).archives[0]
     assert (workspace.root / "b.md").read_text() == "b"
+    assert archive.workspace_root
     assert (archive.workspace_root / "a.md").read_text() == "a"
     assert (archive.workspace_root / "ordinary/node_modules/opaque").is_file()
     assert (workspace.root / "retained/node_modules/opaque").is_file()
@@ -317,7 +461,7 @@ def test_frozen_index_write_failure_leaves_session_and_contents_in_place(
     assert (workspace.root / "ordinary").read_text() == "original"
     outcome = coordinator.ensure_active_day(NEW_DAY, now=ROLLOVER_TIME)
     assert (
-        outcome.resumed and (outcome.archives[0].workspace_root / "ordinary").is_file()
+        outcome.resumed and (outcome.archives[0].root / "workspace/ordinary").is_file()
     )
 
 
@@ -701,6 +845,8 @@ def test_daily_recovers_pending_then_rolls_forward_again_for_current_day(
     assert len(archives) == 2
     assert outcome.active_day == THIRD_DAY
     assert tuple(item.day for item in outcome.archives) == (OLD_DAY, NEW_DAY)
+    index = json.loads((tmp_path / "archive/catalog.json").read_text())
+    assert all(entry["retained_from"] == str(THIRD_DAY) for entry in index["entries"])
     assert session.active_day == THIRD_DAY
     assert workspace.active_day == THIRD_DAY
     assert not tuple((tmp_path / "archive").glob(".pending-*"))

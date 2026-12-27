@@ -34,6 +34,7 @@ from tinysoul.kernel.retrieval.disclosure import (
     InspectPage,
 )
 from tinysoul.prompts.plugins import session as prompt_text
+from tinysoul.plugins.archive.projection import ArchivedWorkspaceStatus
 
 from ..annotations.models import (
     AnnotationKind,
@@ -61,9 +62,9 @@ from .interaction import interaction_header, project_interactions
 from .navigation import (
     SessionEvidence,
     action_leaf_ref,
-    historical_ref,
     annotation_content,
     annotation_relations,
+    historical_ref,
     parse_action_ref,
     project_action,
     project_occurrence,
@@ -131,7 +132,7 @@ class SessionView:
     annotations: SessionMap = field(default_factory=SessionMap)
     evidence: SessionEvidence | None = field(default=None, repr=False)
     zone: tzinfo | None = None
-    archived: bool = False
+    workspace_status: ArchivedWorkspaceStatus | None = None
     _records: dict[str, SessionTurnRecord] = field(
         default_factory=dict, repr=False, compare=False
     )
@@ -193,7 +194,7 @@ class SessionView:
     ) -> JsonObject:
         record = self._requested_record(f"session:turn/{turn_id}")
         return page.render(
-            tuple(item.to_json() for item in project_interactions(record)),
+            tuple(self._interaction(item.to_json()) for item in project_interactions(record)),
             owner="session",
             ref=record.ref,
             base={**interaction_header(record), "turn_id": turn_id},
@@ -222,15 +223,33 @@ class SessionView:
         )
         return bindings if isinstance(bindings, dict) else {}
 
+    def _interaction(self, item: JsonObject) -> JsonObject:
+        if item.get("attachments") and self.workspace_status is not None:
+            item["attachment_status"] = self.workspace_status.value
+        return item
+
     def _reading_ref(self, ref: str) -> str:
-        return historical_ref(self.manifest.day, ref) if self.archived else ref
+        return historical_ref(self.manifest.day, ref) if self.workspace_status else ref
+
+    def _show_resource(self, ref: str) -> bool:
+        return not ref.startswith("workspace:") or self.workspace_status in (
+            None, ArchivedWorkspaceStatus.AVAILABLE
+        )
 
     def _background_item(self, item: JsonObject) -> JsonObject:
         attachments = item.get("attachments")
-        if self.archived and isinstance(attachments, list):
-            item["attachments"] = [
-                self._reading_ref(ref) for ref in attachments if isinstance(ref, str)
-            ]
+        if self.workspace_status and isinstance(attachments, list):
+            if self.workspace_status is ArchivedWorkspaceStatus.AVAILABLE:
+                item["attachments"] = [
+                    self._reading_ref(ref) for ref in attachments if isinstance(ref, str)
+                ]
+            else:
+                item.pop("attachments")
+                notice = prompt_text.unavailable_attachments(
+                    len(attachments), expired=self.workspace_status is ArchivedWorkspaceStatus.EXPIRED
+                )
+                key = "narrative" if "narrative" in item else "text"
+                item[key] = f"{item.get(key, '')}\n{notice}".strip()
         return background_action(item)
 
     def background_snapshot(self, day: CalendarDay) -> SessionBackgroundSnapshot:
@@ -245,7 +264,11 @@ class SessionView:
                         record.inputs[0].received_at, self.zone, record.day
                     ),
                     "milestones": record.working.get("milestones", []),
-                    "resource_refs": [self._reading_ref(r) for r in resource_refs(record)],
+                    "resource_refs": [
+                        self._reading_ref(r)
+                        for r in resource_refs(record)
+                        if self._show_resource(r)
+                    ],
                     "interactions": [
                         self._background_item(item.to_json())
                         for item in project_interactions(record)
@@ -482,7 +505,10 @@ class SessionView:
         if suffix.startswith("input/"):
             index = int(suffix.removeprefix("input/"))
             if root in self.manifest.refs:
-                projection = session_input_projection(self._record(root), index, archived=self.archived)
+                projection = session_input_projection(
+                    self._record(root), index, workspace_status=self.workspace_status
+                )
+                value = self._interaction(value)
             elif (
                 self.evidence is not None
                 and root == f"session:turn/{self.evidence.facts.turn_id}"
@@ -580,7 +606,9 @@ class SessionView:
                 DisclosureHint(
                     f"{turn_ref}#input/{index}",
                     session_input_title(record, index),
-                    session_input_projection(record, index, archived=self.archived).text[:240],
+                    session_input_projection(
+                        record, index, workspace_status=self.workspace_status
+                    ).text[:240],
                 )
                 for index, item in enumerate(record.inputs)
             ]
@@ -623,6 +651,7 @@ class SessionView:
             children.extend(
                 DisclosureHint(f"{turn_ref}#resource/{index}", self._reading_ref(resource))
                 for index, resource in enumerate(resource_refs(record))
+                if self._show_resource(resource)
             )
             relations = project_relations(record)
             return DisclosurePage(
@@ -684,7 +713,9 @@ class SessionView:
                 )
         else:
             try:
-                return project_occurrence(record, ref.partition("#")[2], archived=self.archived)
+                return project_occurrence(
+                    record, ref.partition("#")[2], workspace_status=self.workspace_status
+                )
             except SessionContractError:
                 pass
         raise _request_error(
@@ -698,7 +729,9 @@ class SessionView:
             record.ref,
             f"{record.day} · {record.status.value}",
             " / ".join(
-                session_input_projection(record, index, archived=self.archived).text[:120]
+                session_input_projection(
+                    record, index, workspace_status=self.workspace_status
+                ).text[:120]
                 for index in range(min(2, len(record.inputs)))
             ),
         )

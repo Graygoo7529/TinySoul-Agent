@@ -133,7 +133,7 @@ Markdown 中的 `../guide.md#section`、`#section` 依赖来源文档解析。ow
 | --- | --- |
 | `mcp:<server-id>/<tool-name>` | MCP 工具目录候选；由 expand 的操作解释 |
 | `trash:workspace/<id>` | 已删除 Workspace 项目的恢复身份 |
-| `workspace_archive:<day>[/path]` | User 按需查阅已归档日，Memory Reflection 仅限已绑定目标日；目录根不带片段，文本可加 `#L10-L20` 或 Markdown 标题片段 |
+| `workspace_archive:<day>[/path]` | User 按需查阅仍保留的归档工作区，Memory Reflection 仅限已绑定目标日；目录根不带片段，文本可加 `#L10-L20` 或 Markdown 标题片段 |
 | `local:<name>` | 一次 Organize 请求内声明新解释对象的局部身份 |
 | `search-result:<id>` | 由 result_handle 承载的临时完整搜索结果集，可供同一搜索作用域继续处理 |
 | continuation、cursor、offset | 所属读取协议中的续页或位置，不是长期内容身份 |
@@ -147,6 +147,8 @@ scope 中的 all/trace/session 等选择器，以及 question_id/job_id/call_id 
 归档 ref 的日期是**目标日**，不是提到它的 Turn 的执行日。反链将它与来源日相同的 `workspace:` 资源比对；宿主将它定位为 `kind=workspace`、带目标日和原片段的 locator。解析身份不证明文件存在、存有正文或授予读取权限。模型用 `core.context.inspect` 打开获准的来源，续页只交该动作的书签。持续文件只留日末记录时给出的同路径 `workspace:` 是现状线索，不是历史正文、重定向或新增反链。
 
 上传回执的 `ticket` 只可交给附图命令，不是资源引用，不进引用图。正式输入以 `workspace:inputs/1432-T07-01.png` 等真实路径定位；消息位置不形成 `image:` 协议。需要另存时 `workspace.copy` 的来源可以是完整活动文件或有正文的归档文件，目标必须是活动普通路径。
+
+Session 中的引用说明当时的关系，不延长资源寿命。历史工作区过期后，日期、交互、附件位置和正式引用保持不变，无法再按原路径读取或复制文件。是否可用由 Archive 和 Workspace 依据目标日判断，不从文件名、当前时间或引用的存在推断。
 
 ## continuation 的共同语义
 

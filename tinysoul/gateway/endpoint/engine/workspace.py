@@ -11,6 +11,8 @@ from tinysoul.plugins.workspace import (
     WorkspaceTextEdit,
 )
 from tinysoul.plugins.workspace.errors import (
+    WorkspaceArchiveExpiredError,
+    WorkspaceArchiveUnavailableError,
     WorkspaceContentNotArchivedError,
     WorkspaceContractError,
     WorkspaceError,
@@ -202,6 +204,18 @@ class EndpointWorkspaceEngine:
 
 
 def _workspace_error(error: WorkspaceError) -> EndpointRequestError:
+    if isinstance(error, WorkspaceArchiveUnavailableError):
+        return EndpointRequestError(
+            status_code=503,
+            code="workspace.archive_unavailable",
+            message="The archived Workspace could not be opened.",
+        )
+    if isinstance(error, WorkspaceArchiveExpiredError):
+        return EndpointRequestError(
+            status_code=410,
+            code="workspace.archive_expired",
+            message="The archived Workspace for this day has expired.",
+        )
     if isinstance(error, WorkspaceContentNotArchivedError):
         return EndpointRequestError(
             status_code=409,

@@ -200,7 +200,7 @@ class WorkspacePlugin:
                 archive = archives.find(day)
             except ArchiveError as exc:
                 raise WorkspaceIOError("Cannot open Workspace archive") from exc
-            return owner.archive_view(day, root=archive.workspace_root) if archive else None
+            return owner.open_archive(archive) if archive else None
 
         history = WorkspaceHistory(historical)
 

@@ -36,7 +36,9 @@ from tinysoul.prompts.plugins import workspace as prompt_text
 from tinysoul.runtime import RunScope, RuntimeException, Signal
 
 from .engine import WorkspaceArchiveView, WorkspaceEngine, WorkspaceHistory
-from .errors import WorkspaceContractError, WorkspaceError, WorkspaceNotFoundError
+from .errors import (
+    WorkspaceArchiveExpiredError, WorkspaceContractError, WorkspaceError, WorkspaceNotFoundError,
+)
 from .failures import WorkspaceFailureKind
 from .runtime_bridge import RuntimeWorkspaceBridge
 from .storage.manifest import (
@@ -262,10 +264,10 @@ class ArchivedWorkspaceSegment:
             return page
         except ContinuationError as exc:
             raise inspect_continuation_error(exc, ref=ref) from exc
-        except WorkspaceNotFoundError as exc:
+        except (WorkspaceNotFoundError, WorkspaceArchiveExpiredError) as exc:
             raise ContextInspectRequestError(
                 ContextInspectFailureReason.UNKNOWN_REF,
-                prompt_text.UNKNOWN_ARCHIVED_WORKSPACE_REFERENCE,
+                exc.feedback or prompt_text.UNKNOWN_ARCHIVED_WORKSPACE_REFERENCE,
             ) from exc
         except WorkspaceContractError as exc:
             raise ContextInspectRequestError(

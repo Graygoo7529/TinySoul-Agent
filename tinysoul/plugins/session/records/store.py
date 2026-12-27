@@ -11,7 +11,7 @@ from tinysoul.infra.filesystem import (
     atomic_write_text,
     resolve_under_root,
 )
-from tinysoul.infra.json import JsonObject, to_json_object
+from tinysoul.infra.json import JsonObject, JsonTypeError, to_json_object
 
 from ..errors import SessionContractError, SessionIOError, SessionInvariantError
 from .models import (
@@ -85,11 +85,16 @@ class SessionStore:
             )
         day = self.load_manifest().day
         records: list[SessionTurnRecord] = []
-        for path in sorted(directory.glob("*.json"), key=lambda item: item.name):
-            ref = f"session:turn/{day}/{path.stem}"
-            records.append(
-                self._load_record_path(path, ref=ref, kind=SessionRecordKind.TURN)
-            )
+        try:
+            for path in sorted(directory.glob("*.json"), key=lambda item: item.name):
+                if path.is_symlink() or path.is_junction():
+                    raise SessionInvariantError("Session Turn record cannot be redirected")
+                ref = f"session:turn/{day}/{path.stem}"
+                records.append(
+                    self._load_record_path(path, ref=ref, kind=SessionRecordKind.TURN)
+                )
+        except OSError as exc:
+            raise SessionIOError("Cannot list Session Turn records") from exc
         return tuple(sorted(records, key=lambda record: record.recorded_at_ns))
 
     def archive_to(self, target: Path) -> None:
@@ -136,13 +141,16 @@ class SessionStore:
     def _read_object(path: Path, *, label: str) -> JsonObject:
         try:
             raw = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
             raise SessionIOError(f"Failed to read Session {label}: {exc}") from exc
         if not isinstance(raw, dict):
             raise SessionInvariantError(
                 f"Persisted Session {label} root must be an object"
             )
-        return to_json_object(raw)
+        try:
+            return to_json_object(raw)
+        except JsonTypeError as exc:
+            raise SessionInvariantError(f"Invalid Session {label} data") from exc
 
     @staticmethod
     def _write_object(path: Path, value: JsonObject, *, label: str) -> None:
