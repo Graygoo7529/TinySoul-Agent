@@ -1,11 +1,11 @@
 import { t, useI18n, message } from "../../i18n";
 /**
- * Workspace page (plan §10/P06).
+ * Workspace page (plan §10/P06 + v7 PIN / `.project.md` / `410` archive expiry).
  *
- * Unified studio workbench: top `h-11` header matching Home & Memory (`Files | Trash`
- * tabs, day selector, New File / New Folder pre-filled with the active directory
- * prefix, Upload, and Search), `w-68` architectural sidebar with external drop
- * upload + internal pointer drag-to-move, and single-row document header.
+ * Pure 2-pane studio workbench: `w-68` (`272px`) architectural sidebar with
+ * `40px` datum-aligned tabs, day selector, New File / New Project / New Folder
+ * pre-filled with the active writable directory prefix, external drop upload +
+ * internal pointer drag-to-move, and single-row document header.
  */
 
 import {
@@ -18,12 +18,15 @@ import {
   type ReactElement,
 } from "react";
 import {
+  ArrowUpRight,
+  Clock,
   FolderOpen,
   Loader2,
   RotateCcw,
   Upload,
 } from "lucide-react";
 
+import { isWorkspaceArchiveExpired } from "../../api/v2/errors";
 import type { DayEntry } from "../../api/v2/session";
 import type { WorkspaceManifest, SearchPage } from "../../api/v2/types";
 import type { SearchRequestBody } from "../../api/v2/clients";
@@ -41,6 +44,7 @@ import {
   isRecordingShortcutTarget,
   matchesShortcut,
 } from "../../store/shortcutsStore";
+import { openArchivedDayConversation } from "../history/entries";
 import {
   resolveReference,
   routeTarget,
@@ -51,14 +55,21 @@ import {
 } from "../resources/SearchPanel";
 import { FilePanel } from "./FilePanel";
 import { PathInputModal } from "./modals";
+import { NewProjectDialog } from "./NewProjectDialog";
 import { Sidebar } from "./Sidebar";
 import { useWorkspaceMutations } from "./mutations";
 import { WorkspaceCompanionDock } from "./WorkspaceCompanionDock";
 import { useWorkspacePage } from "./store";
-import { directoryStats, topLevelDirectories } from "./tree";
+import {
+  directoryStats,
+  isManagedReadOnlyPath,
+  topLevelDirectories,
+} from "./tree";
 
 interface ManifestView {
   day: string;
+  schemaVersion: number;
+  explicitPins: readonly string[];
   records: WorkspaceManifest["resources"];
 }
 
@@ -72,12 +83,16 @@ function resolveHoveredDropDir(
   fallbackDir: string,
 ): string {
   if (target instanceof HTMLElement) {
-    const dirHolder = target.closest<HTMLElement>("[data-ws-drop-dir]");
-    if (dirHolder !== null) {
-      return dirHolder.dataset.wsDropDir ?? "";
+    const zone = target.closest<HTMLElement>(
+      "[data-ws-no-drop], [data-ws-drop-dir]",
+    );
+    if (zone !== null) {
+      if (zone.hasAttribute("data-ws-no-drop")) return "";
+      const candidate = zone.dataset.wsDropDir ?? "";
+      return isManagedReadOnlyPath(candidate) ? "" : candidate;
     }
   }
-  return fallbackDir;
+  return isManagedReadOnlyPath(fallbackDir) ? "" : fallbackDir;
 }
 
 export function WorkspacePage(): ReactElement {
@@ -97,10 +112,12 @@ export function WorkspacePage(): ReactElement {
 
   const [manifest, setManifest] = useState<ManifestView | null>(null);
   const [manifestStatus, setManifestStatus] = useState<
-    "loading" | "ready" | "error"
+    "loading" | "ready" | "expired" | "error"
   >("loading");
   const [days, setDays] = useState<DayEntry[] | null>(null);
-  const [createModal, setCreateModal] = useState<"file" | "folder" | null>(null);
+  const [createModal, setCreateModal] = useState<
+    "file" | "project" | "folder" | null
+  >(null);
   const [externalDropDir, setExternalDropDir] = useState<string | null>(null);
   const uploadInputRef = useRef<HTMLInputElement | null>(null);
   const manifestRef = useRef(manifest);
@@ -120,10 +137,20 @@ export function WorkspacePage(): ReactElement {
           { signal },
         );
         if (signal?.aborted) return;
-        setManifest({ day: result.day, records: result.resources });
+        setManifest({
+          day: result.day,
+          schemaVersion: result.schema_version,
+          explicitPins: result.explicit_pins ?? [],
+          records: result.resources,
+        });
         setManifestStatus("ready");
       } catch (error) {
         if (signal?.aborted) return;
+        if (isWorkspaceArchiveExpired(error)) {
+          setManifest(null);
+          setManifestStatus("expired");
+          return;
+        }
         if (manifestRef.current !== null && !fresh) {
           useAppStore
             .getState()
@@ -186,7 +213,12 @@ export function WorkspacePage(): ReactElement {
   isActiveRef.current = isActive;
   const applyMutationManifest = useCallback((result: WorkspaceManifest) => {
     if (!isActiveRef.current) return;
-    setManifest({ day: result.day, records: result.resources });
+    setManifest({
+      day: result.day,
+      schemaVersion: result.schema_version,
+      explicitPins: result.explicit_pins ?? [],
+      records: result.resources,
+    });
     setManifestStatus("ready");
   }, []);
   const mutations = useWorkspaceMutations(applyMutationManifest);
@@ -196,15 +228,26 @@ export function WorkspacePage(): ReactElement {
     [manifest, ref],
   );
 
-  // Active directory context: pre-fills New File / New Folder with `dir/`.
+  // Active directory context: pre-fills New File / New Folder with `dir/`,
+  // falling back to `""` whenever a managed read-only resource (`inputs/*`) is selected.
   const activeDirectory = useMemo(() => {
     if (record === null) return "";
-    if (record.kind === "directory") return record.relative_path;
-    const slash = record.relative_path.lastIndexOf("/");
-    return slash > 0 ? record.relative_path.slice(0, slash) : "";
+    if (isManagedReadOnlyPath(record.relative_path, record)) return "";
+    const candidate =
+      record.kind === "directory"
+        ? record.relative_path
+        : (() => {
+            const slash = record.relative_path.lastIndexOf("/");
+            return slash > 0 ? record.relative_path.slice(0, slash) : "";
+          })();
+    return isManagedReadOnlyPath(candidate) ? "" : candidate;
   }, [record]);
   const createInitialPrefix = activeDirectory === "" ? "" : `${activeDirectory}/`;
-  const defaultUploadDir = record?.kind === "directory" ? record.relative_path : "";
+  const defaultUploadDir =
+    record?.kind === "directory" &&
+    !isManagedReadOnlyPath(record.relative_path, record)
+      ? record.relative_path
+      : "";
 
   const dirStats = useMemo(
     () =>
@@ -349,11 +392,13 @@ export function WorkspacePage(): ReactElement {
             onSelectDay={setDay}
             manifest={manifest}
             manifestLoading={manifestStatus === "loading" && manifest === null}
+            manifestExpired={manifestStatus === "expired"}
             mutations={mutations}
             externalDropDir={externalDropDir}
             searchOpen={searchOpen}
             onToggleSearch={toggleSearch}
             onCreateFile={() => setCreateModal("file")}
+            onCreateProject={() => setCreateModal("project")}
             onCreateFolder={() => setCreateModal("folder")}
             onUploadClick={() => uploadInputRef.current?.click()}
           />
@@ -362,7 +407,44 @@ export function WorkspacePage(): ReactElement {
         <div className="studio-stage relative flex min-w-0 flex-1 flex-col overflow-hidden">
           <StageBackdropFx />
           <div className="animate-studio-enter relative z-[1] flex min-h-0 min-w-0 flex-1 flex-col">
-            {manifestStatus === "error" && manifest === null ? (
+            {manifestStatus === "expired" ? (
+              <div
+                data-testid="ws-archive-expired-card"
+                className="flex flex-1 items-center justify-center p-6"
+              >
+                <EmptyState
+                  icon={<Clock size={26} />}
+                  title={t("workspace.archiveExpiredTitle", {
+                    day: apiDay ?? viewDay ?? "",
+                  })}
+                  description={t("workspace.archiveExpiredDesc")}
+                  action={
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      {apiDay !== null && (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="aurora-sheath-calm"
+                          onClick={() =>
+                            openArchivedDayConversation(epoch, apiDay)
+                          }
+                        >
+                          <span>{t("workspace.openArchivedSession")}</span>
+                          <ArrowUpRight size={13} />
+                        </Button>
+                      )}
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setDay(null)}
+                      >
+                        {t("workspace.switchToActiveDay")}
+                      </Button>
+                    </div>
+                  }
+                />
+              </div>
+            ) : manifestStatus === "error" && manifest === null ? (
               <div className="flex flex-1 items-center justify-center p-6">
                 <EmptyState
                   title={t("workspace.manifestUnread")}
@@ -383,6 +465,8 @@ export function WorkspacePage(): ReactElement {
               <FilePanel
                 viewDay={viewDay}
                 activeDay={activeDay}
+                manifestDay={manifest?.day}
+                schemaVersion={manifest?.schemaVersion}
                 record={record}
                 records={manifest?.records ?? []}
                 fragment={fragment}
@@ -427,7 +511,12 @@ export function WorkspacePage(): ReactElement {
             )}
           </div>
 
-          <WorkspaceCompanionDock hidden={searchOpen && isActive} />
+          <WorkspaceCompanionDock
+            hidden={searchOpen && isActive}
+            selectedRecord={record}
+            activeDay={manifest?.day ?? activeDay}
+            isActive={isActive}
+          />
         </div>
 
         {externalDropDir !== null && (
@@ -475,6 +564,21 @@ export function WorkspacePage(): ReactElement {
                 select(`workspace:${created}`);
               }
             });
+          }}
+          onClose={() => setCreateModal(null)}
+        />
+      )}
+
+      {createModal === "project" && (
+        <NewProjectDialog
+          initialDirPrefix={createInitialPrefix}
+          busy={mutations.busy}
+          onCreate={async (path, markdown) => {
+            const created = await mutations.createFile(path, markdown);
+            if (created !== null) {
+              setCreateModal(null);
+              select(`workspace:${created}`);
+            }
           }}
           onClose={() => setCreateModal(null)}
         />

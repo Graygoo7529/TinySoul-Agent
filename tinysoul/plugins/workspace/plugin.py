@@ -77,6 +77,7 @@ from .services import WorkspaceExecutionService, WorkspaceService
 @dataclass(frozen=True)
 class WorkspaceProfileSource:
     archive: Callable[[], WorkspaceArchiveView | None]
+    lookup: Callable[[CalendarDay], WorkspaceArchiveView | None] | None = None
 
 
 class WorkspaceTurnResources:
@@ -213,14 +214,17 @@ class WorkspacePlugin:
         def extend(
             kind: ProfileKind, profile: ProfileBuildContext
         ) -> PluginProfileExtension:
-            archive = (
-                profile.bindings.get(WorkspaceProfileSource).archive
+            source_binding = (
+                profile.bindings.get(WorkspaceProfileSource)
                 if kind is ProfileKind.MEMORY_REFLECTION
                 else None
             )
+            archive = source_binding.archive if source_binding is not None else None
             grant = history if kind is ProfileKind.USER else None
-            if archive is not None:
-                grant = WorkspaceHistory(lambda day: archive())
+            if source_binding is not None:
+                grant = WorkspaceHistory(
+                    source_binding.lookup or (lambda _day: source_binding.archive())
+                )
 
             async def load_image(ref: str) -> ImagePart | None:
                 try:

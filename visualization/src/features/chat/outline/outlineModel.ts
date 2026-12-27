@@ -1,4 +1,5 @@
 import type { Interaction, SessionTurnSummary, TurnResult } from "../../../api/v2/types";
+import { t } from "../../../i18n";
 
 export const MAX_OUTLINE_TURNS = 10;
 
@@ -107,6 +108,7 @@ export function buildOutlineTurnItem({
   summary,
   items,
   fallbackInput,
+  fallbackAttachmentCount = 0,
   status,
   result,
   isLive,
@@ -117,12 +119,16 @@ export function buildOutlineTurnItem({
   summary?: SessionTurnSummary;
   items: Interaction[];
   fallbackInput?: string;
+  fallbackAttachmentCount?: number;
   status: string | null;
   result: TurnResult | null;
   isLive: boolean;
   hasPendingQuestion: boolean;
 }): OutlineTurnItem {
-  const firstInput = items.find((entry) => entry.role === "user.input")?.text;
+  const firstInputEntry = items.find((entry) => entry.role === "user.input");
+  const firstInput = firstInputEntry?.text;
+  const imageCount =
+    firstInputEntry?.attachments?.length ?? fallbackAttachmentCount;
   const outputs = items.filter((entry) => entry.role === "agent.output");
   const lastOutput = outputs[outputs.length - 1]?.text;
   const questions = items.filter((entry) => entry.role === "agent.question");
@@ -133,6 +139,13 @@ export function buildOutlineTurnItem({
       : "";
 
   const promptRaw = firstInput ?? fallbackInput ?? summary?.initial_input_excerpt ?? "";
+  const cleanedPrompt = stripMarkdownPreview(promptRaw, 160);
+  const promptExcerpt =
+    cleanedPrompt !== ""
+      ? cleanedPrompt
+      : imageCount > 0
+        ? t("chat.outline.imageOnly", { count: imageCount })
+        : "";
   const answerRaw =
     lastOutput ??
     (summary?.output_excerpt ? summary.output_excerpt : "") ??
@@ -146,7 +159,7 @@ export function buildOutlineTurnItem({
     status,
     isLive,
     hasPendingQuestion,
-    promptExcerpt: stripMarkdownPreview(promptRaw, 160),
+    promptExcerpt,
     answerExcerpt: stripMarkdownPreview(effectiveAnswer, 220),
   };
 }

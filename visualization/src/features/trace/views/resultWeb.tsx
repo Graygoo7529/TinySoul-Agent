@@ -3,12 +3,16 @@
  */
 
 import { t, useI18n } from "../../../i18n";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Image as ImageIcon } from "lucide-react";
 import type { JsonObject } from "../../../api/v2/types";
 import { Badge } from "../../../components/ui/Badge";
+import { selectActiveDay, useConnectionStore } from "../../../store/connectionStore";
+import { formatSize } from "../../../utils/format";
+import { useWorkspaceBlobUrl } from "../../resources/blobUrl";
 import { asObject, asString, asStringArray } from "../model/facts";
 import {
   type WebDiscoveryResult,
+  type WebDownloadResult,
   type WebFetchResult,
   type WebSearchResult,
   webPageStateLabel,
@@ -16,7 +20,7 @@ import {
   webResult,
 } from "../model/webModel";
 import { openExternal } from "../../resources/router";
-import type { ResultViewProps } from "../model/registry";
+import type { ResultViewProps, TraceNavigation } from "../model/registry";
 import {
   ReferenceButton,
   Excerpt,
@@ -45,6 +49,13 @@ export function WebView({ action, result, params, nav }: ResultViewProps) {
         />
       )}
       {model.kind === "discover" && <WebDiscoveryDetails model={model} />}
+      {model.kind === "download" && (
+        <WebDownloadDetails
+          model={model}
+          sourceUrl={params !== null ? asString(params.url) : null}
+          nav={nav}
+        />
+      )}
       {warningCodes.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {warningCodes.map((code) => (
@@ -304,6 +315,90 @@ function WebDiscoveryDetails({ model }: { model: WebDiscoveryResult }) {
               … {model.pages.length - 24} {t("trace.morePages")}</div>
           )}
         </div>
+      )}
+    </div>
+  );
+}
+
+function WebDownloadDetails({
+  model,
+  sourceUrl,
+  nav,
+}: {
+  model: WebDownloadResult;
+  sourceUrl: string | null;
+  nav: TraceNavigation;
+}) {
+  useI18n();
+  const activeDay = useConnectionStore(selectActiveDay);
+  const apiDay =
+    nav.day !== null && activeDay !== null && nav.day === activeDay
+      ? null
+      : nav.day;
+  const canPreview =
+    model.targetRef !== null && model.targetRef.startsWith("workspace:");
+  const blob = useWorkspaceBlobUrl(canPreview ? model.targetRef : null, apiDay);
+  const dims =
+    model.width !== null && model.height !== null
+      ? `${model.width} × ${model.height}`
+      : null;
+
+  return (
+    <div data-testid="web-download-details" className="space-y-2">
+      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+        <Badge tone="green">{t("trace.webDownloadedImage")}</Badge>
+        {model.mediaType !== null && (
+          <Badge tone="teal" className="font-mono">
+            {model.mediaType}
+          </Badge>
+        )}
+        {dims !== null && (
+          <Badge tone="gray" className="font-mono tabular-nums">
+            {dims}
+          </Badge>
+        )}
+        {model.size !== null && (
+          <span className="font-mono text-[11px] text-fg-faint tabular-nums">
+            {formatSize(model.size)}
+          </span>
+        )}
+      </div>
+
+      {model.targetRef !== null && (
+        <div>
+          <ReferenceButton
+            reference={model.targetRef}
+            onOpen={nav.openReference}
+          />
+        </div>
+      )}
+
+      {blob.url !== null && (
+        <div className="inline-block overflow-hidden rounded-lg border border-line bg-bg-sunken/70 p-1">
+          <img
+            src={blob.url}
+            alt={model.targetRef ?? "Downloaded image"}
+            className="max-h-36 max-w-[220px] rounded object-contain"
+          />
+        </div>
+      )}
+      {canPreview && blob.url === null && blob.error !== null && (
+        <div className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-bg-sunken/70 px-2.5 py-1.5 text-[11px] text-fg-faint">
+          <ImageIcon size={12.5} />
+          <span>{blob.error}</span>
+        </div>
+      )}
+
+      {sourceUrl !== null && (
+        <button
+          type="button"
+          onClick={() => openExternal(sourceUrl)}
+          className="flex max-w-full items-center gap-1 text-left text-[11px] text-accent hover:underline"
+          title={sourceUrl}
+        >
+          <ExternalLink size={11} className="shrink-0" />
+          <span className="truncate">{t("trace.originalPage")}</span>
+        </button>
       )}
     </div>
   );

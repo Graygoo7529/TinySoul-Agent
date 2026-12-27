@@ -1,14 +1,15 @@
 import { t, useI18n, message } from "../../i18n";
 /**
- * Workspace directory & trash sidebar (plan §10/P06).
+ * Workspace directory & trash sidebar (plan §10/P06 + v7 PIN / `.project.md` / `inputs/` guard).
  *
  * Uses the `w-68` (`272px`) architectural sidebar bezel shared with Home &
- * Memory, supports folder-targeted external file drops, and provides 5px-threshold
- * pointer drag-to-move for moving files and folders across directories (or back
- * to the workspace root).
+ * Memory, supports folder-targeted external file drops, provides 5px-threshold
+ * pointer drag-to-move for moving writable files and folders across directories
+ * (blocking managed read-only `inputs/`), and renders dual-state PIN indicators.
  */
 
 import {
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -20,13 +21,16 @@ import { createPortal } from "react-dom";
 import {
   ChevronDown,
   ChevronRight,
+  Clock,
   File as FileIcon,
   FilePlus2,
   Folder as FolderIcon,
+  FolderKanban,
   FolderPlus,
   FolderTree,
   ListTree,
   Loader2,
+  Pin,
   RotateCcw,
   Search,
   Trash2,
@@ -55,11 +59,14 @@ import { usePagedSequence } from "../history/usePagedSequence";
 import { useMarkdownHeadingPreview } from "./headingPreview";
 import type { WorkspaceMutations } from "./mutations";
 import { isMarkdownResource } from "./outlineModel";
+import { describeDerivedPinSources } from "./ProjectLensCard";
 import { useWorkspacePage, type WorkspacePanel } from "./store";
 import { WorkspaceOutlinePanel } from "./WorkspaceOutlinePanel";
 import {
   buildWorkspaceTree,
+  classifyPinState,
   fileKindIcon,
+  isManagedReadOnlyPath,
   type WorkspaceTreeNode,
 } from "./tree";
 
@@ -74,14 +81,17 @@ const DRAG_THRESHOLD_PX = 5;
 
 /**
  * Validate moving `sourcePath` (`file` or `directory`) into `targetDir` (`""` = root).
- * Returns the normalized destination path, or `null` when the move is a no-op or
- * attempts to move a directory into itself / its own descendant.
+ * Returns the normalized destination path, or `null` when the move is a no-op,
+ * touches read-only `inputs/`, or attempts to move a directory into itself.
  */
 export function resolveWorkspaceMoveTarget(
   sourcePath: string,
   sourceKind: "file" | "directory",
   targetDir: string,
 ): string | null {
+  if (isManagedReadOnlyPath(sourcePath) || isManagedReadOnlyPath(targetDir)) {
+    return null;
+  }
   const baseName = sourcePath.split("/").pop() ?? sourcePath;
   const nextPath = targetDir === "" ? baseName : `${targetDir}/${baseName}`;
   if (nextPath === sourcePath) return null;
@@ -122,8 +132,11 @@ function findDropDirAtPoint(
         ? fallbackTarget
         : null;
   if (candidate === null) return null;
-  const dirEl = candidate.closest<HTMLElement>("[data-ws-drop-dir]");
-  return dirEl !== null ? (dirEl.dataset.wsDropDir ?? "") : null;
+  const zone = candidate.closest<HTMLElement>(
+    "[data-ws-no-drop], [data-ws-drop-dir]",
+  );
+  if (zone === null || zone.hasAttribute("data-ws-no-drop")) return null;
+  return zone.dataset.wsDropDir ?? "";
 }
 
 export function Sidebar({
@@ -134,11 +147,13 @@ export function Sidebar({
   onSelectDay,
   manifest,
   manifestLoading,
+  manifestExpired = false,
   mutations,
   externalDropDir,
   searchOpen,
   onToggleSearch,
   onCreateFile,
+  onCreateProject,
   onCreateFolder,
   onUploadClick,
 }: {
@@ -147,13 +162,19 @@ export function Sidebar({
   activeDay: string | null;
   days: readonly DayEntry[] | null;
   onSelectDay: (day: string | null) => void;
-  manifest: { day: string; records: WorkspaceManifest["resources"] } | null;
+  manifest: {
+    day: string;
+    schemaVersion?: number;
+    records: WorkspaceManifest["resources"];
+  } | null;
   manifestLoading: boolean;
+  manifestExpired?: boolean;
   mutations: WorkspaceMutations;
   externalDropDir: string | null;
   searchOpen: boolean;
   onToggleSearch: () => void;
   onCreateFile: () => void;
+  onCreateProject?: () => void;
   onCreateFolder: () => void;
   onUploadClick: () => void;
 }): ReactElement {
@@ -178,7 +199,6 @@ export function Sidebar({
     }
   }, [panel, sidebarCollapsed, drag !== null]);
 
-  // Reset hover anchor when switching active/archived day.
   useEffect(() => {
     setHoveredFile(null);
   }, [apiDay]);
@@ -197,9 +217,34 @@ export function Sidebar({
     return refs;
   }, [drafts, apiDay]);
 
-  const tree = useMemo(
-    () => buildWorkspaceTree(manifest?.records ?? []),
-    [manifest],
+  const allRecords = manifest?.records ?? [];
+  const tree = useMemo(() => buildWorkspaceTree(allRecords), [allRecords]);
+
+  const handleTogglePin = useCallback(
+    async (record: WorkspaceResourceRecord) => {
+      if (!isActive || record.can_pin !== true || mutations.busy) return;
+      const currentState = classifyPinState(record);
+      const nextPinned = currentState !== "explicit";
+      const updated = await mutations.pin([record.ref], nextPinned);
+      if (updated === null) return;
+      if (nextPinned) {
+        useAppStore
+          .getState()
+          .pushToast("success", message("workspace.pinnedToast", { count: 1 }));
+      } else {
+        const after = updated.find((item) => item.ref === record.ref);
+        if (after?.pinned === true) {
+          useAppStore
+            .getState()
+            .pushToast("info", message("workspace.stillPinnedDerived"));
+        } else {
+          useAppStore
+            .getState()
+            .pushToast("success", message("workspace.unpinnedToast"));
+        }
+      }
+    },
+    [isActive, mutations],
   );
 
   // Pointer drag lifecycle for internal file/folder move.
@@ -310,9 +355,7 @@ export function Sidebar({
   ) => {
     setHoveredFile(null);
     if (!isActive || mutations.busy || event.button !== 0) return;
-    // Only explicit manifest resources (or real directories) can be moved;
-    // implicit parent prefixes without a directory record still move via move API
-    // if backed on disk, which Workspace owner supports for any existing dir!
+    if (isManagedReadOnlyPath(node.path, node.record)) return;
     const initial: ActivePointerDrag = {
       sourcePath: node.path,
       sourceName: node.name,
@@ -366,8 +409,7 @@ export function Sidebar({
         </span>
         {drag.hoverDir !== null && (
           <span className="font-mono text-[11px] text-accent">
-            →{" "}
-            {drag.hoverDir === "" ? t("workspace.rootDir") : drag.hoverDir}
+            → {drag.hoverDir === "" ? t("workspace.rootDir") : drag.hoverDir}
           </span>
         )}
       </div>
@@ -482,13 +524,21 @@ export function Sidebar({
 
       {panel === "files" ? (
         <>
-          {/* Row 2: Compact icon action bar for file operations & workspace search */}
+          {/* Row 2: Compact icon action bar ([New File | New Project | New Folder | Upload | Search]) */}
           <div className="flex h-8.5 shrink-0 items-center justify-between gap-1 border-b border-line/70 px-2">
             {isActive ? (
               <div className="flex items-center gap-0.5">
                 <IconButton label={t("workspace.newFile")} onClick={onCreateFile}>
                   <FilePlus2 size={14} strokeWidth={1.65} />
                 </IconButton>
+                {onCreateProject && (
+                  <IconButton
+                    label={t("workspace.newProject")}
+                    onClick={onCreateProject}
+                  >
+                    <FolderKanban size={14} strokeWidth={1.65} />
+                  </IconButton>
+                )}
                 <IconButton label={t("workspace.newFolder")} onClick={onCreateFolder}>
                   <FolderPlus size={14} strokeWidth={1.65} />
                 </IconButton>
@@ -522,6 +572,13 @@ export function Sidebar({
                 <span className="sr-only">{t("workspace.loadingManifest")}</span>
                 <SkeletonRows />
               </div>
+            ) : manifestExpired ? (
+              <EmptyState
+                icon={<Clock size={22} />}
+                title={t("workspace.archiveExpiredTitle", {
+                  day: viewDay ?? "",
+                })}
+              />
             ) : tree.length === 0 ? (
               <EmptyState
                 title={t("workspace.noFiles")}
@@ -531,6 +588,8 @@ export function Sidebar({
               <TreeLevel
                 nodes={tree}
                 depth={0}
+                isActive={isActive}
+                allRecords={allRecords}
                 dirtyLinks={dirtyLinks}
                 draggingPath={drag?.started ? drag.sourcePath : null}
                 highlightedDir={activeDropDir}
@@ -538,6 +597,7 @@ export function Sidebar({
                 onPointerDownNode={beginNodeDrag}
                 onHoverFile={handleHoverFile}
                 onLeaveFile={handleLeaveFile}
+                onTogglePin={handleTogglePin}
               />
             )}
           </div>
@@ -585,6 +645,8 @@ export function Sidebar({
 function TreeLevel({
   nodes,
   depth,
+  isActive,
+  allRecords,
   dirtyLinks,
   draggingPath,
   highlightedDir,
@@ -592,9 +654,12 @@ function TreeLevel({
   onPointerDownNode,
   onHoverFile,
   onLeaveFile,
+  onTogglePin,
 }: {
   nodes: WorkspaceTreeNode[];
   depth: number;
+  isActive: boolean;
+  allRecords: readonly WorkspaceResourceRecord[];
   dirtyLinks: ReadonlySet<string>;
   draggingPath: string | null;
   highlightedDir: string | null;
@@ -605,6 +670,7 @@ function TreeLevel({
   ) => void;
   onHoverFile: (anchor: HoveredFilePreviewAnchor) => void;
   onLeaveFile: (ref: string) => void;
+  onTogglePin: (record: WorkspaceResourceRecord) => Promise<void>;
 }): ReactElement {
   return (
     <div>
@@ -613,6 +679,8 @@ function TreeLevel({
           key={node.path}
           node={node}
           depth={depth}
+          isActive={isActive}
+          allRecords={allRecords}
           dirtyLinks={dirtyLinks}
           draggingPath={draggingPath}
           highlightedDir={highlightedDir}
@@ -620,15 +688,100 @@ function TreeLevel({
           onPointerDownNode={onPointerDownNode}
           onHoverFile={onHoverFile}
           onLeaveFile={onLeaveFile}
+          onTogglePin={onTogglePin}
         />
       ))}
     </div>
   );
 }
 
+function RowPinSlot({
+  record,
+  isActive,
+  allRecords,
+  onTogglePin,
+}: {
+  record: WorkspaceResourceRecord | null;
+  isActive: boolean;
+  allRecords: readonly WorkspaceResourceRecord[];
+  onTogglePin: (record: WorkspaceResourceRecord) => Promise<void>;
+}): ReactElement | null {
+  useI18n();
+  if (record === null) return null;
+  const pinState = classifyPinState(record);
+  const canManualPin = isActive && record.can_pin === true;
+  if (pinState === "none" && !canManualPin) return null;
+
+  const derivedTooltip = describeDerivedPinSources(record.pin_sources, allRecords);
+
+  if (canManualPin) {
+    const label =
+      pinState === "explicit"
+        ? t("workspace.pinExplicit")
+        : pinState === "derived"
+          ? `${derivedTooltip ?? t("workspace.pinDerivedProjectSelf")} · ${t("workspace.pinAddExplicit")}`
+          : t("workspace.pin");
+    return (
+      <button
+        type="button"
+        data-ws-pin-toggle={record.relative_path}
+        data-ws-pin-state={pinState}
+        aria-label={label}
+        title={label}
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={(event) => {
+          event.stopPropagation();
+          void onTogglePin(record);
+        }}
+        className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded transition-opacity ${
+          pinState === "explicit"
+            ? "text-accent opacity-100 hover:bg-hover"
+            : pinState === "derived"
+              ? "text-fg-faint opacity-90 hover:bg-hover hover:text-accent"
+              : "text-fg-faint opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 hover:bg-hover hover:text-fg"
+        }`}
+      >
+        <Pin
+          size={11}
+          strokeWidth={1.75}
+          className={
+            pinState === "explicit"
+              ? "fill-current"
+              : pinState === "derived"
+                ? "-rotate-12"
+                : ""
+          }
+        />
+      </button>
+    );
+  }
+
+  return (
+    <span
+      data-ws-pin-state={pinState}
+      title={
+        pinState === "explicit"
+          ? t("workspace.pin")
+          : (derivedTooltip ?? t("workspace.pinDerivedProjectSelf"))
+      }
+      className={`inline-flex h-5 w-5 shrink-0 items-center justify-center ${
+        pinState === "explicit" ? "text-accent/85" : "text-fg-faint"
+      }`}
+    >
+      <Pin
+        size={10.5}
+        strokeWidth={1.75}
+        className={pinState === "explicit" ? "fill-current" : "-rotate-12"}
+      />
+    </span>
+  );
+}
+
 function TreeNodeRow({
   node,
   depth,
+  isActive,
+  allRecords,
   dirtyLinks,
   draggingPath,
   highlightedDir,
@@ -636,9 +789,12 @@ function TreeNodeRow({
   onPointerDownNode,
   onHoverFile,
   onLeaveFile,
+  onTogglePin,
 }: {
   node: WorkspaceTreeNode;
   depth: number;
+  isActive: boolean;
+  allRecords: readonly WorkspaceResourceRecord[];
   dirtyLinks: ReadonlySet<string>;
   draggingPath: string | null;
   highlightedDir: string | null;
@@ -649,6 +805,7 @@ function TreeNodeRow({
   ) => void;
   onHoverFile: (anchor: HoveredFilePreviewAnchor) => void;
   onLeaveFile: (ref: string) => void;
+  onTogglePin: (record: WorkspaceResourceRecord) => Promise<void>;
 }): ReactElement {
   useI18n();
   const [collapsed, setCollapsed] = useState(false);
@@ -656,17 +813,22 @@ function TreeNodeRow({
   const select = useWorkspacePage((s) => s.select);
   const ref = `workspace:${node.path}`;
   const isBeingDragged = draggingPath === node.path;
+  const readOnlyNode = isManagedReadOnlyPath(node.path, node.record);
 
   if (node.kind === "directory") {
     const selected = selectedLink === ref;
-    const dropTarget = highlightedDir === node.path;
+    const dropTarget = !readOnlyNode && highlightedDir === node.path;
     return (
-      <div data-ws-drop-dir={node.path}>
+      <div
+        {...(readOnlyNode
+          ? { "data-ws-no-drop": "true" }
+          : { "data-ws-drop-dir": node.path })}
+      >
         <div
           data-ws-node-path={node.path}
           data-ws-node-kind="directory"
           onPointerDown={(event) => onPointerDownNode(node, event)}
-          className={`relative flex h-7 w-full items-center rounded-md border pr-1 text-[12.5px] transition-colors ${
+          className={`group relative flex h-7 w-full items-center rounded-md border pr-1 text-[12.5px] transition-colors ${
             dropTarget
               ? "border-accent/65 bg-accent-soft/45 font-medium text-accent ring-1 ring-accent/35"
               : selected
@@ -707,16 +869,26 @@ function TreeNodeRow({
               className={`shrink-0 ${
                 selected || dropTarget
                   ? "text-accent"
-                  : "text-domain-workspace opacity-85"
+                  : readOnlyNode
+                    ? "text-fg-faint"
+                    : "text-domain-workspace opacity-85"
               }`}
             />
             <span className="min-w-0 flex-1 truncate">{node.name}</span>
           </button>
+          <RowPinSlot
+            record={node.record}
+            isActive={isActive}
+            allRecords={allRecords}
+            onTogglePin={onTogglePin}
+          />
         </div>
         {!collapsed && (
           <TreeLevel
             nodes={node.children}
             depth={depth + 1}
+            isActive={isActive}
+            allRecords={allRecords}
             dirtyLinks={dirtyLinks}
             draggingPath={draggingPath}
             highlightedDir={highlightedDir}
@@ -724,6 +896,7 @@ function TreeNodeRow({
             onPointerDownNode={onPointerDownNode}
             onHoverFile={onHoverFile}
             onLeaveFile={onLeaveFile}
+            onTogglePin={onTogglePin}
           />
         )}
       </div>
@@ -734,6 +907,7 @@ function TreeNodeRow({
   const parentDir = node.path.includes("/")
     ? node.path.slice(0, node.path.lastIndexOf("/"))
     : "";
+  const parentReadOnly = readOnlyNode || isManagedReadOnlyPath(parentDir);
   const { Icon: KindIcon, className: kindIconClass } =
     node.record !== null
       ? fileKindIcon(node.record)
@@ -742,11 +916,12 @@ function TreeNodeRow({
     node.record !== null && isMarkdownResource(node.record);
 
   return (
-    <button
-      type="button"
+    <div
       data-ws-node-path={node.path}
       data-ws-node-kind="file"
-      data-ws-drop-dir={parentDir}
+      {...(parentReadOnly
+        ? { "data-ws-no-drop": "true" }
+        : { "data-ws-drop-dir": parentDir })}
       onPointerDown={(event) => onPointerDownNode(node, event)}
       onMouseEnter={(event) => {
         if (!canPreviewH1 || node.record === null) return;
@@ -761,48 +936,59 @@ function TreeNodeRow({
       onMouseLeave={() => {
         if (canPreviewH1) onLeaveFile(ref);
       }}
-      onFocus={(event) => {
-        if (!canPreviewH1 || node.record === null) return;
-        if (!event.currentTarget.matches(":focus-visible")) return;
-        const rect = event.currentTarget.getBoundingClientRect();
-        onHoverFile({
-          ref,
-          record: node.record,
-          centerY: rect.top + rect.height / 2,
-          rowRight: rect.right,
-        });
-      }}
-      onBlur={() => {
-        if (canPreviewH1) onLeaveFile(ref);
-      }}
-      onClick={() => {
-        if (suppressClickRef.current) return;
-        select(ref);
-      }}
-      className={`relative flex h-7 w-full items-center gap-1.5 rounded-md border px-1.5 text-left text-[12.5px] transition-colors ${
+      className={`group relative flex h-7 w-full items-center gap-1 rounded-md border pr-1 text-[12.5px] transition-colors ${
         selected
           ? "aurora-sheath-calm bg-bg-elev font-medium text-accent dark:bg-white/[0.05]"
           : "border-transparent text-fg-muted hover:bg-hover"
       } ${isBeingDragged ? "opacity-45" : ""}`}
       style={{ paddingLeft: `${depth * 12 + 22}px` }}
-      title={
-        node.record !== null
-          ? t("workspace.fileModified", {
-              path: node.path,
-              date: formatDateTime(node.record.mtime_ns / 1e9),
-            })
-          : node.path
-      }
     >
-      <KindIcon size={13} className={`shrink-0 ${kindIconClass}`} />
-      <span className="min-w-0 flex-1 truncate">{node.name}</span>
-      {dirtyLinks.has(ref) && (
-        <span
-          className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
-          title={t("workspace.unsavedEdits")}
-        />
-      )}
-    </button>
+      <button
+        type="button"
+        onFocus={(event) => {
+          if (!canPreviewH1 || node.record === null) return;
+          if (!event.currentTarget.matches(":focus-visible")) return;
+          const rect = event.currentTarget.getBoundingClientRect();
+          onHoverFile({
+            ref,
+            record: node.record,
+            centerY: rect.top + rect.height / 2,
+            rowRight: rect.right,
+          });
+        }}
+        onBlur={() => {
+          if (canPreviewH1) onLeaveFile(ref);
+        }}
+        onClick={() => {
+          if (suppressClickRef.current) return;
+          select(ref);
+        }}
+        className="flex h-full min-w-0 flex-1 items-center gap-1.5 text-left"
+        title={
+          node.record !== null
+            ? t("workspace.fileModified", {
+                path: node.path,
+                date: formatDateTime(node.record.mtime_ns / 1e9),
+              })
+            : node.path
+        }
+      >
+        <KindIcon size={13} className={`shrink-0 ${kindIconClass}`} />
+        <span className="min-w-0 flex-1 truncate">{node.name}</span>
+        {dirtyLinks.has(ref) && (
+          <span
+            className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
+            title={t("workspace.unsavedEdits")}
+          />
+        )}
+      </button>
+      <RowPinSlot
+        record={node.record}
+        isActive={isActive}
+        allRecords={allRecords}
+        onTogglePin={onTogglePin}
+      />
+    </div>
   );
 }
 

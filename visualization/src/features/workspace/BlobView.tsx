@@ -1,22 +1,41 @@
 import { t, useI18n } from "../../i18n";
 /**
- * Non-text workspace resources (plan §10/P06).
+ * Non-text workspace resources (plan §10/P06 + F2/F4 multi-image gallery).
  *
  * Images embed through the authenticated blob client (Object URL). Every
  * other binary kind — documents, audio, video, unknown — shows its manifest
  * metadata plus a real download; the page never fakes playback of media it
  * cannot embed.
  *
- * Clicking the embedded image opens a fullscreen viewer (the same overlay
+ * Clicking an embedded image opens a fullscreen viewer (the same overlay
  * language as Modal: dark backdrop, Esc, click-away): wheel zooms 0.25x–4x
  * anchored at the cursor, pointer drag pans, double-click or the reset button
- * returns to fit, and download reuses the same blob route. The Object URL
- * lifecycle never changes.
+ * returns to fit, `← / →` roams across multi-image sets, and optional actions
+ * locate the image in Workspace or copy it into today's editable Workspace.
  */
 
-import { useCallback, useEffect, useRef, useState, type ReactElement } from "react";
-import { AlertTriangle, Download, File as FileIcon, Loader2, RotateCcw, X } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+} from "react";
+import { createPortal } from "react-dom";
+import {
+  AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
+  CopyPlus,
+  Download,
+  File as FileIcon,
+  FolderOpen,
+  Loader2,
+  RotateCcw,
+  X,
+} from "lucide-react";
 
+import { isWorkspaceContentNotArchived } from "../../api/v2/errors";
 import type { WorkspaceResourceRecord } from "../../api/v2/types";
 import { Button, IconButton } from "../../components/ui/Button";
 import { useWorkspaceBlobUrl } from "../resources/blobUrl";
@@ -24,20 +43,38 @@ import { formatSize } from "../../utils/format";
 import { downloadWorkspaceBlob } from "./download";
 import { mediaTypeLabel } from "./tree";
 
+export interface LightboxImageItem {
+  url: string;
+  name: string;
+  detail: string;
+  onDownload?: () => void;
+  onLocateWorkspace?: () => void;
+  onCopyToToday?: () => void;
+}
+
 export function BlobView({
   ref,
   day,
   record,
+  onContentNotArchived,
 }: {
   /** Fragment-free `workspace:` ref. */
   ref: string;
   /** Archive binding; null reads the active day. */
   day: string | null;
   record: WorkspaceResourceRecord;
+  onContentNotArchived?: () => void;
 }): ReactElement {
   useI18n();
   if (record.media_type.startsWith("image/")) {
-    return <ImageBlob ref={ref} day={day} record={record} />;
+    return (
+      <ImageBlob
+        ref={ref}
+        day={day}
+        record={record}
+        onContentNotArchived={onContentNotArchived}
+      />
+    );
   }
   return (
     <div className="flex h-full items-center justify-center p-6">
@@ -56,14 +93,16 @@ export function BlobView({
           <MetadataRow label={t("workspace.size")} value={formatSize(record.size)} />
         </dl>
         <div className="text-[11px] leading-4 text-fg-faint">
-          {t("workspace.downloadHint")}</div>
+          {t("workspace.downloadHint")}
+        </div>
         <Button
           variant="outline"
           size="sm"
           onClick={() => void downloadWorkspaceBlob(ref, day, fileName(record))}
         >
           <Download size={13} />
-          {t("settings.download")}</Button>
+          {t("settings.download")}
+        </Button>
       </div>
     </div>
   );
@@ -73,20 +112,30 @@ function ImageBlob({
   ref,
   day,
   record,
+  onContentNotArchived,
 }: {
   ref: string;
   day: string | null;
   record: WorkspaceResourceRecord;
+  onContentNotArchived?: () => void;
 }): ReactElement {
   useI18n();
   const blob = useWorkspaceBlobUrl(ref, day);
   const [viewerOpen, setViewerOpen] = useState(false);
+
+  useEffect(() => {
+    if (blob.rawError && isWorkspaceContentNotArchived(blob.rawError)) {
+      onContentNotArchived?.();
+    }
+  }, [blob.rawError, onContentNotArchived]);
+
   if (blob.error !== null) {
     return (
       <div className="flex h-full items-center justify-center p-6">
         <div className="flex max-w-md items-center gap-2 rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-[12px] text-warning">
           <AlertTriangle size={13} className="shrink-0" />
-          {t("workspace.imageFailed")}{blob.error}
+          {t("workspace.imageFailed")}
+          {blob.error}
         </div>
       </div>
     );
@@ -111,7 +160,8 @@ function ImageBlob({
           onClick={() => void downloadWorkspaceBlob(ref, day, fileName(record))}
         >
           <Download size={12} />
-          {t("settings.download")}</Button>
+          {t("settings.download")}
+        </Button>
       </div>
       <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4">
         <img
@@ -143,42 +193,98 @@ const LIGHTBOX_CLICK_SLOP = 4;
 
 /**
  * Fullscreen image viewer sharing Modal's overlay language (dark backdrop,
- * Esc, click-away). Wheel zooms 0.25x–4x anchored at the cursor, pointer drag
- * pans, double-click or reset returns to fit.
+ * Esc, click-away). Supports both single-image props (`url`, `name`, `detail`,
+ * `onDownload`) and multi-image gallery sets (`items`, `initialIndex`) with
+ * `← / →` roaming, Workspace locate, and 1-click Copy to Today's Workspace.
  */
 export function ImageLightbox({
   url,
   name,
   detail,
   onDownload,
+  onLocateWorkspace,
+  onCopyToToday,
+  items,
+  initialIndex = 0,
   onClose,
 }: {
-  /** Object URL from the same blob read as the inline preview. */
-  url: string;
-  name: string;
+  /** Single-image Object URL (ignored when `items` is non-empty). */
+  url?: string;
+  name?: string;
   /** e.g. "PNG 图片 · 84.2 KB". */
-  detail: string;
-  onDownload: () => void;
+  detail?: string;
+  onDownload?: () => void;
+  onLocateWorkspace?: () => void;
+  onCopyToToday?: () => void;
+  /** Optional multi-image gallery items. */
+  items?: readonly LightboxImageItem[];
+  initialIndex?: number;
   onClose: () => void;
 }): ReactElement {
   useI18n();
+  const galleryItems: readonly LightboxImageItem[] =
+    items && items.length > 0
+      ? items
+      : [
+          {
+            url: url ?? "",
+            name: name ?? "",
+            detail: detail ?? "",
+            onDownload,
+            onLocateWorkspace,
+            onCopyToToday,
+          },
+        ];
+
+  const [activeIndex, setActiveIndex] = useState(() =>
+    Math.min(galleryItems.length - 1, Math.max(0, initialIndex)),
+  );
   // zoom and pan live in one state so batched wheel events compose.
   const [view, setView] = useState({ zoom: 1, x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
   const viewRef = useRef<HTMLDivElement | null>(null);
-  const dragStart = useRef<{ px: number; py: number; ox: number; oy: number; onImage: boolean } | null>(null);
+  const dragStart = useRef<{
+    px: number;
+    py: number;
+    ox: number;
+    oy: number;
+    onImage: boolean;
+  } | null>(null);
+
+  const safeIndex = Math.min(galleryItems.length - 1, Math.max(0, activeIndex));
+  const current = galleryItems[safeIndex]!;
+  const multi = galleryItems.length > 1;
 
   const reset = useCallback(() => {
     setView({ zoom: 1, x: 0, y: 0 });
   }, []);
 
+  const stepIndex = useCallback(
+    (delta: number) => {
+      if (galleryItems.length <= 1) return;
+      setActiveIndex(
+        (idx) => (idx + delta + galleryItems.length) % galleryItems.length,
+      );
+      setView({ zoom: 1, x: 0, y: 0 });
+    },
+    [galleryItems.length],
+  );
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") {
+        onClose();
+      } else if (multi && event.key === "ArrowLeft") {
+        event.preventDefault();
+        stepIndex(-1);
+      } else if (multi && event.key === "ArrowRight") {
+        event.preventDefault();
+        stepIndex(1);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, multi, stepIndex]);
 
   const applyWheel = (event: React.WheelEvent<HTMLDivElement>) => {
     const el = viewRef.current;
@@ -189,10 +295,13 @@ export function ImageLightbox({
     setView((prev) => {
       const next = Math.min(
         LIGHTBOX_MAX_ZOOM,
-        Math.max(LIGHTBOX_MIN_ZOOM, prev.zoom * (event.deltaY < 0 ? LIGHTBOX_ZOOM_STEP : 1 / LIGHTBOX_ZOOM_STEP)),
+        Math.max(
+          LIGHTBOX_MIN_ZOOM,
+          prev.zoom *
+            (event.deltaY < 0 ? LIGHTBOX_ZOOM_STEP : 1 / LIGHTBOX_ZOOM_STEP),
+        ),
       );
       if (next === prev.zoom) return prev;
-      // Keep the image point under the cursor stationary across the zoom.
       return {
         zoom: next,
         x: cx - ((cx - prev.x) / prev.zoom) * next,
@@ -201,28 +310,76 @@ export function ImageLightbox({
     });
   };
 
-  return (
+  const lightbox = (
     <div
-      className="animate-fade-in fixed inset-0 z-(--z-drawer) flex flex-col bg-scrim/70 backdrop-blur-[2px]"
+      className="animate-fade-in fixed inset-0 z-(--z-drawer) flex flex-col bg-black/82 backdrop-blur-md"
       role="dialog"
-      aria-label={t("workspace.viewImage", { name })}
+      aria-modal="true"
+      aria-label={t("workspace.viewImage", { name: current.name })}
     >
-      <div className="flex items-center gap-2 border-b border-line/60 px-4 py-2 text-[11px] text-white/60">
-        <span className="truncate text-[12.5px] font-medium text-white/90" title={name}>
-          {name}
+      <div className="flex items-center gap-2 border-b border-white/12 bg-black/45 px-4 py-2 text-[11px] text-white/65">
+        {multi && (
+          <span
+            data-testid="lightbox-counter"
+            className="shrink-0 rounded-full border border-white/15 bg-white/10 px-2 py-0.5 font-mono text-[10.5px] text-white/85 tabular-nums"
+          >
+            {safeIndex + 1} / {galleryItems.length}
+          </span>
+        )}
+        <span
+          className="truncate text-[12.5px] font-medium text-white/90"
+          title={current.name}
+        >
+          {current.name}
         </span>
-        <span className="shrink-0">{detail}</span>
+        {current.detail !== "" && (
+          <span className="shrink-0">{current.detail}</span>
+        )}
         <span className="flex-1" />
+
+        {current.onLocateWorkspace && (
+          <IconButton
+            label={t("workspace.locateInWorkspace")}
+            className="h-7 w-7 text-white/70 hover:bg-white/10 hover:text-white"
+            onClick={current.onLocateWorkspace}
+          >
+            <FolderOpen size={13} />
+          </IconButton>
+        )}
+        {current.onCopyToToday && (
+          <IconButton
+            label={t("workspace.copyToToday")}
+            className="h-7 w-7 text-white/70 hover:bg-white/10 hover:text-white"
+            onClick={current.onCopyToToday}
+          >
+            <CopyPlus size={13} />
+          </IconButton>
+        )}
+
         <span className="w-11 shrink-0 text-center font-mono text-[10px] tabular-nums">
           {Math.round(view.zoom * 100)}%
         </span>
-        <IconButton label={t("workspace.resetZoom")} className="h-7 w-7 text-white/70 hover:bg-white/10 hover:text-white" onClick={reset}>
+        <IconButton
+          label={t("workspace.resetZoom")}
+          className="h-7 w-7 text-white/70 hover:bg-white/10 hover:text-white"
+          onClick={reset}
+        >
           <RotateCcw size={13} />
         </IconButton>
-        <IconButton label={t("settings.download")} className="h-7 w-7 text-white/70 hover:bg-white/10 hover:text-white" onClick={onDownload}>
-          <Download size={13} />
-        </IconButton>
-        <IconButton label={t("common.close")} className="h-7 w-7 text-white/70 hover:bg-white/10 hover:text-white" onClick={onClose}>
+        {current.onDownload && (
+          <IconButton
+            label={t("settings.download")}
+            className="h-7 w-7 text-white/70 hover:bg-white/10 hover:text-white"
+            onClick={current.onDownload}
+          >
+            <Download size={13} />
+          </IconButton>
+        )}
+        <IconButton
+          label={t("common.close")}
+          className="h-7 w-7 text-white/70 hover:bg-white/10 hover:text-white"
+          onClick={onClose}
+        >
           <X size={14} />
         </IconButton>
       </div>
@@ -233,8 +390,12 @@ export function ImageLightbox({
         onWheel={applyWheel}
         onDoubleClick={reset}
         onPointerDown={(event) => {
-          // jsdom lacks pointer capture; in browsers it keeps drags alive
-          // beyond the viewport edge.
+          if (
+            event.target instanceof HTMLElement &&
+            event.target.closest("[data-lightbox-nav]")
+          ) {
+            return;
+          }
           event.currentTarget.setPointerCapture?.(event.pointerId);
           dragStart.current = {
             px: event.clientX,
@@ -260,7 +421,10 @@ export function ImageLightbox({
           dragStart.current = null;
           setDragging(false);
           event.currentTarget.releasePointerCapture?.(event.pointerId);
-          const moved = Math.hypot(event.clientX - start.px, event.clientY - start.py);
+          const moved = Math.hypot(
+            event.clientX - start.px,
+            event.clientY - start.py,
+          );
           if (!start.onImage && moved < LIGHTBOX_CLICK_SLOP) onClose();
         }}
         onPointerCancel={() => {
@@ -268,18 +432,42 @@ export function ImageLightbox({
           setDragging(false);
         }}
       >
+        {multi && (
+          <button
+            type="button"
+            data-lightbox-nav="prev"
+            aria-label={t("workspace.prevImage")}
+            onClick={() => stepIndex(-1)}
+            className="absolute top-1/2 left-3 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/45 text-white/80 backdrop-blur-sm transition-colors hover:bg-white/15 hover:text-white"
+          >
+            <ChevronLeft size={18} />
+          </button>
+        )}
+
         <img
-          src={url}
-          alt={name}
+          src={current.url}
+          alt={current.name}
           draggable={false}
           className="absolute top-1/2 left-1/2 max-h-[85%] max-w-[90%] object-contain select-none"
           style={{
             transform: `translate(calc(-50% + ${view.x}px), calc(-50% + ${view.y}px)) scale(${view.zoom})`,
           }}
         />
+
+        {multi && (
+          <button
+            type="button"
+            data-lightbox-nav="next"
+            aria-label={t("workspace.nextImage")}
+            onClick={() => stepIndex(1)}
+            className="absolute top-1/2 right-3 z-10 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full border border-white/15 bg-black/45 text-white/80 backdrop-blur-sm transition-colors hover:bg-white/15 hover:text-white"
+          >
+            <ChevronRight size={18} />
+          </button>
+        )}
       </div>
 
-      <div className="flex items-center justify-center gap-4 border-t border-line/60 py-1.5 text-[10px] text-white/45">
+      <div className="flex items-center justify-center gap-4 border-t border-white/10 bg-black/35 py-1.5 text-[10px] text-white/50">
         <span>{t("workspace.scrollZoom")}</span>
         <span>{t("workspace.dragPan")}</span>
         <span>{t("workspace.doubleClickReset")}</span>
@@ -287,6 +475,10 @@ export function ImageLightbox({
       </div>
     </div>
   );
+
+  const portalRoot =
+    typeof document !== "undefined" ? document.getElementById("root") : null;
+  return portalRoot !== null ? createPortal(lightbox, portalRoot) : lightbox;
 }
 
 function MetadataRow({ label, value }: { label: string; value: string }) {

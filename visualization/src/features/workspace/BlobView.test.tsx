@@ -156,4 +156,72 @@ describe("ImageLightbox", () => {
     });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it("roams multi-image sets with ArrowLeft / ArrowRight and invokes Workspace locate & copy actions", () => {
+    const onClose = vi.fn();
+    const onLocate = vi.fn();
+    const onCopy = vi.fn();
+    act(() => {
+      root.render(
+        <ImageLightbox
+          initialIndex={0}
+          items={[
+            {
+              url: "blob:one",
+              name: "first.png",
+              detail: "PNG · 12 KB",
+              onLocateWorkspace: onLocate,
+              onCopyToToday: onCopy,
+            },
+            {
+              url: "blob:two",
+              name: "second.png",
+              detail: "PNG · 24 KB",
+            },
+            {
+              url: "blob:three",
+              name: "third.png",
+              detail: "PNG · 36 KB",
+            },
+          ]}
+          onClose={onClose}
+        />,
+      );
+    });
+
+    expect(
+      container.querySelector('[data-testid="lightbox-counter"]')?.textContent,
+    ).toBe("1 / 3");
+    expect(container.textContent).toContain("first.png");
+
+    act(() => {
+      (
+        container.querySelector(
+          `button[aria-label="${t("workspace.locateInWorkspace")}"]`,
+        ) as HTMLButtonElement
+      ).click();
+      (
+        container.querySelector(
+          `button[aria-label="${t("workspace.copyToToday")}"]`,
+        ) as HTMLButtonElement
+      ).click();
+    });
+    expect(onLocate).toHaveBeenCalledTimes(1);
+    expect(onCopy).toHaveBeenCalledTimes(1);
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight" }));
+    });
+    expect(
+      container.querySelector('[data-testid="lightbox-counter"]')?.textContent,
+    ).toBe("2 / 3");
+    expect(container.textContent).toContain("second.png");
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft" }));
+    });
+    expect(
+      container.querySelector('[data-testid="lightbox-counter"]')?.textContent,
+    ).toBe("1 / 3");
+  });
 });

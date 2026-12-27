@@ -46,11 +46,13 @@ export const collectionText: Record<string, FieldText> = {
 export const fieldText: Record<string, FieldText> = {
   "llm.providers.*.cache_key_header": ["缓存路由 key 请求头", "把当前调用的 PromptCache.key 写入指定 HTTP 请求头；无 key 时省略。"],
   "agent.retained_outcomes": ["保留运行结果数", "在进程中保留的已完成请求结果数量。"],
+  "agent.timezone": ["应用业务时区", "统一决定会话日期、工作区日切与每日整理排程的 IANA 时区（如 Asia/Shanghai）。"],
   "loop.user.max_cycles": ["用户轮执行预算", "一次用户 Turn 可用的 Cycle 数量。"],
   "loop.cycle.phase1_task_profile": ["Phase 1 任务链", "用于更新语境并选择行动域。"],
   "loop.cycle.phase2_task_profile": ["Phase 2 任务链", "用于在已选行动域内生成 Action 调用。"],
-  "reflection.timezone": ["业务时区", "用于确定业务日期与每日计划的 IANA 时区。"],
   "reflection.archive_root": ["归档目录", "冻结日期的 Session、Workspace 与 Trash 存放位置，相对于项目目录。"],
+  "reflection.archived_workspace_retention_days": ["归档工作资料保留天数", "历史归档工作区（含受管 inputs 原图与清单）的保留天数；0 表示禁用自动物理清理。"],
+  "reflection.archived_trash_retention_days": ["归档回收站保留天数", "历史归档回收站的保留天数；0 表示禁用自动物理清理。"],
   "reflection.home.max_cycles": ["Home 整理预算", "一次 Home Reflection 可用的 Cycle 数量。"],
   "reflection.memory.max_cycles": ["Memory 整理预算", "一次 Memory Reflection 可用的 Cycle 数量。"],
   "reflection.schedule.enabled": ["每日自动整理", "是否启用每日 Reflection 计划。"],
@@ -260,6 +262,8 @@ const capabilityFields: Record<string, Record<string, FieldText>> = {
     "fetch_with_defuddle.enabled": ["Defuddle 网页提取", "启用基于 Defuddle 的可读正文提取。"],
     "fetch_with_trafilatura.enabled": ["Trafilatura 网页提取", "启用基于 Trafilatura 的可读正文提取。"],
     "fetch_with_kimi.enabled": ["Kimi 网页提取", "启用由 Kimi 提供的云端网页正文提取。"],
+    "download.enabled": ["启用网页图片下载", "允许 web.download 下载公开图片并保存至当前工作区。"],
+    "download.max_bytes": ["单图下载字节上限", "单次 web.download 允许接收的最大图像字节数。"],
   },
   "web.kimi": {
     base_url: ["Kimi Web API 地址", "Kimi Tools REST 服务的根地址。"],

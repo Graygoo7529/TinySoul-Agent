@@ -134,6 +134,8 @@ function makeCatalog(): Record<string, unknown> {
       field("capabilities.web.search_by_kimi.max_result_chars", "integer"),
       field("capabilities.web.search_by_kimi.max_inline_chars", "integer"),
       field("capabilities.web.fetch_with_kimi.enabled", "boolean"),
+      field("capabilities.web.download.enabled", "boolean"),
+      field("capabilities.web.download.max_bytes", "integer"),
     ],
     document_fields: [],
   };
@@ -188,6 +190,14 @@ function makeSaved(): Configuration {
     },
     "capabilities.web.fetch_with_kimi.enabled": {
       value: false,
+      source: "project:tinysoul.toml",
+    },
+    "capabilities.web.download.enabled": {
+      value: true,
+      source: "project:tinysoul.toml",
+    },
+    "capabilities.web.download.max_bytes": {
+      value: 5242880,
       source: "project:tinysoul.toml",
     },
   };
@@ -531,6 +541,8 @@ describe("WebPage", () => {
     expect(row("capabilities.web.kimi.timeout_seconds")).not.toBeNull();
     expect(row("capabilities.web.search_by_kimi.default_mode")).not.toBeNull();
     expect(row("capabilities.web.fetch_with_kimi.enabled")).not.toBeNull();
+    expect(row("capabilities.web.download.enabled")).not.toBeNull();
+    expect(row("capabilities.web.download.max_bytes")).not.toBeNull();
 
     // Legacy chat-model fields from the old Kimi tool implementation must not exist.
     expect(container.querySelector('[data-field-path="capabilities.web.search_by_kimi.model"]')).toBeNull();
@@ -550,5 +562,17 @@ describe("WebPage", () => {
         value: true,
       },
     ]);
+
+    const downloadToggle = row("capabilities.web.download.enabled").querySelector("[role='switch']");
+    expect(downloadToggle).not.toBeNull();
+    await act(async () => {
+      (downloadToggle as HTMLElement).click();
+    });
+    expect(draftOperations(store())).toContainEqual({
+      op: "set",
+      source_id: "project:tinysoul.toml",
+      path: "capabilities.web.download.enabled",
+      value: false,
+    });
   });
 });

@@ -221,5 +221,18 @@ export const chatMessages = {
   "chat.effort.medium": "Medium",
   "chat.effort.high": "High",
   "chat.effort.xhigh": "Extra high",
-  "chat.effort.max": "Max"
+  "chat.effort.max": "Max",
+  "chat.composer.attachImage": "Attach images",
+  "chat.composer.dropImagesHint": "Drop to attach images (up to 8)",
+  "chat.composer.removeAttachment": "Remove image {name}",
+  "chat.attachment.limitExceeded": "You can attach up to {max} images per message.",
+  "chat.attachment.unsupportedType": "Unsupported image format “{name}” (PNG, JPEG, GIF, WebP only).",
+  "chat.attachment.tooLarge": "Image “{name}” ({size}) exceeds the {max} limit.",
+  "chat.attachment.emptyFile": "Image “{name}” is empty.",
+  "chat.attachment.dayMismatch": "Attached images span a day boundary; your draft was kept so you can review and resend.",
+  "chat.attachment.uploadFailed": "Image upload failed: {detail}",
+  "chat.attachment.expired": "Archived image expired",
+  "chat.attachment.unavailable": "Image unavailable",
+  "chat.attachment.queuedCount": "Queued images ×{count}",
+  "chat.outline.imageOnly": "[Image ×{count}]"
 } as const;

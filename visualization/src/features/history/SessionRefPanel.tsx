@@ -22,7 +22,13 @@ import {
   X,
 } from "lucide-react";
 
-import type { DisclosurePage, JsonObject, JsonValue } from "../../api/v2/types";
+import type {
+  DisclosurePage,
+  InteractionAttachmentStatus,
+  JsonObject,
+  JsonValue,
+  ResourceLocator,
+} from "../../api/v2/types";
 import { nextContinuation } from "../../api/v2/pagination";
 import { Badge } from "../../components/ui/Badge";
 import type { MarkdownOrigin } from "../../components/markdown/codeBlockRegistry";
@@ -30,6 +36,7 @@ import { Markdown } from "../../components/markdown/Markdown";
 import { Button } from "../../components/ui/Button";
 import { Collapsible } from "../../components/ui/Collapsible";
 import { JsonTree } from "../../components/ui/JsonTree";
+import { InteractionAttachmentGallery } from "../chat/trail/AttachmentGallery";
 import { splitFragment } from "../resources/reference";
 import { openReference } from "../resources/router";
 import {
@@ -378,7 +385,7 @@ function ContentCard({
     case "session_turn":
       return <TurnHeaderCard item={item} />;
     case "interaction":
-      return <InteractionCard item={item} origin={itemOrigin} />;
+      return <InteractionCard item={item} origin={itemOrigin} fallbackDay={day} />;
     case "session_input":
       return (
         <FactCard label={t("history.userInput")}>
@@ -392,6 +399,7 @@ function ContentCard({
             }
             origin={itemOrigin}
           />
+          <SessionFactAttachments item={item} fallbackDay={day} />
         </FactCard>
       );
     case "session_output":
@@ -555,12 +563,68 @@ const INTERACTION_ROLE_MESSAGE: Record<string, MessageId> = {
   "agent.output": "history.agentAnswer",
 };
 
+function SessionFactAttachments({
+  item,
+  fallbackDay,
+}: {
+  item: JsonObject;
+  fallbackDay: string;
+}): ReactElement | null {
+  const attachments = Array.isArray(item.attachments)
+    ? item.attachments.filter((v): v is string => typeof v === "string")
+    : undefined;
+  const locators: ResourceLocator[] | undefined = Array.isArray(
+    item.attachment_locators,
+  )
+    ? item.attachment_locators
+        .filter(
+          (v): v is JsonObject =>
+            typeof v === "object" &&
+            v !== null &&
+            !Array.isArray(v) &&
+            typeof (v as JsonObject).ref === "string",
+        )
+        .map((v) => ({
+          ref: String(v.ref),
+          ...(typeof v.day === "string" ? { day: v.day } : {}),
+        }))
+    : undefined;
+  const rawStatus = item.attachment_status;
+  const status: InteractionAttachmentStatus | undefined =
+    rawStatus === "available" ||
+    rawStatus === "expired" ||
+    rawStatus === "unavailable"
+      ? rawStatus
+      : undefined;
+
+  if (
+    (!attachments || attachments.length === 0) &&
+    (!locators || locators.length === 0)
+  ) {
+    return null;
+  }
+
+  return (
+    <div className="mt-2">
+      <InteractionAttachmentGallery
+        attachments={attachments}
+        locators={locators}
+        status={status}
+        fallbackDay={fallbackDay}
+        align="left"
+      />
+    </div>
+  );
+}
+
 function InteractionCard({
   item,
   origin,
+  fallbackDay,
 }: {
   item: JsonObject;
   origin?: MarkdownOrigin;
+  fallbackDay: string;
 }) {
   const { t } = useI18n();
   const role = typeof item.role === "string" ? item.role : "";
@@ -578,6 +642,7 @@ function InteractionCard({
         }
         origin={origin}
       />
+      <SessionFactAttachments item={item} fallbackDay={fallbackDay} />
       {typeof item.action === "string" && role === "agent.action" && (
         <div className="mt-0.5 text-[11px] text-fg-faint">
           {item.action}

@@ -1,5 +1,6 @@
 import type { JsonObject, JsonValue, ObservationEvent } from "../../../api/v2/types";
 import { diffLines } from "../../../utils/diff";
+import { formatSize } from "../../../utils/format";
 import type { EventWindow } from "../model/eventWindow";
 import { scopeValue } from "../model/facts";
 
@@ -38,6 +39,23 @@ function messageBody(message: JsonObject): string {
   return objects(message.parts).map((part) => {
     if (part.type === "text") return text(part.text);
     if (part.type === "json") return text(part.value);
+    if (part.type === "image") {
+      const mime = typeof part.mime_type === "string" && part.mime_type ? part.mime_type : "image/*";
+      const size = typeof part.size === "number" && Number.isFinite(part.size) ? formatSize(part.size) : null;
+      const rawDigest = typeof part.digest === "string" && part.digest ? part.digest : null;
+      const shortDigest =
+        rawDigest !== null
+          ? rawDigest.startsWith("sha256:")
+            ? `${rawDigest.slice(0, 19)}…`
+            : `sha256:${rawDigest.slice(0, 12)}…`
+          : null;
+      const details = [mime, size, shortDigest].filter(Boolean).join(", ");
+      return `[image: ${details}]`;
+    }
+    if (part.type === "image_url") {
+      const url = typeof part.url === "string" ? part.url : "";
+      return url ? `[image_url: ${url}]` : "[image_url]";
+    }
     return `[${text(part.type)}]`;
   }).join("\n");
 }
@@ -54,7 +72,15 @@ function changedExcerpt(previous: string, current: string): string[] {
   return lines;
 }
 
-const CONTEXT_LABELS = new Set(["user_input", "trace_input", "phase_note", "action_result", "plan", "jobs"]);
+const CONTEXT_LABELS = new Set([
+  "user_input",
+  "trace_input",
+  "trace_visual",
+  "phase_note",
+  "action_result",
+  "plan",
+  "jobs",
+]);
 const WORKING_LABELS = new Set(["plan", "jobs"]);
 const CONTEXT_EXCERPT_LIMIT = 900;
 const TASK_PROMPT_EXCERPT_LIMIT = 700;

@@ -73,6 +73,12 @@ function resolveImmediateHeading(
     return { resolved: true, title: null };
   }
 
+  // Historical v7 `not_archived` records carry no frozen body snapshot: never
+  // issue a `/v2/workspace/resource` peek that would trigger `409 content_not_archived`.
+  if (target.record.body_status === "not_archived") {
+    return { resolved: true, title: target.record.project?.title ?? null };
+  }
+
   const draft = drafts[workspaceDraftKey(apiDay, target.ref)];
   if (draft !== undefined) {
     return { resolved: true, title: extractFirstLevel1Heading(draft) };

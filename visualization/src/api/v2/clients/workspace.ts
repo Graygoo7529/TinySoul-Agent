@@ -8,8 +8,10 @@
  */
 
 import type {
+  WorkspaceInputUploadResult,
   WorkspaceManifest,
   WorkspaceMutationResult,
+  WorkspacePinResult,
   WorkspaceTextEdit,
   WorkspaceTextPage,
   WorkspaceTrashPage,
@@ -121,6 +123,40 @@ export class WorkspaceClient {
       ...options,
       body,
     });
+  }
+
+  /** POST /v2/workspace/copy — copy a whole active or archived file to an absent active path. */
+  copy(
+    body: { source_ref: string; target_ref: string },
+    options?: RequestOptions,
+  ): Promise<WorkspaceMutationResult> {
+    return this.transport.post<WorkspaceMutationResult>("/workspace/copy", {
+      ...options,
+      body,
+    });
+  }
+
+  /** POST /v2/workspace/pin — set or clear manual cross-day pins on 1–32 active resources. */
+  pin(
+    body: { refs: string[]; pinned?: boolean },
+    options?: RequestOptions,
+  ): Promise<WorkspacePinResult> {
+    return this.transport.post<WorkspacePinResult>("/workspace/pin", {
+      ...options,
+      body,
+    });
+  }
+
+  /** POST /v2/workspace/inputs — stage one PNG/JPEG/GIF/WebP conversation input image. */
+  uploadInputImage(
+    data: Blob | ArrayBuffer | Uint8Array,
+    options?: RequestOptions,
+  ): Promise<WorkspaceInputUploadResult> {
+    return this.transport.postBlob<WorkspaceInputUploadResult>(
+      "/workspace/inputs",
+      data,
+      options,
+    );
   }
 
   /** POST /v2/workspace/edit — 1–64 unique old_text matches, one commit. */

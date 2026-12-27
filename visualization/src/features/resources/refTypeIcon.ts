@@ -8,6 +8,7 @@
 import {
   Activity,
   FileText,
+  FolderKanban,
   FolderTree,
   Globe,
   House,
@@ -16,7 +17,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import { classifyReference } from "./reference";
+import { classifyReference, splitFragment } from "./reference";
 import { memoryKindFromRef, memoryKindMeta } from "../memory/kindMeta";
 
 export function refTypeIcon(reference: string): { Icon: LucideIcon; className: string } {
@@ -31,6 +32,9 @@ export function refTypeIcon(reference: string): { Icon: LucideIcon; className: s
   }
   if (kind === "home") return { Icon: House, className: "text-domain-home opacity-75" };
   if (kind === "workspace" || kind === "workspace-archive") {
+    if (splitFragment(reference).resource.toLowerCase().endsWith(".project.md")) {
+      return { Icon: FolderKanban, className: "text-domain-workspace opacity-85" };
+    }
     return { Icon: FolderTree, className: "text-domain-workspace opacity-75" };
   }
   if (kind === "external") return { Icon: Globe, className: "text-fg-faint" };

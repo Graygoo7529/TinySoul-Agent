@@ -294,5 +294,14 @@ export const traceMessages = {
   "trace.usageCacheWrite": "cache+ {count}",
   "trace.usageReasoning": "reasoning {count}",
   "trace.convertedSummary": "{ref} · {lines} lines · {chars} chars",
-  "trace.composedSummary": "{ref} · {chars} chars"
+  "trace.composedSummary": "{ref} · {chars} chars",
+  "trace.pinRecords": "PIN records",
+  "trace.pinnedExplicit": "Manually pinned",
+  "trace.pinnedDerived": "Retained via derived pin",
+  "trace.unpinned": "Unpinned (archives on next rollover)",
+  "trace.pinApplied": "Pinned across days",
+  "trace.pinNotApplied": "PIN not applied",
+  "trace.imagePayloadCount": "{count} images",
+  "trace.webDownloadedImage": "Downloaded image",
+  "trace.imageDimensions": "Dimensions"
 } as const;

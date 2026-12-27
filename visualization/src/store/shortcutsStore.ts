@@ -239,7 +239,8 @@ export interface ParsedChord {
   key: string;
 }
 
-export function parseShortcutChord(chord: string): ParsedChord | null {
+export function parseShortcutChord(chord: string | undefined): ParsedChord | null {
+  if (typeof chord !== "string") return null;
   const trimmed = chord.trim();
   if (trimmed === "") return null;
   const parts = trimmed.split("+");

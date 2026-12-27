@@ -62,6 +62,7 @@ _STOP_REASONS = frozenset(
         "process_start_failed",
         "staging_failed",
         "web_discovery_failed",
+        "web_download_failed",
         "web_fetch_failed",
         "web_search_failed",
         "worker_failed",

@@ -9,7 +9,26 @@ import type { ContentFragment, ContinuationPage, ResourceLocator } from "./commo
 
 export type WorkspaceEditPosition = "replace" | "before" | "after";
 
-/** Manifest resource record (WorkspaceManifest record to_json, schema v5). */
+export type WorkspaceBodyStatus = "stored" | "not_archived";
+
+export interface WorkspaceExternalRoot {
+  key: string;
+  path: string;
+  exists: boolean;
+}
+
+export interface WorkspaceProjectMetadata {
+  title: string;
+  status: "valid" | "invalid_frontmatter" | (string & {});
+  diagnostic?: string;
+  roots: WorkspaceExternalRoot[];
+  linked_refs: string[];
+  unresolved_refs?: string[];
+  omitted_count?: number;
+  [key: string]: unknown;
+}
+
+/** Manifest resource record (WorkspaceManifest record to_json, schema v5–v7). */
 export interface WorkspaceResourceRecord {
   ref: string;
   relative_path: string;
@@ -19,14 +38,23 @@ export interface WorkspaceResourceRecord {
   summary: string;
   size: number;
   mtime_ns: number;
+  pinned?: boolean;
+  pin_sources?: string[];
+  project?: WorkspaceProjectMetadata | null;
+  can_pin?: boolean;
+  read_only?: boolean;
+  body_status?: WorkspaceBodyStatus;
   [key: string]: unknown;
 }
 
-/** GET /v2/workspace/manifest (manifest schema v5). */
+/** GET /v2/workspace/manifest (manifest schema v5–v7). */
 export interface WorkspaceManifest {
   schema_version: number;
   day: string;
   resources: WorkspaceResourceRecord[];
+  explicit_pins?: string[];
+  carried_from?: string | null;
+  skipped_pins?: string[];
   [key: string]: unknown;
 }
 
@@ -58,6 +86,20 @@ export interface WorkspaceTextPage extends ContinuationPage {
 export interface WorkspaceMutationResult {
   record: WorkspaceResourceRecord;
   manifest: WorkspaceManifest;
+  [key: string]: unknown;
+}
+
+/** POST /v2/workspace/pin batch mutation result. */
+export interface WorkspacePinResult {
+  records: WorkspaceResourceRecord[];
+  manifest: WorkspaceManifest;
+  [key: string]: unknown;
+}
+
+/** POST /v2/workspace/inputs staged conversation image ticket. */
+export interface WorkspaceInputUploadResult {
+  ticket: string;
+  day: string;
   [key: string]: unknown;
 }
 

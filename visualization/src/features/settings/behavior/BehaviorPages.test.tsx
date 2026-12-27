@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { t } from "../../../i18n";
+import { localizeField, protocolText, t } from "../../../i18n";
 /**
  * Behavior & Invocation page tests (F2-C): phase bindings stage reference
  * edits against the draft-aware task-chain collection; the Actions page reads
@@ -28,6 +28,7 @@ import {
   wireConnectedStores,
 } from "../../../app/testing";
 import { draftOperations, useConfigDraftStore } from "../draft/store";
+import { pageForPath } from "../pages";
 import { useSettingsUiStore } from "../uiStore";
 import { ActionsPage } from "./ActionsPage";
 import { PhaseBindingsPage } from "./PhaseBindingsPage";
@@ -101,10 +102,12 @@ function makeCatalog(): ConfigCatalog {
       field("context.max_trace_inspect_chars", "integer", { importance: "advanced" }),
       field("context.plan_max_tokens", "integer"),
       field("context.plan_target_ratio", "number"),
+      field("agent.timezone", "string", { surface: "behavior" }),
       field("reflection.schedule.enabled", "boolean"),
       field("reflection.schedule.daily_time", "string"),
-      field("reflection.timezone", "string"),
       field("reflection.archive_root", "string", { importance: "advanced" }),
+      field("reflection.archived_workspace_retention_days", "integer"),
+      field("reflection.archived_trash_retention_days", "integer"),
       field("action.models.bindings", "object_list", { surface: "action_routing" }),
       field("action.retrieval", "object", { surface: "action_routing" }),
     ],
@@ -163,10 +166,12 @@ function makeSaved(): Configuration {
     "context.max_trace_inspect_chars": { value: 8000, source: TINYSOUL },
     "context.plan_max_tokens": { value: 2048, source: TINYSOUL },
     "context.plan_target_ratio": { value: 0.7, source: TINYSOUL },
+    "agent.timezone": { value: "UTC", source: TINYSOUL },
     "reflection.schedule.enabled": { value: true, source: TINYSOUL },
     "reflection.schedule.daily_time": { value: "00:15", source: TINYSOUL },
-    "reflection.timezone": { value: "Asia/Shanghai", source: TINYSOUL },
     "reflection.archive_root": { value: "archive", source: TINYSOUL },
+    "reflection.archived_workspace_retention_days": { value: 90, source: TINYSOUL },
+    "reflection.archived_trash_retention_days": { value: 14, source: TINYSOUL },
     "llm.tasks.default.models": { value: ["m1"], source: TASKS },
     "llm.tasks.vision.models": { value: ["m1"], source: TASKS },
     "infra.model_services.uses": {
@@ -1134,6 +1139,109 @@ describe("ReflectionPage", () => {
       source_id: TINYSOUL,
       path: "reflection.schedule.daily_time",
       value: "06:30",
+    });
+  });
+
+  it("routes agent.timezone to phase-bindings (not preempted by system), stages browser timezone draft, edits archive retention days, and translates catalog/protocol keys", async () => {
+    expect(pageForPath("agent.timezone")?.id).toBe("phase-bindings");
+    expect(pageForPath("agent.retained_outcomes")?.id).toBe("system");
+    expect(pageForPath("reflection.archived_workspace_retention_days")?.id).toBe(
+      "reflection",
+    );
+    expect(pageForPath("reflection.archived_trash_retention_days")?.id).toBe(
+      "reflection",
+    );
+
+    // Verify zh-CN catalog & protocol error translations
+    for (const path of [
+      "agent.timezone",
+      "reflection.archived_workspace_retention_days",
+      "reflection.archived_trash_retention_days",
+    ]) {
+      const f = store().catalog?.fields.find((entry) => entry.path === path);
+      expect(f).toBeDefined();
+      expect(localizeField(f!).title).not.toBe(f!.title);
+    }
+    expect(protocolText("workspace.content_not_archived")).toBeDefined();
+    expect(protocolText("workspace.archive_expired")).toBeDefined();
+    expect(protocolText("turn.attachment_day_mismatch")).toBeDefined();
+
+    // PhaseBindingsPage edits agent.timezone and supports filling device IANA timezone into draft
+    await act(async () => {
+      root.render(<PhaseBindingsPage />);
+    });
+    await flush();
+    const tzInput = container.querySelector<HTMLInputElement>(
+      'input[aria-label="agent.timezone"]',
+    );
+    expect(tzInput).not.toBeNull();
+    expect(tzInput?.value).toBe("UTC");
+
+    await act(async () => {
+      setInputValue(tzInput!, "Asia/Tokyo");
+      pressEnter(tzInput!);
+    });
+    await flush();
+    expect(draftOperations(store())).toContainEqual({
+      op: "set",
+      source_id: TINYSOUL,
+      path: "agent.timezone",
+      value: "Asia/Tokyo",
+    });
+
+    const fillBtn = container.querySelector<HTMLButtonElement>(
+      '[data-testid="fill-device-timezone-btn"]',
+    );
+    if (fillBtn !== null) {
+      await act(async () => {
+        fillBtn.click();
+      });
+      await flush();
+      const detected = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      if (detected && detected !== "UTC") {
+        expect(draftOperations(store())).toContainEqual({
+          op: "set",
+          source_id: TINYSOUL,
+          path: "agent.timezone",
+          value: detected,
+        });
+      }
+    }
+
+    // ReflectionPage shows active timezone summary and edits retention days
+    await act(async () => {
+      root.render(<ReflectionPage />);
+    });
+    await flush();
+    expect(container.textContent).toContain("UTC");
+
+    const wsRetention = container.querySelector<HTMLInputElement>(
+      '[data-field-path="reflection.archived_workspace_retention_days"] input[type="number"]',
+    );
+    const trashRetention = container.querySelector<HTMLInputElement>(
+      '[data-field-path="reflection.archived_trash_retention_days"] input[type="number"]',
+    );
+    expect(wsRetention?.value).toBe("90");
+    expect(trashRetention?.value).toBe("14");
+
+    await act(async () => {
+      setInputValue(wsRetention!, "30");
+      pressEnter(wsRetention!);
+      setInputValue(trashRetention!, "7");
+      pressEnter(trashRetention!);
+    });
+    await flush();
+    expect(draftOperations(store())).toContainEqual({
+      op: "set",
+      source_id: TINYSOUL,
+      path: "reflection.archived_workspace_retention_days",
+      value: 30,
+    });
+    expect(draftOperations(store())).toContainEqual({
+      op: "set",
+      source_id: TINYSOUL,
+      path: "reflection.archived_trash_retention_days",
+      value: 7,
     });
   });
 });

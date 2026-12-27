@@ -3,16 +3,19 @@
  * `messages[{message_index, message}]`).
  *
  * The `message` value keeps TinySoul's provider-neutral semantics
- * (`role`/`label`/`parts`); text parts render as-is, non-text parts and
+ * (`role`/`label`/`parts`); text parts render as Markdown, redacted `image` /
+ * `image_url` parts render as micro-crystal payload chips, and other parts or
  * unknown shapes fall back to a collapsed JSON view — never dropped.
  */
 
 import type { ReactElement } from "react";
+import { Image as ImageIcon } from "lucide-react";
 
 import type { ContextMessage, JsonObject, JsonValue } from "../../api/v2/types";
 import { Badge } from "../../components/ui/Badge";
 import { JsonTree } from "../../components/ui/JsonTree";
 import { Markdown } from "../../components/markdown/Markdown";
+import { formatRedactedImageSummary } from "../trace/panels/modelCallMessages";
 
 function isRecord(value: JsonValue): value is JsonObject {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -23,19 +26,22 @@ interface MessageView {
   label: string | null;
   /** Text parts in declared order. */
   texts: string[];
-  /** Non-text parts, kept raw. */
+  /** Redacted image payload descriptors (`type === "image" | "image_url"`). */
+  images: JsonObject[];
+  /** Other non-text parts, kept raw. */
   extras: JsonValue[];
 }
 
 /** Narrow the dynamic message value; null means "unknown shape". */
 export function narrowMessage(message: JsonValue): MessageView | null {
   if (typeof message === "string") {
-    return { role: null, label: null, texts: [message], extras: [] };
+    return { role: null, label: null, texts: [message], images: [], extras: [] };
   }
   if (!isRecord(message)) return null;
   const role = typeof message.role === "string" ? message.role : null;
   const label = typeof message.label === "string" ? message.label : null;
   const texts: string[] = [];
+  const images: JsonObject[] = [];
   const extras: JsonValue[] = [];
   if (Array.isArray(message.parts)) {
     for (const part of message.parts) {
@@ -45,6 +51,11 @@ export function narrowMessage(message: JsonValue): MessageView | null {
         typeof part.text === "string"
       ) {
         texts.push(part.text);
+      } else if (
+        isRecord(part) &&
+        (part.type === "image" || part.type === "image_url")
+      ) {
+        images.push(part);
       } else {
         extras.push(part);
       }
@@ -54,7 +65,7 @@ export function narrowMessage(message: JsonValue): MessageView | null {
   } else {
     return null;
   }
-  return { role, label, texts, extras };
+  return { role, label, texts, images, extras };
 }
 
 export function MessageList({ items }: { items: ContextMessage[] }): ReactElement {
@@ -81,14 +92,30 @@ function MessageCard({ item }: { item: ContextMessage }): ReactElement {
       {view === null ? (
         <JsonTree value={item.message} defaultExpanded={false} />
       ) : (
-        <>
+        <div className="space-y-1.5">
           {view.texts.map((text, index) => (
-            <Markdown key={index} density="compact">{text}</Markdown>
+            <Markdown key={`t-${index}`} density="compact">
+              {text}
+            </Markdown>
           ))}
+          {view.images.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {view.images.map((img, index) => (
+                <div
+                  key={`img-${index}`}
+                  data-testid="context-image-chip"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-line-strong/75 bg-bg-sunken/85 px-2 py-1 font-mono text-[11px] text-fg-muted"
+                >
+                  <ImageIcon size={12} className="shrink-0 text-accent/85" />
+                  <span>{formatRedactedImageSummary(img)}</span>
+                </div>
+              ))}
+            </div>
+          )}
           {view.extras.map((part, index) => (
-            <JsonTree key={index} value={part} defaultExpanded={false} />
+            <JsonTree key={`x-${index}`} value={part} defaultExpanded={false} />
           ))}
-        </>
+        </div>
       )}
     </div>
   );

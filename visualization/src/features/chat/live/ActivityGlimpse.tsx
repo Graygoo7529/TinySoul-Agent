@@ -9,6 +9,7 @@ import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Markdown } from "../../../components/markdown/Markdown";
 import { Crossfade } from "../../../components/ui/Crossfade";
 import { diffLines } from "../../../utils/diff";
+import { formatSize } from "../../../utils/format";
 import { EASE_CALM } from "../../../utils/motion";
 import { actionFamily } from "../../trace/model/registry";
 import { webPageStateLabel, webResult } from "../../trace/model/webModel";
@@ -16,6 +17,7 @@ import { asObject, asString, asNumber } from "../../trace/model/facts";
 import { pushActionDetail } from "../../trace/entries";
 import { ActivityStep as Step } from "./ActivityStep";
 import { useHoldChatFollow } from "../useConversationScroll";
+import type { JsonObject } from "../../../api/v2/types";
 import type { ActionGlimpseData, ActivityStep } from "../presentation";
 
 const DIFF_GLIMPSE_ROWS = 5;
@@ -154,6 +156,31 @@ export function glimpseBody(data: ActionGlimpseData) {
         </div>
         {composeSummary !== null && composeSummary !== "" && <div className="line-clamp-1 text-fg-muted">{composeSummary}</div>}
       </div>;
+    }
+  }
+  if (data.actionId === "web.download") {
+    const downloaded = webResult(data.actionId, payload);
+    if (downloaded?.kind === "download") {
+      const dims =
+        downloaded.width !== null && downloaded.height !== null
+          ? `${downloaded.width}×${downloaded.height}`
+          : null;
+      return (
+        <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <Chip text={t("trace.webDownloadedImage")} tone="green" />
+          {dims !== null && <Chip text={dims} tone="accent" />}
+          {downloaded.size !== null && (
+            <span className="font-mono text-[10px] text-fg-faint tabular-nums">
+              {formatSize(downloaded.size)}
+            </span>
+          )}
+          {downloaded.targetRef !== null && (
+            <span className="min-w-0 truncate font-mono text-fg-muted">
+              {downloaded.targetRef}
+            </span>
+          )}
+        </div>
+      );
     }
   }
   if (data.actionId === "web.discover_pages") {
@@ -433,6 +460,38 @@ function ReasonResultGlimpse({ payload }: { payload: Record<string, unknown> }) 
 
 function WriteResultGlimpse({ actionId, payload }: { actionId: string; payload: Record<string, unknown> }) {
   useI18n();
+  if (actionId === "workspace.pin" && Array.isArray(payload.records)) {
+    const records = payload.records
+      .map(asObject)
+      .filter((r): r is JsonObject => r !== null);
+    if (records.length === 0) return null;
+    return (
+      <div className="space-y-0.5 text-[11px]">
+        {records.slice(0, SEARCH_GLIMPSE_ITEMS).map((rec, index) => {
+          const ref = asString(rec.ref) ?? "";
+          const sources = Array.isArray(rec.pin_sources)
+            ? rec.pin_sources.filter((s): s is string => typeof s === "string")
+            : [];
+          const explicit = sources.includes("explicit");
+          const pinned = rec.pinned === true;
+          const label = explicit
+            ? t("trace.pinnedExplicit")
+            : pinned
+              ? t("trace.pinnedDerived")
+              : t("trace.unpinned");
+          return (
+            <div key={`${ref}:${index}`} className="flex min-w-0 items-center gap-1.5">
+              <Chip
+                text={label}
+                tone={explicit ? "green" : pinned ? "accent" : "gray"}
+              />
+              <span className="truncate font-mono text-fg-muted">{ref}</span>
+            </div>
+          );
+        })}
+      </div>
+    );
+  }
   const link = asString(payload.ref) ?? asString(payload.path);
   const changed = typeof payload.changed === "boolean" ? payload.changed : null;
   const written = asNumber(payload.written);

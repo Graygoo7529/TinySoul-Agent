@@ -1,4 +1,12 @@
-import type { Interaction, QuestionOption, TurnQuestion } from "../../../api/v2/types";
+import type {
+  Interaction,
+  InteractionAttachmentStatus,
+  QuestionOption,
+  ResourceLocator,
+  TurnQuestion,
+} from "../../../api/v2/types";
+import type { EchoAttachmentPreview } from "../../../store/turnStore";
+import type { DraftImageAttachment } from "../composer/composerDraft";
 
 /** Formal question content shared by waiting and historical cards. */
 export interface QuestionContent {
@@ -18,6 +26,8 @@ export interface QuestionDraft {
   text?: string;
   /** kind=choice: the optional comment. */
   comment?: string;
+  /** Optional up to 8 ordered images attached to this reply. */
+  attachments?: DraftImageAttachment[];
 }
 
 /** The formal reply shown on a read-only card. */
@@ -25,6 +35,11 @@ export interface QuestionReplyView {
   optionId: string | null;
   text: string | null;
   comment: string | null;
+  attachments?: readonly string[];
+  attachmentLocators?: readonly ResourceLocator[];
+  attachmentStatus?: InteractionAttachmentStatus;
+  echoPreviews?: readonly EchoAttachmentPreview[];
+  fallbackDay?: string | null;
 }
 
 const MAX_OPTIONS = 8;
@@ -82,16 +97,37 @@ export function questionContentFromInteraction(
 }
 
 /** The reply interaction's answer, normalized for the read-only card. */
-export function questionReplyView(reply: Interaction | null): QuestionReplyView | null {
+export function questionReplyView(
+  reply: Interaction | null,
+  fallbackDay: string | null = null,
+): QuestionReplyView | null {
   if (reply === null) return null;
   const answer = reply.answer;
   if (typeof answer !== "object" || answer === null) return null;
-  const record = answer as { kind?: unknown; option_id?: unknown; comment?: unknown; text?: unknown };
+  const record = answer as {
+    kind?: unknown;
+    option_id?: unknown;
+    comment?: unknown;
+    text?: unknown;
+    attachments?: unknown;
+  };
+  const answerAttachments = Array.isArray(record.attachments)
+    ? record.attachments.filter((v): v is string => typeof v === "string")
+    : undefined;
+  const attachments =
+    reply.attachments && reply.attachments.length > 0
+      ? reply.attachments
+      : answerAttachments;
+
   if (record.kind === "choice") {
     return {
       optionId: typeof record.option_id === "string" ? record.option_id : null,
       text: null,
       comment: typeof record.comment === "string" ? record.comment : null,
+      attachments,
+      attachmentLocators: reply.attachment_locators,
+      attachmentStatus: reply.attachment_status,
+      fallbackDay,
     };
   }
   if (record.kind === "text") {
@@ -99,14 +135,29 @@ export function questionReplyView(reply: Interaction | null): QuestionReplyView 
       optionId: null,
       text: typeof record.text === "string" ? record.text : null,
       comment: null,
+      attachments,
+      attachmentLocators: reply.attachment_locators,
+      attachmentStatus: reply.attachment_status,
+      fallbackDay,
     };
   }
   return null;
 }
 
 /** Convert the local draft into the same read-only shape used by formal replies. */
-export function questionReplyViewFromDraft(draft: QuestionDraft): QuestionReplyView {
-  return draft.kind === "choice"
-    ? { optionId: draft.optionId ?? null, text: null, comment: draft.comment ?? null }
-    : { optionId: null, text: draft.text ?? null, comment: null };
+export function questionReplyViewFromDraft(
+  draft: QuestionDraft,
+  echoPreviews?: readonly EchoAttachmentPreview[],
+): QuestionReplyView {
+  const base =
+    draft.kind === "choice"
+      ? {
+          optionId: draft.optionId ?? null,
+          text: null,
+          comment: draft.comment ?? null,
+        }
+      : { optionId: null, text: draft.text ?? null, comment: null };
+  return echoPreviews && echoPreviews.length > 0
+    ? { ...base, echoPreviews }
+    : base;
 }

@@ -2,8 +2,14 @@ import { t, useI18n } from "../../../i18n";
 /** Baseline conversation presentation over v2 interactions and question snapshots. */
 import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { motion, useReducedMotion } from "motion/react";
-import { Check, CheckCircle2, Loader2, PanelRightOpen } from "lucide-react";
-import type { Interaction, TurnQuestion, TurnSnapshot } from "../../../api/v2/types";
+import { Check, CheckCircle2, Image as ImageIcon, Loader2, PanelRightOpen } from "lucide-react";
+import type {
+  Interaction,
+  InteractionAttachmentStatus,
+  ResourceLocator,
+  TurnQuestion,
+  TurnSnapshot,
+} from "../../../api/v2/types";
 import { StatusPill } from "../../../components/ui/Badge";
 import { turnStatusText } from "../../../components/trace/labels";
 import { Button } from "../../../components/ui/Button";
@@ -11,7 +17,10 @@ import { TinySoulBot } from "../../../components/ui/TinySoulBot";
 import { formatDuration } from "../../../utils/format";
 import { openTurnProcess } from "../../trace/entries";
 import { useConnectionStore } from "../../../store/connectionStore";
-import { useTurnStore } from "../../../store/turnStore";
+import {
+  useTurnStore,
+  type EchoAttachmentPreview,
+} from "../../../store/turnStore";
 import { Markdown } from "../../../components/markdown/Markdown";
 import type { MarkdownOrigin } from "../../../components/markdown/codeBlockRegistry";
 import { useTypewriter } from "../../../hooks/useTypewriter";
@@ -20,6 +29,7 @@ import { QuestionCard } from "../question/QuestionCard";
 import {
   grantBudget,
 } from "../turnInteractions";
+import { InteractionAttachmentGallery } from "./AttachmentGallery";
 
 type ChatViewMode = "live" | "history";
 
@@ -129,11 +139,28 @@ export function InteractionRow({
   switch (item.role) {
     case "user.input":
     case "user.append":
-      return wrapper(<UserBubble text={item.text ?? ""} />);
+      return wrapper(
+        <UserBubble
+          text={item.text ?? ""}
+          attachments={item.attachments}
+          attachmentLocators={item.attachment_locators}
+          attachmentStatus={item.attachment_status}
+          fallbackDay={origin.day ?? null}
+        />,
+      );
     case "user.reply":
       if (projectionItems.some((candidate) => candidate.role === "agent.question" &&
         candidate.question_id === item.question_id)) return null;
-      return wrapper(<UserBubble text={replyDisplayText(item, projectionItems)} label={t("chat.question.reply")} />);
+      return wrapper(
+        <UserBubble
+          text={replyDisplayText(item, projectionItems)}
+          label={t("chat.question.reply")}
+          attachments={item.attachments}
+          attachmentLocators={item.attachment_locators}
+          attachmentStatus={item.attachment_status}
+          fallbackDay={origin.day ?? null}
+        />,
+      );
     case "agent.output":
       return nested ? <AnswerCard text={item.text ?? ""} stream={fresh} origin={origin} />
         : <AgentOutput text={item.text ?? ""} stream={fresh} origin={origin} />;
@@ -152,23 +179,116 @@ export function InteractionRow({
   }
 }
 
-export function UserBubble({ text, label, delivery, pending, failed = false }: { text: string; label?: string; delivery?: ReactNode; pending?: "sending" | "accepted"; failed?: boolean }) {
+export function UserBubble({
+  text,
+  label,
+  delivery,
+  pending,
+  failed = false,
+  attachments,
+  attachmentLocators,
+  attachmentStatus,
+  fallbackDay = null,
+  echoAttachments,
+  queuedAttachmentCount,
+  queuedAttachmentDay,
+}: {
+  text: string;
+  label?: string;
+  delivery?: ReactNode;
+  pending?: "sending" | "accepted";
+  failed?: boolean;
+  attachments?: readonly string[];
+  attachmentLocators?: readonly ResourceLocator[];
+  attachmentStatus?: InteractionAttachmentStatus;
+  fallbackDay?: string | null;
+  echoAttachments?: readonly EchoAttachmentPreview[];
+  queuedAttachmentCount?: number;
+  queuedAttachmentDay?: string;
+}) {
   const { t } = useI18n();
+  const hasGallery =
+    (attachments?.length ?? 0) > 0 ||
+    (attachmentLocators?.length ?? 0) > 0 ||
+    (echoAttachments?.length ?? 0) > 0;
+  const hasQueuedChip = !hasGallery && (queuedAttachmentCount ?? 0) > 0;
+  const hasText = text.trim() !== "" || (!hasGallery && !hasQueuedChip);
+
+  const pendingBadge = (
+    <span
+      className={`pointer-events-none absolute -right-1 -bottom-1 flex h-4 w-4 items-center justify-center rounded-full bg-bg-elev text-fg-faint shadow-sm transition-opacity ${
+        pending ? "opacity-100" : "opacity-0"
+      }`}
+      role={pending ? "status" : undefined}
+      aria-label={
+        pending === "sending"
+          ? t("chat.sendingStatus")
+          : pending === "accepted"
+            ? t("chat.sentStatus")
+            : undefined
+      }
+      aria-hidden={!pending}
+    >
+      {pending === "sending" ? (
+        <Loader2 size={10} className="animate-spin-slow" />
+      ) : (
+        <Check size={10} />
+      )}
+    </span>
+  );
+
   return (
     <div className="flex justify-end">
-      <div className={`max-w-[85%] ${delivery && !failed ? "opacity-60" : ""}`}>
+      <div className={`max-w-[85%] space-y-1.5 ${delivery && !failed ? "opacity-60" : ""}`}>
         {label && (
           <div className="mb-0.5 text-right text-[10px] tracking-wide text-fg-faint uppercase">
             {label}
           </div>
         )}
-        <div className={`bubble-user relative rounded-2xl rounded-tr-sm px-3.5 py-2.5 break-words whitespace-pre-wrap ${failed ? "border border-danger/40 bg-danger-soft" : ""}`}>
-          {text}
-          <span className={`pointer-events-none absolute -right-1 -bottom-1 flex h-4 w-4 items-center justify-center rounded-full bg-bg-elev text-fg-faint shadow-sm transition-opacity ${pending ? "opacity-100" : "opacity-0"}`}
-            role={pending ? "status" : undefined} aria-label={pending === "sending" ? t("chat.sendingStatus") : pending === "accepted" ? t("chat.sentStatus") : undefined} aria-hidden={!pending}>
-            {pending === "sending" ? <Loader2 size={10} className="animate-spin-slow" /> : <Check size={10} />}
-          </span>
-        </div>
+        {hasGallery && (
+          <div className="relative">
+            <InteractionAttachmentGallery
+              attachments={attachments}
+              locators={attachmentLocators}
+              status={attachmentStatus}
+              fallbackDay={fallbackDay}
+              echoPreviews={echoAttachments}
+              align="right"
+            />
+            {!hasText && pendingBadge}
+          </div>
+        )}
+        {hasQueuedChip && (
+          <div className="relative flex justify-end">
+            <span
+              data-testid="queued-attachment-pill"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-bg-sunken/80 px-2.5 py-1.5 text-[11.5px] text-fg-muted"
+            >
+              <ImageIcon size={12.5} className="shrink-0 text-accent/80" />
+              <span>
+                {t("chat.attachment.queuedCount", {
+                  count: queuedAttachmentCount ?? 0,
+                })}
+              </span>
+              {queuedAttachmentDay && (
+                <span className="font-mono text-[10.5px] text-fg-faint">
+                  · {queuedAttachmentDay}
+                </span>
+              )}
+            </span>
+            {!hasText && pendingBadge}
+          </div>
+        )}
+        {hasText && (
+          <div
+            className={`bubble-user relative ml-auto w-fit max-w-full rounded-2xl rounded-tr-sm px-3.5 py-2.5 break-words whitespace-pre-wrap ${
+              failed ? "border border-danger/40 bg-danger-soft" : ""
+            }`}
+          >
+            {text}
+            {pendingBadge}
+          </div>
+        )}
         {delivery}
       </div>
     </div>

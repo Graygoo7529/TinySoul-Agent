@@ -1395,6 +1395,192 @@ describe("ActionDetailPanel", () => {
       [...container.querySelectorAll("[data-line-number]")].map((node) => node.textContent),
     ).toEqual(["42", "43"]);
   });
+
+  it("renders workspace.pin, workspace.copy, web.download, and workspace.inspect image vs metadata/recollection without stray blob fetches", async () => {
+    const blobSpy = vi.fn(
+      () => new Response(new Uint8Array([137, 80, 78, 71]), { status: 200 }),
+    );
+    endpoint.get("/v2/workspace/blob", blobSpy);
+
+    serveEvents([
+      event("action.call", 10, {
+        call_id: "pin_1",
+        action: "workspace.pin",
+        params: { refs: ["workspace:guide.md", "workspace:docs/spec.md"], pinned: false },
+      }, [TURN, CYCLE, PHASE2]),
+      event("action.result", 11, {
+        call_id: "pin_1",
+        action: "workspace.pin",
+        status: "success",
+        payload: {
+          pinned: false,
+          records: [
+            { ref: "workspace:guide.md", pinned: false, pin_sources: [] },
+            {
+              ref: "workspace:docs/spec.md",
+              pinned: true,
+              pin_sources: ["workspace:projects/app.project.md"],
+            },
+          ],
+        },
+      }, [TURN, CYCLE, PHASE3]),
+      event("action.call", 12, {
+        call_id: "copy_1",
+        action: "workspace.copy",
+        params: {
+          source_ref: "workspace_archive:2026-09-20/notes.md",
+          target_ref: "workspace:notes/restored.md",
+        },
+      }, [TURN, CYCLE, PHASE2]),
+      event("action.result", 13, {
+        call_id: "copy_1",
+        action: "workspace.copy",
+        status: "success",
+        payload: {
+          source_ref: "workspace_archive:2026-09-20/notes.md",
+          ref: "workspace:notes/restored.md",
+          kind: "markdown",
+          size: 640,
+        },
+      }, [TURN, CYCLE, PHASE3]),
+      event("action.call", 14, {
+        call_id: "dl_1",
+        action: "web.download",
+        params: {
+          url: "https://example.com/diagram.png",
+          target_ref: "workspace:assets/diagram.png",
+        },
+      }, [TURN, CYCLE, PHASE2]),
+      event("action.result", 15, {
+        call_id: "dl_1",
+        action: "web.download",
+        status: "success",
+        payload: {
+          url: "https://example.com/diagram.png",
+          final_url: "https://cdn.example.com/diagram.png",
+          target_ref: "workspace:assets/diagram.png",
+          kind: "image",
+          media_type: "image/png",
+          width: 1280,
+          height: 720,
+          size: 51200,
+        },
+      }, [TURN, CYCLE, PHASE3]),
+      event("action.call", 16, {
+        call_id: "insp_meta",
+        action: "workspace.inspect",
+        params: { ref: "workspace:assets/diagram.png" },
+      }, [TURN, CYCLE, PHASE2]),
+      event("action.result", 17, {
+        call_id: "insp_meta",
+        action: "workspace.inspect",
+        status: "success",
+        payload: {
+          ref: "workspace:assets/diagram.png",
+          kind: "image",
+          view: "metadata",
+          items: [{ ref: "workspace:assets/diagram.png", title: "diagram.png", text: "Pinned image record" }],
+          metadata: { media_type: "image/png", width: 1280, height: 720, size: 51200 },
+        },
+      }, [TURN, CYCLE, PHASE3]),
+      event("action.call", 18, {
+        call_id: "insp_recollect",
+        action: "core.context.inspect",
+        params: { ref: "workspace_archive:2026-09-20/old.png" },
+      }, [TURN, CYCLE, PHASE2]),
+      event("action.result", 19, {
+        call_id: "insp_recollect",
+        action: "core.context.inspect",
+        status: "success",
+        payload: {
+          inspected: true,
+          ref: "workspace_archive:2026-09-20/old.png",
+          kind: "image",
+          view: "metadata",
+          item_count: 1,
+          truncated: false,
+          has_more: false,
+          coverage: [
+            {
+              ref: "workspace_archive:2026-09-20/old.png",
+              title: "old.png",
+              clue: "Pinned image body was not archived on 2026-09-20",
+            },
+          ],
+        },
+      }, [TURN, CYCLE, PHASE3]),
+    ]);
+
+    // 1. workspace.pin shows unpinned vs still-derived pin_sources
+    render(
+      <ActionDetailPanel
+        epoch={epoch}
+        turnId={TURN_ID}
+        day="2026-09-29"
+        selector={{ callId: "pin_1", action: "workspace.pin", ordinal: 0 }}
+      />,
+    );
+    await flush();
+    expect(container.textContent).toContain("workspace:guide.md");
+    expect(container.textContent).toContain("workspace:docs/spec.md");
+    expect(container.textContent).toContain(t("trace.pinnedDerived"));
+
+    // 2. workspace.copy renders both source_ref and destination ref buttons
+    render(
+      <ActionDetailPanel
+        epoch={epoch}
+        turnId={TURN_ID}
+        day="2026-09-29"
+        selector={{ callId: "copy_1", action: "workspace.copy", ordinal: 1 }}
+      />,
+    );
+    await flush();
+    expect(container.textContent).toContain("workspace_archive:2026-09-20/notes.md");
+    expect(container.textContent).toContain("workspace:notes/restored.md");
+
+    // 3. workspace.inspect with view === "metadata" renders metadata without fetching blob bytes!
+    blobSpy.mockClear();
+    render(
+      <ActionDetailPanel
+        epoch={epoch}
+        turnId={TURN_ID}
+        day="2026-09-29"
+        selector={{ callId: "insp_meta", action: "workspace.inspect", ordinal: 3 }}
+      />,
+    );
+    await flush();
+    expect(blobSpy).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("1280 × 720");
+    expect(container.textContent).toContain("image/png");
+
+    // 4. Archived image recollection without top-level width/height renders clue cleanly with zero blob fetch
+    render(
+      <ActionDetailPanel
+        epoch={epoch}
+        turnId={TURN_ID}
+        day="2026-09-29"
+        selector={{ callId: "insp_recollect", action: "core.context.inspect", ordinal: 4 }}
+      />,
+    );
+    await flush();
+    expect(blobSpy).not.toHaveBeenCalled();
+    expect(container.textContent).toContain("Pinned image body was not archived on 2026-09-20");
+
+    // 5. web.download renders dedicated WebDownloadDetails (target_ref, dimensions, media_type)
+    render(
+      <ActionDetailPanel
+        epoch={epoch}
+        turnId={TURN_ID}
+        day="2026-09-29"
+        selector={{ callId: "dl_1", action: "web.download", ordinal: 2 }}
+      />,
+    );
+    await flush();
+    expect(container.querySelector('[data-testid="web-download-details"]')).not.toBeNull();
+    expect(container.textContent).toContain("workspace:assets/diagram.png");
+    expect(container.textContent).toContain("1280 × 720");
+    expect(container.textContent).toContain("image/png");
+  });
 });
 
 // ---------------------------------------------------------------------------

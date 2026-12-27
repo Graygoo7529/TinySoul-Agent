@@ -7,10 +7,11 @@
 
 import { t, useI18n } from "../../../i18n";
 import { useRef, useState, type ReactElement } from "react";
-import { Check, ChevronRight, Copy } from "lucide-react";
+import { Check, ChevronRight, Copy, Image as ImageIcon } from "lucide-react";
 import type { JsonObject } from "../../../api/v2/types";
 import { Badge, type BadgeTone } from "../../../components/ui/Badge";
 import { JsonTree } from "../../../components/ui/JsonTree";
+import { formatSize } from "../../../utils/format";
 import { asNumber, asObject, asString, asStringArray } from "../model/facts";
 import { domainBorderClass, DomainChip, isKnownDomain } from "../../../components/trace/chips";
 import { segmentLabel } from "../../../components/trace/labels";
@@ -64,6 +65,38 @@ function messageChars(message: unknown): number {
   return total;
 }
 
+function messageImages(message: unknown): number {
+  const entry = asObject(message);
+  if (entry === null) return 0;
+  const parts = Array.isArray(entry.parts) ? entry.parts : [];
+  let count = 0;
+  for (const part of parts) {
+    const record = asObject(part);
+    const type = record !== null ? asString(record.type) : null;
+    if (type === "image" || type === "image_url") count += 1;
+  }
+  return count;
+}
+
+export function formatRedactedImageSummary(entry: JsonObject): string {
+  const type = asString(entry.type);
+  if (type === "image_url") {
+    return asString(entry.url) ?? "image_url";
+  }
+  const mime = asString(entry.mime_type) ?? "image/*";
+  const size = asNumber(entry.size);
+  const digest = asString(entry.digest);
+  const shortDigest =
+    digest !== null
+      ? digest.startsWith("sha256:")
+        ? `${digest.slice(0, 15)}…`
+        : `sha256:${digest.slice(0, 8)}…`
+      : null;
+  return [mime, size !== null ? formatSize(size) : null, shortDigest]
+    .filter((p): p is string => p !== null && p !== "")
+    .join(" · ");
+}
+
 /** Plain text of one message for section copy: text parts, JSON parts stringified. */
 function messageText(message: unknown): string {
   const entry = asObject(message);
@@ -73,6 +106,10 @@ function messageText(message: unknown): string {
     .map((part) => {
       const record = asObject(part);
       if (record === null) return "";
+      const type = asString(record.type);
+      if (type === "image" || type === "image_url") {
+        return `[image: ${formatRedactedImageSummary(record)}]`;
+      }
       const text = asString(record.text);
       if (text !== null) return text;
       if (record.value !== undefined) {
@@ -88,17 +125,26 @@ function messageText(message: unknown): string {
     .join("\n");
 }
 
-/** First non-empty line of the first text part, bounded — the collapsed preview. */function messagePreview(message: unknown, limit = 80): string | null {
+/** First non-empty line of the first text part (or redacted image summary on pure-image messages). */
+function messagePreview(message: unknown, limit = 80): string | null {
   const entry = asObject(message);
   if (entry === null) return null;
   const parts = Array.isArray(entry.parts) ? entry.parts : [];
+  let firstImage: JsonObject | null = null;
   for (const part of parts) {
     const record = asObject(part);
     if (record === null) continue;
+    const type = asString(record.type);
+    if ((type === "image" || type === "image_url") && firstImage === null) {
+      firstImage = record;
+    }
     const text = asString(record.text);
     if (text === null) continue;
     const line = text.split("\n").map((item) => item.trim()).find((item) => item.length > 0);
     if (line !== undefined) return line.length > limit ? `${line.slice(0, limit)}…` : line;
+  }
+  if (firstImage !== null) {
+    return formatRedactedImageSummary(firstImage);
   }
   return null;
 }
@@ -475,6 +521,7 @@ function MessageView({
   ];
   const preview = messagePreview(message);
   const chars = messageChars(message);
+  const imageCount = messageImages(message);
 
   return (
     <div className="rounded-md border border-line/60 bg-bg-elev px-2.5 py-1.5">
@@ -500,7 +547,13 @@ function MessageView({
           <span className="font-mono text-[10px] text-fg-faint">{callId}</span>
         )}
         <span className="ml-auto text-[10px] text-fg-faint/70" title={segmentIds.join(" · ")}>
-          {[...segmentIds.map(segmentLabel), t("trace.charCount", { count: formatChars(chars) })].join(" · ")}
+          {[
+            ...segmentIds.map(segmentLabel),
+            ...(imageCount > 0
+              ? [t("trace.imagePayloadCount", { count: imageCount })]
+              : []),
+            t("trace.charCount", { count: formatChars(chars) }),
+          ].join(" · ")}
         </span>
       </button>
       {!expanded && preview !== null && (
@@ -544,7 +597,6 @@ function MessageView({
 }
 
 function MessagePart({ part }: { part: unknown }): ReactElement | null {
-  const { t } = useI18n();
   const entry = asObject(part);
   if (entry === null) return null;
   const type = asString(entry.type);
@@ -562,8 +614,12 @@ function MessagePart({ part }: { part: unknown }): ReactElement | null {
   }
   if (type === "image" || type === "image_url") {
     return (
-      <div className="text-[11px] text-fg-faint">
-        [{t("trace.imageType", { type: asString(entry.mime_type) ?? "" })}]
+      <div
+        data-testid="model-call-image-chip"
+        className="inline-flex items-center gap-1.5 rounded-md border border-line-strong/75 bg-bg-sunken/85 px-2 py-1 font-mono text-[11px] text-fg-muted"
+      >
+        <ImageIcon size={12} className="shrink-0 text-accent/85" />
+        <span>{formatRedactedImageSummary(entry)}</span>
       </div>
     );
   }

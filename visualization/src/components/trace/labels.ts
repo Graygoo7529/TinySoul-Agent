@@ -176,6 +176,11 @@ export function actionSummary(
     : null);
   if (ref !== null && ref !== "") return compactRefSummary(ref);
 
+  if (Array.isArray(params.refs) && typeof params.refs[0] === "string" && params.refs[0] !== "") {
+    const first = compactRefSummary(params.refs[0]);
+    return params.refs.length > 1 ? `${first} +${params.refs.length - 1}` : first;
+  }
+
   const command = typeof params.command === "string" ? params.command : null;
   if (command !== null && command !== "") return truncateSummary(command);
   if (sourceRef !== null && sourceRef !== "") return compactRefSummary(sourceRef);

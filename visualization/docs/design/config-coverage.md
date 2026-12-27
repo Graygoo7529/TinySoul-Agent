@@ -13,7 +13,7 @@
 3. **environment**：进程环境变量，仅 `TINYSOUL_` 前缀的变量参与映射（可映射为 dotted 配置键）；只读。
 4. **overrides**：CLI 启动覆盖；只读。
 
-全部 `config.*` 路径（`config.include`、`config.env_file`、`config.document_sets`）与全部 `agent.*` 路径（见 §7.6）是进程独有：可读、不可经 endpoint 改写。Endpoint 自身的监听地址、token、journal 等不走配置文件，只在 config 读取投影中提供 `process_shell{host, port, instance_id, writable:false}` 只读项。
+全部 `config.*` 路径（`config.include`、`config.env_file`、`config.document_sets`）与 `agent.retained_outcomes`（见 §7.1）是进程独有：可读、不可经 endpoint 改写；应用日历时区 `agent.timezone` 可经 endpoint 编辑并在 reload 后按单调日历约束生效。Endpoint 自身的监听地址、token、journal 等不走配置文件，只在 config 读取投影中提供 `process_shell{host, port, instance_id, writable:false}` 只读项。
 
 ### 1.2 原子性与集合规则
 
@@ -189,10 +189,12 @@ catalog value_kind = object，**整张 map 原子提交**；source_id 为 `proje
 | `context.trace_min_hot_entries` | integer | 2 | 同上 |
 | `context.max_trace_inspect_chars` | integer | 8192 | 同上 |
 | `context.plan_max_tokens` / `context.plan_target_ratio` | integer / number | 2048 / 0.7 | 同上 |
-| `reflection.timezone` | string | Asia/Shanghai | 行为与调用 → Reflection 调度 |
-| `reflection.archive_root` | string | archive | 同上 |
+| `agent.timezone` | string（IANA 时区） | UTC（模板可设为 Asia/Shanghai 等） | 行为与调用 → Loop 设置（Reflection 调度与系统页展示生效只读摘要并跳转） |
+| `reflection.archive_root` | string | archive | 行为与调用 → Reflection 调度 |
 | `reflection.schedule.enabled` | boolean | true | 同上 |
-| `reflection.schedule.daily_time` | string（HH:MM） | 00:15 | 同上 |
+| `reflection.schedule.daily_time` | string（HH:MM，按 `agent.timezone` 解释） | 00:15 | 同上 |
+| `reflection.archived_workspace_retention_days` | integer（`>= 0`，`0` 禁用自动清理） | 90 | 同上 |
+| `reflection.archived_trash_retention_days` | integer（`>= 0`，`0` 禁用自动清理） | 14 | 同上 |
 | `context.system_text` | string | "You are TinySoul." | 数据与知识 → Context（稳定身份文本） |
 | `context.journal` | string | ""（advanced） | 同上 |
 
@@ -233,6 +235,7 @@ catalog value_kind = object，**整张 map 原子提交**；source_id 为 `proje
 | `search_by_kimi.max_query_chars` / `.max_result_chars` / `.max_inline_chars` | integer（advanced） | 4096 / 102400 / 12288 | 搜索查询与结果内联边界 |
 | `discover_pages.enabled` 及 `max_visit_depth` / `max_pages` / `max_candidates` / `max_links_per_page` / `max_result_chars` / `max_inline_chars` / `max_concurrency` / `max_tasks_per_minute` / `max_request_retries` / `max_crawl_seconds` / `allow_query_links` | 按 catalog | false / 1 / 20 / 100 / 200 / 102400 / 12288 / 2 / 30 / 1 / 90 / false | 页面发现 Action 注册与边界（concurrency ≤ pages 等由代码校验） |
 | `fetch_with_defuddle.enabled` / `fetch_with_trafilatura.enabled` / `fetch_with_kimi.enabled` | boolean | false / true / false | 抓取实现注册（含 Kimi 云端正文提取） |
+| `download.enabled` / `download.max_bytes` | boolean / integer | true / 5242880 | Web 图片下载 Action（`web.download`）注册与单图下载字节上限 |
 
 ### 4.4 资源转换 —— `capabilities.resource`
 
@@ -336,7 +339,7 @@ catalog value_kind = object，**整张 map 原子提交**；source_id 为 `proje
 
 ### 7.2 可写系统项
 
-`context.system_text`、`context.journal` 及 Context 容量字段在“数据与知识 → Context”页集中编辑；`reflection.timezone` / `archive_root` / `schedule.*` 归行为设置的 Reflection 调度。
+`context.system_text`、`context.journal` 及 Context 容量字段在“数据与知识 → Context”页集中编辑；`agent.timezone` 归“行为与调用 → Loop 设置”；`reflection.archive_root`、`reflection.schedule.*` 与 `reflection.archived_{workspace,trash}_retention_days` 归行为设置的 Reflection 调度。
 
 ## 8. 运行方案（presets）捕获范围
 
@@ -371,7 +374,7 @@ Endpoint：`GET/POST /v2/config/presets`、`GET/PUT/DELETE /v2/config/presets/{i
 1. **catalog choices 已对齐**：`capabilities.resource.render_pdf_pages` 现在声明并接受 `disabled/on_no_text`；前端应直接消费 catalog choices。
 2. `visualization/docs/design/settings.md` 与当前 Settings 实现使用 `/v2/config*`；字段标签和交互以 catalog/ConfigDraft 为准。
 3. 工具与连接分组覆盖 Web、资源、Execution/Job、ACP 与 MCP；字段可写性仍由实际 source 和 catalog 决定。
-4. **`agent.*` 在 catalog runtime.toml 中有字段声明但全部进程独有只读**；系统页只读项须以 config 读取投影的 `writable:false` 为准，不凭 catalog 存在性做成可写控件。
+4. **`agent.retained_outcomes` 与 `config.*` 进程独有只读，而 `agent.timezone` 可写且归属 `phase-bindings`（最长前缀优先于 `system` 的 `"agent"`）**；系统页只读项须以 config 读取投影的 `writable:false` 为准，不凭路径前缀做成可写控件或双页重复草稿。
 5. **Kimi 搜索 `default_mode` 已声明 choices**：后端 catalog 提供 `pro` / `basic`；表单直接消费 catalog choices，并与 `fetch_with_kimi` 共用 `capabilities.web.kimi` 服务连接与代理配置。
 6. **LLM Provider 与专用 Provider（`infra.model_services.providers`）统一使用 `network` 对象**表达代理/路由（两个表单均接 NetworkPolicyEditor）；LLM 使用 `endpoints`/`api_key_envs`，专用服务使用 `adapter`/`api_key_env`，不强行合并协议。
 7. **计划 §19 的简写键名**（`compression_trigger/target_ratio`、`trace_chunk_chars/branch_factor/min_hot_entries/max_inspect_chars`）对应真实完整键 `context.compression_trigger_ratio` 等（见 §8），语义一致，仅书写省略。

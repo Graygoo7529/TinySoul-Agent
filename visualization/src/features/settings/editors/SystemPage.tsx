@@ -9,7 +9,7 @@ import { useI18n } from "../../../i18n";
 import type { JsonObject } from "../../../api/v2/types";
 import { Badge, StatusPill } from "../../../components/ui/Badge";
 import { SectionCard } from "../../../components/ui/Card";
-import { isPlainRecord, savedValue } from "../draft/model";
+import { activeValue, isPlainRecord, savedValue } from "../draft/model";
 import { useConfigDraftStore } from "../draft/store";
 import { useSettingsUiStore } from "../uiStore";
 import { ReadOnlyValue, SettingsPageBody } from "./draftCompositeControls";
@@ -25,10 +25,36 @@ export function SystemPage() {
   const { t } = useI18n();
   const navigateTo = useSettingsUiStore((state) => state.navigateTo);
   const policy = useConfigDraftStore((state) => savedValue(state.saved, "infra.network"));
+  const activeTimezone = useConfigDraftStore((state) => {
+    const activeVal = activeValue(state.active, "agent.timezone");
+    if (typeof activeVal === "string" && activeVal !== "") return activeVal;
+    const savedVal = savedValue(state.saved, "agent.timezone");
+    return typeof savedVal === "string" && savedVal !== "" ? savedVal : "UTC";
+  });
   const mode = isPlainRecord(policy) ? policy.mode : "inherit";
   const proxySummary = mode === "override" ? t("settings.rootProxyEnabled") : mode === "direct" ? t("settings.rootProxyDisabled") : t("settings.inheritEnvironment");
   return (
     <SettingsPageBody>
+      <SectionCard
+        title={t("settings.appCalendarTimezone")}
+        description={t("settings.appCalendarTimezoneDesc")}
+        actions={
+          <button
+            type="button"
+            className="rounded-md bg-hover px-2 py-1 text-xs text-accent hover:bg-line-strong/60"
+            onClick={() => navigateTo("phase-bindings", "agent.timezone")}
+          >
+            {t("settings.editAppTimezone")}
+          </button>
+        }
+      >
+        <div className="flex items-center gap-2 text-xs text-fg-muted">
+          <span>{t("settings.activeTimezoneSummary")}：</span>
+          <Badge tone="accent" className="font-mono">
+            {activeTimezone}
+          </Badge>
+        </div>
+      </SectionCard>
       <SectionCard
         title={t("settings.networkProxy2")}
         description={t("settings.editTheRootPolicyAndInspectEffectiveRoutesOn")}

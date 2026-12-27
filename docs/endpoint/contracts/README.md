@@ -27,8 +27,11 @@ OpenAPI field definitions. Owner content remains JSON-safe dynamic data.
 
 Workspace v7 and optional interaction image references are owner fields; the
 page envelope does not change. See [Workspace](../workspace.md#manifest-与项目)
-and [input and reply](../runtime.md#结构化-turn). A single image upload returns
-`record`, whereas a batch pin returns `records`; both include `manifest`.
+and [input and reply](../runtime.md#结构化-turn). Preparing a conversation
+input image (`POST /v2/workspace/inputs`) returns `{ticket, day}` without a
+resource record or manifest; direct Workspace file mutations (`PUT /v2/workspace/blob`,
+`POST /v2/workspace/copy`) return `record` and `manifest`, whereas batch pin
+(`POST /v2/workspace/pin`) returns `records` and `manifest`.
 Use `attachment_locators` from the interaction, not the draft file or today's
 date. Active records expose `can_pin` and `read_only`; v7 archived files expose
 `body_status` (`stored` or `not_archived`). Older v5/v6 archives keep their
@@ -38,14 +41,14 @@ original full snapshots. The `image` model message projection is a size and dige
 | --- | --- | --- |
 | Owner/Disclosure page | `page.json` | `home-effective`, `memory-document`, `context-trace-page` |
 | Installed Context messages | `context-messages.json` | `context-messages` |
-| Turn and history | `turn-list.json`, `turn-definition.json`, `interaction-page.json` | `turn-waiting`, `turn-finished`, `interactions`, `question-reply` |
+| Turn and history | `turn-list.json`, `turn-snapshot.json`, `interaction-page.json`, `command-receipt.json` | `turn-waiting`, `turn-finished`, `interactions`, `question-reply` |
 | Search result | `search-page.json` | `search-evidence` |
-| Job detail/output | `job.json`, `job-output.json` | `job-detail`, `job-output` |
-| Configuration and presets | `configuration.json`, `config-mutation.json`, `preset.json` | `config-views`, `config-apply`, `preset` |
+| Job detail/output | `job.json`, `job-output.json`, `job-list.json` | `job-detail`, `job-output` |
+| Configuration and presets | `configuration.json`, `config-mutation.json`, `preset.json`, `preset-list.json` | `config-views`, `config-apply`, `preset` |
 | Generation-local reasoning efforts | `reasoning-efforts.json` | `reasoning-efforts` |
 | Activated Context layout (no Turn required) | `context-layout.json` | `config-context` |
-| Project presentation | `presentation-config.json`, `presentation-assets.json` | `presentation-config`, `presentation-assets` |
-| Navigation and runtime | `context-overview.json`, `resource-resolve.json`, `runtime-status.json` | `context-overview`, `memory-fragment`, `runtime-status` |
+| Project presentation | `presentation-config.json`, `presentation-assets.json`, `presentation-shortcuts.json` | `presentation-config`, `presentation-assets` |
+| Navigation, runtime and errors | `context-overview.json`, `session-context-overview.json`, `resource-resolve.json`, `resource-locator.json`, `runtime-status.json`, `error.json` | `context-overview`, `memory-fragment`, `runtime-status` |
 
 `tests/gateway/endpoint/test_contracts.py::collect_contract_responses` runs the
 local Agent, SDK and ASGI paths that supply `examples/`. Only model outputs are

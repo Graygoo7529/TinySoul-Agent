@@ -136,6 +136,7 @@ class WorkspaceService(ScopedService[WorkspaceEngine]):
         )
         self.trash_items = scope.local(owner.trash_items)
         self.write_target_exists = scope.local(owner.write_target_exists)
+        self.check_write_target = scope.local(owner.check_write_target)
         self.prepare_task_input = scope.local(owner.prepare_task_input)
 
     def _bind(self, scope: ServiceScope) -> Self:

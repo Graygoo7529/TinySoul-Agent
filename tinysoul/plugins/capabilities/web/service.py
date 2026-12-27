@@ -33,7 +33,10 @@ from tinysoul.plugins.workspace.inspection.classification import (
     image_info,
     IMAGE_MEDIA_TYPES,
 )
-from tinysoul.plugins.workspace.errors import WorkspaceImageValidationError
+from tinysoul.plugins.workspace.errors import (
+    WorkspaceContractError,
+    WorkspaceImageValidationError,
+)
 from tinysoul.plugins.workspace.events import WORKSPACE_ACTION
 from tinysoul.prompts.plugins.capabilities import web as prompt_text
 
@@ -230,15 +233,27 @@ class WebCapabilityService:
         control: ActionExecutionControl,
         operations: JoinedOperations,
     ) -> JsonObject:
-        target = WorkspaceRef.parse(target_ref)
-        suffix = target.path.suffix.lower()
         if not self.download_enabled:
             raise WebContractError("Web image downloads are disabled")
-        if suffix not in IMAGE_MEDIA_TYPES or "#" in target_ref:
+        if not isinstance(overwrite, bool):
+            raise WebContractError("Web download overwrite must be boolean")
+        if "#" in target_ref:
+            raise WebProcessingError(
+                prompt_text.IMAGE_TARGET, reason="invalid_target_ref"
+            )
+        try:
+            target = WorkspaceRef.parse(target_ref)
+        except WorkspaceContractError as exc:
+            raise WebProcessingError(
+                prompt_text.IMAGE_TARGET, reason="invalid_target_ref"
+            ) from exc
+        suffix = target.path.suffix.lower()
+        if suffix not in IMAGE_MEDIA_TYPES:
             raise WebProcessingError(
                 prompt_text.IMAGE_TARGET, reason="invalid_target_ref"
             )
         workspace = self._workspace.using(operations)
+        await workspace.check_write_target(str(target), overwrite=overwrite)
         limit = min(self._settings.download.max_bytes, workspace.max_image_bytes)
         _require_active(control)
         async with self._staging.allocate_async("web", operations) as stage:
@@ -313,11 +328,23 @@ class WebCapabilityService:
             raise WebContractError("Web extractor is invalid")
         if not isinstance(url, str) or not url:
             raise WebContractError("Web fetch URL must be non-empty")
-        target = WorkspaceRef.parse(target_ref)
-        if target.path.suffix.lower() != ".md":
-            raise WebContractError("Web fetch target must end with .md")
         if not isinstance(overwrite, bool):
             raise WebContractError("Web fetch overwrite must be boolean")
+        if "#" in target_ref:
+            raise WebProcessingError(
+                prompt_text.MARKDOWN_TARGET, reason="invalid_target_ref"
+            )
+        try:
+            target = WorkspaceRef.parse(target_ref)
+        except WorkspaceContractError as exc:
+            raise WebProcessingError(
+                prompt_text.MARKDOWN_TARGET, reason="invalid_target_ref"
+            ) from exc
+        if target.path.suffix.lower() != ".md":
+            raise WebProcessingError(
+                prompt_text.MARKDOWN_TARGET, reason="invalid_target_ref"
+            )
+        await workspace.check_write_target(str(target), overwrite=overwrite)
         _require_active(control)
         async with self._staging.allocate_async("web", operations) as output_path:
             operation = f"fetch_with_{extractor.value}"

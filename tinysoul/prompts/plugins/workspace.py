@@ -244,6 +244,17 @@ INVALID_PIN = (
 INPUT_READ_ONLY = (
     "Conversation inputs are read-only. Save working files outside inputs/."
 )
+WRITE_TARGET_CONFLICT = (
+    "Workspace target already exists or is a directory. "
+    "Choose another file ref or set overwrite=true."
+)
+COPY_TARGET_EXISTS = (
+    "Workspace copy destination already exists. Choose a new target_ref."
+)
+WRITE_PARENT_NOT_DIRECTORY = (
+    "Workspace target parent path is occupied by a file. "
+    "Choose another directory path."
+)
 INPUT_IMAGE_SIZE = "Choose a non-empty image within the Workspace image limit."
 IMAGE_BUDGET = "Use fewer image references to fit the task."
 

@@ -129,22 +129,41 @@ describe("resolveReference", () => {
     expect(queryOf(requests[0], "day")).toBe("2026-09-28");
   });
 
-  it("binds a session reference through API-18 when no day is known", async () => {
+  it("binds a dateless session reference through API-18 when no day is known", async () => {
     endpoint.get("/v2/resources/resolve", () =>
       jsonResponse({
         kind: "session",
-        locator: { ref: "session:turn/2026-09-28/1", day: "2026-09-28" },
+        locator: { ref: "session:map", day: "2026-09-28" },
         capabilities: ["read"],
       }),
     );
-    const outcome = await resolveReference(clients(), "session:turn/2026-09-28/1", {});
+    const outcome = await resolveReference(clients(), "session:map", {});
     expect(outcome.status).toBe("resolved");
     if (outcome.status !== "resolved") return;
     expect(outcome.value.target).toEqual({
       kind: "session",
-      ref: "session:turn/2026-09-28/1",
+      ref: "session:map",
       day: "2026-09-28",
     });
+    expect(endpoint.calls("/v2/resources/resolve")).toHaveLength(1);
+  });
+
+  it("extracts the embedded day of dated session refs even when clicked from today's origin", async () => {
+    for (const ref of [
+      "session:turn/2026-09-20/2",
+      "session:history/2026-09-20",
+      "session:history/2026-09-20/16",
+    ]) {
+      const outcome = await resolveReference(clients(), ref, { day: ACTIVE_DAY });
+      expect(outcome.status).toBe("resolved");
+      if (outcome.status !== "resolved") continue;
+      expect(outcome.value.target).toEqual({
+        kind: "session",
+        ref,
+        day: "2026-09-20",
+      });
+    }
+    expect(endpoint.calls("/v2/resources/resolve")).toHaveLength(0);
   });
 
   it("fails a relative reference without its origin resource", async () => {

@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 
 import type { WorkspaceResourceRecord } from "../../api/v2/types";
+import { isWorkspaceContentNotArchived } from "../../api/v2/errors";
 import { Markdown } from "../../components/markdown/Markdown";
 import { MermaidBlock } from "../../components/markdown/blocks/MermaidBlock";
 import { MarkdownEditor } from "../../components/markdown/editor/MarkdownEditor";
@@ -54,10 +55,14 @@ import { parseLineFragment } from "../resources/reference";
 import { WorkspaceResourceHeader } from "./FilePanel";
 import {
   extractWorkspaceOutline,
+  reattachFrontmatter,
+  splitFrontmatter,
   type WorkspaceOutlineItem,
 } from "./outlineModel";
+import { ProjectLensCard } from "./ProjectLensCard";
 import { useWorkspacePage, workspaceDraftKey } from "./store";
 import type { WorkspaceMutations } from "./mutations";
+import { isProjectMarkdownPath } from "./tree";
 import { useWorkspaceText } from "./useWorkspaceText";
 
 type EditorView = "edit" | "preview" | "source";
@@ -76,8 +81,10 @@ export function TextFileView({
   ref,
   day,
   isActive,
+  isReadOnly = false,
   fragment,
   record,
+  records = [],
   reloadToken,
   mutations,
   headerIdentity,
@@ -85,12 +92,16 @@ export function TextFileView({
   externalBanner,
   onSaved,
   onConsumeFragment,
+  onSelectWorkspaceRef,
+  onContentNotArchived,
 }: {
   ref: string;
   day: string | null;
   isActive: boolean;
+  isReadOnly?: boolean;
   fragment: string | null;
   record: WorkspaceResourceRecord;
+  records?: readonly WorkspaceResourceRecord[];
   reloadToken: number;
   mutations: WorkspaceMutations;
   headerIdentity: ReactNode;
@@ -98,6 +109,8 @@ export function TextFileView({
   externalBanner?: ReactNode;
   onSaved: (record: WorkspaceResourceRecord) => void;
   onConsumeFragment: () => void;
+  onSelectWorkspaceRef?: (targetRef: string) => void;
+  onContentNotArchived?: () => void;
 }): ReactElement {
   useI18n();
   const { theme, reducedMotion } = useUiPrefs();
@@ -140,13 +153,22 @@ export function TextFileView({
   const [structuredRendered, setStructuredRendered] = useState(
     () => structuredKind === "mermaid" || structuredKind === "svg",
   );
-  const [editorView, setEditorView] = useState<EditorView>("edit");
+  const isProjectDoc = isProjectMarkdownPath(record.relative_path) || record.project != null;
+  const [editorView, setEditorView] = useState<EditorView>(() =>
+    isProjectDoc ? "source" : "edit",
+  );
 
   useEffect(() => {
     setStructuredRendered(structuredKind === "mermaid" || structuredKind === "svg");
-    setEditorView("edit");
+    setEditorView(isProjectDoc ? "source" : "edit");
     setOutlineHighlightLine(null);
-  }, [ref, structuredKind]);
+  }, [ref, structuredKind, isProjectDoc]);
+
+  useEffect(() => {
+    if (text.rawError && isWorkspaceContentNotArchived(text.rawError)) {
+      onContentNotArchived?.();
+    }
+  }, [text.rawError, onContentNotArchived]);
 
   useEffect(() => {
     if (fragment !== null) setOutlineHighlightLine(null);
@@ -217,13 +239,24 @@ export function TextFileView({
     text.loadingMore,
   ]);
 
+  const targetRootKey = useMemo(
+    () =>
+      fragment !== null && fragment.startsWith("root/")
+        ? fragment.slice("root/".length)
+        : null,
+    [fragment],
+  );
   const targetLines = useMemo(() => parseLineFragment(fragment), [fragment]);
   const targetHeadingSlug = useMemo(
     () =>
-      fragment !== null && fragment !== "" && targetLines === null && isMarkdown
+      fragment !== null &&
+      fragment !== "" &&
+      targetRootKey === null &&
+      targetLines === null &&
+      isMarkdown
         ? fragment
         : null,
-    [fragment, targetLines, isMarkdown],
+    [fragment, targetRootKey, targetLines, isMarkdown],
   );
   const lines = useMemo(() => text.text.split("\n"), [text.text]);
   const highlightedLines = useMemo(
@@ -278,6 +311,21 @@ export function TextFileView({
 
   const scrolledRef = useRef<string | null>(null);
   useEffect(() => {
+    if (targetRootKey !== null && !editing) {
+      const key = `${day ?? ""}|${ref}#root/${targetRootKey}`;
+      if (scrolledRef.current === key) return;
+      const rootEl =
+        document.getElementById(`ws-project-root-${targetRootKey}`) ??
+        bodyRootRef.current?.querySelector<HTMLElement>(
+          '[data-testid="ws-project-lens-card"]',
+        ) ??
+        null;
+      if (rootEl !== null) {
+        rootEl.scrollIntoView({ block: "center" });
+        scrolledRef.current = key;
+      }
+      return;
+    }
     if (targetLines !== null) {
       const key = `${day ?? ""}|${ref}#${fragment ?? ""}`;
       if (scrolledRef.current === key) return;
@@ -305,6 +353,7 @@ export function TextFileView({
       }
     }
   }, [
+    targetRootKey,
     targetLines,
     targetHeadingSlug,
     editing,
@@ -315,32 +364,46 @@ export function TextFileView({
     flashOutlineTarget,
   ]);
 
-  const startEdit = useCallback(async (): Promise<void> => {
-    if (!isActive || !text.editable) return;
-    if (text.complete) {
-      setDraft(draftKey, text.text);
-      return;
-    }
-    const clients = useConnectionStore.getState().clients;
-    if (clients === null) return;
-    try {
-      const page = await clients.workspace.resource({
-        ref,
-        day: day ?? undefined,
-        full: true,
-      });
-      setDraft(draftKey, page.text);
-    } catch (error) {
-      useAppStore
-        .getState()
-        .pushToast(
-          "error",
-          message("workspace.editReadFailed", {
-            detail: error instanceof Error ? error.message : String(error),
-          }),
-        );
-    }
-  }, [isActive, text.editable, text.complete, text.text, setDraft, draftKey, ref, day]);
+  const canEdit = isActive && !isReadOnly && text.editable;
+
+  const startEdit = useCallback(
+    async (preferView?: EditorView): Promise<void> => {
+      if (!canEdit) return;
+      const openWithSource = (content: string) => {
+        const nextView =
+          preferView ??
+          (isProjectDoc || splitFrontmatter(content).frontmatter !== null
+            ? "source"
+            : "edit");
+        setEditorView(nextView);
+        setDraft(draftKey, content);
+      };
+      if (text.complete) {
+        openWithSource(text.text);
+        return;
+      }
+      const clients = useConnectionStore.getState().clients;
+      if (clients === null) return;
+      try {
+        const page = await clients.workspace.resource({
+          ref,
+          day: day ?? undefined,
+          full: true,
+        });
+        openWithSource(page.text);
+      } catch (error) {
+        useAppStore
+          .getState()
+          .pushToast(
+            "error",
+            message("workspace.editReadFailed", {
+              detail: error instanceof Error ? error.message : String(error),
+            }),
+          );
+      }
+    },
+    [canEdit, isProjectDoc, text.complete, text.text, setDraft, draftKey, ref, day],
+  );
 
   const save = useCallback(async (): Promise<void> => {
     if (draft === undefined) return;
@@ -367,11 +430,17 @@ export function TextFileView({
       if (isActive && matchesShortcut(event, active.workspace_toggle_edit)) {
         event.preventDefault();
         if (!editing) {
-          if (text.editable) void startEdit();
+          if (canEdit) void startEdit();
         } else if (draft === text.text) {
           setDraft(draftKey, null);
         } else if (canPreviewWhileEditing) {
-          setEditorView((current) => (current === "edit" ? "preview" : "edit"));
+          const defaultEditTab: EditorView =
+            isProjectDoc || splitFrontmatter(draft ?? "").frontmatter !== null
+              ? "source"
+              : "edit";
+          setEditorView((current) =>
+            current === "preview" ? defaultEditTab : "preview",
+          );
         }
       }
     };
@@ -380,7 +449,8 @@ export function TextFileView({
   }, [
     editing,
     isActive,
-    text.editable,
+    canEdit,
+    isProjectDoc,
     text.text,
     draft,
     draftKey,
@@ -744,7 +814,7 @@ export function TextFileView({
             : t("workspace.rendered")}
         </Button>
       )}
-      {isActive && text.editable && (
+      {canEdit && (
         <Button
           variant="outline"
           size="xs"
@@ -799,12 +869,22 @@ export function TextFileView({
               className="ws-reading-veil min-h-0 min-w-0 flex-1 resize-none bg-transparent px-[clamp(28px,5vw,60px)] py-6 font-mono leading-[1.65] text-(--code-fg) caret-accent outline-none"
             />
           ) : isMarkdown && editorView === "edit" ? (
-            <MarkdownEditor
-              value={draft}
-              onChange={(markdown) => setDraft(draftKey, markdown)}
-              onSaveShortcut={() => void save()}
-              ariaLabel={t("workspace.fileEditor")}
-            />
+            (() => {
+              const split = splitFrontmatter(draft);
+              return (
+                <MarkdownEditor
+                  value={split.body}
+                  onChange={(markdown) =>
+                    setDraft(
+                      draftKey,
+                      reattachFrontmatter(split.frontmatter, markdown),
+                    )
+                  }
+                  onSaveShortcut={() => void save()}
+                  ariaLabel={t("workspace.fileEditor")}
+                />
+              );
+            })()
           ) : isMarkdown ? (
             <div
               data-ws-scroll-root="markdown"
@@ -879,6 +959,17 @@ export function TextFileView({
           className="doc-reading-scroll min-h-0 flex-1 overflow-y-auto"
         >
           <div className="reading-column mx-auto w-full max-w-[78ch]">
+            {record.project != null && (
+              <ProjectLensCard
+                projectRef={ref}
+                project={record.project}
+                isActive={isActive}
+                highlightedRootKey={targetRootKey}
+                records={records}
+                onSelectWorkspaceRef={onSelectWorkspaceRef}
+                onEditSource={canEdit ? () => void startEdit("source") : undefined}
+              />
+            )}
             <Markdown origin={markdownOrigin}>{text.text}</Markdown>
           </div>
         </div>

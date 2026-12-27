@@ -1379,3 +1379,39 @@ async def test_inspect_directory_and_nontext_describe_current_resources(
     assert isinstance(coverage, list) and isinstance(coverage[0], dict)
     assert coverage[0]["ref"] == "workspace:docs/note.md"
     assert coverage[0]["title"] and coverage[0]["clue"]
+
+
+def test_project_yaml_pins_resolve_relative_paths_and_reject_blank_or_protected_entries(
+    tmp_path: Path,
+) -> None:
+    owner = WorkspaceEngineBuilder(WorkspaceSettings(root=tmp_path)).build()
+    owner.initialize_day(CalendarDay.parse("2026-12-26"))
+    owner.write_text("workspace:notes/spec.md", "# Spec\n")
+    owner.write_text("workspace:projects/captures/shot.md", "# Shot\n")
+    project_record = owner.write_text(
+        "workspace:projects/app.project.md",
+        "---\ntitle: App\npins:\n  - captures/shot.md\n  - ../notes/spec.md\n---\n# App\n",
+    )
+    assert project_record.project is not None
+    assert project_record.project.status == "valid"
+    assert project_record.project.linked_refs == (
+        "workspace:projects/captures/shot.md",
+        "workspace:notes/spec.md",
+    )
+    assert owner.stat("workspace:notes/spec.md").pinned
+    assert "workspace:projects/app.project.md" in owner.stat("workspace:notes/spec.md").pin_sources
+
+    for bad_pin in (
+        '"   "',
+        "../notes/spec.md#intro",
+        "../inputs/1432.png",
+        "../../outside.md",
+    ):
+        updated = owner.write_text(
+            "workspace:projects/app.project.md",
+            f"---\ntitle: App\npins:\n  - {bad_pin}\n---\n# App\n",
+            overwrite=True,
+        )
+        assert updated.project is not None
+        assert updated.project.status == "invalid_frontmatter", bad_pin
+        assert updated.project.linked_refs == ()

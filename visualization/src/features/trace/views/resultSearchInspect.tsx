@@ -6,9 +6,13 @@ import { t, useI18n } from "../../../i18n";
 import type { JsonObject } from "../../../api/v2/types";
 import { Badge } from "../../../components/ui/Badge";
 import { Collapsible } from "../../../components/ui/Collapsible";
+import { selectActiveDay, useConnectionStore } from "../../../store/connectionStore";
+import { formatSize } from "../../../utils/format";
+import { useWorkspaceBlobUrl } from "../../resources/blobUrl";
 import { refTypeIcon } from "../../resources/refTypeIcon";
 import { isRoutableReference } from "../../resources/reference";
-import { asNumber, asObject, asString } from "../model/facts";
+import { describeDerivedPinSources } from "../../workspace/ProjectLensCard";
+import { asNumber, asObject, asString, asStringArray } from "../model/facts";
 import { DiffGlimpse } from "../../chat/live/ActivityGlimpse";
 import type { ResultViewProps } from "../model/registry";
 import { isSearchPage, SearchResultView } from "./SearchResultView";
@@ -245,6 +249,10 @@ export function RecollectionView({
   const itemCount = asNumber(result.item_count);
   const partialCount = asNumber(result.partial_count) ?? 0;
   const hasMore = result.has_more === true;
+  const recWidth = asNumber(result.width);
+  const recHeight = asNumber(result.height);
+  const recSize = asNumber(result.size);
+  const recMediaType = asString(result.media_type);
   const entries = Array.isArray(result.coverage)
     ? result.coverage.map(asObject).filter((entry): entry is JsonObject => entry !== null)
     : [];
@@ -275,6 +283,21 @@ export function RecollectionView({
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
           <Badge tone="gray">{t("trace.inspectRecollection")}</Badge>
           {view !== null && view !== "content" && <Badge tone="blue">{view}</Badge>}
+          {recMediaType !== null && (
+            <Badge tone="teal" className="font-mono">
+              {recMediaType}
+            </Badge>
+          )}
+          {recWidth !== null && recHeight !== null && (
+            <Badge tone="gray" className="font-mono tabular-nums">
+              {recWidth} × {recHeight}
+            </Badge>
+          )}
+          {recSize !== null && (
+            <span className="font-mono text-[10.5px] text-fg-faint tabular-nums">
+              {formatSize(recSize)}
+            </span>
+          )}
           {itemCount !== null && (
             <Badge tone="accent">{t("trace.itemCount", { count: itemCount })}</Badge>
           )}
@@ -348,6 +371,70 @@ export function RecollectionView({
   );
 }
 
+function InspectMetadataBadges({ metadata }: { metadata: JsonObject | null }) {
+  if (metadata === null) return null;
+  const width = asNumber(metadata.width);
+  const height = asNumber(metadata.height);
+  const size = asNumber(metadata.size);
+  const mediaType = asString(metadata.media_type);
+  if (width === null && height === null && size === null && mediaType === null) {
+    return null;
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+      {mediaType !== null && (
+        <Badge tone="teal" className="font-mono">
+          {mediaType}
+        </Badge>
+      )}
+      {width !== null && height !== null && (
+        <Badge tone="gray" className="font-mono tabular-nums">
+          {width} × {height}
+        </Badge>
+      )}
+      {size !== null && (
+        <span className="font-mono text-[10.5px] text-fg-faint tabular-nums">
+          {formatSize(size)}
+        </span>
+      )}
+    </div>
+  );
+}
+
+function InspectImagePreview({
+  ref_,
+  day,
+  metadata,
+}: {
+  ref_: string;
+  day: string | null;
+  metadata: JsonObject | null;
+}) {
+  const activeDay = useConnectionStore(selectActiveDay);
+  const apiDay =
+    day !== null && activeDay !== null && day === activeDay ? null : day;
+  const blob = useWorkspaceBlobUrl(
+    ref_.startsWith("workspace:") ? ref_ : null,
+    apiDay,
+  );
+
+  return (
+    <div
+      data-testid="trace-inspect-image-preview"
+      className="space-y-1.5 rounded-lg border border-line/70 bg-bg-sunken/55 p-2.5"
+    >
+      <InspectMetadataBadges metadata={metadata} />
+      {blob.url !== null && (
+        <img
+          src={blob.url}
+          alt={ref_}
+          className="max-h-40 max-w-[240px] rounded object-contain"
+        />
+      )}
+    </div>
+  );
+}
+
 /**
  * Inspect: renders live/trace DisclosurePage payloads ({ref, view, items,
  * next_continuation}) and compacted session recollections ({inspected: true}).
@@ -364,6 +451,7 @@ export function InspectView({ result, nav }: ResultViewProps) {
   const view = asString(result.view);
   const query = asString(result.query);
   const text = asString(result.text);
+  const metadata = asObject(result.metadata);
   const items = Array.isArray(result.items)
     ? result.items.map(asObject).filter((entry): entry is JsonObject => entry !== null)
     : null;
@@ -404,6 +492,13 @@ export function InspectView({ result, nav }: ResultViewProps) {
             </span>
           )}
         </div>
+      )}
+
+      {view === "image" && link !== null && link.startsWith("workspace:") && (
+        <InspectImagePreview ref_={link} day={nav.day} metadata={metadata} />
+      )}
+      {view === "metadata" && metadata !== null && (
+        <InspectMetadataBadges metadata={metadata} />
       )}
 
       {contentUnits.map((unit, index) => {
@@ -565,6 +660,13 @@ export function WriteView({ result, params, nav }: ResultViewProps) {
       : null;
   const sourceRef = params !== null ? asString(params.source_ref) : null;
   const trashRef = params !== null ? asString(params.trash_ref) : null;
+  const pinTargetRefs = params !== null ? asStringArray(params.refs) : [];
+  const pinRecords = Array.isArray(result.records)
+    ? result.records.map(asObject).filter((r): r is JsonObject => r !== null)
+    : [];
+  const pinApplied =
+    typeof result.pin_applied === "boolean" ? result.pin_applied : null;
+  const pinFeedback = asString(result.pin_feedback);
   const memorizeOps =
     params !== null && Array.isArray(params.operations)
       ? params.operations.map(asObject).filter((entry) => entry !== null)
@@ -576,6 +678,7 @@ export function WriteView({ result, params, nav }: ResultViewProps) {
     targetRef !== null ||
     sourceRef !== null ||
     trashRef !== null ||
+    pinTargetRefs.length > 0 ||
     memorizeOps.length > 0;
 
   return (
@@ -597,7 +700,14 @@ export function WriteView({ result, params, nav }: ResultViewProps) {
                 <>
                   <dt className="text-fg-faint">{t("trace.source")}</dt>
                   <dd className="min-w-0 break-words font-mono text-[11px] text-fg-muted">
-                    {sourceRef}
+                    {isRoutableReference(sourceRef) ? (
+                      <ReferenceButton
+                        reference={sourceRef}
+                        onOpen={nav.openReference}
+                      />
+                    ) : (
+                      sourceRef
+                    )}
                   </dd>
                 </>
               )}
@@ -637,6 +747,17 @@ export function WriteView({ result, params, nav }: ResultViewProps) {
                 {t("trace.writtenCharacters", { count: writeText.length })}
               </div>
               <Excerpt text={writeText} max={600} />
+            </div>
+          )}
+          {pinTargetRefs.length > 0 && (
+            <div className="mt-1 flex flex-wrap gap-1">
+              {pinTargetRefs.map((refItem) => (
+                <ReferenceButton
+                  key={refItem}
+                  reference={refItem}
+                  onOpen={nav.openReference}
+                />
+              ))}
             </div>
           )}
           {memorizeOps.length > 0 && (
@@ -686,9 +807,62 @@ export function WriteView({ result, params, nav }: ResultViewProps) {
           {result.cleared === true && (
             <FactRow label={t("trace.cleared")} value={t("common.yes")} />
           )}
+          {pinApplied === true && (
+            <FactRow label="PIN" value={t("trace.pinApplied")} />
+          )}
+          {pinApplied === false && (
+            <FactRow
+              label="PIN"
+              value={
+                pinFeedback !== null
+                  ? `${t("trace.pinNotApplied")} (${pinFeedback})`
+                  : t("trace.pinNotApplied")
+              }
+            />
+          )}
         </FactGrid>
       </div>
-      {links.length > 0 ? (
+      {pinRecords.length > 0 ? (
+        <div className="space-y-1.5">
+          <div className="text-[11px] font-medium text-fg-faint">
+            {t("trace.pinRecords")}
+          </div>
+          {pinRecords.map((rec, idx) => {
+            const recRef = asString(rec.ref);
+            const sources = asStringArray(rec.pin_sources);
+            const explicit = sources.includes("explicit");
+            const pinned = rec.pinned === true;
+            const derivedSummary = describeDerivedPinSources(sources);
+            return (
+              <div
+                key={`${recRef ?? idx}:${idx}`}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-line/65 bg-bg-sunken/55 px-2.5 py-1.5 text-[11.5px]"
+              >
+                <div className="min-w-0">
+                  {recRef !== null && (
+                    <ReferenceButton
+                      reference={recRef}
+                      onOpen={nav.openReference}
+                    />
+                  )}
+                  {derivedSummary !== null && (
+                    <div className="mt-0.5 text-[10.5px] text-fg-faint">
+                      {derivedSummary}
+                    </div>
+                  )}
+                </div>
+                <Badge tone={explicit ? "green" : pinned ? "accent" : "gray"}>
+                  {explicit
+                    ? t("trace.pinnedExplicit")
+                    : pinned
+                      ? t("trace.pinnedDerived")
+                      : t("trace.unpinned")}
+                </Badge>
+              </div>
+            );
+          })}
+        </div>
+      ) : links.length > 0 ? (
         <div className="space-y-1">
           {links.map(({ key, value }) => (
             <div key={key} className="flex items-baseline gap-2">

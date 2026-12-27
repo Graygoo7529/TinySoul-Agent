@@ -19,6 +19,7 @@ import type { Interaction, InteractionPage, PendingItem, QueuedRequest, SessionT
 import { nextContinuation, createPageAssembler } from "../../api/v2/pagination";
 import {
   apiErrorCode,
+  isAttachmentDayMismatch,
   isCapacityRejection,
   isContinuationInvalid,
 } from "../../api/v2/errors";
@@ -29,6 +30,7 @@ import {
 } from "../../store/connectionStore";
 import {
   useTurnStore,
+  type EchoAttachmentPreview,
   type OutgoingEcho,
   type SessionTurnProjection,
 } from "../../store/turnStore";
@@ -38,6 +40,11 @@ import {
   type ComposerIntent,
 } from "./interactions";
 import { randomId } from "../../utils/randomId";
+import { prepareDraftAttachments } from "./composer/attachmentPrep";
+import {
+  useComposerDraft,
+  type DraftImageAttachment,
+} from "./composer/composerDraft";
 import { presentationStore } from "./presentationStore";
 import { clientsFor, errorMessage, openAcceptedTurn, toast } from "./turnShared";
 
@@ -704,21 +711,76 @@ export async function sendUserMessage(
   epoch: number,
   text: string,
   intent?: ComposerIntent,
+  attachments?: readonly DraftImageAttachment[],
 ): Promise<boolean> {
   const clients = clientsFor(epoch);
   if (clients === null) return false;
   const connection = useConnectionStore.getState();
+  // Lock target intent BEFORE awaiting any image staging uploads so a turn
+  // finishing mid-upload never silently converts an append into a new turn.
   const resolved =
     intent ??
     resolveComposerIntent(
       connection.status,
       useTurnStore.getState().snapshot,
       true,
-      useTurnStore.getState().outgoing.find((echo) => echo.kind === "new-turn" && echo.state === "accepted")?.requestId ?? null,
+      useTurnStore
+        .getState()
+        .outgoing.find(
+          (echo) => echo.kind === "new-turn" && echo.state === "accepted",
+        )?.requestId ?? null,
     );
   if (resolved.kind === "unavailable") return false;
   const value = text.trim();
-  if (!value) return false;
+  const hasAttachments = attachments !== undefined && attachments.length > 0;
+  if (!value && !hasAttachments) return false;
+
+  let attachmentPayload: {
+    tokens: string[];
+    attachmentDay: string;
+    previews: EchoAttachmentPreview[];
+  } | null = null;
+  let takenDraftAttachments: DraftImageAttachment[] = [];
+
+  if (hasAttachments) {
+    const prepared = await prepareDraftAttachments(epoch, attachments, {
+      onUpdateStaged: (id, staged) =>
+        useComposerDraft.getState().setAttachmentStaged(id, staged),
+    });
+    if (!prepared.ok) {
+      if (prepared.dayMismatch) {
+        useComposerDraft.getState().clearStagedTickets();
+        toast("info", message("chat.attachment.dayMismatch"));
+      } else if (!prepared.aborted) {
+        toast(
+          "error",
+          message("chat.attachment.uploadFailed", { detail: prepared.detail }),
+        );
+      }
+      return false;
+    }
+    if (clientsFor(epoch) === null) return false;
+    attachmentPayload = {
+      tokens: prepared.tokens,
+      attachmentDay: prepared.attachmentDay,
+      previews: prepared.previews,
+    };
+    takenDraftAttachments = useComposerDraft.getState().takeAttachments();
+  }
+
+  const restoreOnDayMismatch = () => {
+    const sourceItems =
+      takenDraftAttachments.length > 0
+        ? takenDraftAttachments
+        : [...(attachments ?? [])];
+    const resetItems = sourceItems.map((item) =>
+      item.kind === "local" ? { ...item, staged: undefined } : item,
+    );
+    useComposerDraft.getState().restoreAttachments(resetItems);
+    toast("info", message("chat.attachment.dayMismatch"));
+    void syncFromStatus(epoch);
+  };
+
   const store = useTurnStore.getState();
   const echoId = randomId();
 
@@ -729,6 +791,12 @@ export async function sendUserMessage(
       requestId: resolved.requestId,
       questionId: null,
       text: value,
+      ...(attachmentPayload
+        ? {
+            attachments: attachmentPayload.previews,
+            attachmentDay: attachmentPayload.attachmentDay,
+          }
+        : {}),
       state: "sending",
       error: null,
       turnClosed: false,
@@ -738,10 +806,15 @@ export async function sendUserMessage(
       const receipt = await clients.turns.appendInput(resolved.requestId, {
         text: value,
         input_id: echoId,
+        ...(attachmentPayload
+          ? {
+              attachments: attachmentPayload.tokens,
+              attachment_day: attachmentPayload.attachmentDay,
+            }
+          : {}),
       });
       if (clientsFor(epoch) === null) return true;
       if (receipt.accepted === false) {
-        // A duplicate of an already-accepted input: converge immediately.
         useTurnStore.getState().removeEcho(echoId);
       } else {
         useTurnStore.getState().updateEcho(echoId, { state: "accepted" });
@@ -750,12 +823,22 @@ export async function sendUserMessage(
       return true;
     } catch (error) {
       if (clientsFor(epoch) === null) return true;
+      if (attachmentPayload && isAttachmentDayMismatch(error)) {
+        useTurnStore.getState().removeEcho(echoId, { preserveUrls: true });
+        restoreOnDayMismatch();
+        return false;
+      }
       failEcho(echoId, error);
       return false;
     }
   }
 
-  return sendNewTurn(epoch, value);
+  return sendNewTurn(
+    epoch,
+    value,
+    attachmentPayload,
+    attachmentPayload ? restoreOnDayMismatch : undefined,
+  );
 }
 
 /**
@@ -764,7 +847,16 @@ export async function sendUserMessage(
  * may start and finish entirely between status reads, and only the receipt
  * still points at it.
  */
-async function sendNewTurn(epoch: number, value: string): Promise<boolean> {
+async function sendNewTurn(
+  epoch: number,
+  value: string,
+  attachmentPayload: {
+    tokens: string[];
+    attachmentDay: string;
+    previews: EchoAttachmentPreview[];
+  } | null = null,
+  onDayMismatch?: () => void,
+): Promise<boolean> {
   const clients = clientsFor(epoch);
   if (clients === null) return false;
   const store = useTurnStore.getState();
@@ -776,6 +868,12 @@ async function sendNewTurn(epoch: number, value: string): Promise<boolean> {
     requestId: null,
     questionId: null,
     text: value,
+    ...(attachmentPayload
+      ? {
+          attachments: attachmentPayload.previews,
+          attachmentDay: attachmentPayload.attachmentDay,
+        }
+      : {}),
     state: "sending",
     error: null,
     turnClosed: false,
@@ -787,6 +885,12 @@ async function sendNewTurn(epoch: number, value: string): Promise<boolean> {
       text: value,
       command_id: echoId,
       metadata: { client_message_id: echoId },
+      ...(attachmentPayload
+        ? {
+            attachments: attachmentPayload.tokens,
+            attachment_day: attachmentPayload.attachmentDay,
+          }
+        : {}),
     });
     if (clientsFor(epoch) === null) return true;
     useTurnStore.getState().updateEcho(echoId, {
@@ -794,12 +898,15 @@ async function sendNewTurn(epoch: number, value: string): Promise<boolean> {
       requestId: receipt.request_id,
     });
     openAcceptedTurn(receipt.request_id);
-    // A queued turn's echo stays until its turn becomes active and the
-    // formal initial input appears.
     void refreshDisplayedTurn(epoch);
     return true;
   } catch (error) {
     if (clientsFor(epoch) === null) return true;
+    if (attachmentPayload && isAttachmentDayMismatch(error)) {
+      useTurnStore.getState().removeEcho(echoId, { preserveUrls: true });
+      onDayMismatch?.();
+      return false;
+    }
     failEcho(echoId, error);
     return false;
   }
@@ -936,7 +1043,7 @@ export async function retryEcho(epoch: number, echoId: string): Promise<void> {
     .getState()
     .outgoing.find((item) => item.echoId === echoId);
   if (!echo || echo.state !== "failed") return;
-  useTurnStore.getState().removeEcho(echoId);
+  useTurnStore.getState().removeEcho(echoId, { preserveUrls: true });
   if (echo.kind === "append" && echo.requestId !== null) {
     await resendAppend(epoch, echo);
   } else if (echo.kind === "new-turn") {
@@ -954,13 +1061,6 @@ export function dismissEcho(echoId: string): void {
  * turn is closed (plan §5.1). The original text becomes a new-turn request
  * with a fresh request identity — only ever on the user's explicit click.
  */
-
-
-/**
- * The explicit "send as next turn" entry on a failed append whose target
- * turn is closed (plan §5.1). The original text becomes a new-turn request
- * with a fresh request identity — only ever on the user's explicit click.
- */
 export async function sendEchoAsNewTurn(
   epoch: number,
   echoId: string,
@@ -969,8 +1069,16 @@ export async function sendEchoAsNewTurn(
     .getState()
     .outgoing.find((item) => item.echoId === echoId);
   if (!echo || echo.state !== "failed" || echo.kind !== "append") return false;
-  useTurnStore.getState().removeEcho(echoId);
-  return sendNewTurn(epoch, echo.text);
+  useTurnStore.getState().removeEcho(echoId, { preserveUrls: true });
+  const payload =
+    echo.attachments && echo.attachments.length > 0 && echo.attachmentDay
+      ? {
+          tokens: echo.attachments.map((a) => a.submissionToken),
+          attachmentDay: echo.attachmentDay,
+          previews: echo.attachments,
+        }
+      : null;
+  return sendNewTurn(epoch, echo.text, payload);
 }
 
 async function resendNewTurn(
@@ -982,12 +1090,22 @@ async function resendNewTurn(
   useTurnStore
     .getState()
     .addEcho({ ...echo, state: "sending", error: null, turnClosed: false });
+  const hasAtt =
+    echo.attachments !== undefined &&
+    echo.attachments.length > 0 &&
+    Boolean(echo.attachmentDay);
   try {
     const receipt = await clients.turns.create({
       kind: "user",
       text: echo.text,
       command_id: echo.echoId,
       metadata: { client_message_id: echo.echoId },
+      ...(hasAtt
+        ? {
+            attachments: echo.attachments!.map((a) => a.submissionToken),
+            attachment_day: echo.attachmentDay!,
+          }
+        : {}),
     });
     if (clientsFor(epoch) === null) return;
     useTurnStore.getState().updateEcho(echo.echoId, {
@@ -1011,10 +1129,20 @@ async function resendAppend(
   useTurnStore
     .getState()
     .addEcho({ ...echo, state: "sending", error: null, turnClosed: false });
+  const hasAtt =
+    echo.attachments !== undefined &&
+    echo.attachments.length > 0 &&
+    Boolean(echo.attachmentDay);
   try {
     await clients.turns.appendInput(echo.requestId, {
       text: echo.text,
       input_id: echo.echoId,
+      ...(hasAtt
+        ? {
+            attachments: echo.attachments!.map((a) => a.submissionToken),
+            attachment_day: echo.attachmentDay!,
+          }
+        : {}),
     });
     if (clientsFor(epoch) === null) return;
     useTurnStore.getState().updateEcho(echo.echoId, { state: "accepted" });

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from tinysoul.kernel.retrieval.bookmarks import ModelRead
 
+from collections.abc import Callable
 from datetime import date
 from threading import RLock
 
@@ -25,6 +26,7 @@ class MemoryReflectionContext:
         self._target_day: CalendarDay | None = None
         self._session: SessionView | None = None
         self._workspace: WorkspaceArchiveView | None = None
+        self._workspace_lookup: Callable[[CalendarDay], WorkspaceArchiveView | None] | None = None
         self._active_memory: ActiveMemoryDocument | None = None
 
     def bind(
@@ -34,6 +36,7 @@ class MemoryReflectionContext:
         session: SessionView,
         workspace: WorkspaceArchiveView | None,
         active_memory: ActiveMemoryDocument,
+        workspace_lookup: Callable[[CalendarDay], WorkspaceArchiveView | None] | None = None,
     ) -> None:
         if not isinstance(target_day, CalendarDay):
             raise ReflectionContractError(
@@ -59,6 +62,7 @@ class MemoryReflectionContext:
             self._target_day = target_day
             self._session = session
             self._workspace = workspace
+            self._workspace_lookup = workspace_lookup
             self._active_memory = active_memory
 
     def clear(self) -> None:
@@ -66,6 +70,7 @@ class MemoryReflectionContext:
             self._target_day = None
             self._session = None
             self._workspace = None
+            self._workspace_lookup = None
             self._active_memory = None
 
     def memory_target(self) -> tuple[date, ActiveMemoryDocument]:
@@ -82,6 +87,16 @@ class MemoryReflectionContext:
     def source_workspace(self) -> WorkspaceArchiveView | None:
         with self._lock:
             return self._require_binding()[2]
+
+    def lookup_workspace(self, day: CalendarDay) -> WorkspaceArchiveView | None:
+        with self._lock:
+            target_day, _session, workspace = self._require_binding()
+            lookup = self._workspace_lookup
+        if day != target_day:
+            return None
+        if workspace is not None:
+            return workspace
+        return lookup(day) if lookup is not None else None
 
     def background_snapshot(self, day: CalendarDay) -> SessionBackgroundSnapshot:
         return self.snapshot_view(day).background_snapshot(day)

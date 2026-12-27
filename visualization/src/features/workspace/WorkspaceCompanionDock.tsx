@@ -12,23 +12,30 @@ import {
   Captions,
   Check,
   CircleDot,
+  FolderKanban,
+  ImagePlus,
   ListTree,
   MessageSquarePlus,
   Send,
   Sparkles,
 } from "lucide-react";
 
+import type { WorkspaceResourceRecord } from "../../api/v2/types";
 import { useI18n } from "../../i18n";
 import { useAppStore } from "../../store/appStore";
 import { useConnectionStore } from "../../store/connectionStore";
 import { useTurnStore } from "../../store/turnStore";
 import { useUiPrefs } from "../../store/uiPrefsStore";
-import { useComposerDraft } from "../chat/composer/composerDraft";
+import {
+  extractClipboardImages,
+  useComposerDraft,
+} from "../chat/composer/composerDraft";
 import { resolveComposerIntent } from "../chat/interactions";
 import { sendUserMessage } from "../chat/turnController";
 import { backToLiveTurn } from "../history/entries";
 import { measureDocumentStats } from "./outlineModel";
 import { useWorkspacePage } from "./store";
+import { isProjectMarkdownPath } from "./tree";
 
 type DockStep = "rest" | "toolbar" | "composer";
 
@@ -50,8 +57,14 @@ type DockStep = "rest" | "toolbar" | "composer";
  */
 export function WorkspaceCompanionDock({
   hidden = false,
+  selectedRecord = null,
+  activeDay = null,
+  isActive = true,
 }: {
   hidden?: boolean;
+  selectedRecord?: WorkspaceResourceRecord | null;
+  activeDay?: string | null;
+  isActive?: boolean;
 }): ReactElement | null {
   const { t } = useI18n();
   const { reducedMotion } = useUiPrefs();
@@ -61,6 +74,7 @@ export function WorkspaceCompanionDock({
   const setSidebarCollapsed = useAppStore((s) => s.setSidebarCollapsed);
   const setActiveTab = useAppStore((s) => s.setActiveTab);
 
+  const activeFragment = useWorkspacePage((s) => s.fragment);
   const activeDoc = useWorkspacePage((s) => s.activeDocument);
   const scrollable = useWorkspacePage((s) => s.scrollState.scrollable);
   const progress = useWorkspacePage((s) => s.scrollState.progress);
@@ -235,6 +249,53 @@ export function WorkspaceCompanionDock({
     useComposerDraft.getState().requestFocus();
   };
 
+  const isViewingActiveProject =
+    isActive &&
+    selectedRecord !== null &&
+    (isProjectMarkdownPath(selectedRecord.relative_path) ||
+      selectedRecord.project != null);
+
+  const isViewingActiveImage =
+    isActive &&
+    selectedRecord !== null &&
+    selectedRecord.media_type.startsWith("image/") &&
+    activeDay !== null;
+
+  const handleCiteCurrentProject = (): void => {
+    if (!isViewingActiveProject || selectedRecord === null) return;
+    const refWithRoot =
+      activeFragment !== null && activeFragment.startsWith("root/")
+        ? `${selectedRecord.ref}#${activeFragment}`
+        : selectedRecord.ref;
+    if (!quickDraft.includes(refWithRoot)) {
+      const next =
+        quickDraft.trim() === ""
+          ? `${refWithRoot} `
+          : `${quickDraft.replace(/\s+$/, "")} ${refWithRoot} `;
+      setQuickDraft(next);
+    }
+    textareaRef.current?.focus();
+  };
+
+  const handleAttachCurrentImage = (): void => {
+    if (!isViewingActiveImage || selectedRecord === null || activeDay === null) {
+      return;
+    }
+    const slash = selectedRecord.relative_path.lastIndexOf("/");
+    const name =
+      slash >= 0
+        ? selectedRecord.relative_path.slice(slash + 1)
+        : selectedRecord.relative_path;
+    useComposerDraft.getState().addWorkspaceImage({
+      ref: selectedRecord.ref,
+      day: activeDay,
+      name,
+      size: selectedRecord.size,
+      mediaType: selectedRecord.media_type,
+    });
+    handleTransferToMainChat();
+  };
+
   const handleOpenOutline = (): void => {
     setSidebarCollapsed("workspace", false);
     setPanel("outline");
@@ -337,6 +398,30 @@ export function WorkspaceCompanionDock({
                   data-testid="ws-dock-textarea"
                   value={quickDraft}
                   onChange={(event) => setQuickDraft(event.target.value)}
+                  onPaste={(event) => {
+                    const images = extractClipboardImages(event.clipboardData);
+                    if (images.length === 0) return;
+                    event.preventDefault();
+                    const pastedText =
+                      event.clipboardData?.getData("text/plain") ?? "";
+                    const combined =
+                      pastedText.trim() !== ""
+                        ? quickDraft.trim() !== ""
+                          ? `${quickDraft}\n${pastedText}`
+                          : pastedText
+                        : quickDraft;
+                    useComposerDraft.getState().addLocalFiles(images);
+                    if (combined.trim() !== "") {
+                      useComposerDraft.getState().appendDraft(combined);
+                      setQuickDraft("");
+                    }
+                    if (useTurnStore.getState().historyView) {
+                      backToLiveTurn(epoch);
+                    }
+                    setStep("rest");
+                    setActiveTab("chat");
+                    useComposerDraft.getState().requestFocus();
+                  }}
                   onKeyDown={(event) => {
                     if (
                       event.key === "Enter" &&
@@ -359,13 +444,39 @@ export function WorkspaceCompanionDock({
                 />
               </div>
 
-              {/* Hint & aurora-sheath send keycap */}
+              {/* Hint / context pills & aurora-sheath send keycap */}
               <div className="flex items-center justify-between gap-2 px-3 pt-0.5 pb-2">
-                <span className="truncate text-[10.5px] text-fg-faint">
-                  {isIdleReady
-                    ? t("workspace.dock.hintIdle")
-                    : t("workspace.dock.hintBusy")}
-                </span>
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                  {isViewingActiveProject && (
+                    <button
+                      type="button"
+                      data-testid="ws-dock-cite-project"
+                      onClick={handleCiteCurrentProject}
+                      className="inline-flex items-center gap-1 rounded-full border border-line-strong/75 bg-bg-sunken/80 px-2 py-0.5 text-[10.5px] font-medium text-fg-muted transition-colors hover:border-accent/45 hover:text-accent"
+                    >
+                      <FolderKanban size={10.5} className="text-domain-workspace" />
+                      <span>{t("workspace.dock.citeProject")}</span>
+                    </button>
+                  )}
+                  {isViewingActiveImage && (
+                    <button
+                      type="button"
+                      data-testid="ws-dock-attach-image"
+                      onClick={handleAttachCurrentImage}
+                      className="inline-flex items-center gap-1 rounded-full border border-line-strong/75 bg-bg-sunken/80 px-2 py-0.5 text-[10.5px] font-medium text-fg-muted transition-colors hover:border-accent/45 hover:text-accent"
+                    >
+                      <ImagePlus size={10.5} className="text-accent" />
+                      <span>{t("workspace.dock.attachImage")}</span>
+                    </button>
+                  )}
+                  {!isViewingActiveProject && !isViewingActiveImage && (
+                    <span className="truncate text-[10.5px] text-fg-faint">
+                      {isIdleReady
+                        ? t("workspace.dock.hintIdle")
+                        : t("workspace.dock.hintBusy")}
+                    </span>
+                  )}
+                </div>
                 <button
                   type="button"
                   data-testid="ws-dock-send"

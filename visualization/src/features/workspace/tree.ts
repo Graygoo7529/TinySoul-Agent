@@ -13,11 +13,61 @@ import { message, resolveText, effectiveLocale, type UiText } from "../../i18n";
  * tree and the FilePanel header reading the same tag the same way.
  */
 
-import { Braces, File, FileCode, FileText, Image, type LucideIcon } from "lucide-react";
+import {
+  Braces,
+  File,
+  FileCode,
+  FileText,
+  FolderKanban,
+  Image,
+  type LucideIcon,
+} from "lucide-react";
 
 import type { WorkspaceResourceRecord } from "../../api/v2/types";
 
 const MARKDOWN_SUFFIXES = new Set([".md", ".markdown"]);
+const TRANSIENT_SYSTEM_TOP_DIRS = new Set([
+  "inputs",
+  "jobs",
+  "mcp",
+  "connections",
+]);
+
+/** True when a Workspace path represents a `.project.md` project descriptor. */
+export function isProjectMarkdownPath(path: string): boolean {
+  return path.toLowerCase().endsWith(".project.md");
+}
+
+/**
+ * True when a Workspace path or record is read-only / inside managed `inputs/`.
+ * Used to guard default upload/create prefixes, drop targets, drag-move, and F2 rename.
+ */
+export function isManagedReadOnlyPath(
+  path: string,
+  record?: WorkspaceResourceRecord | null,
+): boolean {
+  if (record?.read_only === true) return true;
+  if (path === "") return false;
+  const first = path.split("/")[0]?.toLowerCase() ?? "";
+  return first === "inputs";
+}
+
+export function isTransientSystemDirectory(path: string): boolean {
+  if (path === "" || path.includes("/")) return false;
+  return TRANSIENT_SYSTEM_TOP_DIRS.has(path.toLowerCase());
+}
+
+/** Classify pin state: explicit manual pin vs derived project/inherited pin vs unpinned. */
+export type WorkspacePinVisualState = "explicit" | "derived" | "none";
+
+export function classifyPinState(
+  record: WorkspaceResourceRecord | null,
+): WorkspacePinVisualState {
+  if (record === null || record.pinned !== true) return "none";
+  const sources = Array.isArray(record.pin_sources) ? record.pin_sources : [];
+  if (sources.includes("explicit")) return "explicit";
+  return "derived";
+}
 const CODE_SUFFIXES = new Set([
   ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs",
   ".py", ".rs", ".go", ".java", ".c", ".h", ".cpp", ".hpp", ".cs",
@@ -34,6 +84,9 @@ export function fileKindIcon(record: WorkspaceResourceRecord): {
   Icon: LucideIcon;
   className: string;
 } {
+  if (isProjectMarkdownPath(record.relative_path) || record.project != null) {
+    return { Icon: FolderKanban, className: "text-domain-workspace opacity-85" };
+  }
   if (record.media_type.startsWith("image/")) {
     return { Icon: Image, className: "text-domain-home opacity-75" };
   }
@@ -185,17 +238,39 @@ export function buildWorkspaceTree(
     });
   }
 
-  const sortLevel = (nodes: WorkspaceTreeNode[]): void => {
-    nodes.sort((a, b) =>
-      a.kind !== b.kind
-        ? a.kind === "directory"
-          ? -1
-          : 1
-        : a.name.localeCompare(b.name),
-    );
-    for (const node of nodes) sortLevel(node.children);
+  const nodeSortRank = (node: WorkspaceTreeNode, isRootLevel: boolean): number => {
+    if (node.kind === "directory") {
+      if (isRootLevel && isTransientSystemDirectory(node.path)) {
+        // Place transient system directories (`inputs`, `jobs`, `mcp`, `connections`)
+        // below `.project.md` and user-pinned files so active work stays prominent.
+        return 3;
+      }
+      return node.record?.pinned === true ? 0 : 1;
+    }
+    if (isProjectMarkdownPath(node.path) || node.record?.project != null) {
+      return 2;
+    }
+    if (node.record?.pinned === true) {
+      return 2;
+    }
+    return 4;
   };
-  sortLevel(root.children);
+
+  const sortLevel = (nodes: WorkspaceTreeNode[], isRootLevel: boolean): void => {
+    nodes.sort((a, b) => {
+      const rankDiff =
+        nodeSortRank(a, isRootLevel) - nodeSortRank(b, isRootLevel);
+      if (rankDiff !== 0) return rankDiff;
+      if (a.kind === "file" && b.kind === "file") {
+        const aProj = isProjectMarkdownPath(a.path) ? 0 : 1;
+        const bProj = isProjectMarkdownPath(b.path) ? 0 : 1;
+        if (aProj !== bProj) return aProj - bProj;
+      }
+      return a.name.localeCompare(b.name);
+    });
+    for (const node of nodes) sortLevel(node.children, false);
+  };
+  sortLevel(root.children, true);
   return root.children;
 }
 

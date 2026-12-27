@@ -29,6 +29,7 @@ export interface WorkspaceTextState {
   loadingMore: boolean;
   /** The last failure; already-read text stays on screen. */
   error: string | null;
+  rawError: unknown;
   loadMore: () => void;
 }
 
@@ -45,6 +46,7 @@ interface Snapshot {
   loading: boolean;
   loadingMore: boolean;
   error: string | null;
+  rawError: unknown;
 }
 
 const EMPTY: Snapshot = {
@@ -58,13 +60,14 @@ const EMPTY: Snapshot = {
   loading: true,
   loadingMore: false,
   error: null,
+  rawError: null,
 };
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function pageFacts(page: WorkspaceTextPage): Omit<Snapshot, "loading" | "loadingMore" | "error" | "text"> {
+function pageFacts(page: WorkspaceTextPage): Omit<Snapshot, "loading" | "loadingMore" | "error" | "rawError" | "text"> {
   return {
     complete: page.complete,
     editable: page.editable,
@@ -155,6 +158,7 @@ export function useWorkspaceText(
             loading: false,
             loadingMore: false,
             error: null,
+            rawError: null,
           });
         } catch (error) {
           if (seqRef.current !== seq || controller.signal.aborted) return;
@@ -163,6 +167,7 @@ export function useWorkspaceText(
             loading: false,
             loadingMore: false,
             error: errorMessage(error),
+            rawError: error,
           }));
         } finally {
           if (seqRef.current === seq) inFlightRef.current = false;
@@ -218,6 +223,7 @@ export function useWorkspaceText(
           ...current,
           loadingMore: false,
           error: errorMessage(error),
+          rawError: error,
         }));
       } finally {
         if (seqRef.current === seq) inFlightRef.current = false;
@@ -236,6 +242,7 @@ export function useWorkspaceText(
     loading: state.loading,
     loadingMore: state.loadingMore,
     error: state.error,
+    rawError: state.rawError,
     loadMore,
   };
 }

@@ -50,9 +50,12 @@ import type {
 import type { SearchPage } from "./search";
 import type {
   CommandReceipt,
+  Interaction,
   InteractionPage,
+  TurnReplyBody,
   TurnSnapshot,
 } from "./turn";
+import type { WorkspaceManifest } from "./workspace";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -381,5 +384,165 @@ describe("contract fixtures: runtime, capabilities and events", () => {
     expect(event.name).toBe("retrieval.model.invoked");
     expect(event.level).toBe("verbose");
     expect(event.payload.search_id).toBe("id-3");
+  });
+});
+
+describe("contract shapes: workspace v5/v6/v7 & multimodal interactions", () => {
+  it("accepts v5, v6 pinned-stored, v7 active, and v7 stored/not_archived manifests", () => {
+    const base = { summary: "", mtime_ns: 0 };
+    const v5: WorkspaceManifest = {
+      schema_version: 5,
+      day: "2026-09-01",
+      resources: [
+        {
+          ...base,
+          ref: "workspace:notes.md",
+          relative_path: "notes.md",
+          kind: "text",
+          media_type: "text/markdown",
+          suffix: ".md",
+          size: 120,
+          created_at: "2026-09-01T01:00:00Z",
+          updated_at: "2026-09-01T01:00:00Z",
+          source: "user",
+        },
+      ],
+    };
+    const v6: WorkspaceManifest = {
+      schema_version: 6,
+      day: "2026-10-01",
+      carried_from: "2026-09-30",
+      explicit_pins: ["workspace:guide.md"],
+      resources: [
+        {
+          ...base,
+          ref: "workspace:guide.md",
+          relative_path: "guide.md",
+          kind: "text",
+          media_type: "text/markdown",
+          suffix: ".md",
+          size: 512,
+          pinned: true,
+          pin_sources: ["explicit"],
+          project: null,
+        },
+      ],
+    };
+    const v7Active: WorkspaceManifest = {
+      schema_version: 7,
+      day: "2026-12-26",
+      explicit_pins: [],
+      resources: [
+        {
+          ...base,
+          ref: "workspace:projects/app.project.md",
+          relative_path: "projects/app.project.md",
+          kind: "text",
+          media_type: "text/markdown",
+          suffix: ".md",
+          size: 380,
+          pinned: true,
+          pin_sources: ["project"],
+          can_pin: true,
+          read_only: false,
+          project: {
+            title: "TinySoul App",
+            status: "valid",
+            roots: [{ key: "repo", path: "D:/project/TinySoul", exists: true }],
+            linked_refs: ["workspace:docs/spec.md"],
+            unresolved_refs: [],
+            omitted_count: 0,
+          },
+        },
+        {
+          ...base,
+          ref: "workspace:inputs/1432-T01-01.png",
+          relative_path: "inputs/1432-T01-01.png",
+          kind: "image",
+          media_type: "image/png",
+          suffix: ".png",
+          size: 2048,
+          pinned: false,
+          pin_sources: [],
+          can_pin: false,
+          read_only: true,
+          project: null,
+        },
+      ],
+    };
+    const v7Archive: WorkspaceManifest = {
+      schema_version: 7,
+      day: "2026-12-25",
+      explicit_pins: ["workspace:guide.md"],
+      resources: [
+        {
+          ...base,
+          ref: "workspace:docs",
+          relative_path: "docs",
+          kind: "directory",
+          media_type: "inode/directory",
+          suffix: "",
+          size: 0,
+        },
+        {
+          ...base,
+          ref: "workspace:docs/snapshot.md",
+          relative_path: "docs/snapshot.md",
+          kind: "text",
+          media_type: "text/markdown",
+          suffix: ".md",
+          size: 96,
+          pinned: false,
+          pin_sources: [],
+          body_status: "stored",
+        },
+        {
+          ...base,
+          ref: "workspace:guide.md",
+          relative_path: "guide.md",
+          kind: "text",
+          media_type: "text/markdown",
+          suffix: ".md",
+          size: 512,
+          pinned: true,
+          pin_sources: ["explicit"],
+          body_status: "not_archived",
+        },
+      ],
+    };
+
+    expect(v5.schema_version).toBe(5);
+    expect(v6.resources[0]?.pinned).toBe(true);
+    expect(v7Active.resources[0]?.project?.roots[0]?.key).toBe("repo");
+    expect(v7Active.resources[1]?.read_only).toBe(true);
+    expect(v7Archive.resources[0]?.body_status).toBeUndefined();
+    expect(v7Archive.resources[1]?.body_status).toBe("stored");
+    expect(v7Archive.resources[2]?.body_status).toBe("not_archived");
+  });
+
+  it("types multimodal Interaction locators/status and top-level TurnReplyBody.attachment_day", () => {
+    const item: Interaction = {
+      kind: "interaction",
+      id: "session:turn/2026-12-26/1#input/0",
+      role: "user.input",
+      ref: "session:turn/2026-12-26/1#input/0",
+      text: "",
+      attachments: ["workspace:inputs/1432-T01-01.png"],
+      attachment_locators: [
+        { ref: "workspace:inputs/1432-T01-01.png", day: "2026-12-26" },
+      ],
+      attachment_status: "available",
+    };
+    const replyBody: TurnReplyBody = {
+      question_id: "q_1",
+      attachment_day: "2026-12-26",
+      answer: {
+        kind: "choice",
+        option_id: "a",
+        attachments: ["in_ticket_1", "workspace:chart.png"],
+      },
+    };
+    expect(item.attachment_locators?.[0]?.day).toBe("2026-12-26");
+    expect(replyBody.attachment_day).toBe("2026-12-26");
   });
 });

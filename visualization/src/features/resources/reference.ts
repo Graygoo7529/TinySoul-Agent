@@ -89,7 +89,30 @@ function isHomeReference(resource: string): boolean {
   return category === "mount" && ((space === "domain" && path.length === 1) || (space === "action" && path.length === 2));
 }
 
-const SESSION_REF = /^session:(map|topics|annotations|unclassified|history(?:\/\d+)?|(?:turn|node|edge)\/\d{4}-\d{2}-\d{2}\/[1-9]\d*)$/;
+const SESSION_DATELESS_REF = /^session:(map|topics|annotations|unclassified|history(?:\/\d+)?)$/;
+const SESSION_HISTORY_DAY_REF = /^session:history\/(\d{4}-\d{2}-\d{2})(?:\/\d+)?$/;
+const SESSION_ENTITY_DAY_REF = /^session:(?:turn|node|edge)\/(\d{4}-\d{2}-\d{2})\/[1-9]\d*$/;
+
+function parseSessionReference(resource: string): { valid: boolean; embeddedDay: string | null } {
+  if (SESSION_DATELESS_REF.test(resource)) {
+    return { valid: true, embeddedDay: null };
+  }
+  const historyMatch = SESSION_HISTORY_DAY_REF.exec(resource);
+  if (historyMatch !== null) {
+    const day = historyMatch[1]!;
+    return isCalendarDay(day)
+      ? { valid: true, embeddedDay: day }
+      : { valid: false, embeddedDay: null };
+  }
+  const entityMatch = SESSION_ENTITY_DAY_REF.exec(resource);
+  if (entityMatch !== null) {
+    const day = entityMatch[1]!;
+    return isCalendarDay(day)
+      ? { valid: true, embeddedDay: day }
+      : { valid: false, embeddedDay: null };
+  }
+  return { valid: false, embeddedDay: null };
+}
 
 function isTraceReference(resource: string): boolean {
   return /^turn:trace\/\d{4}-\d{2}-\d{2}\/[1-9]\d*$/.test(resource);
@@ -151,7 +174,7 @@ export function classifyReference(reference: string): ReferenceKind {
     return isHomeReference(resource) ? "home" : "other";
   }
   if (resource.startsWith("session:")) {
-    return SESSION_REF.test(resource) ? "session" : "other";
+    return parseSessionReference(resource).valid ? "session" : "other";
   }
   if (resource.startsWith("turn:trace/")) {
     return isTraceReference(resource) ? "trace" : "other";
@@ -167,6 +190,14 @@ export function archiveWorkspaceDay(reference: string): string | null {
   const address = resource.slice("workspace_archive:".length);
   const slash = address.indexOf("/");
   return slash < 0 ? address : address.slice(0, slash);
+}
+
+/** Extract the embedded calendar day from a dated `session:` reference, or null for dateless views. */
+export function sessionEmbeddedDay(reference: string): string | null {
+  const { resource } = splitFragment(reference);
+  if (!resource.startsWith("session:")) return null;
+  const parsed = parseSessionReference(resource);
+  return parsed.valid ? parsed.embeddedDay : null;
 }
 
 /** `true` when the reference can become a ref control. */

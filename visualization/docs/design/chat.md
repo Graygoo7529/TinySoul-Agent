@@ -8,9 +8,9 @@ Chat 以 c479ca0 的主对话体验为视觉基线，并使用 v2 的正式 Sess
 
 顶栏右侧认知工作区按从左到右统一排列为 `语境 → 历史 → 整理` 等高图文按钮，与宿主重启/退出操作分隔。「历史」默认打开今日会话列表（栈底保留「全部日期」一键切换）：点击今日已提交轮次时，不切换为孤立单轮只读页，而是收起抽屉并在主实时连续流中平滑锚定高亮该轮；打开归档日或点击旧日任意轮次时，按时间正序挂载整日连续只读流（先由 `/v2/session/turns?day=` 生成整日骨架，优先并发水合锚点邻域轮次，其余远端轮次随视口滚动经 `IntersectionObserver` 懒水合），不能在其中写入 Action 或 Context。
 
-当当前展示日包含至少两轮用户对话且主对话容器宽度充足（`@container >= 900px`）时，视口右缘呈现有界的「会话大纲」（`ChatOutlineRail`）：中间最多展示 10 条对话横线刻度（按视口阅读基准线 `readingY` 判定当前轮，指针进入大纲期间锁定切片下标防止跳动），最顶槽一键弹出当日会话历史列表，最底槽回归最新消息；悬停任一刻度在左侧平滑浮现上下双段式提问/回答预览卡，点击即平滑锚定。
+当当前展示日包含至少两轮用户对话且主对话容器宽度充足（`@container >= 900px`）时，视口右缘呈现有界的「会话大纲」（`ChatOutlineRail`）：中间最多展示 10 条对话横线刻度（按视口阅读基准线 `readingY` 判定当前轮，指针进入大纲期间锁定切片下标防止跳动；纯图片无文字轮次自动回退 `[图片 ×N]` 摘要），最顶槽一键弹出当日会话历史列表，最底槽回归最新消息；悬停任一刻度在左侧平滑浮现上下双段式提问/回答预览卡，点击即平滑锚定。
 
-输入框（`Composer`）底部栏预留左下区域承载输入提示与后续附件扩展入口，右下角采用 `2 + 2` 竖线分组：左小簇并列运行方案轻胶囊（`PresetEntry`，展示当前匹配方案名或自定义状态，悬停或展开时浮现 1px 静谧极光微光细描边）与恒宽纯图标推理强度入口（`ReasoningEffortEntry`，消费活动 Generation 的 `supported / choices / overrides` 投影：存在即时覆盖时以 1px 慢呼吸极光流光细描边点亮边框，右对齐向上弹出浮层按阶段同屏呈现已开启 `allow_effort_override` 任务链的离散胶囊滑块，非首选备选模型收折于与强度数值严格对齐的固定尾槽 `›` 二级子视图，变更经 `PATCH / DELETE /v2/runtime/reasoning-efforts` 提交而不改写持久 TOML 与运行方案）；`1px` 短竖分割线右侧为 `ContextUsageRing` 占用环与发送/停止按钮，占用环共用 `.aurora-sheath-calm` / `.aurora-sheath-hover` 微光细描边并经共享单飞状态消费 `/v2/context/session`（刚启动未对话时显示干净空轨圆环，运行或空闲终态按阈值变色并支持悬停迷你构成浮层，点击开关会话语境抽屉）。两个设定浮层互斥展开并抑制占用环悬停浮层。
+输入框（`Composer`）底部栏左下角承载多模态图片选择入口（`ImagePlus`，并支持输入框粘贴截图、舞台/输入框拖拽投放及工作区图片「附入对话」与伴读速记框粘贴流转共四条输入通道），上方在选图后展开最多 8 个有序位置的微晶缩略图托盘（支持同图重复保序，多图左上角标注 `#1..#8` 位置微标与模型侧 `ImageOrderPart` 视觉序号对齐）；右下角采用 `2 + 2` 竖线分组：左小簇并列运行方案轻胶囊（`PresetEntry`，展示当前匹配方案名或自定义状态，悬停或展开时浮现 1px 静谧极光微光细描边）与恒宽纯图标推理强度入口（`ReasoningEffortEntry`，消费活动 Generation 的 `supported / choices / overrides` 投影：存在即时覆盖时以 1px 慢呼吸极光流光细描边点亮边框，右对齐向上弹出浮层按阶段同屏呈现已开启 `allow_effort_override` 任务链的离散胶囊滑块，非首选备选模型收折于与强度数值严格对齐的固定尾槽 `›` 二级子视图，变更经 `PATCH / DELETE /v2/runtime/reasoning-efforts` 提交而不改写持久 TOML 与运行方案）；`1px` 短竖分割线右侧为 `ContextUsageRing` 占用环与发送/停止按钮，占用环共用 `.aurora-sheath-calm` / `.aurora-sheath-hover` 微光细描边并经共享单飞状态消费 `/v2/context/session`（刚启动未对话时显示干净空轨圆环，运行或空闲终态按阈值变色并支持悬停迷你构成浮层，点击开关会话语境抽屉）。两个设定浮层互斥展开并抑制占用环悬停浮层。
 
 Reflection 使用 Agent 保留句柄目录补入当天阅读流。已完成的整理按完成时间插入 Session 提交时间之间，当前根工作位于完成记录之后，待执行请求按受理顺序排列。执行日决定归属，Memory 的目标日只说明整理来源。目录超过保留窗口或 Agent 重启后，不承诺恢复已淘汰的整理，Observation 仅供留存 Trace 查看。
 
@@ -20,11 +20,11 @@ TopBar 与 Home/Memory 页面共用整理表单，受理后打开 Chat 中对应
 
 Composer 在没有未完成 User Turn 时创建新 Turn；已有可接受输入的 User Turn 时直接追加，不提供发送模式选择。目标由运行状态、正式快照和本窗口的创建回执确定，并在提交时固定。已知目标尚未同步、取消中或收尾中时保留可编辑草稿，暂不发送；追加失败不会自动改投下一轮。QuestionCard 的明确回复与普通追加仍使用各自入口。Reflection 不接受用户追加，本窗口在其执行期间创建的 User Turn 由 Agent 调度。
 
-初始输入立即成为顶部气泡，提交中和已接受提示只占气泡边角，不额外占行；正式输入接管时同一节点原位更新。请求摘要仅在没有完整输入时作为内容线索，不单独显示排队文本条，也不据此判断执行阶段。正式 snapshot 已就绪后才出现单一 Agent 区域及 LiveStatus；准备态不依赖首条 Observation，实际未开始的请求只显示等待抬头，不虚构阶段和计时。
+初始输入立即成为顶部气泡，提交中和已接受提示只占气泡边角，不额外占行；正式输入接管时同一节点原位更新。本地图片在草稿期按生效 `workspace.max_image_bytes` 做温和大小预检，提交时经 `POST /v2/workspace/inputs` 暂存为同日 `{ticket, day}` 并缓存在草稿项供部分失败重试复用，活动工作区图片直接传 `workspace:` 引用不重复上传；同一批图片须具有一致的来源日并写入请求顶层 `attachment_day`（遇 `409 turn.attachment_day_mismatch` 清空过期票据并保留草稿供用户确认），乐观回显接管的本地预览 URL 延后至正式交互或终态收敛后才释放。用户气泡、已答 `QuestionCard` 与历史 `SessionRefPanel` 按正式 `attachment_locators`（`{ref, day}`）与 `attachment_status` 呈现缩略图画廊：可读图片支持多图 `ImageLightbox` 漫游、在对应日期工作区定位原图与一键另存至今日工作区；`expired` 或 `unavailable` 按原位置渲染轻量占位，不发起二进制读取；纯图无文字交互不渲染空文本气泡框。请求摘要仅在没有完整输入时作为内容线索（排队附图展示数量与来源日摘要），不单独显示排队文本条，也不据此判断执行阶段。正式 snapshot 已就绪后才出现单一 Agent 区域及 LiveStatus；准备态不依赖首条 Observation，实际未开始的请求只显示等待抬头，不虚构阶段和计时。
 
-停止入口位于 Composer：目标可取消且输入为空时显示停止，有文字时显示发送。LiveStatus 不重复提供停止按钮。停止请求只针对交互目标 User Turn，由后端确认执行状态。
+停止入口位于 Composer：目标可取消且文本与待发图片均为空时显示停止，有文字或存在待发图片（含纯图片免文字追加）时显示发送。LiveStatus 不重复提供停止按钮。停止请求只针对交互目标 User Turn，由后端确认执行状态。
 
-整理的停止按钮位于自己的卡片操作栏，明确绑定整理 Turn。问题和预算复用共同组件，所有回复、补额与取消操作都使用该卡片的正式身份；它们独立于 Composer 的 User 输入目标。显示或查看另一张卡片不会改变输入路由。
+整理的停止按钮位于自己的卡片操作栏，明确绑定整理 Turn。问题和预算复用共同组件，所有回复、补额与取消操作都使用该卡片的正式身份（待答 `QuestionForm` 支持点选或粘贴最多 8 张图片随 `answer.attachments` 与顶层 `attachment_day` 一并提交，附图不替代必答选项或文本）；它们独立于 Composer 的 User 输入目标。显示或查看另一张卡片不会改变输入路由。
 
 ## LiveStatus 与思考流
 
@@ -46,9 +46,9 @@ Phase 边界只驱动抬头与计时，不添加 Understanding/Planning/Executin
 
 ## Turn Trace
 
-`ProcessPanel` 按真实 scope 顺序组织 Cycle/Phase，首个 Action 产生前也能显示模型任务，顶部状态以 `<StatusPill />` 呈现本地化轮次终态。Action 执行按 execution/result 所属阶段定位。阶段卡片保留推理预览、控制请求和模型 context 按钮；模型详情（`ModelCallPanel`）在同一 Inspector 导航栈中向左展开（窄屏覆盖显示），按 attempt 事件如实展示模型、延迟、token 用量及生效的推理强度与来源（`live_override` / `task` / `model`，未记录时省略）。活动 Turn 定期刷新有界 Trace，历史读取明确显示留存窗口与缺失情况。
+`ProcessPanel` 按真实 scope 顺序组织 Cycle/Phase，首个 Action 产生前也能显示模型任务，顶部状态以 `<StatusPill />` 呈现本地化轮次终态。Action 执行按 execution/result 所属阶段定位。阶段卡片保留推理预览、控制请求和模型 context 按钮；模型详情（`ModelCallPanel`）与语境段消息面板在同一 Inspector 体系中按 attempt 事件如实展示模型、延迟、token 用量、生效的推理强度与来源（`live_override` / `task` / `model`，未记录时省略），并将请求中的脱敏图像片段（`{type: "image", mime_type, size, digest}`）呈现为紧凑图像载荷胶囊。活动 Turn 定期刷新有界 Trace，历史读取明确显示留存窗口与缺失情况。
 
-Working Context 显示最后一次留存模型请求中的 plan 快照，并标明捕获时点。Job 状态由 Turn snapshot 提供；历史 Activity 复用 `ActivityBuffer`。Trace 导出通过桌面保存对话框生成 ZIP 目录包，按 turn/cycle/phase/task/attempt 定位模型请求与响应；attempt 的 `meta.json` 如实投影 `llm.provider.started` 中的 `reasoning_effort` 与 `reasoning_effort_source`（缺失时记录 `null`，不反向推断）；request 使用 provider-neutral messages、tools 和 tool selection 投影，保留固定窗口边界与截断标记，不承诺未留存的历史记录。
+Working Context 显示最后一次留存模型请求中的 plan 快照，并标明捕获时点。Job 状态由 Turn snapshot 提供；历史 Activity 复用 `ActivityBuffer`。Trace 导出通过桌面保存对话框生成 ZIP 目录包，按 turn/cycle/phase/task/attempt 定位模型请求与响应；attempt 的 `meta.json` 如实投影 `llm.provider.started` 中的 `reasoning_effort` 与 `reasoning_effort_source`（缺失时记录 `null`，不反向推断）；`turn.md` 同步纳入 `"trace_visual"` 视觉消息标签与脱敏图像载荷元数据行；request 使用 provider-neutral messages、tools 和 tool selection 投影，保留固定窗口边界与截断标记，不承诺未留存的历史记录。
 
 目录包只有一个 `turn-trace-<turn-id>/` 根目录，所有索引路径均相对此根目录。入口 `turn.md` 先给出 Cycle/Phase 状态及 Action 结果总览表，再从同一固定事件窗口按 sequence 生成可读时间线：展示 Phase1–3 的已观测状态、模型文本与工具意图摘录、task/provider 结果、Action 准备和执行状态及 Turn 输出，并链接完整证据。概览对 provider/task 生命周期合并重复段落，并对模型正文、上下文和失败信息使用固定摘录上限；完整 request/response 与 action 文件仍是细节证据。`cycle.json` 保留阶段生命周期事件；无 cycle scope 的事件不计入 cycle 数量。
 

@@ -67,6 +67,7 @@ const CANONICAL_ACTION_IDS = [
   "web.fetch_with_defuddle",
   "web.fetch_with_kimi",
   "web.discover_pages",
+  "web.download",
   // workspace
   "workspace.search",
   "workspace.inspect",
@@ -74,8 +75,10 @@ const CANONICAL_ACTION_IDS = [
   "workspace.convert_with_pypdf",
   "workspace.convert_with_markitdown",
   "workspace.create",
+  "workspace.pin",
   "workspace.append",
   "workspace.edit",
+  "workspace.copy",
   "workspace.mkdir",
   "workspace.move",
   "workspace.delete",
@@ -107,9 +110,12 @@ describe("ACTION_FAMILY registration", () => {
     expect(actionFamily("web.fetch_with_trafilatura")).toBe("web");
     expect(actionFamily("web.fetch_with_kimi")).toBe("web");
     expect(actionFamily("web.discover_pages")).toBe("web");
+    expect(actionFamily("web.download")).toBe("web");
     expect(actionFamily("workspace.search")).toBe("search");
     expect(actionFamily("workspace.inspect")).toBe("inspect");
     expect(actionFamily("workspace.create")).toBe("write");
+    expect(actionFamily("workspace.pin")).toBe("write");
+    expect(actionFamily("workspace.copy")).toBe("write");
     expect(actionFamily("core.context.search")).toBe("search");
     expect(actionFamily("workspace.compose")).toBe("analysis");
     expect(actionFamily("workspace.convert_with_pypdf")).toBe("analysis");

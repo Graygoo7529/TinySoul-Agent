@@ -1131,5 +1131,14 @@ export const settingsMessages = {
   "settings.shortcuts.action.editor_math_block.label": "Insert math block",
   "settings.shortcuts.action.editor_math_block.desc": "Insert a live KaTeX $$ display math formula block",
   "settings.shortcuts.action.editor_blockquote.label": "Toggle blockquote",
-  "settings.shortcuts.action.editor_blockquote.desc": "Wrap or unwrap the current block as a quote"
+  "settings.shortcuts.action.editor_blockquote.desc": "Wrap or unwrap the current block as a quote",
+  "settings.appCalendarTimezone": "Application Calendar & Timezone",
+  "settings.appCalendarTimezoneDesc": "Unified business calendar clock for daily sessions, workspace rollover, and scheduled reflections. Activation refuses changes that would move the current active day backward.",
+  "settings.fillDeviceTimezone": "Use device timezone",
+  "settings.activeTimezoneSummary": "Active application timezone",
+  "settings.editAppTimezone": "Edit application timezone",
+  "settings.archiveRetentionTitle": "Archive Retention & Cleanup",
+  "settings.archiveRetentionDesc": "Independent retention periods (in days; 0 disables automatic cleanup) for archived workspaces and trash. Shortening retention physically deletes expired files after rollover and cannot be undone; full Session history is retained indefinitely.",
+  "settings.webImageDownload": "Web Image Download",
+  "settings.webImageDownloadDesc": "Allow web.download to fetch and validate public images into the active workspace, bounded by both this limit and Workspace max_image_bytes."
 } as const;

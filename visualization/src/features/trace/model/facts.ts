@@ -77,8 +77,12 @@ export function asStringArray(value: unknown): string[] {
 /** Compact action text shared by the live feed and trace, derived only from recorded facts. */
 export function actionTarget(params: JsonObject | null): string | null {
   if (!params) return null;
+  const firstRef =
+    Array.isArray(params.refs) && typeof params.refs[0] === "string"
+      ? asString(params.refs[0])
+      : null;
   return asString(params.command) ?? asString(params.target_ref) ?? asString(params.source_ref) ??
-    asString(params.cwd_ref) ?? asString(params.ref) ??
+    asString(params.cwd_ref) ?? asString(params.ref) ?? firstRef ??
     asString(asObject(params.source)?.query) ?? asString(params.query) ?? asString(params.path) ??
     asString(params.url);
 }
@@ -107,9 +111,35 @@ export function actionResultSummary(payload: JsonObject | null): UiText | undefi
   if (payload.inspected === true) {
     const count = asNumber(payload.item_count);
     const ref = asString(payload.ref);
+    const width = asNumber(payload.width);
+    const height = asNumber(payload.height);
+    if (ref !== null && width !== null && height !== null) {
+      return `${ref} · ${width}×${height}`;
+    }
     if (count !== null && count !== 1) return message("trace.itemCount", { count });
     if (ref !== null) return ref;
     if (count !== null) return message("trace.itemCount", { count });
+  }
+
+  const downloadTarget = asString(payload.target_ref);
+  if (downloadTarget !== null && payload.kind === "image") {
+    const w = asNumber(payload.width);
+    const h = asNumber(payload.height);
+    return w !== null && h !== null
+      ? `${downloadTarget} · ${w}×${h}`
+      : downloadTarget;
+  }
+
+  const pinRecords = Array.isArray(payload.records)
+    ? payload.records.map(asObject).filter((r): r is JsonObject => r !== null)
+    : null;
+  if (pinRecords !== null && typeof payload.pinned === "boolean") {
+    if (pinRecords.length === 1) {
+      const only = pinRecords[0]!;
+      const onlyRef = asString(only.ref) ?? "";
+      return onlyRef !== "" ? onlyRef : message("trace.itemCount", { count: 1 });
+    }
+    return message("trace.resourceCount", { count: pinRecords.length });
   }
 
   const converter = asString(payload.converter);

@@ -221,5 +221,18 @@ export const chatMessages = {
   "chat.effort.medium": "中",
   "chat.effort.high": "高",
   "chat.effort.xhigh": "极高",
-  "chat.effort.max": "最大"
+  "chat.effort.max": "最大",
+  "chat.composer.attachImage": "添加图片",
+  "chat.composer.dropImagesHint": "松开以添加图片（最多 8 张）",
+  "chat.composer.removeAttachment": "移除图片 {name}",
+  "chat.attachment.limitExceeded": "单条消息最多附加 {max} 张图片。",
+  "chat.attachment.unsupportedType": "不支持的图片格式“{name}”（仅支持 PNG / JPEG / GIF / WebP）。",
+  "chat.attachment.tooLarge": "图片“{name}”（{size}）超过单张上限 {max}。",
+  "chat.attachment.emptyFile": "图片“{name}”为空文件。",
+  "chat.attachment.dayMismatch": "所附图片的来源日期与当前活动日不一致（跨日切换），已保留草稿，请确认后重发。",
+  "chat.attachment.uploadFailed": "图片上传失败：{detail}",
+  "chat.attachment.expired": "历史原图已到期清理",
+  "chat.attachment.unavailable": "图片当前不可用",
+  "chat.attachment.queuedCount": "排队图片 ×{count}",
+  "chat.outline.imageOnly": "[图片 ×{count}]"
 } as const;

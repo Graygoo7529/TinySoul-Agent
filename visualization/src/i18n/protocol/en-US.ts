@@ -55,5 +55,12 @@ export const protocolMessages = {
   "protocol.runtime.not_executed": "Not executed",
   "protocol.runtime.generation_mismatch": "Runtime generation changed",
   "protocol.runtime.effort_control_unavailable": "Runtime effort control is unavailable",
-  "protocol.runtime.invalid_reasoning_effort": "Invalid reasoning effort override"
+  "protocol.runtime.invalid_reasoning_effort": "Invalid reasoning effort override",
+  "protocol.workspace.content_not_archived": "File stayed in the Workspace without a daily snapshot",
+  "protocol.workspace.archive_expired": "Archived Workspace for this day has expired",
+  "protocol.workspace.archive_unavailable": "Archived Workspace is unavailable",
+  "protocol.workspace.conflict": "Workspace target conflicts, is read-only, or is invalid",
+  "protocol.workspace.not_found": "Workspace resource was not found",
+  "protocol.workspace.invalid_image": "Choose a valid PNG, JPEG, GIF, or WebP image",
+  "protocol.turn.attachment_day_mismatch": "Attachment day no longer matches the active business day"
 } as const;

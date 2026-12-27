@@ -186,6 +186,7 @@ class MemoryReflectionTask:
         if not self.eligible(target_day, archive=archive):
             return _skipped(target_day, "target_sources_empty")
         workspace = None
+        workspace_lookup = None
         if target_day == active_day:
             session_view = self._session.snapshot_view(target_day)
             active = self._memory.read_active(target_day)
@@ -195,6 +196,12 @@ class MemoryReflectionTask:
                 day=target_day.value, updated_at=None, content=""
             )
             if archive is not None:
+                bound_archive = archive
+                workspace_lookup = (
+                    lambda day: self._workspace.open_archive(bound_archive)
+                    if day == target_day
+                    else None
+                )
                 if archive.workspace_root is not None:
                     workspace = self._historical(
                         target_day, lambda: self._workspace.open_archive(archive)
@@ -215,6 +222,7 @@ class MemoryReflectionTask:
             session=session_view,
             workspace=workspace,
             active_memory=active,
+            workspace_lookup=workspace_lookup,
         )
         self._controller.begin(target_day=target_day)
         return None

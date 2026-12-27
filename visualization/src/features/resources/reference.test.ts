@@ -70,13 +70,17 @@ describe("classifyReference", () => {
     expect(classifyReference("home:top/agent/a b")).toBe("other");
   });
 
-  it("classifies session refs", () => {
+  it("classifies session refs including dated history revisits", () => {
     expect(classifyReference("session:map")).toBe("session");
     expect(classifyReference("session:topics")).toBe("session");
     expect(classifyReference("session:history/3")).toBe("session");
+    expect(classifyReference("session:history/2026-12-25")).toBe("session");
+    expect(classifyReference("session:history/2026-12-25/16")).toBe("session");
     expect(classifyReference("session:turn/2026-10-06/1")).toBe("session");
     expect(classifyReference("session:node/2026-10-06/1")).toBe("session");
     expect(classifyReference("session:edge/2026-10-06/1")).toBe("session");
+    expect(classifyReference("session:history/2026-02-30")).toBe("other");
+    expect(classifyReference("session:turn/2026-02-30/1")).toBe("other");
     expect(classifyReference("session:unknown")).toBe("other");
     expect(classifyReference("session:history/x")).toBe("other");
   });

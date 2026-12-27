@@ -33,6 +33,18 @@ export type EchoKind = "new-turn" | "append" | "reply";
 
 export type EchoState = "sending" | "accepted" | "failed";
 
+export interface EchoAttachmentPreview {
+  id: string;
+  /** Formal token (`ticket` or `workspace:...`) sent in the Turn payload. */
+  submissionToken: string;
+  name: string;
+  /** Local Object URL (`kind === "local"`), revoked only after echo convergence/dismissal. */
+  localPreviewUrl: string | null;
+  /** Workspace ref (`kind === "workspace"`) for authenticated blob preview. */
+  workspaceRef: string | null;
+  day: string | null;
+}
+
 export interface OutgoingEcho {
   /** The identity sent with the request (command_id or input_id). */
   echoId: string;
@@ -43,6 +55,10 @@ export interface OutgoingEcho {
   questionId: string | null;
   /** The text as the user entered it (replies render their choice). */
   text: string;
+  /** Ordered image previews carried alongside this outgoing message. */
+  attachments?: EchoAttachmentPreview[];
+  /** Common source day (`YYYY-MM-DD`) when `attachments` is non-empty. */
+  attachmentDay?: string | null;
   state: EchoState;
   /** Short failure feedback for state="failed". */
   error: UiText | null;
@@ -178,7 +194,7 @@ export interface TurnStoreState {
 
   addEcho: (echo: OutgoingEcho) => void;
   updateEcho: (echoId: string, patch: Partial<OutgoingEcho>) => void;
-  removeEcho: (echoId: string) => void;
+  removeEcho: (echoId: string, options?: { preserveUrls?: boolean }) => void;
   removeEchoes: (echoIds: string[]) => void;
 
   /** Full reset on connection/generation change. */
@@ -216,6 +232,24 @@ const initialTurnProjection: {
   readError: null,
   takeoverPending: false,
 };
+
+function releaseEchoUrls(echo: OutgoingEcho): void {
+  if (!echo.attachments) return;
+  for (const att of echo.attachments) {
+    if (
+      att.localPreviewUrl &&
+      att.localPreviewUrl.startsWith("blob:") &&
+      typeof URL !== "undefined" &&
+      typeof URL.revokeObjectURL === "function"
+    ) {
+      try {
+        URL.revokeObjectURL(att.localPreviewUrl);
+      } catch {
+        // Ignore already-revoked URLs.
+      }
+    }
+  }
+}
 
 let scrollAnchorNonce = 0;
 
@@ -395,32 +429,46 @@ export const useTurnStore = create<TurnStoreState>()((set, get) => ({
         echo.echoId === echoId ? { ...echo, ...patch } : echo,
       ),
     })),
-  removeEcho: (echoId) =>
-    set((state) => ({
-      outgoing: state.outgoing.filter((echo) => echo.echoId !== echoId),
-    })),
+  removeEcho: (echoId, options) =>
+    set((state) => {
+      if (options?.preserveUrls !== true) {
+        const target = state.outgoing.find((echo) => echo.echoId === echoId);
+        if (target) releaseEchoUrls(target);
+      }
+      return {
+        outgoing: state.outgoing.filter((echo) => echo.echoId !== echoId),
+      };
+    }),
   removeEchoes: (echoIds) => {
     const ids = new Set(echoIds);
-    set((state) => ({
-      outgoing: state.outgoing.filter((echo) => !ids.has(echo.echoId)),
-    }));
+    set((state) => {
+      for (const echo of state.outgoing) {
+        if (ids.has(echo.echoId)) releaseEchoUrls(echo);
+      }
+      return {
+        outgoing: state.outgoing.filter((echo) => !ids.has(echo.echoId)),
+      };
+    });
   },
 
   reset: () =>
-    set((state) => ({
-      ...initialTurnProjection,
-      readEpoch: state.readEpoch + 1,
-      sessionTurns: null,
-      sessionTurnsLoading: false,
-      sessionProjections: {},
-      runtimeTurns: [],
-      runtimeReadError: null,
-      runtimeProjections: {},
-      focusTurnId: null,
-      archivedDay: null,
-      scrollAnchor: null,
-      outgoing: [],
-    })),
+    set((state) => {
+      for (const echo of state.outgoing) releaseEchoUrls(echo);
+      return {
+        ...initialTurnProjection,
+        readEpoch: state.readEpoch + 1,
+        sessionTurns: null,
+        sessionTurnsLoading: false,
+        sessionProjections: {},
+        runtimeTurns: [],
+        runtimeReadError: null,
+        runtimeProjections: {},
+        focusTurnId: null,
+        archivedDay: null,
+        scrollAnchor: null,
+        outgoing: [],
+      };
+    }),
 }));
 
 /** The currently pending question of the displayed turn, if any. */

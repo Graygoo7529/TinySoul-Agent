@@ -55,5 +55,12 @@ export const protocolMessages = {
   "protocol.runtime.not_executed": "未执行",
   "protocol.runtime.generation_mismatch": "运行代已更新",
   "protocol.runtime.effort_control_unavailable": "当前运行态不支持即时调节强度",
-  "protocol.runtime.invalid_reasoning_effort": "推理强度覆盖无效"
+  "protocol.runtime.invalid_reasoning_effort": "推理强度覆盖无效",
+  "protocol.workspace.content_not_archived": "该文件跨日持续保留，未封存当日快照",
+  "protocol.workspace.archive_expired": "该日归档工作资料已到期清理",
+  "protocol.workspace.archive_unavailable": "归档工作区不可用",
+  "protocol.workspace.conflict": "工作区目标冲突、只读或请求无效",
+  "protocol.workspace.not_found": "未找到该工作区资源",
+  "protocol.workspace.invalid_image": "请选择有效的 PNG、JPEG、GIF 或 WebP 图片",
+  "protocol.turn.attachment_day_mismatch": "图片准备日期与当前业务日不一致，请确认后重发"
 } as const;

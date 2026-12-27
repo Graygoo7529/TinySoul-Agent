@@ -178,6 +178,18 @@ export interface TurnCancelReceipt extends CommandReceipt {
   accepted: boolean;
 }
 
+export interface InteractionAttachmentLocator {
+  ref: string;
+  day: string;
+  [key: string]: unknown;
+}
+
+export type InteractionAttachmentStatus =
+  | "available"
+  | "expired"
+  | "unavailable"
+  | (string & {});
+
 /**
  * POST /v2/requests body (TurnCreateRequest). This entry creates user turns;
  * Reflection scenarios go through POST /v2/reflection. `metadata` carries
@@ -186,6 +198,8 @@ export interface TurnCancelReceipt extends CommandReceipt {
 export interface TurnCreateBody {
   kind?: "user";
   text: string;
+  attachments?: string[];
+  attachment_day?: string;
   command_id?: string;
   metadata?: JsonObject;
 }
@@ -193,6 +207,8 @@ export interface TurnCreateBody {
 /** POST /v2/requests/{id}/input body (TurnInputRequest). */
 export interface TurnInputBody {
   text: string;
+  attachments?: string[];
+  attachment_day?: string;
   input_id?: string;
 }
 
@@ -200,6 +216,7 @@ export interface TurnInputBody {
 export interface TurnReplyBody {
   question_id: string;
   answer: QuestionAnswer;
+  attachment_day?: string;
 }
 
 /** POST /v2/requests/{id}/grant body (TurnGrantRequest); count is positive. */
@@ -227,6 +244,10 @@ export interface Interaction {
     | (string & {});
   ref: string;
   text?: string;
+  attachments?: string[];
+  attachment_day?: string | null;
+  attachment_locators?: InteractionAttachmentLocator[];
+  attachment_status?: InteractionAttachmentStatus;
   delivery?: string;
   question_id?: string;
   reply_to?: string;
@@ -250,6 +271,10 @@ export interface PendingItem {
 
 /** InteractionPage.queued_request: summary clue only, not full text. */
 export interface QueuedRequest {
+  text?: string;
+  truncated?: boolean;
+  attachment_count?: number;
+  day?: string | null;
   [key: string]: unknown;
 }
 
@@ -277,5 +302,14 @@ export interface InteractionPage extends ContinuationPage {
 
 /** Reply answer payloads accepted by POST /v2/requests/{id}/reply. */
 export type QuestionAnswer =
-  | { kind: "choice"; option_id: string; comment?: string }
-  | { kind: "text"; text: string };
+  | {
+      kind: "choice";
+      option_id: string;
+      comment?: string;
+      attachments?: string[];
+    }
+  | {
+      kind: "text";
+      text: string;
+      attachments?: string[];
+    };

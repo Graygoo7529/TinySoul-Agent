@@ -116,7 +116,13 @@ class ReflectionBuilder:
             bindings=ServiceRegistry((
                 Service(MemoryProfileSource, MemoryProfileSource(target_context)),
                 Service(SessionProfileSource, SessionProfileSource(target_context, target_context.source_day)),
-                Service(WorkspaceProfileSource, WorkspaceProfileSource(target_context.source_workspace)),
+                Service(
+                    WorkspaceProfileSource,
+                    WorkspaceProfileSource(
+                        target_context.source_workspace,
+                        target_context.lookup_workspace,
+                    ),
+                ),
             )),
         )
         home_turn, home_profile = self._build_turn(

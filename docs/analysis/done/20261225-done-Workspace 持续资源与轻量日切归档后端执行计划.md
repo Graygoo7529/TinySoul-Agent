@@ -1,7 +1,7 @@
 # Workspace 持续资源与轻量日切归档后端执行计划
 
 - 日期：2026-12-25；状态：`done`。后端实施与本地验收见[实施核对](#9-实施核对)；不表示已部署或已迁移用户项目。
-- 代码基线：`8d12efd9`，计划基线：`4fa4ef49`。接续[已完成的时区、PIN、项目与多模态计划](20261225-done-应用时区、工作区PIN与项目资源及多模态图片后端执行计划.md#实施核对)。[前端对接计划](../20261225%20应用时区、工作区PIN与项目资源及多模态图片前端执行计划.md)独立实施。
+- 代码基线：`8d12efd9`，计划基线：`4fa4ef49`。接续[已完成的时区、PIN、项目与多模态计划](20261225-done-应用时区、工作区PIN与项目资源及多模态图片后端执行计划.md#实施核对)。[前端对接计划](20261225-done-应用时区、工作区PIN与项目资源及多模态图片前端执行计划.md)独立实施。
 - 范围：后端、配置及资产、测试、设计与 Endpoint 文档。已实现 v7 清单与 v2 日切 journal；现行语义见 [Workspace](../../design/workspace.md)、[Reflection](../../design/reflection.md)、[Endpoint](../../endpoint/workspace.md)。
 - 依据：[协作规约](../../../AGENTS.md)、[Agent](../../design/agent.md)、[引用](../../design/references.md)、[Session](../../design/session.md)、[Context](../../design/context.md)、[运行时输入](../../endpoint/runtime.md)、[历史检查](../../endpoint/inspection.md)。
 

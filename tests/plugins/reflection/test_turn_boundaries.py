@@ -168,6 +168,88 @@ def test_archived_memory_context_retains_source_day_independently_of_turn_day(
         context.background_snapshot(CalendarDay.parse("2026-08-02"))
 
 
+async def test_memory_reflection_expired_archive_inspect_reports_archive_expired_only_for_target_day(
+    tmp_path: Path,
+) -> None:
+    from tinysoul.kernel.context.errors import (
+        ContextInspectFailureReason,
+        ContextInspectRequestError,
+    )
+    from tinysoul.plugins.archive.projection import ArchiveProjection
+    from tinysoul.plugins.workspace import WorkspaceEngineBuilder, WorkspaceSettings
+    from tinysoul.plugins.workspace.engine import WorkspaceHistory
+    from tinysoul.plugins.workspace.projection import ArchivedWorkspaceSegment
+    from tinysoul.prompts.plugins import workspace as workspace_prompts
+
+    workspace_engine = WorkspaceEngineBuilder(
+        WorkspaceSettings(root=(tmp_path / "workspace").resolve())
+    ).build()
+    archive_root = (tmp_path / "archive" / "20260803").resolve()
+    archive_root.mkdir(parents=True)
+    expired = ArchiveProjection(
+        day=DAY,
+        root=archive_root,
+        session_root=None,
+        workspace_root=None,
+        workspace_expired=True,
+    )
+    context = MemoryReflectionContext()
+    context.bind(
+        target_day=DAY,
+        session=SessionEngine(SessionSettings(root=tmp_path / "session")).empty_view(DAY),
+        workspace=None,
+        active_memory=_active(DAY),
+        workspace_lookup=lambda day: (
+            workspace_engine.open_archive(expired) if day == DAY else None
+        ),
+    )
+    segment = ArchivedWorkspaceSegment(
+        context.source_workspace(),
+        WorkspaceHistory(context.lookup_workspace),
+    )
+    assert segment.render() == ()
+    with pytest.raises(ContextInspectRequestError) as target_err:
+        await segment.inspect(f"workspace_archive:{DAY}/notes.md")
+    assert target_err.value.reason is ContextInspectFailureReason.UNKNOWN_REF
+    assert str(target_err.value) == workspace_prompts.ARCHIVE_EXPIRED
+
+    with pytest.raises(ContextInspectRequestError) as other_err:
+        await segment.inspect("workspace_archive:2026-08-02/notes.md")
+    assert other_err.value.reason is ContextInspectFailureReason.UNKNOWN_REF
+    assert str(other_err.value) == workspace_prompts.UNKNOWN_ARCHIVED_WORKSPACE_REFERENCE
+
+    damaged_root = (tmp_path / "archive" / "damaged" / "workspace").resolve()
+    (damaged_root / ".tinysoul").mkdir(parents=True)
+    (damaged_root / ".tinysoul" / "workspace_manifest.json").write_text(
+        '{"schema_version": 7, "day": "2026-08-01", "resources": [], "explicit_pins": []}',
+        encoding="utf-8",
+    )
+    damaged = ArchiveProjection(
+        day=DAY,
+        root=damaged_root.parent,
+        session_root=None,
+        workspace_root=damaged_root,
+    )
+    context.clear()
+    context.bind(
+        target_day=DAY,
+        session=SessionEngine(SessionSettings(root=tmp_path / "session")).empty_view(DAY),
+        workspace=None,
+        active_memory=_active(DAY),
+        workspace_lookup=lambda day: (
+            workspace_engine.open_archive(damaged) if day == DAY else None
+        ),
+    )
+    damaged_segment = ArchivedWorkspaceSegment(
+        context.source_workspace(),
+        WorkspaceHistory(context.lookup_workspace),
+    )
+    with pytest.raises(ContextInspectRequestError) as damaged_err:
+        await damaged_segment.inspect(f"workspace_archive:{DAY}/notes.md")
+    assert damaged_err.value.reason is ContextInspectFailureReason.UNKNOWN_REF
+    assert str(damaged_err.value) == workspace_prompts.ARCHIVE_UNAVAILABLE
+
+
 class _UserTurn:
     async def run(
         self,

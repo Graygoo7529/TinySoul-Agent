@@ -21,9 +21,9 @@ Context 页维护全局窗口上限、预留开销、压缩触发与目标比例
 运行方案按声明呈现窗口等预算，未声明项保持当前值、显式 null 恢复默认；新捕获包含预算时读取当前窗口配置。内容和应用差异复用既有组件，不维护前端预算白名单。
 
 - 模型页维护各类 provider、模型及排序；稳定的 provider/model ID 保持原样。提供方链、任务链模型顺序与专用模型提供方绑定统一复用基于 Pointer Capture 的实时位移重排行（`OrderableRow`），支持手柄拖拽实时让位预览、`Escape` 取消还原以及无障碍方向按钮/键盘微调。任务链页维护有序模型列表、链内单模型推理强度持久基准（`reasoning_efforts`，未设时沿用模型默认档位，全部回到默认时生成 `delete` 清除表项）与对话即时覆盖开关（`allow_effort_override`）；删改链内模型或重命名模型并勾选更新引用时，同步清理或迁移对应强度基准键。
-- 行为页维护 Action 的模型用途、Search 策略和 Loop 设置。模型绑定的编辑值按实现分支收窄（提交不含其它实现的字段），可选项留空即省略（默认值由后端 owner 解释），运行投影只读展示不参与编辑回填；"待应用"按草稿与保存快照的同形态比较。对象编辑页（`ObjectEditorLayout`）右栏与单页编辑器共享统一的居中 `max-w-3xl` 圆角悬浮卡片流布局。
+- 行为页维护 Action 的模型用途、Search 策略、Loop 设置与 Reflection 调度。Loop 设置页统一维护 Phase1/Phase2 任务链绑定、各情景 Cycle 预算及应用日历时区 `agent.timezone`（提供常用 IANA 时区建议与「填入当前设备时区」草稿快捷钮，不自动触发重载；Reflection 调度页与系统页只读展示当前生效应用时区并提供直跳入口）；Reflection 调度页维护每日定时整理开关、本地时刻、归档根目录以及归档工作区与归档回收站的独立保留天数（`archived_workspace_retention_days` / `archived_trash_retention_days`，`0` 表示禁用自动清理，会话历史长期保留不受影响）。模型绑定的编辑值按实现分支收窄（提交不含其它实现的字段），可选项留空即省略（默认值由后端 owner 解释），运行投影只读展示不参与编辑回填；"待应用"按草稿与保存快照的同形态比较。对象编辑页（`ObjectEditorLayout`）右栏与单页编辑器共享统一的居中 `max-w-3xl` 圆角悬浮卡片流布局。
 - 数据页维护 Home、Memory、Session、Workspace 等 owner 的配置。
-- 工具页维护 MCP、ACP、Web 和执行能力；集合布尔项与普通设置行统一消费像素级稳定的 `<Switch />` 原语并置于 `.settings-field-control` 对齐容器内。
+- 工具页维护 MCP、ACP、Web（含 Kimi 服务、网页提取/发现及 `capabilities.web.download` 图片下载开关与字节上限）和执行能力；集合布尔项与普通设置行统一消费像素级稳定的 `<Switch />` 原语并置于 `.settings-field-control` 对齐容器内。
 - 「界面与外观」分组按 **界面 → 快捷键 → 外观与风格** 顺序分设三页，均纳入左上角全局设置搜索索引且独立于 Agent generation 重载：
   - **界面页（`InterfacePage`）**：维护项目共享语言、界面密度、减少动画设置，以及客户端本机的顶栏自动隐藏、桌面关闭到系统托盘行为、本地数据目录与项目共享展示资产。
   - **快捷键页（`ShortcutsPage`）**：维护项目共享键盘快捷键（`presentation/configs/shortcuts.toml`），按全局导航（全屏 `F11`、语境 `Mod+Shift+C`、历史 `Mod+Shift+H`、设置 `Mod+,`）、工作区操作（保存 `Mod+S`、读写切换 `Mod+E`、重命名/移动 `F2`、检索 `Mod+Shift+F`）与 Markdown 编辑器（一级/二级/三级标题 `Mod+1/2/3`、代码块 `Mod+Shift+K`、数学公式块 `Mod+Shift+M`、引用块 `Mod+Shift+Q`）三组呈现，支持点击录制组合键、跨项冲突拦截、清空、单项重置与全部恢复默认。

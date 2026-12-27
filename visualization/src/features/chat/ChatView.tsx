@@ -8,12 +8,13 @@ import { t, useI18n, LocalizedText, message } from "../../i18n";
  * right-edge bounded `ChatOutlineRail` (`会话大纲`).
  */
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
 import {
   AlertTriangle,
   ArrowDown,
   Check,
   History,
+  ImagePlus,
   Inbox,
   ListTree,
   Loader2,
@@ -57,6 +58,11 @@ import { Button } from "../../components/ui/Button";
 import { StageBackdropFx } from "../../components/ui/StageBackdropFx";
 import { conversationOrigin } from "../../components/markdown/origin";
 import { Composer } from "./composer/Composer";
+import {
+  activeMaxImageBytes,
+  notifyAttachmentRejection,
+} from "./composer/attachmentPrep";
+import { useComposerDraft } from "./composer/composerDraft";
 import { AgentRow, BudgetCard, InteractionRow, TurnFooter, UserBubble } from "./trail/ConversationRows";
 import { LiveStatus } from "./live/LiveStatus";
 import { useTurnPresentation } from "./useTurnPresentation";
@@ -71,16 +77,73 @@ import { buildOutlineTurnItem, type OutlineTurnItem } from "./outline/outlineMod
 type ChatViewMode = "live" | "history";
 
 export function ChatView() {
+  useI18n();
   const pendingQuestion = useTurnStore(selectPendingQuestion);
+  const historyView = useTurnStore((s) => s.historyView);
+  const connected = useConnectionStore((s) => s.phase === "connected");
+  const [draggingImages, setDraggingImages] = useState(false);
+
+  const hasDraggedFiles = (event: DragEvent<HTMLDivElement>) => {
+    const types = Array.from(event.dataTransfer?.types ?? []);
+    return types.includes("Files") || (event.dataTransfer?.files?.length ?? 0) > 0;
+  };
+
+  const handleDragOver = (event: DragEvent<HTMLDivElement>) => {
+    if (historyView || !connected || pendingQuestion !== null) return;
+    if (!hasDraggedFiles(event)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+    if (!draggingImages) setDraggingImages(true);
+  };
+
+  const handleDragLeave = (event: DragEvent<HTMLDivElement>) => {
+    const next = event.relatedTarget as Node | null;
+    if (next !== null && event.currentTarget.contains(next)) return;
+    setDraggingImages(false);
+  };
+
+  const handleDrop = (event: DragEvent<HTMLDivElement>) => {
+    if (historyView || !connected || pendingQuestion !== null) return;
+    if (!hasDraggedFiles(event)) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setDraggingImages(false);
+    const files = [...event.dataTransfer.files];
+    if (files.length > 0) {
+      useComposerDraft.getState().addLocalFiles(files, {
+        maxBytes: activeMaxImageBytes(),
+        onReject: notifyAttachmentRejection,
+      });
+      useComposerDraft.getState().requestFocus();
+    }
+  };
 
   return (
-    <div className="chat-stage-shell relative flex h-full min-h-0 flex-col bg-bg">
+    <div
+      className="chat-stage-shell relative flex h-full min-h-0 flex-col bg-bg"
+      onDragEnter={handleDragOver}
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
       <StageBackdropFx />
       <div className="relative z-[1] min-h-0 flex-1">
         <ConversationView />
       </div>
       {!pendingQuestion && <Composer />}
       <WaitingResponseDock />
+
+      {draggingImages && (
+        <div
+          data-testid="chat-image-drop-overlay"
+          className="pointer-events-none absolute inset-3 z-30 flex items-end justify-center rounded-2xl border-2 border-dashed border-accent/65 bg-accent-soft/15 pb-20"
+        >
+          <div className="glass-elev aurora-sheath shadow-pop flex items-center gap-2 rounded-full border px-4 py-1.5 text-[12.5px] font-medium text-accent">
+            <ImagePlus size={14} />
+            <span>{t("chat.composer.dropImagesHint")}</span>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -181,7 +244,12 @@ function ConversationTurn({
   items: Interaction[];
   viewKey: string;
   echo?: OutgoingEcho;
-  preview: { text: string; truncated: boolean } | null;
+  preview: {
+    text: string;
+    truncated: boolean;
+    attachmentCount?: number;
+    day?: string;
+  } | null;
   current: boolean;
   latest: boolean;
   history: boolean;
@@ -221,9 +289,15 @@ function ConversationTurn({
         s.snapshot?.budget_request != null),
   );
   const inputText = initial?.text ?? echo?.text ?? preview?.text;
+  const hasInitialAttachments =
+    (initial?.attachments?.length ?? 0) > 0 ||
+    (initial?.attachment_locators?.length ?? 0) > 0 ||
+    (echo?.attachments?.length ?? 0) > 0 ||
+    (preview?.attachmentCount ?? 0) > 0;
+  const showInitialBubble = inputText !== undefined || hasInitialAttachments;
   const activity = !history && latest ? detail?.presentation.activity : null;
   const hasAgentContent =
-    (inputText !== undefined && activity != null) ||
+    (showInitialBubble && activity != null) ||
     hasControls ||
     items.some((item) => item.role !== "user.input") ||
     result !== null;
@@ -242,12 +316,21 @@ function ConversationTurn({
         />
       )}
       {unavailable && <div className="text-[12px] text-warning">{t("chat.unavailable")}</div>}
-      {loading && inputText === undefined && !hasAgentContent && (
+      {loading && !showInitialBubble && !hasAgentContent && (
         <div className="text-[12px] text-fg-faint">{t("chat.loading")}</div>
       )}
-      {inputText !== undefined && (
+      {showInitialBubble && (
         <UserBubble
-          text={inputText + (!initial && !echo && preview?.truncated ? "…" : "")}
+          text={(inputText ?? "") + (!initial && !echo && preview?.truncated ? "…" : "")}
+          attachments={initial?.attachments}
+          attachmentLocators={initial?.attachment_locators}
+          attachmentStatus={initial?.attachment_status}
+          fallbackDay={day ?? activeDay}
+          echoAttachments={!initial ? echo?.attachments : undefined}
+          queuedAttachmentCount={
+            !initial && !echo ? preview?.attachmentCount : undefined
+          }
+          queuedAttachmentDay={!initial && !echo ? preview?.day : undefined}
           failed={!initial && echo?.state === "failed"}
           pending={!initial && echo && echo.state !== "failed" ? echo.state : undefined}
           delivery={!initial && echo?.state === "failed" ? <EchoDelivery echo={echo} /> : undefined}
@@ -339,8 +422,22 @@ function ConversationView() {
   const snapshot = useTurnStore((s) => s.snapshot);
   const queuedRequest = useTurnStore((s) => s.queuedRequest);
   const preview =
-    queuedRequest && typeof queuedRequest.text === "string"
-      ? { text: queuedRequest.text, truncated: queuedRequest.truncated === true }
+    queuedRequest &&
+    (typeof queuedRequest.text === "string" ||
+      typeof queuedRequest.attachment_count === "number")
+      ? {
+          text:
+            typeof queuedRequest.text === "string" ? queuedRequest.text : "",
+          truncated: queuedRequest.truncated === true,
+          attachmentCount:
+            typeof queuedRequest.attachment_count === "number"
+              ? queuedRequest.attachment_count
+              : undefined,
+          day:
+            typeof queuedRequest.day === "string"
+              ? queuedRequest.day
+              : undefined,
+        }
       : null;
   const result = useTurnStore((s) => s.result);
   const runtimeTurns = useTurnStore((s) => s.runtimeTurns);
@@ -511,6 +608,9 @@ function ConversationView() {
           summary,
           items: turnItems,
           fallbackInput: echo?.text ?? (isCurrent ? preview?.text : undefined),
+          fallbackAttachmentCount:
+            echo?.attachments?.length ??
+            (isCurrent ? (preview?.attachmentCount ?? 0) : 0),
           status: turnStatus,
           result: turnResult,
           isLive: isLiveTurn,
@@ -801,25 +901,43 @@ function ReadErrorNotice() {
 
 function PendingRow({ item }: { item: PendingItem }) {
   const { t } = useI18n();
+  const activeDay = useConnectionStore(selectActiveDay);
   const payloadText =
     typeof item.payload.text === "string" ? item.payload.text : null;
+  const payloadAttachments = Array.isArray(item.payload.attachments)
+    ? item.payload.attachments.filter((v): v is string => typeof v === "string")
+    : [];
+  const hasImages = payloadAttachments.length > 0;
+  const shownText =
+    payloadText !== null ? payloadText : hasImages ? "" : item.kind;
+
   return (
-    <div className="flex justify-end">
-      <div className="max-w-[85%] opacity-70">
-        <div className="bubble-user bubble-pending rounded-2xl rounded-tr-sm px-3.5 py-2.5 break-words whitespace-pre-wrap">
-          {payloadText ?? item.kind}
-        </div>
-        <div className="mt-0.5 flex items-center justify-end gap-1 text-[10px] text-fg-faint">
-          <Inbox size={10} />
-          {t("chat.acceptedPending")}
-        </div>
-      </div>
+    <div className="opacity-75">
+      <UserBubble
+        text={shownText}
+        attachments={hasImages ? payloadAttachments : undefined}
+        fallbackDay={activeDay}
+        delivery={
+          <div className="mt-0.5 flex items-center justify-end gap-1 text-[10px] text-fg-faint">
+            <Inbox size={10} />
+            {t("chat.acceptedPending")}
+          </div>
+        }
+      />
     </div>
   );
 }
 
 export function EchoRow({ echo }: { echo: OutgoingEcho }) {
-  return <UserBubble text={echo.text} failed={echo.state === "failed"} delivery={<EchoDelivery echo={echo} />} />;
+  return (
+    <UserBubble
+      text={echo.text}
+      echoAttachments={echo.attachments}
+      fallbackDay={echo.attachmentDay}
+      failed={echo.state === "failed"}
+      delivery={<EchoDelivery echo={echo} />}
+    />
+  );
 }
 
 function EchoDelivery({ echo }: { echo: OutgoingEcho }) {

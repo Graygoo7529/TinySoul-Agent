@@ -100,6 +100,26 @@ export function isSearchViewExpired(error: unknown): boolean {
   return hasApiCode(error, "search.view_expired");
 }
 
+/** 410 workspace.archive_expired: archived Workspace retention elapsed. */
+export function isWorkspaceArchiveExpired(error: unknown): boolean {
+  return hasApiCode(error, "workspace.archive_expired");
+}
+
+/** 409 workspace.content_not_archived: v7 pinned file kept in-place without daily snapshot. */
+export function isWorkspaceContentNotArchived(error: unknown): boolean {
+  return hasApiCode(error, "workspace.content_not_archived");
+}
+
+/** 409 workspace.conflict: write/copy target exists, is read-only, or invalid. */
+export function isWorkspaceConflict(error: unknown): boolean {
+  return hasApiCode(error, "workspace.conflict");
+}
+
+/** 409 turn.attachment_day_mismatch: staged input ticket day no longer matches active day. */
+export function isAttachmentDayMismatch(error: unknown): boolean {
+  return hasApiCode(error, "turn.attachment_day_mismatch");
+}
+
 /**
  * Field/config locator from structured details only. `config.invalid`
  * carries details.key when the failing config key is known; a generic

@@ -116,6 +116,8 @@ class WorkspaceMutations:
         self._trash, self._lock = trash, lock
 
     def _writable_path(self, ref: str) -> Path:
+        if "#" in ref:
+            raise WorkspaceContractError("Workspace write target cannot include a fragment")
         path = self._discovery.path_for(ref)
         if is_input(ref) or (self._settings.root.resolve() / "inputs") in (
             path,
@@ -126,6 +128,23 @@ class WorkspaceMutations:
                 feedback=prompt_text.INPUT_READ_ONLY,
             )
         return path
+
+    def check_write_target(self, ref: str, *, overwrite: bool = False) -> Path:
+        with self._lock:
+            path = self._writable_path(ref)
+            if path.exists() and (not path.is_file() or not overwrite):
+                raise WorkspaceContractError(
+                    "Workspace target already exists or is not a file",
+                    feedback=prompt_text.WRITE_TARGET_CONFLICT,
+                )
+            if any(
+                parent.exists() and not parent.is_dir() for parent in path.parents
+            ):
+                raise WorkspaceContractError(
+                    "Workspace target parent is not a directory",
+                    feedback=prompt_text.WRITE_PARENT_NOT_DIRECTORY,
+                )
+            return path
 
     def write_bundle(
         self,
@@ -173,13 +192,15 @@ class WorkspaceMutations:
             for item, path in zip(items, paths, strict=True):
                 if path.exists() and (not path.is_file() or not item.overwrite):
                     raise WorkspaceContractError(
-                        "Workspace target already exists or is not a file"
+                        "Workspace target already exists or is not a file",
+                        feedback=prompt_text.WRITE_TARGET_CONFLICT,
                     )
                 if any(
                     parent.exists() and not parent.is_dir() for parent in path.parents
                 ):
                     raise WorkspaceContractError(
-                        "Workspace target parent is not a directory"
+                        "Workspace target parent is not a directory",
+                        feedback=prompt_text.WRITE_PARENT_NOT_DIRECTORY,
                     )
             if any(
                 first in second.parents or second in first.parents
@@ -261,10 +282,16 @@ class WorkspaceMutations:
     def copy(self, source: Path, target_ref: str) -> WorkspaceResourceRecord:
         with self._lock:
             target = self._writable_path(target_ref)
-            if target.exists() or any(
-                p.exists() and not p.is_dir() for p in target.parents
-            ):
-                raise WorkspaceContractError("Copy requires an absent file destination")
+            if target.exists():
+                raise WorkspaceContractError(
+                    "Copy requires an absent file destination",
+                    feedback=prompt_text.COPY_TARGET_EXISTS,
+                )
+            if any(p.exists() and not p.is_dir() for p in target.parents):
+                raise WorkspaceContractError(
+                    "Workspace target parent is not a directory",
+                    feedback=prompt_text.WRITE_PARENT_NOT_DIRECTORY,
+                )
             try:
                 atomic_copy_file(source, target)
             except OSError as exc:

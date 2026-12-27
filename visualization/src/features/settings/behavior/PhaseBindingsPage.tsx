@@ -1,14 +1,12 @@
 import { useI18n } from "../../../i18n";
 /**
  * Loop settings page (config-coverage §3.1/§3.4): which task chain the
- * framework Phase1/Phase2 tasks call. The pickers read the projected
- * `llm.tasks` collection draft-aware — a chain created in the same draft is
- * already selectable — and link back to the Task Chains page. Edits stage
- * drafts only; apply stays authoritative. Turn/Reflection cycle budgets
- * live here too (merged from the retired Budgets page).
+ * framework Phase1/Phase2 tasks call, the Turn/Reflection cycle budgets, and
+ * the unified application calendar timezone (`agent.timezone`).
  */
 
-import { ArrowRight } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import { ArrowRight, Globe } from "lucide-react";
 
 import { useConfigDraftStore } from "../draft/store";
 import { projectCollection } from "../models/collectionDrafts";
@@ -18,9 +16,31 @@ import { FieldSection, SettingsPageBody } from "../editors/draftCompositeControl
 
 const PHASE1_PATH = "loop.cycle.phase1_task_profile";
 const PHASE2_PATH = "loop.cycle.phase2_task_profile";
+const TIMEZONE_PATH = "agent.timezone";
+
+const COMMON_IANA_TIMEZONES = [
+  "UTC",
+  "Asia/Shanghai",
+  "Asia/Tokyo",
+  "Asia/Singapore",
+  "Asia/Hong_Kong",
+  "Asia/Seoul",
+  "Europe/London",
+  "Europe/Berlin",
+  "Europe/Paris",
+  "America/Los_Angeles",
+  "America/Denver",
+  "America/Chicago",
+  "America/New_York",
+  "Australia/Sydney",
+] as const;
 
 export function PhaseBindingsPage() {
   const { t } = useI18n();
+  const hasTimezoneInCatalog = useConfigDraftStore(
+    (s) => s.catalog?.fields.some((f) => f.path === TIMEZONE_PATH) ?? false,
+  );
+
   return (
     <SettingsPageBody>
       <FieldSection
@@ -29,14 +49,10 @@ export function PhaseBindingsPage() {
         paths={[PHASE1_PATH, PHASE2_PATH]}
         overrides={{
           [PHASE1_PATH]: {
-            render: (api) => (
-              <TaskChainRefControl api={api} />
-            ),
+            render: (api) => <TaskChainRefControl api={api} />,
           },
           [PHASE2_PATH]: {
-            render: (api) => (
-              <TaskChainRefControl api={api} />
-            ),
+            render: (api) => <TaskChainRefControl api={api} />,
           },
         }}
       />
@@ -54,20 +70,95 @@ export function PhaseBindingsPage() {
           "reflection.memory.max_cycles": { min: 1, slider: { min: 1, max: 64 } },
         }}
       />
+      {hasTimezoneInCatalog && (
+        <FieldSection
+          title={t("settings.appCalendarTimezone")}
+          description={t("settings.appCalendarTimezoneDesc")}
+          paths={[TIMEZONE_PATH]}
+          overrides={{
+            [TIMEZONE_PATH]: {
+              render: (api) => <TimezoneControl api={api} />,
+            },
+          }}
+        />
+      )}
     </SettingsPageBody>
   );
 }
 
-/**
- * Reference control for one phase binding: options are the projected task
- * chains (draft-aware). The empty choice withdraws the override, restoring
- * the lower-priority configuration or code-owned default chain.
- */
-function TaskChainRefControl({
-  api,
-}: {
-  api: DraftFieldApi;
-}) {
+function detectBrowserTimezone(): string | null {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    return typeof tz === "string" && tz.trim() !== "" ? tz.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+function TimezoneControl({ api }: { api: DraftFieldApi }) {
+  const { t } = useI18n();
+  const listId = useId();
+  const display = typeof api.value === "string" ? api.value : "";
+  const [text, setText] = useState(display);
+  const deviceTz = detectBrowserTimezone();
+
+  useEffect(() => {
+    setText(display);
+  }, [display]);
+
+  const commit = (raw: string) => {
+    const trimmed = raw.trim();
+    if (trimmed === display) return;
+    if (trimmed === "") {
+      api.clear();
+      return;
+    }
+    api.set(trimmed);
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <input
+        type="text"
+        list={listId}
+        aria-label={api.path}
+        value={text}
+        disabled={api.readOnly !== null}
+        placeholder="Asia/Shanghai"
+        onChange={(event) => setText(event.target.value)}
+        onBlur={() => commit(text)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") commit(text);
+          if (event.key === "Escape") setText(display);
+        }}
+        className="h-8 w-52 rounded-md border border-line bg-bg px-2.5 font-mono text-[12.5px] text-fg outline-none transition-colors focus:border-accent disabled:opacity-50"
+      />
+      <datalist id={listId}>
+        {COMMON_IANA_TIMEZONES.map((tz) => (
+          <option key={tz} value={tz} />
+        ))}
+      </datalist>
+      {deviceTz !== null && api.readOnly === null && (
+        <button
+          type="button"
+          data-testid="fill-device-timezone-btn"
+          disabled={display === deviceTz}
+          onClick={() => {
+            setText(deviceTz);
+            api.set(deviceTz);
+          }}
+          title={deviceTz}
+          className="inline-flex h-8 items-center gap-1 rounded-md border border-line bg-bg-elev px-2.5 text-[11.5px] font-medium text-fg-muted transition-colors hover:border-accent/45 hover:text-accent disabled:cursor-default disabled:opacity-45"
+        >
+          <Globe size={12} />
+          <span>{t("settings.fillDeviceTimezone")}</span>
+        </button>
+      )}
+    </div>
+  );
+}
+
+function TaskChainRefControl({ api }: { api: DraftFieldApi }) {
   const { t } = useI18n();
   const state = useConfigDraftStore();
   const navigateTo = useSettingsUiStore((s) => s.navigateTo);
@@ -93,7 +184,10 @@ function TaskChainRefControl({
       >
         <option value="">{t("settings.phaseBindings.useDefault")}</option>
         {current !== "" && !known && (
-          <option value={current}>{current}{t("settings.unknown")}</option>
+          <option value={current}>
+            {current}
+            {t("settings.unknown")}
+          </option>
         )}
         {chains.map((chain) => (
           <option key={chain.id} value={chain.id}>
@@ -107,7 +201,9 @@ function TaskChainRefControl({
           type="button"
           className="flex items-center gap-1 text-[12px] font-medium whitespace-nowrap text-accent hover:underline"
           onClick={() => navigateTo("llm-tasks", `llm.tasks.${current}`)}
-        >{t("settings.openChain")}<ArrowRight size={12} />
+        >
+          {t("settings.openChain")}
+          <ArrowRight size={12} />
         </button>
       )}
     </span>

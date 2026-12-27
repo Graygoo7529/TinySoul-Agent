@@ -107,14 +107,63 @@ export interface ParsedMarkdownHeading {
   headingIndex: number;
 }
 
+export interface SplitFrontmatterResult {
+  /** Raw leading YAML frontmatter block including closing `---` (and its trailing newline if present), or null. */
+  frontmatter: string | null;
+  /** Document body after the frontmatter block (or the full source when `frontmatter === null`). */
+  body: string;
+  /** 1-based line number in the original source where `body` begins (`1` when `frontmatter === null`). */
+  bodyStartLine: number;
+}
+
 /**
- * Parse CommonMark ATX and Setext headings while skipping fenced code blocks
- * and `$$` display math blocks. Shared by `Markdown.tsx` and `WorkspaceOutlinePanel`.
+ * Isolate a leading YAML frontmatter block (`---\n...\n---`) without altering
+ * line numbers in the remaining body. Prevents `key: value\n---` from being
+ * misparsed as a CommonMark Setext `<h2>` and protects frontmatter during
+ * WYSIWYG editing round-trips.
+ */
+export function splitFrontmatter(source: string): SplitFrontmatterResult {
+  if (!/^---[ \t]*\r?\n/.test(source)) {
+    return { frontmatter: null, body: source, bodyStartLine: 1 };
+  }
+  const openEnd = source.indexOf("\n") + 1;
+  const rest = source.slice(openEnd);
+  const closeMatch = /^---[ \t]*(?:\r?\n|$)/m.exec(rest);
+  if (closeMatch === null) {
+    return { frontmatter: null, body: source, bodyStartLine: 1 };
+  }
+  const cutOffset = openEnd + closeMatch.index + closeMatch[0].length;
+  const frontmatter = source.slice(0, cutOffset);
+  const body = source.slice(cutOffset);
+  let newlines = 0;
+  for (let i = 0; i < frontmatter.length; i += 1) {
+    if (frontmatter.charCodeAt(i) === 10) newlines += 1;
+  }
+  return { frontmatter, body, bodyStartLine: newlines + 1 };
+}
+
+/** Recombine an untouched frontmatter block with an updated Markdown body. */
+export function reattachFrontmatter(
+  frontmatter: string | null,
+  body: string,
+): string {
+  if (frontmatter === null) return body;
+  if (frontmatter.endsWith("\n")) return `${frontmatter}${body}`;
+  return body === "" ? frontmatter : `${frontmatter}\n${body}`;
+}
+
+/**
+ * Parse CommonMark ATX and Setext headings while skipping leading YAML
+ * frontmatter, fenced code blocks, and `$$` display math blocks. Shared by
+ * `Markdown.tsx` and `WorkspaceOutlinePanel`.
  */
 export function parseMarkdownHeadings(source: string): ParsedMarkdownHeading[] {
   if (source === "") return [];
-  const lines = source.split(/\r?\n/);
+  const { body, bodyStartLine } = splitFrontmatter(source);
+  if (body === "") return [];
+  const lines = body.split(/\r?\n/);
   const rawEntries: Array<{ line: number; level: number; rawTitle: string }> = [];
+  const lineOffset = bodyStartLine - 1;
 
   let openFence: { char: string; length: number } | null = null;
   let inMathBlock = false;
@@ -160,7 +209,7 @@ export function parseMarkdownHeadings(source: string): ParsedMarkdownHeading[] {
         const rawTitle = (atx[2] ?? "").trim();
         if (rawTitle !== "") {
           rawEntries.push({
-            line: i + 1,
+            line: lineOffset + i + 1,
             level: hashes.length,
             rawTitle,
           });
@@ -175,7 +224,7 @@ export function parseMarkdownHeadings(source: string): ParsedMarkdownHeading[] {
       const setext = /^ {0,3}(=+|-+)[ \t]*$/.exec(nextLine);
       if (setext !== null) {
         rawEntries.push({
-          line: i + 1,
+          line: lineOffset + i + 1,
           level: setext[1]![0] === "=" ? 1 : 2,
           rawTitle: line.trim(),
         });

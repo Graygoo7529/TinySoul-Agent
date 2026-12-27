@@ -80,6 +80,17 @@ export function WebPage() {
         ]}
       />
       <FieldSection
+        title={t("settings.webImageDownload")}
+        description={t("settings.webImageDownloadDesc")}
+        paths={[
+          "capabilities.web.download.enabled",
+          "capabilities.web.download.max_bytes",
+        ]}
+        overrides={{
+          "capabilities.web.download.max_bytes": { min: 1 },
+        }}
+      />
+      <FieldSection
         title={t("settings.sharedWebLimits")}
         description={t("settings.downloadStorageAndRequestBehaviorSharedByTheWeb")}
         paths={[

@@ -294,5 +294,14 @@ export const traceMessages = {
   "trace.usageCacheWrite": "缓存写入 {count}",
   "trace.usageReasoning": "思考 {count}",
   "trace.convertedSummary": "{ref} · {lines} 行 · {chars} 字符",
-  "trace.composedSummary": "{ref} · {chars} 字符"
+  "trace.composedSummary": "{ref} · {chars} 字符",
+  "trace.pinRecords": "固定状态回执",
+  "trace.pinnedExplicit": "已手动固定",
+  "trace.pinnedDerived": "派生保持固定",
+  "trace.unpinned": "已解除手动固定（下次日切归档）",
+  "trace.pinApplied": "已同步跨日固定",
+  "trace.pinNotApplied": "固定未生效",
+  "trace.imagePayloadCount": "{count} 张图像",
+  "trace.webDownloadedImage": "已下载图像",
+  "trace.imageDimensions": "像素尺寸"
 } as const;

@@ -1131,5 +1131,14 @@ export const settingsMessages = {
   "settings.shortcuts.action.editor_math_block.label": "插入数学公式块",
   "settings.shortcuts.action.editor_math_block.desc": "插入支持实时 KaTeX 渲染的 $$ 数学公式块",
   "settings.shortcuts.action.editor_blockquote.label": "切换引用块",
-  "settings.shortcuts.action.editor_blockquote.desc": "将当前段落包裹或退出引用块"
+  "settings.shortcuts.action.editor_blockquote.desc": "将当前段落包裹或退出引用块",
+  "settings.appCalendarTimezone": "应用日历与业务时区",
+  "settings.appCalendarTimezoneDesc": "统一决定会话分日、工作区日切归档与每日自动整理的日历时钟；若新时区会使当前活动日倒退，激活时会被拒绝，可稍后重试。",
+  "settings.fillDeviceTimezone": "填入当前设备时区",
+  "settings.activeTimezoneSummary": "当前生效应用时区",
+  "settings.editAppTimezone": "前往修改应用时区",
+  "settings.archiveRetentionTitle": "归档分项保留与自动淘汰",
+  "settings.archiveRetentionDesc": "按归档发布日独立计算历史工作资料与回收站保留天数（设为 0 禁用自动清理）。缩短保留期会在日切后物理清理到期文件且不可恢复；完整对话历史（Session）长期保留不受影响。",
+  "settings.webImageDownload": "网页图片下载",
+  "settings.webImageDownloadDesc": "允许 web.download 将公开图片校验后写入活动工作区，受此上限与 Workspace 图像大小上限共同约束。"
 } as const;

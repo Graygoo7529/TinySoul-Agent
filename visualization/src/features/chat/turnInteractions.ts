@@ -14,18 +14,23 @@ import {
 import {
   useTurnStore,
   requestIdForTurn,
+  type EchoAttachmentPreview,
 } from "../../store/turnStore";
 import { randomId } from "../../utils/randomId";
 import { postCancelIntent, refreshCommandTarget } from "./turnController";
 import { clientsFor, errorMessage, toast } from "./turnShared";
 
-/** Reply to the currently pending question (choice with comment, or text). */
+/** Reply to the currently pending question (choice with comment, or text, plus optional attachments). */
 export async function replyToQuestion(
   epoch: number,
   turnId: string,
   questionId: string,
   answer: QuestionAnswer,
   displayText: string,
+  options?: {
+    attachmentDay?: string;
+    echoAttachments?: EchoAttachmentPreview[];
+  },
 ): Promise<boolean> {
   const clients = clientsFor(epoch);
   if (clients === null) return false;
@@ -38,6 +43,12 @@ export async function replyToQuestion(
     requestId,
     questionId,
     text: displayText,
+    ...(options?.echoAttachments
+      ? {
+          attachments: options.echoAttachments,
+          attachmentDay: options.attachmentDay ?? null,
+        }
+      : {}),
     state: "sending",
     error: null,
     turnClosed: false,
@@ -46,6 +57,9 @@ export async function replyToQuestion(
     const receipt = await clients.turns.reply(requestId, {
       question_id: questionId,
       answer,
+      ...(options?.attachmentDay
+        ? { attachment_day: options.attachmentDay }
+        : {}),
     });
     if (clientsFor(epoch) === null) return true;
     if (receipt.accepted === false) {
@@ -58,9 +72,8 @@ export async function replyToQuestion(
     return true;
   } catch (error) {
     if (clientsFor(epoch) === null) return true;
-    // The echo goes away; the question card keeps its draft and shows the
-    // failure next to the submit control.
-    useTurnStore.getState().removeEcho(echoId);
+    // Preserve local preview URLs so the QuestionCard draft can retry cleanly.
+    useTurnStore.getState().removeEcho(echoId, { preserveUrls: true });
     const code = apiErrorCode(error);
     if (code === "turn.command_rejected" || code === "turn.not_found") {
       refreshCommandTarget(epoch, requestId);

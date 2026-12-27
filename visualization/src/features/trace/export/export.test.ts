@@ -424,4 +424,39 @@ describe("buildTraceExport", () => {
     expect(bundle.files.some((entry) => entry.path.endsWith("/request.json"))).toBe(true);
     expect(bundle.files.some((entry) => entry.path.endsWith("/response.json"))).toBe(true);
   });
+
+  it("retains trace_visual messages and redacted image payload lines in turn.md narrative", () => {
+    const events = [
+      event("llm.task.started", 1, { task_id: "task_v", profile: "action", consumer: "loop.phase2" }, "phase2"),
+      event("llm.model.request", 2, {
+        task_id: "task_v",
+        attempt: 1,
+        messages: [
+          {
+            role: "user",
+            label: "trace_visual",
+            parts: [
+              { type: "text", text: "Visual attachments for this turn: #1 workspace:inputs/1432-T01-01.png" },
+              {
+                type: "image",
+                mime_type: "image/png",
+                size: 142336,
+                digest: "sha256:8f2a9c11d0abcdef1234",
+              },
+            ],
+          },
+        ],
+        tools: [],
+        tool_selection: { allowed_names: [], forced_name: null },
+      }, "phase2"),
+      event("llm.task.completed", 3, { task_id: "task_v", status: "completed" }, "phase2"),
+    ];
+    const bundle = buildTraceExport("20261226/1", "2026-12-26", window(events));
+    const narrative = file(bundle, "/turn.md");
+    expect(narrative).toContain("trace_visual");
+    expect(narrative).toContain("Visual attachments for this turn: #1 workspace:inputs/1432-T01-01.png");
+    expect(narrative).toContain("[image: image/png");
+    expect(narrative).toContain("sha256:8f2a9c11d0ab…");
+    expectLinksToResolve(bundle);
+  });
 });

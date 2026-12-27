@@ -154,8 +154,14 @@ export const SETTINGS_PAGES: Record<SettingsPageId, SettingsPageDef> = {
     group: "behavior",
     title: "Phase Bindings",
     description: "The task chains Phase 1 and Phase 2 call.",
-    surfaces: ["cycle_routing"],
-    pathPrefixes: ["loop.cycle", "loop.user", "reflection.home", "reflection.memory"],
+    surfaces: ["cycle_routing", "behavior"],
+    pathPrefixes: [
+      "agent.timezone",
+      "loop.cycle",
+      "loop.user",
+      "reflection.home",
+      "reflection.memory",
+    ],
   },
   actions: {
     id: "actions",
@@ -179,8 +185,9 @@ export const SETTINGS_PAGES: Record<SettingsPageId, SettingsPageDef> = {
     description: "Daily reflection timing and archive location.",
     surfaces: ["reflection"],
     pathPrefixes: [
-      "reflection.timezone",
       "reflection.archive_root",
+      "reflection.archived_workspace_retention_days",
+      "reflection.archived_trash_retention_days",
       "reflection.schedule",
     ],
   },

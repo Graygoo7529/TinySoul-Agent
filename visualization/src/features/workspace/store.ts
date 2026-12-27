@@ -19,6 +19,8 @@ export interface WorkspaceOpenFile {
   day: string | null;
   /** Raw `#…` fragment carried by the reference that opened the file. */
   fragment: string | null;
+  /** Optional single-hop return breadcrumb when jumping from a `not_archived` historical record to today's file. */
+  returnFrom?: { day: string; ref: string } | null;
 }
 
 export type WorkspacePanel = "files" | "outline" | "trash";
@@ -77,6 +79,8 @@ interface WorkspacePageState {
   scrollState: WorkspaceScrollState;
   /** Imperative scroll/navigation callbacks bound by the mounted text view. */
   activeControllers: WorkspaceViewControllers | null;
+  /** Transient single-hop return link back to the archived day record that initiated "View current file". */
+  returnFrom: { day: string; ref: string } | null;
 
   setDay: (day: string | null) => void;
   select: (ref: string | null, fragment?: string | null) => void;
@@ -106,6 +110,7 @@ export const useWorkspacePage = create<WorkspacePageState>()((set) => ({
   activeDocument: null,
   scrollState: INITIAL_SCROLL_STATE,
   activeControllers: null,
+  returnFrom: null,
 
   setDay: (day) =>
     set((state) => ({
@@ -114,20 +119,26 @@ export const useWorkspacePage = create<WorkspacePageState>()((set) => ({
       // over (an archived file must never be read as if it were today's).
       ref: state.day === day ? state.ref : null,
       fragment: null,
+      returnFrom: null,
     })),
   select: (ref, fragment = null) =>
-    set(
+    set((state) =>
       ref === null || ref === "workspace:"
-        ? { ref: null, fragment: null }
-        : { ref, fragment },
+        ? { ref: null, fragment: null, returnFrom: null }
+        : {
+            ref,
+            fragment,
+            returnFrom: state.returnFrom?.ref === ref ? state.returnFrom : null,
+          },
     ),
-  openFile: ({ ref, day, fragment }) =>
+  openFile: ({ ref, day, fragment, returnFrom = null }) =>
     set({
       day,
       ref: ref === "workspace:" ? null : ref,
       fragment: ref === "workspace:" ? null : fragment,
       panel: "files",
       searchOpen: false,
+      returnFrom: day === null && ref !== "workspace:" ? returnFrom : null,
     }),
   setPanel: (panel) => set({ panel }),
   setSearchOpen: (searchOpen) => set({ searchOpen }),

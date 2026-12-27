@@ -260,11 +260,41 @@ class WebFetchExecutor(ActionExecutor):
                 prompt_text.WEB_FETCH_STAGING_COULD_NOT_BE_COMPLETED,
                 reason="staging_failed",
             )
-        except (WebContractError, WorkspaceContractError) as exc:
+        except WorkspaceContractError as exc:
+            if exc.feedback:
+                return _failed(
+                    execution,
+                    exc.feedback,
+                    reason="invalid_target_ref",
+                    frame_data={"error_type": type(exc).__name__},
+                )
             return _failed(
                 execution,
-                prompt_text.WEB_FETCH_COULD_NOT_BE_COMPLETED,
-                reason="web_fetch_failed",
+                (
+                    prompt_text.WEB_DOWNLOAD_COULD_NOT_BE_COMPLETED
+                    if self._extractor is None
+                    else prompt_text.WEB_FETCH_COULD_NOT_BE_COMPLETED
+                ),
+                reason=(
+                    "web_download_failed"
+                    if self._extractor is None
+                    else "web_fetch_failed"
+                ),
+                frame_data={"error_type": type(exc).__name__},
+            )
+        except WebContractError as exc:
+            return _failed(
+                execution,
+                (
+                    prompt_text.WEB_DOWNLOAD_COULD_NOT_BE_COMPLETED
+                    if self._extractor is None
+                    else prompt_text.WEB_FETCH_COULD_NOT_BE_COMPLETED
+                ),
+                reason=(
+                    "web_download_failed"
+                    if self._extractor is None
+                    else "web_fetch_failed"
+                ),
                 frame_data={"error_type": type(exc).__name__},
             )
         except WorkspaceError as exc:

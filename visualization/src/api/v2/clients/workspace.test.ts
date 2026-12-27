@@ -180,4 +180,44 @@ describe("WorkspaceClient", () => {
     expect(bodyJson(requests[2]!)).toEqual({ trash_ref: "trash:workspace/abc" });
     expect(bodyJson(requests[3]!)).toEqual({ ref: "workspace:notes/a.md" });
   });
+
+  it("supports copy, pin and uploadInputImage v7 routes", async () => {
+    const { transport, requests } = createTestTransport((request) => {
+      if (request.url.endsWith("/workspace/pin")) {
+        return jsonResponse({ records: [mutation.record], manifest });
+      }
+      if (request.url.endsWith("/workspace/inputs")) {
+        return jsonResponse({ ticket: "tkt_1", day: "2026-12-26" });
+      }
+      return jsonResponse(mutation);
+    });
+    const client = new WorkspaceClient(transport);
+
+    const copied = await client.copy({
+      source_ref: "workspace_archive:2026-12-25/inputs/1432-T07-01.png",
+      target_ref: "workspace:assets/saved.png",
+    });
+    expect(copied.record.ref).toBe("workspace:notes/a.md");
+
+    const pinned = await client.pin({ refs: ["workspace:notes/a.md"], pinned: true });
+    expect(pinned.records).toHaveLength(1);
+
+    const staged = await client.uploadInputImage(new Blob([new Uint8Array([1, 2, 3])]));
+    expect(staged).toEqual({ ticket: "tkt_1", day: "2026-12-26" });
+
+    expect(requests.map((r) => [r.method, new URL(r.url).pathname])).toEqual([
+      ["POST", "/v2/workspace/copy"],
+      ["POST", "/v2/workspace/pin"],
+      ["POST", "/v2/workspace/inputs"],
+    ]);
+    expect(bodyJson(requests[0]!)).toEqual({
+      source_ref: "workspace_archive:2026-12-25/inputs/1432-T07-01.png",
+      target_ref: "workspace:assets/saved.png",
+    });
+    expect(bodyJson(requests[1]!)).toEqual({
+      refs: ["workspace:notes/a.md"],
+      pinned: true,
+    });
+    expect(requests[2]?.headers["content-type"]).toBe("application/octet-stream");
+  });
 });

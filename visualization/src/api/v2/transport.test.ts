@@ -136,6 +136,20 @@ describe("V2Transport", () => {
     expect(queryOf(requests[0]!, "overwrite")).toBe("true");
   });
 
+  it("postBlob sends raw octet-stream bytes via POST without JSON serialization", async () => {
+    const { transport, requests } = createTestTransport(() =>
+      jsonResponse({ ticket: "in_abc", day: "2026-12-26" }),
+    );
+    const result = await transport.postBlob<{ ticket: string; day: string }>(
+      "/workspace/inputs",
+      new Uint8Array([137, 80, 78, 71]),
+    );
+    expect(result).toEqual({ ticket: "in_abc", day: "2026-12-26" });
+    expect(requests[0]?.method).toBe("POST");
+    expect(requests[0]?.headers["content-type"]).toBe("application/octet-stream");
+    expect(requests[0]?.headers.authorization).toBe("Bearer test-token");
+  });
+
   it("builds the WebSocket URL from the same connection address", () => {
     const { transport } = createTestTransport(() => jsonResponse({}));
     expect(transport.wsUrl("/events/ws")).toBe("ws://127.0.0.1:1430/v2/events/ws");

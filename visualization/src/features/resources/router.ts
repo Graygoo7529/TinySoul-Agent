@@ -28,6 +28,7 @@ import { pushContextInspect } from "../context/entries";
 import { useWorkspacePage } from "../workspace/store";
 import {
   classifyReference,
+  sessionEmbeddedDay,
   splitFragment,
   traceTurnId,
   type ResourceOrigin,
@@ -102,7 +103,7 @@ export async function resolveReference(
       detail: message("resources.relativeOrigin"),
     };
   }
-  if (needsBackendResolve(kind, origin)) {
+  if (needsBackendResolve(kind, origin, reference)) {
     return resolveViaBackend(clients, reference, origin);
   }
   return resolveLocally(reference, kind, origin);
@@ -112,6 +113,7 @@ export async function resolveReference(
 function needsBackendResolve(
   kind: ReturnType<typeof classifyReference>,
   origin: ResourceOrigin,
+  reference: string,
 ): boolean {
   switch (kind) {
     case "relative":
@@ -122,7 +124,7 @@ function needsBackendResolve(
       // A Turn-bound reference takes the Turn's day; only the backend binds it.
       return origin.day === undefined && origin.turnId !== undefined;
     case "session":
-      return origin.day === undefined;
+      return sessionEmbeddedDay(reference) === null && origin.day === undefined;
     case "home":
     case "memory":
     case "trace":
@@ -161,13 +163,15 @@ function resolveLocally(
         { ref: resource },
         { kind: "memory", ref: resource, day: origin.day ?? null, fragment },
       );
-    case "session":
-      // needsBackendResolve guarantees a day here.
+    case "session": {
+      // Embedded session day (turn/node/edge/history/YYYY-MM-DD) takes precedence over reading origin.
+      const day = sessionEmbeddedDay(reference) ?? origin.day!;
       return resolved(
         reference,
-        { ref: reference, day: origin.day ?? null },
-        { kind: "session", ref: reference, day: origin.day! },
+        { ref: reference, day },
+        { kind: "session", ref: reference, day },
       );
+    }
     case "trace":
       return resolved(
         reference,

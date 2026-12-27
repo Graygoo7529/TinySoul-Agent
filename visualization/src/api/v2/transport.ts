@@ -151,16 +151,35 @@ export class V2Transport {
   }
 
   /** Binary write returning a JSON envelope (PUT /workspace/blob). */
-  async writeBlob<T>(
+  writeBlob<T>(
+    path: string,
+    data: Blob | ArrayBuffer | Uint8Array,
+    options: TransportRequestOptions = {},
+  ): Promise<T> {
+    return this.sendBlob<T>("PUT", path, data, options);
+  }
+
+  /** Binary upload returning a JSON envelope (POST /workspace/inputs). */
+  postBlob<T>(
+    path: string,
+    data: Blob | ArrayBuffer | Uint8Array,
+    options: TransportRequestOptions = {},
+  ): Promise<T> {
+    return this.sendBlob<T>("POST", path, data, options);
+  }
+
+  private async sendBlob<T>(
+    method: "PUT" | "POST",
     path: string,
     data: Blob | ArrayBuffer | Uint8Array,
     options: TransportRequestOptions = {},
   ): Promise<T> {
     const response = await this.fetchImpl(this.url(path, options.query), {
-      method: "PUT",
+      method,
       headers: {
         Authorization: `Bearer ${this.token}`,
         "Content-Type": "application/octet-stream",
+        ...options.headers,
       },
       body: data,
       signal: options.signal,

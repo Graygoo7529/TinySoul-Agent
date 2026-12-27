@@ -496,4 +496,74 @@ describe("ModelCallPanel directed reads (plan §9.3)", () => {
     expect(text).toContain(`out ${(320).toLocaleString()}`);
     expect(text).toContain(`${t("trace.total")} ${(1520).toLocaleString()}`);
   });
+
+  it("renders redacted multimodal image parts as compact payload chips instead of raw JSON", async () => {
+    serveEvents([
+      event("llm.task.started", 10, {
+        task_id: "task_vis",
+        consumer: "loop.phase2",
+        profile: "action",
+      }),
+      event("llm.model.request", 15, {
+        task_id: "task_vis",
+        attempt: 1,
+        messages: [
+          {
+            role: "user",
+            label: "trace_visual",
+            parts: [
+              { type: "text", text: "Visual order: #1 workspace:inputs/1432-T01-01.png" },
+              {
+                type: "image",
+                mime_type: "image/png",
+                size: 142336,
+                digest: "sha256:8f2a9c11d0abcdef1234",
+              },
+            ],
+          },
+        ],
+        provenance: [
+          {
+            segment_id: "trace",
+            owner: "core",
+            slot: "trace",
+            shape: "stack",
+            message_indices: [0],
+            refs: [],
+          },
+        ],
+        tools: [],
+        tool_selection: { allowed_names: [], forced_name: null },
+      }),
+      event("llm.task.completed", 20, { task_id: "task_vis", status: "completed" }),
+    ]);
+    await renderPanel({ kind: "llm", taskId: "task_vis" });
+
+    // Open Context -> Trace slot -> trace_visual message card
+    const clickFold = (label: string) => {
+      const target = Array.from(container.querySelectorAll("button")).find(
+        (button) =>
+          button.hasAttribute("aria-expanded") && button.textContent?.includes(label),
+      );
+      expect(target).toBeDefined();
+      act(() => {
+        target!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+      });
+    };
+    clickFold(t("trace.context"));
+    clickFold(t("trace.trace"));
+    const msgToggle = Array.from(container.querySelectorAll("button")).find(
+      (btn) => btn.textContent?.includes("trace_visual"),
+    );
+    expect(msgToggle).toBeDefined();
+    act(() => {
+      msgToggle!.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    await flush();
+
+    const chip = container.querySelector('[data-testid="model-call-image-chip"]');
+    expect(chip).not.toBeNull();
+    expect(chip?.textContent).toContain("image/png");
+    expect(chip?.textContent).toContain("sha256:8f2a9c11");
+  });
 });

@@ -53,9 +53,32 @@ export interface WebDiscoveryResult {
   pages: WebDiscoveredPage[];
 }
 
-export type WebResult = WebSearchResult | WebFetchResult | WebDiscoveryResult;
+export interface WebDownloadResult {
+  kind: "download";
+  targetRef: string | null;
+  mediaType: string | null;
+  width: number | null;
+  height: number | null;
+  size: number | null;
+}
+
+export type WebResult =
+  | WebSearchResult
+  | WebFetchResult
+  | WebDiscoveryResult
+  | WebDownloadResult;
 
 export function webResult(actionId: string, payload: JsonObject): WebResult | null {
+  if (actionId === "web.download") {
+    return {
+      kind: "download",
+      targetRef: asString(payload.target_ref),
+      mediaType: asString(payload.media_type),
+      width: asNumber(payload.width),
+      height: asNumber(payload.height),
+      size: asNumber(payload.size),
+    };
+  }
   if (actionId === "web.search_by_kimi") {
     const rawSources = Array.isArray(payload.results) ? payload.results : [];
     return {

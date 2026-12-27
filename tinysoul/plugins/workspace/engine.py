@@ -552,6 +552,9 @@ class WorkspaceEngine:
         with self._lock:
             return self.path_for(ref).exists()
 
+    def check_write_target(self, ref: str, *, overwrite: bool = False) -> None:
+        self._mutations.check_write_target(ref, overwrite=overwrite)
+
     def resolve_working_directory(self, ref: str) -> tuple[Path, str]:
         with self._lock:
             if ref == "workspace:":

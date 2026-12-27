@@ -87,6 +87,7 @@ export const ACTION_FAMILY: Readonly<Record<string, ActionFamily>> = {
   "web.fetch_with_defuddle": "web",
   "web.fetch_with_kimi": "web",
   "web.discover_pages": "web",
+  "web.download": "web",
   // workspace
   "workspace.search": "search",
   "workspace.inspect": "inspect",
@@ -94,8 +95,10 @@ export const ACTION_FAMILY: Readonly<Record<string, ActionFamily>> = {
   "workspace.convert_with_pypdf": "analysis",
   "workspace.convert_with_markitdown": "analysis",
   "workspace.create": "write",
+  "workspace.pin": "write",
   "workspace.append": "write",
   "workspace.edit": "write",
+  "workspace.copy": "write",
   "workspace.mkdir": "write",
   "workspace.move": "write",
   "workspace.delete": "write",

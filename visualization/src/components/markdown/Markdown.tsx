@@ -25,7 +25,10 @@ import {
   MarkdownInlineCode,
 } from "../../features/resources/links";
 import { classifyReference } from "../../features/resources/reference";
-import { headingSlugByLine } from "../../features/workspace/outlineModel";
+import {
+  headingSlugByLine,
+  splitFrontmatter,
+} from "../../features/workspace/outlineModel";
 import "./blocks/builtinBlocks";
 
 /**
@@ -85,24 +88,29 @@ export function Markdown({
   const day = origin?.day;
   const turnId = origin?.turnId;
   const homeView = origin?.homeView;
+  const { body, bodyStartLine } = useMemo(
+    () => splitFrontmatter(children),
+    [children],
+  );
+  const lineOffset = bodyStartLine - 1;
   const context = useMemo<MarkdownRenderContextValue>(
     () => ({
       origin: { view, ref: resourceRef, day, turnId, homeView },
-      unclosedFenceLine: findUnclosedFenceLine(children),
+      unclosedFenceLine: findUnclosedFenceLine(body),
     }),
-    [view, resourceRef, day, turnId, homeView, children],
+    [view, resourceRef, day, turnId, homeView, body],
   );
   const slugByLine = useMemo(() => headingSlugByLine(children), [children]);
   const headingComponents = useMemo(
     () => ({
-      h1: createMarkdownHeading("h1", slugByLine),
-      h2: createMarkdownHeading("h2", slugByLine),
-      h3: createMarkdownHeading("h3", slugByLine),
-      h4: createMarkdownHeading("h4", slugByLine),
-      h5: createMarkdownHeading("h5", slugByLine),
-      h6: createMarkdownHeading("h6", slugByLine),
+      h1: createMarkdownHeading("h1", slugByLine, lineOffset),
+      h2: createMarkdownHeading("h2", slugByLine, lineOffset),
+      h3: createMarkdownHeading("h3", slugByLine, lineOffset),
+      h4: createMarkdownHeading("h4", slugByLine, lineOffset),
+      h5: createMarkdownHeading("h5", slugByLine, lineOffset),
+      h6: createMarkdownHeading("h6", slugByLine, lineOffset),
     }),
-    [slugByLine],
+    [slugByLine, lineOffset],
   );
   return (
     <div
@@ -128,7 +136,7 @@ export function Markdown({
             code: MarkdownCodeRenderer,
           }}
         >
-          {children}
+          {body}
         </ReactMarkdown>
       </MarkdownRenderContext.Provider>
     </div>
@@ -140,6 +148,7 @@ type HeadingTag = "h1" | "h2" | "h3" | "h4" | "h5" | "h6";
 function createMarkdownHeading(
   Tag: HeadingTag,
   slugByLine: ReadonlyMap<number, string>,
+  lineOffset = 0,
 ) {
   return function MarkdownHeading({
     children,
@@ -148,7 +157,8 @@ function createMarkdownHeading(
     children?: ReactNode;
     node?: ExtraProps["node"];
   }): ReactElement {
-    const startLine = node?.position?.start.line;
+    const rawLine = node?.position?.start.line;
+    const startLine = rawLine !== undefined ? rawLine + lineOffset : undefined;
     const slug = startLine !== undefined ? slugByLine.get(startLine) : undefined;
     return (
       <Tag

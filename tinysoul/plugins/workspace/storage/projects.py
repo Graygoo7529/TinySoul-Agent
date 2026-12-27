@@ -165,6 +165,7 @@ def read_project(
             header, body = text[4 : 4 + end.start()], text[4 + end.end() :]
     heading = re.search(r"(?m)^#[ \t]+(.+)$", body)
     title = (heading.group(1).strip() if heading else "") or fallback
+    source = WorkspaceRef.parse(ref).relative_path
     roots: list[WorkspaceExternalRoot] = []
     links: list[str] = []
     try:
@@ -193,15 +194,22 @@ def read_project(
                 WorkspaceExternalRoot(key, Path(value).as_posix(), False).refresh()
             )
         for pin in pins:
-            if not isinstance(pin, str) or not pinnable(pin, legacy=legacy):
+            if not isinstance(pin, str) or not pin.strip():
                 raise WorkspaceContractError("Invalid project pin")
-            links.append(pin)
+            try:
+                resolved = relative_reference(
+                    pin.strip(), source_path=source, prefix="workspace:"
+                )
+            except ReferenceError as exc:
+                raise WorkspaceContractError("Invalid project pin") from exc
+            if not pinnable(resolved, legacy=legacy):
+                raise WorkspaceContractError("Invalid project pin")
+            links.append(resolved)
         title = name.strip()
     except (WorkspaceContractError, yaml.YAMLError, ValueError, RecursionError):
         diagnostic = prompts.PROJECT_INVALID
         roots.clear()
         links.clear()
-    source = WorkspaceRef.parse(ref).relative_path
     for reference in markdown_references(body, images=True):
         try:
             target = relative_reference(

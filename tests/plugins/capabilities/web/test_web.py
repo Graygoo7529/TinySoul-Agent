@@ -811,6 +811,102 @@ async def test_download_validates_container_and_commits_only_matching_image(
     assert invalid.value.reason == "unsupported_content_type"
 
 
+async def test_web_download_and_fetch_precheck_target_without_spawning_worker(
+    tmp_path: Path,
+) -> None:
+    from tinysoul.kernel.action import ActionExecutionContext, ActionFailureDisposition
+    from tinysoul.plugins.capabilities.web.actions import (
+        WEB_DOWNLOAD_ACTION,
+        WebFetchExecutor,
+    )
+    from tinysoul.plugins.capabilities.web.errors import web_failure_disposition
+    from tinysoul.plugins.capabilities.web.models import WebExtractor
+    from tinysoul.plugins.workspace.inspection.models import WorkspaceBundleWrite
+
+    class NeverSpawnRunner(ControlledProcessRunner):
+        def run(
+            self, request: ProcessRequest, control: ActionExecutionControl
+        ) -> ProcessOutcome:
+            pytest.fail(f"Worker must not spawn on target precheck failure: {request}")
+
+    workspace = _workspace(tmp_path)
+    workspace.write_text("workspace:existing.md", "existing")
+    workspace.write_bundle((WorkspaceBundleWrite("workspace:existing.png", b"png"),))
+    workspace.write_text("workspace:occupied", "file-not-dir")
+    service = WebCapabilityService(
+        workspace=WorkspaceService(workspace),
+        settings=WebSettings(),
+        runtime_env={},
+        staging=_staging(tmp_path),
+        process_runner=NeverSpawnRunner(),
+    )
+    download_exec = WebFetchExecutor(extractor=None, service=service)
+    fetch_exec = WebFetchExecutor(extractor=WebExtractor.TRAFILATURA, service=service)
+    with builtin_action_catalog_root() as catalog_root:
+        catalog = ActionCatalogLoader().load(catalog_root)
+        download_spec = catalog.get_action(WEB_DOWNLOAD_ACTION)
+        fetch_spec = catalog.get_action(WEB_FETCH_TRAFILATURA_ACTION)
+
+    async def invoke(is_download: bool, target_ref: str, *, overwrite: bool = False):
+        spec = download_spec if is_download else fetch_spec
+        executor = download_exec if is_download else fetch_exec
+        execution = ActionExecution(
+            action=spec,
+            call=ActionCall(
+                call_id="call_precheck",
+                action_name=spec.name,
+                params={
+                    "url": "https://example.com/resource",
+                    "target_ref": target_ref,
+                    "overwrite": overwrite,
+                },
+                sequence=1,
+            ),
+            framework=ActionFramework(
+                invoke_id="invoke_precheck",
+                batch_id="batch_1",
+                scope=RunScope(),
+                domain="web",
+                turn_id="2026-12-26/1",
+            ),
+        )
+        return await executor.execute(execution, ActionExecutionContext())
+
+    for is_download, bad_targets in (
+        (
+            True,
+            (
+                "workspace:inputs/out.png",
+                "workspace:existing.png",
+                "workspace:occupied/child.png",
+                "missing_prefix.png",
+                "workspace:out.png#frag",
+                "workspace:out.txt",
+            ),
+        ),
+        (
+            False,
+            (
+                "workspace:inputs/out.md",
+                "workspace:existing.md",
+                "workspace:occupied/child.md",
+                "missing_prefix.md",
+                "workspace:out.md#frag",
+                "workspace:out.txt",
+            ),
+        ),
+    ):
+        for target_ref in bad_targets:
+            result = await invoke(is_download, target_ref)
+            assert result.status.value == "failed", (is_download, target_ref)
+            assert result.failure is not None
+            assert result.failure.reason == "invalid_target_ref"
+            assert (
+                web_failure_disposition(result.failure.reason)
+                is ActionFailureDisposition.CHANGE_REQUEST
+            )
+
+
 def test_image_network_uses_public_redirect_policy_and_bounded_body(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

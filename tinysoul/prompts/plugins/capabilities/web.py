@@ -8,6 +8,7 @@ WEB_WORKER_OUTPUT_COULD_NOT_BE_COLLECTED = "Web worker output could not be colle
 
 # web/service.py and web/actions.py
 IMAGE_TARGET = "Choose a Workspace .png, .jpg, .jpeg, .gif or .webp file."
+MARKDOWN_TARGET = "Choose a Workspace .md file without fragments."
 INVALID_IMAGE = "The response is not a usable PNG, JPEG, GIF or WebP image."
 DOWNLOAD_HINT = (
     "Use web.download for a linked image, then workspace.inspect to view it."
@@ -55,6 +56,7 @@ WEB_FETCH_STAGING_COULD_NOT_BE_COMPLETED = "Web fetch staging could not be compl
 
 # Local model feedback. Used by plugins/capabilities/web/actions.py:execute.
 WEB_FETCH_COULD_NOT_BE_COMPLETED = "Web fetch could not be completed."
+WEB_DOWNLOAD_COULD_NOT_BE_COMPLETED = "Web image download could not be completed."
 
 # Local model feedback. Used by plugins/capabilities/web/actions.py:execute.
 WEB_PAGE_DISCOVERY_RETURNED_AN_INVALID_BOUNDED_RESULT = (

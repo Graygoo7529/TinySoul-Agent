@@ -6,6 +6,7 @@ import { useConnectionStore } from "../../store/connectionStore";
 import {
   ALL_SHORTCUT_KEYS,
   initialShortcutsState,
+  SHORTCUT_DEFAULTS,
   useShortcutsStore,
   type ShortcutActionId,
 } from "../../store/shortcutsStore";
@@ -168,8 +169,8 @@ export async function refreshShortcuts(discardPending = false): Promise<void> {
     const document = await clients.presentation.shortcuts({ signal: request.signal });
     if (!current(epoch, request)) return;
     useShortcutsStore.setState({
-      saved: { ...document.values },
-      defaults: { ...document.defaults },
+      saved: { ...SHORTCUT_DEFAULTS, ...document.values },
+      defaults: { ...SHORTCUT_DEFAULTS, ...document.defaults },
       pending: {},
       phase: "ready",
       saveError: null,

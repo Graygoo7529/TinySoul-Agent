@@ -71,7 +71,7 @@ v7 项目记录还有 `unresolved_refs: string[]`（未命中的 `linked_refs` �
 
 同一历史日，工作图可能仅有记录，而曾经发送的图片以独立 `workspace:inputs/…` 引用、`body_status:"stored"` 提供下载。聊天气泡优先用交互的 `attachment_locators`，不根据工作图是否归档隐藏输入。
 
-`*.project.md` 仍是 `.md` 文本。project 非空时含 `title, status, diagnostic, roots[{key,path,exists}], linked_refs`；status 为 `valid` 或 `invalid_frontmatter`。根状态是上次扫描线索，不能据此推断归档工程仍可用。`/v2/resources/resolve` 保留 `#root/<key>`，打开对应日期的项目文档后定位根，不提供主机文件 API。可选 YAML 头只允许以下键，最多 16 个命名绝对根（key 为 1–32 位英数、下划线或连字符），pins 与正文链接、图片合并最多 64 个直接目标：
+`*.project.md` 仍是 `.md` 文本。project 非空时含 `title, status, diagnostic, roots[{key,path,exists}], linked_refs`；status 为 `valid` 或 `invalid_frontmatter`。根状态是上次扫描线索，不能据此推断归档工程仍可用。`/v2/resources/resolve` 保留 `#root/<key>`，打开对应日期的项目文档后定位根，不提供主机文件 API。可选 YAML 头只允许以下键，最多 16 个命名绝对根（key 为 1–32 位英数、下划线或连字符），`pins` 列表项支持标准 `workspace:` 引用或相对当前项目文档的普通工作区路径（不含 `#` 片段与 `inputs/ / jobs/ / connections/` 等不可固定位置），`pins` 与正文链接、图片合并最多 64 个直接目标：
 
 ```markdown
 ---
